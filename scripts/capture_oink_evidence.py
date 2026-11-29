@@ -54,6 +54,17 @@ def comparison(root, pr_base):
     raise ValueError("theme pin changed but its previous commit is unavailable; fetch complete history")
 
 
+def require_committed_sources(expected_head):
+    # Git ignores do not govern Hugo inputs (e.g. static/resources/). Hugo skips
+    # Finder metadata in content, but copies it from static like any other file.
+    # Downloaded CI artifacts live outside these input roots.
+    untracked = [name for name in git(upgrade.ROOT, "ls-files", "--others", "--",
+                 "content", "static", "assets", "layouts", "data", "i18n", "config", "_vendor").splitlines()
+                 if not (name.startswith("content/") and Path(name).name == ".DS_Store")]
+    if git(upgrade.ROOT, "rev-parse", "HEAD") != expected_head or git(upgrade.ROOT, "diff", "--name-only", "HEAD") or untracked:
+        raise ValueError("capture requires committed sources at the recorded head; keep the checkout unchanged until capture finishes")
+
+
 def capture(work, selected):
     if work.exists() and any(work.iterdir()):
         raise ValueError("use an empty evidence directory; existing measurements are never overwritten")
@@ -78,7 +89,9 @@ def capture(work, selected):
             versions = upgrade.check_toolchain(upgrade.ROOT, selected["to"])
             (work / "toolchain.json").write_text(json.dumps(versions, indent=2) + "\n")
             upgrade.capture_before(work)
+            require_committed_sources(selected["head"])
             upgrade.capture_after(work)
+            require_committed_sources(selected["head"])
             upgrade.update_report(work, status="ci-evidence-only", performance=upgrade.performance_comparison(work),
                                   acceptance="Advisory evidence only; blocking build/E2E and ASF Staging remain separate.")
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
@@ -111,14 +124,7 @@ def main():
         require_output_outside_git_checkouts(output, "--output")
     except SystemExit as error:
         raise ValueError(str(error)) from None
-    # Git ignores do not govern Hugo inputs (e.g. static/resources/). Hugo skips
-    # Finder metadata in content, but copies it from static like any other file.
-    # Downloaded CI artifacts live outside these input roots.
-    untracked = [name for name in git(upgrade.ROOT, "ls-files", "--others", "--",
-                 "content", "static", "assets", "layouts", "data", "i18n", "config", "_vendor").splitlines()
-                 if not (name.startswith("content/") and Path(name).name == ".DS_Store")]
-    if git(upgrade.ROOT, "diff", "--name-only", "HEAD") or untracked:
-        raise ValueError("capture requires committed sources so the report identifies the rendered head")
+    require_committed_sources(selected["head"])
     capture(output, selected)
 
 

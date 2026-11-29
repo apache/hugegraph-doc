@@ -105,6 +105,52 @@ class CaptureEvidenceTest(unittest.TestCase):
             self.assertIsNone(evidence.upgrade.ACTIVE_WORK)
             self.assertIsNone(evidence.upgrade.BROWSER_DEPENDENCIES)
 
+    def test_capture_rejects_source_changes_during_before_or_after(self):
+        for phase in ("before", "after"):
+            for change in ("tracked", "untracked", "commit"):
+                with self.subTest(phase=phase, change=change), tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory) / "site"
+                    root.mkdir()
+                    env = dict(os.environ, GIT_AUTHOR_NAME="Fixture", GIT_AUTHOR_EMAIL="fixture@example.test",
+                               GIT_COMMITTER_NAME="Fixture", GIT_COMMITTER_EMAIL="fixture@example.test")
+
+                    def git(*args):
+                        return subprocess.check_output(["git", *args], cwd=root, env=env, text=True).strip()
+
+                    git("init", "--quiet")
+                    (root / "content").mkdir()
+                    (root / "content/index.md").write_text("Original content\n")
+                    (root / ".gitignore").write_text("static/resources/\n")
+                    git("add", ".")
+                    git("commit", "--quiet", "-m", "fixture")
+                    head = git("rev-parse", "HEAD")
+                    selected = {"baseHead": head, "head": head, "from": "v1.6.0", "to": "v1.8.0"}
+                    work = Path(directory) / "evidence"
+
+                    def mutate(_):
+                        path = root / ("static/resources/extra.css" if change == "untracked" else "content/index.md")
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        path.write_text("Changed during capture\n")
+                        if change == "commit":
+                            git("add", ".")
+                            git("commit", "--quiet", "-m", "concurrent change")
+
+                    pins = {"hugo": "0.170.1", "go": "1.27.4"}
+                    with patch.object(evidence.upgrade, "ROOT", root), \
+                         patch.object(evidence, "load_toolchain", return_value=pins), \
+                         patch.object(evidence.upgrade, "check_toolchain", return_value=pins), \
+                         patch.object(evidence.upgrade, "capture_before", side_effect=mutate if phase == "before" else None), \
+                         patch.object(evidence.upgrade, "capture_after", side_effect=mutate if phase == "after" else None) as after, \
+                         patch.object(evidence.upgrade, "performance_comparison", return_value={}):
+                        with self.assertRaisesRegex(ValueError, "requires committed sources"):
+                            evidence.capture(work, selected)
+                    self.assertEqual(after.call_count, int(phase == "after"))
+                    report = json.loads((work / "review.json").read_text())
+                    self.assertEqual(report["status"], "failed")
+                    self.assertEqual(report["head"], head)
+                    self.assertNotIn("acceptance", report)
+                    self.assertIsNone(evidence.upgrade.ACTIVE_WORK)
+
     def test_capture_rejects_untracked_inputs_but_allows_ci_outputs(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "site"
@@ -125,7 +171,7 @@ class CaptureEvidenceTest(unittest.TestCase):
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("CI or ignored output")
-            selected = {"baseHead": "a" * 40, "head": "b" * 40, "from": "v1.6.0", "to": "v1.8.0"}
+            selected = {"baseHead": "a" * 40, "head": git("rev-parse", "HEAD"), "from": "v1.6.0", "to": "v1.8.0"}
             output = Path(directory) / "evidence"
             with patch.object(evidence.upgrade, "ROOT", root), \
                  patch.object(evidence, "comparison", return_value=selected), \

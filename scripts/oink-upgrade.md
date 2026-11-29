@@ -61,6 +61,7 @@ For PRs that change the theme pin, the read-only advisory CI visual job also cap
 immediately before the nearest OINK pin transition within the PR's changes since its merge base, ignoring subsequent fixes and Go-only edits.
 Advancing the target branch alone does not trigger capture. `capture_oink_evidence.py` reuses the updater's capture
 and measurement functions, uploading screenshots, raw search samples, asset sizes and logs; failed captures retain their failure report.
+Keep the checkout unchanged until capture finishes. The helper rechecks committed inputs and the recorded HEAD between captures and before reporting success.
 Its `ci-evidence-only` report is not full acceptance and never advances the reviewed inventory. Blocking build/E2E gates remain mandatory.
 If the baseline needs a different Hugo, capture fails explicitly; supply its pinned compiler with `BEFORE_HUGO_BIN` when rerunning the helper.
 Different baseline/current Go pins stop both captures; the helper currently requires matching Go versions.

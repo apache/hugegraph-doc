@@ -58,11 +58,14 @@ The Shell entry point remains intentionally thin. Python owns orchestration and 
 version cache and parallel build runner. Local and CI checks use the same commands; privileged CI job boundaries remain separate.
 
 For PRs that change the theme pin, the read-only advisory CI visual job also captures paired latest-only evidence on one runner. It selects the commit
-immediately before the nearest OINK pin transition, ignoring subsequent fixes and Go-only edits. `capture_oink_evidence.py` reuses the updater's capture
+immediately before the nearest OINK pin transition within the PR's changes since its merge base, ignoring subsequent fixes and Go-only edits.
+Advancing the target branch alone does not trigger capture. `capture_oink_evidence.py` reuses the updater's capture
 and measurement functions, uploading screenshots, raw search samples, asset sizes and logs; failed captures retain their failure report.
 Its `ci-evidence-only` report is not full acceptance and never advances the reviewed inventory. Blocking build/E2E gates remain mandatory.
 If the baseline needs a different Hugo, capture fails explicitly; supply its pinned compiler with `BEFORE_HUGO_BIN` when rerunning the helper.
 Different baseline/current Go pins stop both captures; the helper currently requires matching Go versions.
+Use an empty output directory outside Git checkouts, without symlinked components below the temporary root.
+Untracked Hugo inputs, including ignored static files, are rejected before capture. The updater fixes `GOTOOLCHAIN=local` to match CI's pinned toolchain.
 
 ## Evidence and failure recovery
 

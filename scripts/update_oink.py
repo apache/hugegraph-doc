@@ -163,7 +163,7 @@ def release_environment():
     env.pop("HUGO_THEME", None)
     # The shared runner classifies warnings; never let a preview override it.
     env.pop("HUGO_PANICONWARNING", None)
-    env.update(GOWORK="off", HUGO_MODULE_WORKSPACE="off")
+    env.update(GOWORK="off", HUGO_MODULE_WORKSPACE="off", GOTOOLCHAIN="local")
     # Baseline/archived builds change cwd; resolve task-local tools first.
     for name in ("HUGO_BIN", "GO_BIN"):
         configured = env.get(name)

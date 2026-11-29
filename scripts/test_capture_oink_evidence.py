@@ -46,6 +46,17 @@ class CaptureEvidenceTest(unittest.TestCase):
             self.assertIsNone(evidence.comparison(root, upgraded))
             with self.assertRaisesRegex(ValueError, "immutable"):
                 evidence.comparison(root, "master")
+            # A target branch can advance without this documentation branch
+            # rebasing; that must not recapture an unrelated historical upgrade.
+            git("checkout", "--quiet", "--detach", before)
+            (root / "README.md").write_text("Documentation-only change\n")
+            git("add", "README.md")
+            git("commit", "--quiet", "-m", "documentation")
+            documentation = git("rev-parse", "HEAD")
+            self.assertIsNone(evidence.comparison(root, head))
+            feature = commit("v1.7.0")
+            self.assertEqual(evidence.comparison(root, head),
+                             {"baseHead": documentation, "head": feature, "from": "v1.6.0", "to": "v1.7.0"})
 
     def test_failed_capture_retains_failure_without_accepting_upgrade(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -121,14 +132,29 @@ class CaptureEvidenceTest(unittest.TestCase):
                  patch.object(evidence, "capture") as capture, \
                  patch("sys.argv", ["capture", "--pr-base", "a" * 40, "--output", str(output)]):
                 evidence.main()
-                capture.assert_called_once_with(output, selected)
+                capture.assert_called_once_with(output.resolve(), selected)
                 capture.reset_mock()
-                for name in ("content/en/untracked.md", "assets/css/untracked.css"):
+                target = Path(directory) / "untouched"
+                target.mkdir()
+                alias = Path(directory) / "alias"
+                alias.symlink_to(target, target_is_directory=True)
+                for unsafe, error in ((root / "static/evidence", "outside every Git checkout"),
+                                      (alias, "symbolic link"), (alias / "evidence", "symbolic link")):
+                    with self.subTest(output=unsafe), \
+                         patch("sys.argv", ["capture", "--pr-base", "a" * 40, "--output", str(unsafe)]), \
+                         self.assertRaisesRegex(ValueError, error):
+                        evidence.main()
+                    capture.assert_not_called()
+                self.assertEqual(list(target.iterdir()), [])
+                self.assertFalse((root / "static/evidence").exists())
+                for name in ("content/en/untracked.md", "assets/css/untracked.css", "static/resources/extra.css", "static/.DS_Store"):
                     with self.subTest(input=name):
                         path = root / name
                         path.parent.mkdir(parents=True, exist_ok=True)
                         path.write_text("Uncommitted build input")
                         self.assertEqual(git("diff", "--name-only", "HEAD"), "")
+                        if name.startswith("static/"):
+                            self.assertEqual(git("check-ignore", name), name)
                         with self.assertRaisesRegex(ValueError, "requires committed sources"):
                             evidence.main()
                         capture.assert_not_called()

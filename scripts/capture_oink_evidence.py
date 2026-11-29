@@ -13,10 +13,12 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
 import update_oink as upgrade
 from oink_module import MODULE, VERSION
 from site_toolchain import load_toolchain
+from versioning import require_no_symlinked_output_components, require_output_outside_git_checkouts
 
 
 def git(root, *args):
@@ -35,11 +37,14 @@ def pin_at(root, sha):
 
 def comparison(root, pr_base):
     """Use the nearest pin transition, ignoring later fixes and Go-only edits."""
+    if not re.fullmatch(r"[0-9a-f]{40}", pr_base):
+        raise ValueError("evidence refs must be immutable commit SHAs")
     head = git(root, "rev-parse", "HEAD")
     current = pin_at(root, head)
-    if pin_at(root, pr_base) == current:
+    merge_base = git(root, "merge-base", pr_base, head)
+    if pin_at(root, merge_base) == current:
         return None
-    for commit in git(root, "rev-list", "--first-parent", head, "--", "go.mod").splitlines():
+    for commit in git(root, "rev-list", "--first-parent", f"{merge_base}..{head}", "--", "go.mod").splitlines():
         parents = git(root, "rev-list", "--parents", "-n", "1", commit).split()[1:]
         if not parents:
             break
@@ -99,13 +104,22 @@ def main():
     if selected is None:
         print("OINK pin unchanged; no paired upgrade capture needed")
         return
-    # Hugo consumes untracked inputs too. Limit this check to site inputs so
-    # downloaded public-site/ artifacts and ignored build/test outputs are safe.
-    untracked = git(upgrade.ROOT, "ls-files", "--others", "--exclude-standard", "--",
-                    "content", "static", "assets", "layouts", "data", "i18n", "config", "_vendor")
+    raw = args.output.expanduser()
+    try:
+        require_no_symlinked_output_components(raw, "--output", {Path(tempfile.gettempdir()), Path("/tmp")})
+        output = raw.resolve()
+        require_output_outside_git_checkouts(output, "--output")
+    except SystemExit as error:
+        raise ValueError(str(error)) from None
+    # Git ignores do not govern Hugo inputs (e.g. static/resources/). Hugo skips
+    # Finder metadata in content, but copies it from static like any other file.
+    # Downloaded CI artifacts live outside these input roots.
+    untracked = [name for name in git(upgrade.ROOT, "ls-files", "--others", "--",
+                 "content", "static", "assets", "layouts", "data", "i18n", "config", "_vendor").splitlines()
+                 if not (name.startswith("content/") and Path(name).name == ".DS_Store")]
     if git(upgrade.ROOT, "diff", "--name-only", "HEAD") or untracked:
         raise ValueError("capture requires committed sources so the report identifies the rendered head")
-    capture(args.output.resolve(), selected)
+    capture(output, selected)
 
 
 if __name__ == "__main__":

@@ -200,7 +200,7 @@ class UpgradeTest(unittest.TestCase):
             update_oink.prepare_work(root, baseline, work, False, "v1.6.0")
             for name in ("before-browser", "after-browser", "after-site"):
                 (work / name).mkdir()
-            self.assertEqual(update_oink.prepare_work(root, baseline, work, True, "v1.6.0"), work)
+            self.assertEqual(update_oink.prepare_work(root, baseline, work, True, "v1.6.0"), work.resolve())
 
     def test_fresh_resume_records_that_backup_can_already_pin_target(self):
         with tempfile.TemporaryDirectory() as directory:

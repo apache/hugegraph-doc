@@ -100,16 +100,23 @@ class UpgradeInventoryTest(unittest.TestCase):
                             "assert 'HUGO_PANICONWARNING' not in os.environ\n" +
                             "assert os.environ['GOWORK'] == 'off'\n" +
                             "assert os.environ['HUGO_MODULE_WORKSPACE'] == 'off'\n" +
+                            "assert os.environ['GOTOOLCHAIN'] == 'local'\n" +
                             f"print('{SITE_MODULE} {MODULE}@v1.2.0')\n")
             hugo.chmod(0o755)
             preview = {"HUGO_BIN": str(hugo), "HUGO_MODULE_REPLACEMENTS": "oink -> /tmp/local-theme",
                        "HUGO_THEME": "/tmp/local-preview", "HUGO_PANICONWARNING": "true",
                        "GOWORK": "/tmp/go.work", "HUGO_MODULE_WORKSPACE": "/tmp/hugo.work"}
-            with patch.dict(os.environ, preview):
-                with update_oink.isolated_release():
-                    update_oink.verify_hugo_graph(root, "v1.2.0")
-                for key, value in preview.items():
-                    self.assertEqual(os.environ[key], value)
+            for toolchain in (None, "auto", "go1.99.0"):
+                with self.subTest(toolchain=toolchain), patch.dict(os.environ, preview):
+                    if toolchain is None:
+                        os.environ.pop("GOTOOLCHAIN", None)
+                    else:
+                        os.environ["GOTOOLCHAIN"] = toolchain
+                    with update_oink.isolated_release():
+                        update_oink.verify_hugo_graph(root, "v1.2.0")
+                    for key, value in preview.items():
+                        self.assertEqual(os.environ[key], value)
+                    self.assertEqual(os.environ.get("GOTOOLCHAIN"), toolchain)
 
     def test_hugo_graph_rejects_wrong_release_replacement_and_vendor(self):
         with tempfile.TemporaryDirectory() as directory:

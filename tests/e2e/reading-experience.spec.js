@@ -193,7 +193,8 @@ for (const locale of ['en', 'cn']) {
     await page.addInitScript(() => localStorage.setItem('td-color-theme', 'dark'));
     await page.goto(`${locale === 'cn' ? '/cn' : ''}/docs/config/config-option/`);
     const field = page.locator('[data-td-search-entry="restserver.connection_max_requests"]');
-    await field.scrollIntoViewIfNeeded();
+    // Give the browser content real input focus before selecting and copying.
+    await field.locator('.td-field__description').click();
     // Observe a real keyboard copy after the native document handler. Read
     // clipboardData during dispatch: Firefox does not reuse a DataTransfer
     // passed to a synthetic ClipboardEvent, and event data may expire later.

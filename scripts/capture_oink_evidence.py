@@ -58,9 +58,12 @@ def require_committed_sources(expected_head):
     # Git ignores do not govern Hugo inputs (e.g. static/resources/). Hugo skips
     # Finder metadata in content, but copies it from static like any other file.
     # Downloaded CI artifacts live outside these input roots.
-    untracked = [name for name in git(upgrade.ROOT, "ls-files", "--others", "--",
-                 "content", "static", "assets", "layouts", "data", "i18n", "config", "_vendor").splitlines()
-                 if not (name.startswith("content/") and Path(name).name == ".DS_Store")]
+    # NUL records preserve Unicode, newlines and whitespace without Git quoting.
+    paths = subprocess.check_output(["git", "ls-files", "-z", "--others", "--",
+                                     "content", "static", "assets", "layouts", "data", "i18n", "config", "_vendor"],
+                                    cwd=upgrade.ROOT)
+    untracked = [name for name in os.fsdecode(paths).split("\0")
+                 if name and not (name.startswith("content/") and Path(name).name == ".DS_Store")]
     if git(upgrade.ROOT, "rev-parse", "HEAD") != expected_head or git(upgrade.ROOT, "diff", "--name-only", "HEAD") or untracked:
         raise ValueError("capture requires committed sources at the recorded head; keep the checkout unchanged until capture finishes")
 

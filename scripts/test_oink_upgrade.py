@@ -211,6 +211,74 @@ class UpgradeTest(unittest.TestCase):
             update_oink.prepare_work(root, root / "oink-overrides.json", work, True, "v1.3.1")
             self.assertTrue(json.loads((work / "review.json").read_text())["startedFromResume"])
 
+    @unittest.skipUnless(shutil.which(os.environ.get("GO_BIN", "go")) and shutil.which(os.environ.get("HUGO_BIN", "hugo")),
+                         "Go and Hugo executables are required")
+    def test_before_capture_matches_frozen_release_with_real_git(self):
+        cases = [("committed-target", "v1.8.0", "v1.6.0"), ("intermediate-head", "v1.7.0", "v1.6.0"),
+                 ("uncommitted-target", "v1.6.0", "v1.6.0"), ("same-version", "v1.8.0", "v1.8.0"),
+                 ("original-transaction", "v1.6.0", "v1.6.0"), ("ci-baseline", "v1.6.0", "v1.6.0")]
+        for scenario, pinned, reviewed in cases:
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as directory:
+                root, work = Path(directory).resolve() / "source", Path(directory).resolve() / "upgrade"
+                root.mkdir()
+
+                def git(*args):
+                    return subprocess.check_output(["git", "-c", "user.name=Test", "-c", "user.email=test@localhost", *args],
+                                                   cwd=root, text=True, stderr=subprocess.PIPE).strip()
+
+                def pin(version):
+                    (root / "go.mod").write_text(f"module {update_oink.SITE_MODULE}\n\nrequire {update_oink.MODULE} {version}\n")
+
+                git("init", "-q")
+                pin(pinned)
+                (root / "go.sum").write_text("")
+                baseline = root / "oink-overrides.json"
+                baseline.write_text(json.dumps({"version": reviewed, "files": {}}))
+                git("add", ".")
+                git("commit", "-qm", "baseline")
+                head = git("rev-parse", "HEAD")
+                if scenario != "original-transaction":
+                    pin("v1.8.0")
+                if scenario == "ci-baseline":
+                    git("commit", "-qam", "target")
+                    work.mkdir()
+                    update_oink.write_report(work, {"from": reviewed, "to": "v1.8.0", "baseHead": head})
+                else:
+                    resume = scenario != "original-transaction"
+                    update_oink.preflight(root, "v1.8.0", resume, work)
+                    update_oink.prepare_work(root, baseline, work, resume, "v1.8.0")
+                original = (root / "go.mod").read_bytes()
+                builds = []
+
+                def run(argv, **kwargs):
+                    if argv[:2] == ["git", "worktree"]:
+                        git(*map(str, argv[1:]))
+                    else:
+                        builds.append(update_oink.locked_version(kwargs["cwd"]))
+
+                with patch.object(update_oink, "ROOT", root), patch.object(update_oink, "run", side_effect=run), \
+                     patch.object(update_oink, "capture_browser") as captures:
+                    if pinned != reviewed:
+                        with self.assertRaisesRegex(ValueError, "baseline commit pins"):
+                            update_oink.capture_before(work)
+                        self.assertEqual(builds, [])
+                        captures.assert_not_called()
+                        self.assertNotEqual(json.loads((work / "review.json").read_text()).get("before", {}).get("status"), "passed")
+                    else:
+                        update_oink.capture_before(work)
+                        if scenario == "original-transaction":
+                            pin("v1.8.0")
+                            git("commit", "-qam", "target")
+                            update_oink.preflight(root, "v1.8.0", True, work)
+                            update_oink.capture_before(work)
+                            original = (root / "go.mod").read_bytes()
+                        self.assertEqual(builds, [reviewed])
+                        captures.assert_called_once_with(work, work / "baseline-site", "before")
+                        report = json.loads((work / "review.json").read_text())
+                        self.assertEqual(report["baseHead"], head)
+                        self.assertEqual(report["before"]["status"], "passed")
+                    self.assertEqual((root / "go.mod").read_bytes(), original)
+
     def test_work_directory_rejects_symlinks_and_enclosing_checkouts_before_writes(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)

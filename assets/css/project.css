@@ -109,6 +109,7 @@
 
 .td-site-header .td-shell-keyboard-help {
   width: min(54rem, calc(100vw - 2rem));
+  white-space: normal;
   max-height: calc(100dvh - 5rem);
   gap: 0;
   padding: 0;

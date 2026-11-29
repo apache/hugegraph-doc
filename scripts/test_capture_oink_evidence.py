@@ -162,12 +162,16 @@ class CaptureEvidenceTest(unittest.TestCase):
                 return subprocess.check_output(["git", *args], cwd=root, env=env, text=True).strip()
 
             git("init", "--quiet")
+            git("config", "core.quotePath", "true")
             ignores = (evidence.upgrade.ROOT / ".gitignore").read_text()
             (root / ".gitignore").write_text(ignores)
             git("add", ".gitignore")
             git("commit", "--quiet", "-m", "fixture")
+            with patch.object(evidence.upgrade, "ROOT", root):
+                evidence.require_committed_sources(git("rev-parse", "HEAD"))
             for name in ("public-site/index.html", "tests/e2e/node_modules/package/index.js",
-                         "resources/generated.css", "content/en/.DS_Store"):
+                         "resources/generated.css", "content/en/.DS_Store", "content/cn/中文/.DS_Store",
+                         "content/en/line\nbreak/.DS_Store"):
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("CI or ignored output")
@@ -193,14 +197,16 @@ class CaptureEvidenceTest(unittest.TestCase):
                     capture.assert_not_called()
                 self.assertEqual(list(target.iterdir()), [])
                 self.assertFalse((root / "static/evidence").exists())
-                for name in ("content/en/untracked.md", "assets/css/untracked.css", "static/resources/extra.css", "static/.DS_Store"):
+                for name in ("content/en/untracked.md", "assets/css/untracked.css", "static/resources/extra.css", "static/.DS_Store",
+                             "content/cn/中文/page.md", "content/en/line\nbreak/page.md", "content/en/.DS_Store\n",
+                             "static/中文/.DS_Store"):
                     with self.subTest(input=name):
                         path = root / name
                         path.parent.mkdir(parents=True, exist_ok=True)
                         path.write_text("Uncommitted build input")
                         self.assertEqual(git("diff", "--name-only", "HEAD"), "")
                         if name.startswith("static/"):
-                            self.assertEqual(git("check-ignore", name), name)
+                            git("check-ignore", "--quiet", name)
                         with self.assertRaisesRegex(ValueError, "requires committed sources"):
                             evidence.main()
                         capture.assert_not_called()

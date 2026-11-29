@@ -71,6 +71,13 @@ for (const locale of ['en', 'cn']) {
     await insideViewport(preview);
     expect(await preview.locator('.td-shell-keyboard-help__body').evaluate(node =>
       getComputedStyle(node).gridTemplateColumns.split(' ').length)).toBe(3);
+    const overlaps = await preview.locator('.td-shell-keyboard-help__row').evaluateAll(rows => rows.filter(row => {
+      const label = document.createRange();
+      label.selectNodeContents(row.querySelector('dd'));
+      const keys = row.querySelector('dt').getBoundingClientRect();
+      return Array.from(label.getClientRects()).some(rect => rect.right > keys.left - 4);
+    }).map(row => row.dataset.tdShortcut));
+    expect(overlaps, 'Shortcut labels must not overlap their keycaps').toEqual([]);
 
     await trigger.click();
     const dialog = page.locator('dialog[data-td-keyboard-dialog]');

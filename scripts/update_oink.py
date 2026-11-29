@@ -536,10 +536,8 @@ def capture_browser(work, site, label):
 def capture_before(work):
     """Freeze the original commit once; retries never relabel a modified site as before."""
     report = json.loads((work / "review.json").read_text())
-    if report.get("before", {}).get("status") == "passed":
-        return
     head = report.get("baseHead") or subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    update_report(work, baseHead=head, before={"status": "running", "source": head})
+    update_report(work, baseHead=head)
     source = work / "before-source"
     if not source.exists():
         run(["git", "worktree", "add", "--detach", source, head])
@@ -547,6 +545,14 @@ def capture_before(work):
         actual = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip()
         if actual != head or subprocess.check_output(["git", "status", "--porcelain"], cwd=source, text=True).strip():
             raise ValueError("baseline worktree differs from its original commit; retain evidence and use a fresh --work-dir")
+    expected = report.get("from") or json.loads((work / "before/oink-overrides.json").read_text())["version"]
+    version = locked_version(source)
+    if version != expected:
+        raise ValueError(f"baseline commit pins {version}, but the reviewed previous release is {expected}; "
+                         "resume the original --work-dir with its matching baseline; a fresh directory cannot recreate the Before evidence")
+    if report.get("before", {}).get("status") == "passed":
+        return
+    update_report(work, before={"status": "running", "source": head})
     env = release_environment()
     if os.environ.get("BEFORE_HUGO_BIN"):
         env["HUGO_BIN"] = str(Path(shutil.which(os.environ["BEFORE_HUGO_BIN"]) or os.environ["BEFORE_HUGO_BIN"]).resolve())

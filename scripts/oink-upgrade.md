@@ -62,6 +62,7 @@ immediately before the nearest OINK pin transition, ignoring subsequent fixes an
 and measurement functions, uploading screenshots, raw search samples, asset sizes and logs; failed captures retain their failure report.
 Its `ci-evidence-only` report is not full acceptance and never advances the reviewed inventory. Blocking build/E2E gates remain mandatory.
 If the baseline needs a different Hugo, capture fails explicitly; supply its pinned compiler with `BEFORE_HUGO_BIN` when rerunning the helper.
+Different baseline/current Go pins stop both captures; the helper currently requires matching Go versions.
 
 ## Evidence and failure recovery
 

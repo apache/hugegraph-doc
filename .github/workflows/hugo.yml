@@ -594,7 +594,7 @@ jobs:
           npx playwright install --with-deps chromium
           npm run test:visual
       - name: Capture paired OINK evidence
-        if: steps.upgrade-evidence.outputs.changed == 'true'
+        if: ${{ !cancelled() && steps.upgrade-evidence.outputs.changed == 'true' }}
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |

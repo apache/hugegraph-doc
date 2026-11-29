@@ -194,22 +194,32 @@ for (const locale of ['en', 'cn']) {
     await page.goto(`${locale === 'cn' ? '/cn' : ''}/docs/config/config-option/`);
     const field = page.locator('[data-td-search-entry="restserver.connection_max_requests"]');
     await field.scrollIntoViewIfNeeded();
-    // Dispatch the browser copy event with an inspectable clipboard store:
-    // this exercises the shipped handler and a real rendered selection.
-    const copied = await field.evaluate(node => {
+    // Observe a real keyboard copy after the native document handler. Read
+    // clipboardData during dispatch: Firefox does not reuse a DataTransfer
+    // passed to a synthetic ClipboardEvent, and event data may expire later.
+    const text = await field.evaluate(node => {
       const selection = getSelection();
       const range = document.createRange();
       range.selectNodeContents(node);
       selection.removeAllRanges();
       selection.addRange(range);
-      const text = selection.toString();
-      const clipboard = new DataTransfer();
-      const event = new ClipboardEvent('copy', { bubbles: true, cancelable: true, clipboardData: clipboard });
-      node.dispatchEvent(event);
-      return { handled: event.defaultPrevented, text, plain: clipboard.getData('text/plain'), html: clipboard.getData('text/html') };
+      window.__readingTestCopy = null;
+      window.addEventListener('copy', event => {
+        window.__readingTestCopy = {
+          trusted: event.isTrusted,
+          handled: event.defaultPrevented,
+          plain: event.clipboardData.getData('text/plain'),
+          html: event.clipboardData.getData('text/html')
+        };
+      }, { once: true });
+      return selection.toString();
     });
+    await page.keyboard.press('ControlOrMeta+c');
+    await expect.poll(() => page.evaluate(() => window.__readingTestCopy)).not.toBeNull();
+    const copied = await page.evaluate(() => window.__readingTestCopy);
+    expect(copied.trusted).toBe(true);
     expect(copied.handled).toBe(true);
-    expect(copied.plain).toBe(copied.text);
+    expect(copied.plain).toBe(text);
     expect(copied.html).toContain('restserver.connection_max_requests');
     expect(copied.html).toContain('256');
     expect(copied.html).toMatch(/<code[ >]/);

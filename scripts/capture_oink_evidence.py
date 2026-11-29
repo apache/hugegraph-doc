@@ -60,6 +60,9 @@ def capture(work, selected):
         with upgrade.isolated_release():
             before = load_toolchain(upgrade.ROOT, ref=selected["baseHead"])
             current = load_toolchain(upgrade.ROOT)
+            if before["go"] != current["go"]:
+                raise ValueError("baseline needs Go " + before["go"] + "; current needs Go " + current["go"] +
+                                 "; paired evidence requires matching Go pins; cross-Go capture is not supported")
             if before["hugo"] != current["hugo"] and not os.environ.get("BEFORE_HUGO_BIN"):
                 raise ValueError("baseline needs Hugo " + before["hugo"] + "; install it and set BEFORE_HUGO_BIN; "
                                  "the current Hugo is not assumed compatible with old content")

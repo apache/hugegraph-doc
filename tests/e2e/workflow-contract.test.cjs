@@ -80,7 +80,9 @@ test("paired upgrade evidence is conditional, advisory and isolated from publica
   assert.match(visual, /fetch-depth: 0/);
   assert.match(visual, /if: github\.event_name == 'pull_request'/);
   assert.match(visual, /--pr-base "\$PR_BASE_SHA" --plan/);
-  assert.equal((visual.match(/if: steps\.upgrade-evidence\.outputs\.changed == 'true'/g) ?? []).length, 4);
+  assert.equal((visual.match(/if: steps\.upgrade-evidence\.outputs\.changed == 'true'/g) ?? []).length, 3);
+  const paired = visual.split("      - name: Capture paired OINK evidence\n")[1].split("      - name:")[0];
+  assert.match(paired, /if: \$\{\{ !cancelled\(\) && steps\.upgrade-evidence\.outputs\.changed == 'true' \}\}/);
   assert.match(visual, /capture_oink_evidence\.py.*--output "\$RUNNER_TEMP\/oink-evidence"/);
   assert.match(visual, /oink-evidence\/before-browser/);
   assert.match(visual, /oink-evidence\/after-browser/);

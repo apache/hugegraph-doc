@@ -68,6 +68,32 @@ class CaptureEvidenceTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "never overwritten"):
                 evidence.capture(work, selected)
 
+    def test_capture_rejects_different_go_pins_before_any_capture(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory) / "evidence"
+            selected = {"baseHead": "a" * 40, "head": "b" * 40, "from": "v1.6.0", "to": "v1.8.0"}
+            baseline = {"hugo": "0.170.1", "go": "1.27.3"}
+            current = {"hugo": "0.170.1", "go": "1.27.4"}
+            with patch.object(evidence, "load_toolchain", side_effect=[baseline, current]), \
+                 patch.object(evidence.upgrade, "check_toolchain") as check, \
+                 patch.object(evidence.upgrade, "capture_before") as before, \
+                 patch.object(evidence.upgrade, "capture_after") as after:
+                with self.assertRaisesRegex(ValueError, "matching Go pins"):
+                    evidence.capture(work, selected)
+                check.assert_not_called()
+                before.assert_not_called()
+                after.assert_not_called()
+            report = json.loads((work / "review.json").read_text())
+            self.assertEqual(report["status"], "failed")
+            self.assertEqual(report["mode"], "ci-evidence-only")
+            self.assertEqual(report["baseHead"], selected["baseHead"])
+            self.assertIn("baseline needs Go 1.27.3; current needs Go 1.27.4", report["error"])
+            self.assertNotIn("before", report)
+            self.assertNotIn("after", report)
+            self.assertNotIn("validationCompleted", report)
+            self.assertIsNone(evidence.upgrade.ACTIVE_WORK)
+            self.assertIsNone(evidence.upgrade.BROWSER_DEPENDENCIES)
+
     def test_capture_rejects_untracked_inputs_but_allows_ci_outputs(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "site"

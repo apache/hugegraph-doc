@@ -6,6 +6,7 @@
 # The ASF licenses this file to You under the Apache License, Version 2.0.
 
 import json
+import hashlib
 import os
 import shutil
 import sys
@@ -48,6 +49,55 @@ class UpgradeTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Go >= 1.27.3"):
                     update_oink.check_toolchain(theme, "v1.4.0")
                 compile.assert_not_called()
+
+    def test_missing_upstream_hugo_minimum_still_enforces_pins_and_css_probe(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, theme = Path(directory) / "site", Path(directory) / "theme"
+            root.mkdir()
+            theme.mkdir()
+            (theme / "theme.toml").write_text('name = "OINK"\n')
+            (theme / "go.mod").write_text('module example.test/theme\n\ngo 1.27.4\n')
+            (root / "go.mod").write_text('module example.test/site\n\ngo 1.27.4\n')
+            (root / "toolchain.json").write_text(json.dumps({"hugo": "0.170.1", "go": "1.27.4"}))
+            (root / "netlify.toml").write_text('HUGO_VERSION = "0.170.1"\nGO_VERSION = "1.27.4"\n')
+            versions = {"hugo": "hugo v0.170.1", "go": "go1.27.4", "webp": "1.6.0"}
+            with patch.object(update_oink, "prior_release", return_value={"Dir": str(theme)}), \
+                 patch.object(update_oink.subprocess, "run") as compile:
+                for tool, value, error in (("hugo", "hugo v0.168.0", "Hugo >= 0.169.0"),
+                                           ("hugo", "hugo v0.170.2", "hugo must match toolchain.json"),
+                                           ("go", "go1.27.5", "go must match toolchain.json")):
+                    with self.subTest(tool=tool, value=value), \
+                         patch.object(update_oink, "tool_versions", return_value={**versions, tool: value}):
+                        with self.assertRaisesRegex(ValueError, error):
+                            update_oink.check_toolchain(root, "v1.8.0")
+                        compile.assert_not_called()
+
+                def render(argv, **kwargs):
+                    output = Path(argv[argv.index("--source") + 1]) / "public/index.html"
+                    output.parent.mkdir()
+                    output.write_text(".probe{width:var(--width)}")
+                    return subprocess.CompletedProcess(argv, 0, "", "")
+
+                compile.side_effect = render
+                with patch.object(update_oink, "tool_versions", return_value=versions):
+                    self.assertEqual(update_oink.check_toolchain(root, "v1.8.0"), versions)
+                    compile.assert_called_once()
+                    compile.side_effect = None
+                    compile.return_value = subprocess.CompletedProcess([], 1, "", "CSS failure")
+                    with self.assertRaisesRegex(ValueError, "native CSS smoke build failed"):
+                        update_oink.check_toolchain(root, "v1.8.0")
+
+    def test_malformed_upstream_hugo_minimum_is_not_treated_as_absent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            theme = Path(directory)
+            for value in ('""', '"latest"', '"prefix-0.170.0"', '170', '[]'):
+                (theme / "theme.toml").write_text(f"min_version = {value}\n")
+                with self.subTest(value=value), \
+                     patch.object(update_oink, "prior_release", return_value={"Dir": directory}), \
+                     patch.object(update_oink, "tool_versions") as tools:
+                    with self.assertRaisesRegex(ValueError, "invalid theme.toml min_version"):
+                        update_oink.check_toolchain(theme, "v1.8.0")
+                    tools.assert_not_called()
 
     @unittest.skipUnless(shutil.which(os.environ.get("HUGO_BIN", "hugo")), "Hugo is required")
     def test_real_hugo_native_css_smoke_never_invokes_sass(self):
@@ -336,6 +386,51 @@ class UpgradeTest(unittest.TestCase):
                         run.assert_called_once_with(["npx", "playwright", "install", *managed], cwd=workspace)
                     else:
                         run.assert_not_called()
+
+    def test_npm_install_is_reused_only_within_one_invocation_and_lock(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, work = Path(directory) / "source", Path(directory) / "upgrade"
+            workspace = root / "tests/e2e"
+            installed = workspace / "node_modules/@playwright/test"
+            installed.mkdir(parents=True)
+            lock = workspace / "package-lock.json"
+            lock.write_text("{}")
+            work.mkdir()
+            (work / "review.json").write_text(json.dumps({"browserLock": hashlib.sha256(b"{}").hexdigest()}))
+            with patch.object(update_oink, "ROOT", root), \
+                 patch.dict(os.environ, {"PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH": sys.executable}):
+                for invocation in range(2):
+                    with self.subTest(invocation=invocation), \
+                         patch.object(update_oink, "BROWSER_DEPENDENCIES", None), patch.object(update_oink, "run") as run:
+                        # A matching persisted report and an existing installed
+                        # package must not skip npm ci after a checkout/resume.
+                        update_oink.browser_setup(work)
+                        update_oink.browser_setup(work)
+                        run.assert_called_once_with(["npm", "ci"], cwd=workspace)
+                        lock.write_text(json.dumps({"revision": invocation}))
+                        update_oink.browser_setup(work)
+                        self.assertEqual(run.call_count, 2)
+                        installed.rmdir()
+                        update_oink.browser_setup(work)
+                        self.assertEqual(run.call_count, 3)
+                        installed.mkdir()
+
+    def test_failed_npm_install_is_not_reused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, work = Path(directory) / "source", Path(directory) / "upgrade"
+            workspace = root / "tests/e2e"
+            (workspace / "node_modules/@playwright/test").mkdir(parents=True)
+            (workspace / "package-lock.json").write_text("{}")
+            work.mkdir()
+            (work / "review.json").write_text("{}")
+            with patch.object(update_oink, "ROOT", root), patch.object(update_oink, "BROWSER_DEPENDENCIES", None), \
+                 patch.dict(os.environ, {"PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH": sys.executable}), \
+                 patch.object(update_oink, "run", side_effect=[subprocess.CalledProcessError(1, ["npm", "ci"]), None]) as run:
+                with self.assertRaises(subprocess.CalledProcessError):
+                    update_oink.browser_setup(work)
+                update_oink.browser_setup(work)
+                update_oink.browser_setup(work)
+                self.assertEqual([call.args[0] for call in run.call_args_list], [["npm", "ci"], ["npm", "ci"]])
 
     def test_failed_step_keeps_log_and_status(self):
         with tempfile.TemporaryDirectory() as directory:

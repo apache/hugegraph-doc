@@ -30,6 +30,8 @@ WATCH = ("assets/js/sidebar-state.js", "assets/js/sidebar-nav.js",
          "assets/js/docs-shell.js", "assets/js/search.js", "assets/js/search-engine.js",
          "assets/js/surface-coordinator.js", "assets/js/command-palette.js",
          "assets/js/appearance.js", "assets/js/dark-mode.js",
+         "assets/js/keyboard-nav.js", "assets/js/history.js",
+         "assets/js/rich-copy.js", "assets/js/media.js",
          "assets/js/compare-entry.js", "assets/js/compare-scroll.js",
          "assets/js/document-compare.js",
          "layouts/_partials/actions/context.html",
@@ -42,6 +44,8 @@ WATCH = ("assets/js/sidebar-state.js", "assets/js/sidebar-nav.js",
          "layouts/_partials/compare/scripts.html",
          "layouts/_partials/compare/targets.html",
          "layouts/_partials/shell/appearance-menu.html",
+         "layouts/_partials/shell/keyboard-help.html", "layouts/_partials/shell/history-dialog.html",
+         "layouts/_partials/shell/prepaint.html",
          "layouts/_partials/preset-config.html", "layouts/_partials/dark-mode-config.html",
          "layouts/_partials/css/bundle.html", "layouts/_partials/css/layers.html",
          "layouts/_partials/head-css.html",
@@ -50,14 +54,20 @@ WATCH = ("assets/js/sidebar-state.js", "assets/js/sidebar-nav.js",
          "layouts/_partials/search/metadata.html", "layouts/_partials/content/field-anchor.html",
          "layouts/_partials/content/fields-list.html", "layouts/_markup/render-table.html",
          "layouts/_partials/content/table-render.html", "layouts/_partials/scripts/markmap.html",
+         "layouts/_partials/content/media.html", "layouts/_partials/content/media-detect.html",
+         "layouts/_partials/content/video-embeds.html", "layouts/_partials/content/check-timeline.html",
+         "layouts/_markup/render-heading.html",
          "layouts/_shortcodes/field.html", "layouts/_shortcodes/fields.html",
          "layouts/_partials/share/bar.html", "layouts/_partials/share/items.html",
          "assets/js/action-registry.js", "assets/js/page-actions.js", "assets/js/base.js")
 
 # A small, repeatable set of real pages; functional coverage stays in test:ci.
 VISUAL_SELECTION = ("en-upgrade-home-slate-light|en-fields-desktop-light|cn-fields-mobile-dark|"
-                    "en-search-desktop-light|en-duo-desktop|cn-duo-mobile")
+                    "en-search-desktop-light|en-duo-desktop|cn-duo-mobile|"
+                    "en-appearance-desktop-light|cn-appearance-mobile-dark|"
+                    "upgrade-release-mobile-light|en-upgrade-help-desktop-light")
 ACTIVE_WORK = None
+BROWSER_DEPENDENCIES = None
 
 
 def run(args, *, cwd=ROOT, env=None):
@@ -355,7 +365,13 @@ def check_toolchain(root, target):
         raise ValueError("OINK upgrades require Python >= 3.11; use Python 3.13 as documented in scripts/oink-upgrade.md") from None
     module = prior_release(root, target)
     upstream = Path(module["Dir"])
-    minimum = max((0, 169, 0), version_tuple(tomllib.loads((upstream / "theme.toml").read_text())["min_version"]))
+    minimum = (0, 169, 0)
+    metadata = tomllib.loads((upstream / "theme.toml").read_text())
+    if "min_version" in metadata:
+        requirement = metadata["min_version"]
+        if not isinstance(requirement, str) or not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", requirement):
+            raise ValueError(f"invalid theme.toml min_version for {target}: {requirement!r}; locks are unchanged")
+        minimum = max(minimum, version_tuple(requirement if requirement.count(".") == 2 else requirement + ".0"))
     versions = tool_versions()
     if version_tuple(versions["hugo"]) < minimum:
         raise ValueError(f"Hugo >= {'.'.join(map(str, minimum))} is required for {target}; "
@@ -491,11 +507,16 @@ def site_metrics(site, seconds):
 
 
 def browser_setup(work, full=False):
+    global BROWSER_DEPENDENCIES
     lock = hashlib.sha256((ROOT / "tests/e2e/package-lock.json").read_bytes()).hexdigest()
-    report = json.loads((work / "review.json").read_text())
-    ready = report.get("browserLock") == lock and (ROOT / "tests/e2e/node_modules/@playwright/test").is_dir()
+    # A persisted report cannot establish what another branch installed. Reuse
+    # npm ci only within this invocation, while the checkout and lock are unchanged.
+    dependencies = (ROOT.resolve(), lock)
+    ready = BROWSER_DEPENDENCIES == dependencies and (ROOT / "tests/e2e/node_modules/@playwright/test").is_dir()
     if not ready:
+        BROWSER_DEPENDENCIES = None
         run(["npm", "ci"], cwd=ROOT / "tests/e2e")
+        BROWSER_DEPENDENCIES = dependencies
     executable = os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH")
     required = ([] if executable else ["chromium"]) + (["firefox", "webkit"] if full else [])
     # Playwright checks its current cache; a prior report cannot prove installation.
@@ -592,13 +613,8 @@ def validation_snapshot(root, work):
     return latest
 
 
-def _validate(work, mode="full"):
-    py = sys.executable
-    cli = [py, "scripts/versioning.py"]
-    origin = "https://hugegraph.apache.org/"
-    historical = "https://hugegraph.apache.org/"
-    run(["bash", "dist/validate-links.sh"])
-    run([py, "-m", "unittest", "discover", "-s", "scripts", "-p", "test_*.py"])
+def capture_after(work):
+    """Pair the current latest build with the frozen baseline using one harness."""
     with tempfile.TemporaryDirectory(prefix="after-hugo-", dir=work) as cache:
         started = time.monotonic()
         run(["scripts/hugo.sh", "build", "--destination", work / "strict"],
@@ -610,6 +626,16 @@ def _validate(work, mode="full"):
     if (work / "before-metrics.json").is_file():
         update_report(work, performance=performance_comparison(work))
     capture_browser(work, work / "strict", "after")
+
+
+def _validate(work, mode="full"):
+    py = sys.executable
+    cli = [py, "scripts/versioning.py"]
+    origin = "https://hugegraph.apache.org/"
+    historical = "https://hugegraph.apache.org/"
+    run(["bash", "dist/validate-links.sh"])
+    run([py, "-m", "unittest", "discover", "-s", "scripts", "-p", "test_*.py"])
+    capture_after(work)
     if mode == "quick":
         run(["npx", "playwright", "test", "search-ranking.spec.js", "--reporter=line"],
             cwd=ROOT / "tests/e2e", env=dict(os.environ, SITE_ROOT=str(work / "strict"), EXPECTED_VERSIONS="latest"))
@@ -651,7 +677,7 @@ def _validate(work, mode="full"):
 
 
 def main():
-    global ACTIVE_WORK
+    global ACTIVE_WORK, BROWSER_DEPENDENCIES
     try:
         with isolated_release():
             _main()
@@ -662,6 +688,7 @@ def main():
         raise
     finally:
         ACTIVE_WORK = None
+        BROWSER_DEPENDENCIES = None
 
 
 def _main():
@@ -724,7 +751,7 @@ def _main():
                            "reason": "upstream stylesheet dependency" if p.startswith(("assets/css/", "assets/scss/")) else
                                      "local override or watched upstream interface"} for p in changed],
               "reviewMeaning": "These are upstream review impacts, not a list of required local edits. Added/removed describe watched inventory coverage; stylesheet changes may need no adaptation.",
-              "scope": "same-name layouts/assets/translations/data overrides, CSS, search/fields/navigation/appearance/compare public interfaces; not a full compatibility proof"}
+              "scope": "same-name layouts/assets/translations/data overrides, CSS, search/fields/navigation/appearance/compare and reading/component public interfaces; not a full compatibility proof"}
     write_report(work, report)
     update_report(work, status="validating", error=None)
     validate(work, args.mode)

@@ -355,9 +355,9 @@ for (const language of ['en', 'cn']) {
     await expect(page.locator('html')).toHaveAttribute('data-td-preset', 'slate');
     await page.locator(appearanceTrigger).click();
     const panel = page.locator('#td-appearance-navbar');
-    await expect(panel.locator('[data-td-preset-value]')).toHaveCount(4);
+    await expect(panel.locator('[data-td-preset-value]')).toHaveCount(6);
     await panel.locator('[data-bs-theme-value="dark"]').locator('..').click();
-    for (const preset of ['ink', 'terminal', 'paper']) {
+    for (const preset of ['github', 'ink', 'news', 'terminal', 'paper']) {
       await panel.locator(`[data-td-preset-value="${preset}"]`).locator('..').click();
       await expect(page.locator('html')).toHaveAttribute('data-td-preset', preset);
       await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'dark');
@@ -400,7 +400,7 @@ for (const language of ['en', 'cn']) {
     await page.keyboard.press('ArrowLeft');
     await expect(panel.locator('[data-td-preset-value="paper"]')).toBeChecked();
     await expect(page.locator('html')).toHaveAttribute('data-td-preset', 'paper');
-    for (const preset of ['slate', 'ink', 'terminal', 'paper']) {
+    for (const preset of ['slate', 'github', 'ink', 'news', 'terminal', 'paper']) {
       await page.keyboard.press('ArrowRight');
       await expect(panel.locator(`[data-td-preset-value="${preset}"]`)).toBeChecked();
       await expect(page.locator('html')).toHaveAttribute('data-td-preset', preset);
@@ -428,8 +428,8 @@ for (const language of ['en', 'cn']) {
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(390);
       expect(box.y + box.height).toBeLessThanOrEqual(844);
-      await expect(panel.locator('[data-td-preset-value]')).toHaveCount(4);
-      for (const preset of ['ink', 'terminal', 'paper', 'slate']) {
+      await expect(panel.locator('[data-td-preset-value]')).toHaveCount(6);
+      for (const preset of ['github', 'ink', 'news', 'terminal', 'paper', 'slate']) {
         await panel.locator(`[data-td-preset-value="${preset}"]`).locator('..').click();
         await expect(page.locator('html')).toHaveAttribute('data-td-preset', preset);
         await expect(panel).toBeVisible();
@@ -510,7 +510,7 @@ test('Chinese keyword search uses the authored description or matching body text
   expect(record.description.length).toBeGreaterThan(10);
   await page.goto('/cn/docs/');
   await page.locator('[data-td-shell-search-open]').first().click();
-  await page.locator('.td-shell-search__input').fill(query);
+  await page.locator('#td-shell-search .td-shell-search__input').fill(query);
   const result = page.locator('#td-shell-search-results [role="option"]').filter({ hasText: record.title });
   await expect(result).toBeVisible();
   await expect(result.locator('.td-shell-search__item-excerpt')).toHaveText(record.description);
@@ -522,7 +522,7 @@ test('Chinese keyword search uses the authored description or matching body text
     const load = page.locator('#td-shell-search-results [role="option"]').filter({ hasText: loadLabel.split('{size}')[0] });
     if (await load.count()) await load.click();
   }
-  await page.locator('.td-shell-search__input').fill(compound);
+  await page.locator('#td-shell-search .td-shell-search__input').fill(compound);
   await expect(result.locator('.td-shell-search__item-excerpt')).not.toHaveText(record.description);
   const excerpt = (await result.locator('.td-shell-search__item-excerpt').innerText()).replace(/^…|…$/g, '').trim();
   const normalize = value => value.replace(/\s+/g, ' ');
@@ -597,7 +597,7 @@ test('AI activation uses live text within the palette debounce window', async ({
   test.skip(!process.env.AI_SITE_ROOT, 'AI-enabled fixture was not built');
   await page.goto('http://127.0.0.1:4174/docs/');
   await page.locator('[data-td-shell-search-open]').first().click();
-  const input = page.locator('.td-shell-search__input');
+  const input = page.locator('#td-shell-search .td-shell-search__input');
   await input.fill('zzzxqstalezzzxq');
   const tail = page.getByRole('option').filter({ hasText: 'Ask AI:' });
   await expect(tail).toBeVisible();

@@ -15,7 +15,7 @@ for (const language of ['en', 'cn']) {
         await page.keyboard.press('Escape');
       }
       await page.locator('[data-td-shell-search-open]').first().click();
-      await page.locator('.td-shell-search__input').fill('restserver.connection_max_requests');
+      await page.locator('#td-shell-search .td-shell-search__input').fill('restserver.connection_max_requests');
       const result = page.locator('#td-shell-search-results [role="option"]').filter({ hasText: 'restserver.connection_max_requests' }).first();
       await expect(result).toBeVisible();
       await result.click();

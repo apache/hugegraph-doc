@@ -28,7 +28,7 @@ const indexes = Object.fromEntries(['en', 'cn'].map(locale => {
 // no Playwright polling interval is included in the measured duration.
 async function measure(page, query, title, open) {
   return page.evaluate(({ query, title, open }) => new Promise((resolve, reject) => {
-    const input = document.querySelector('.td-shell-search__input');
+    const input = document.querySelector('#td-shell-search .td-shell-search__input');
     const results = document.querySelector('#td-shell-search-results');
     const matches = () => Array.from(results.querySelector('.td-shell-search__group')?.querySelectorAll('[role="option"]') || [])
       .slice(0, 3).some(row => {
@@ -64,7 +64,7 @@ for (const [locale, query, expectedRef, kind] of cases) {
       await page.goto(locale === 'cn' ? '/cn/docs/' : '/docs/');
       await expect(page.locator('[data-td-shell-search-open]').first()).toBeVisible();
       const coldMs = await measure(page, query, title, true);
-      await page.locator('.td-shell-search__input').fill('');
+      await page.locator('#td-shell-search .td-shell-search__input').fill('');
       await expect.poll(() => page.locator('#td-shell-search-results .td-shell-search__item-title').evaluateAll(
         (nodes, title) => nodes.some(node => node.textContent.trim() === title || node.textContent.trim().startsWith(title + ' › ')), title
       )).toBe(false);

@@ -906,7 +906,7 @@ class SiteOutputSecurityTest(unittest.TestCase):
                                     text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             html = (root / "public/fixture/index.html").read_text()
-            self.assertIn('"markers":[10,"Boot",25,"Configure"]', html)
+            self.assertIn('"markers":[[10,"Boot"],[25,"Configure"]]', html)
             parser = parse(html)
             self.assertEqual(VALIDATOR.document_security_errors(parser, "fixture/index.html", BASE), [])
             # Check the rendered component page in isolation; the fixture does
@@ -985,7 +985,13 @@ class SiteOutputSecurityTest(unittest.TestCase):
                     dict(payload, options={"driver": "benchmark"}),
                     dict(payload, options={"poster": "https://evil.example/poster.png"}),
                     dict(payload, options={"markers": [{"src": "https://evil.example/x"}]}),
-                    dict(payload, options={"markers": [[1.0, "start"]]}),
+                    dict(payload, options={"markers": [1.0, "start"]}),
+                    dict(payload, options={"markers": [[1.0]]}),
+                    dict(payload, options={"markers": [[1.0, {"label": "start"}]]}),
+                    dict(payload, options={"markers": [[True, "start"]]}),
+                    dict(payload, options={"markers": [[-1, "start"]]}),
+                    dict(payload, options={"markers": [[float("inf"), "start"]]}),
+                    dict(payload, options={"markers": [[float("nan"), "start"]]}),
                     dict(payload, options={"markers": [1.0]}),
                     dict(payload, options={"speed": {"url": "https://evil.example/x"}})]
         for variant in variants:
@@ -995,7 +1001,7 @@ class SiteOutputSecurityTest(unittest.TestCase):
                 self.assertTrue(VALIDATOR.document_security_errors(parser, "index.html", BASE))
         for poster in ("npt:0:10", "data:text/plain,hello"):
             parser = parse('<article><script type="application/json" data-td-asciinema-config>' +
-                           json.dumps(dict(payload, options={"poster": poster, "markers": [1.0, "start"]})) + "</script></article>")
+                           json.dumps(dict(payload, options={"poster": poster, "markers": [[1.0, "start"], [25, "Configure"]]})) + "</script></article>")
             self.assertEqual(VALIDATOR.document_security_errors(parser, "index.html", BASE), [])
 
     def test_http_resources_are_distinct_from_ordinary_links(self) -> None:

@@ -1165,10 +1165,12 @@ class DocumentParser(html.parser.HTMLParser):
                     # recording timestamp; it does not load an image/URL.
                     valid = isinstance(value, str) and value.startswith(("npt:", "data:text/plain,"))
                 elif key == "markers":
-                    # Hugo append flattens the shortcode's [time, label] slices.
-                    valid = (isinstance(value, list) and len(value) % 2 == 0 and
-                             all(type(value[index]) in {int, float} and value[index] >= 0 and
-                                 isinstance(value[index + 1], str) for index in range(0, len(value), 2)))
+                    # The native shortcode emits [time, label] pairs, not the
+                    # player's wider marker API or the retired flattened form.
+                    valid = (isinstance(value, list) and
+                             all(isinstance(pair, list) and len(pair) == 2 and
+                                 finite_json_number(pair[0]) and pair[0] >= 0 and
+                                 isinstance(pair[1], str) for pair in value))
                 if not valid:
                     self.authored_violations.append(f"invalid Asciinema shortcode option: {key}")
             source = payload.get("src")

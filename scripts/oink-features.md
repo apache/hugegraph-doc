@@ -20,6 +20,8 @@ belong in [oink-upgrade.md](oink-upgrade.md).
 | Quantitative comparison | `echarts` fence with its source table and test conditions | Benchmark content only when the chart clarifies a comparison |
 | Screenshots inside an explanation | `gallery` fence | [Hubble screenshots](../content/en/docs/quickstart/toolchain/hugegraph-hubble.md) |
 | Published release facts | `release-card` | [1.7.0 notes](../content/en/docs/changelog/hugegraph-1.7.0-release-notes.md) |
+| Version or event progression | Definition list + `{.timeline}` | [Runtime transition in 1.8.0 notes](../content/en/docs/changelog/hugegraph-1.8.0-release-notes.md) |
+| A release entry with dates or category labels | Heading + `{.update}` | [Compatibility highlights](../content/en/docs/changelog/hugegraph-1.8.0-release-notes.md) |
 
 Automatic section cards already come from `params.ui.section_index: cards` and
 child-page metadata. Keep that metadata accurate instead of duplicating a
@@ -167,6 +169,38 @@ The card complements HugeGraph's ASF download, signature and checksum guidance.
 It also has readable Print, Markdown and RSS output.
 See [release authoring](https://oink.pgsty.com/docs/write/releases/).
 
+### Timelines and update headings
+
+Use a definition list for a real progression of versions or dated events. Keep
+ordered instructions as Steps and comparisons as tables. Timeline adds only CSS;
+the marker and event text remain readable in Print and Markdown.
+
+```markdown
+1.7.0
+: The last release supporting Java 11.
+
+1.8.0
+: Server, PD and Store require Java 17 for runtime and source builds.
+{.timeline}
+```
+
+The `{.timeline}` line must touch the final definition. A blank line detaches the
+marker and triggers an upstream warning. Multiple definitions under one marker
+group related changes without repeating the version or date.
+
+Use `.update` on an existing release heading when category labels or a known
+date help readers scan the changes:
+
+```markdown
+### Key Breaking Changes & Compatibility {.update tags="Gremlin, Configuration, Client"}
+```
+
+The heading keeps its original text, anchor, TOC entry and search title. `date`
+is optional and accepts a quoted calendar value such as `date="2025-11-16"`;
+year and month precision are also supported. Do not invent a release date for
+work in progress or repeat metadata under every ordinary heading. The native
+metadata line retains its date and labels in Print, Markdown and RSS.
+
 ## Diagrams and images
 
 Use Mermaid for relationships and flows, Markmap for text outlines, and ECharts
@@ -207,6 +241,32 @@ Markdown images to reserve space; those attributes do not compress the file.
 Inspect generated HTML and measure bytes/timing before claiming an improvement.
 Consult `layouts/_partials/expo/items.html` in the module version pinned by `go.mod`.
 
+### Video, audio and external references
+
+For a real local recording, use a standalone Markdown image whose destination
+is the local media file; OINK recognizes supported video/audio extensions and
+renders its media player. Provide an informative title, captions or a transcript
+where needed, and keep commands or essential instructions readable without
+playback. Do not create a recording solely to demonstrate the component.
+
+OINK progressively enhances the HTML media element with playback, seeking,
+speed and volume controls; without JavaScript, native controls remain available.
+Check keyboard operation, captions, mobile playback and the linked Print/Markdown
+fallback. Keep autoplay off for instructional media.
+
+YouTube, Bilibili and Vimeo destinations render as external link cards. Keep
+`params.video_embeds: []`: a reader follows the link to watch on the provider's
+site. Do not add remote posters, third-party iframes or loosen CSP to turn these
+cards into embedded players. Local playback does not require enabling embeds.
+External direct media files (for example, an HTTPS MP4 or MP3) must use ordinary
+links rather than image syntax; the output validator rejects off-site media sources.
+
+For an attributed social reference, the pinned theme uses a native
+`> [!SOCIAL]` callout. The earlier `social` shortcode is retired; preserve the
+source link and author rather than copying a platform widget. Use these cards
+only when a real quoted post adds context. Interactive maps remain disabled;
+an ordinary location link is sufficient unless actual content justifies a map.
+
 ### Terminal recordings
 
 Use the optional [Asciinema recorder](https://oink.pgsty.com/docs/components/asciinema/)
@@ -246,14 +306,29 @@ diagrams, code controls and fragment links continue to work inside each pane.
 
 ## Site integration and output checks
 
-- `hugo.yaml` owns appearance, search and output configuration. Four style
-  presets are selected with `params.ui.preset_menu: [paper, slate, ink, terminal]`;
-  boolean `true` offers only Paper/Slate. Ink and Terminal are experimental.
-  Style and light/dark mode are independent; OINK owns saved preferences.
+- `hugo.yaml` owns appearance, search and output configuration. Six style
+  presets are selected with `params.ui.preset_menu: [paper, slate, github, ink, news, terminal]`;
+  Slate remains the default. Boolean `true` offers only Paper/Slate; GitHub, Ink,
+  News and Terminal are experimental. Style and light/dark mode are independent;
+  OINK owns saved preferences. Keep purple navigation branding separate from the
+  reading area's native preset colours.
 - Header and mobile drawers use the public `shell/appearance-menu.html` partial.
   Sidebar persistence uses `OinkSidebar`; AI integration uses the public
   search-tail API. Keep HugeGraph consent, version/language scope and local
   availability behavior in their existing hooks/adapters.
+- The top navigation retains the native shortcut-help entry and opens OINK's
+  complete panel. Use its native key definitions and preference control, without
+  a second shortcut registry. Check input focus, Chinese IME composition and
+  Escape handling; disabling single-key shortcuts must leave Ctrl/Cmd+K usable.
+- Native reading width (`-` / `=`), rich copy (`params.ui.rich_copy`) and browsing
+  history improve long-page reading without local controllers. Rich copy uses
+  semantic HTML with the print palette while preserving plain text; verify code
+  copy separately. History stores up to 100 page paths, query strings, titles and
+  timestamps in local storage, scoped to the site's base path, with filtering,
+  individual deletion and clear controls. It makes no remote history request.
+  Turning off single-key shortcuts does not disable history. Check saved width
+  and history across languages, archived paths and Duo View without recording
+  comparison panes as extra visits.
 - Local search uses native BM25 with `params.offline_search_index: content`, so
   configuration names, error messages and body-only terms remain searchable in
   both languages without a separate browser-built Lunr index. OINK loads the

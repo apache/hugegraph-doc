@@ -8,10 +8,15 @@ weight: 1
 
 ### 运行环境/版本说明
 
-- **Java 运行环境**：**1.8.0** 版 HugeGraph 组件（Server、PD、Store）统一要求 **Java 17** 运行与源码构建环境（1.7.0 是最后一个支持 Java 11 的版本）。
-- **查询与脚本引擎**：图遍历与查询框架升级至 **Apache TinkerPop 3.8.1**，脚本引擎统一升级至 **Groovy 4.0.25**。
+1.7.0
+: 最后一个支持 **Java 11** 的版本。
 
-### 升级与兼容性重点（Breaking Changes）
+1.8.0
+: **Server、PD、Store 的运行与源码构建环境统一要求 Java 17**。
+: 图遍历与查询框架升级至 **Apache TinkerPop 3.8.1**，脚本引擎升级至 **Groovy 4.0.25**。
+{.timeline}
+
+### 升级与兼容性重点（Breaking Changes） {.update tags="Gremlin, 配置, 客户端"}
 
 #### 1. Gremlin 查询语法重要破坏性变更
 - **移除 `has(key, traversal)` 重载**：Groovy 下旧写法在 HugeGraph 1.8 下会因强类型校验直接抛出 `Invalid data type of query value` 异常报错（纯 TinkerGraph 下会返回空结果）。简单条件直写谓词 `has('age', gt(30))`，复杂过滤改用 `filter(__.values('age').is(gt(30)))`。

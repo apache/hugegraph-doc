@@ -27,6 +27,8 @@ part of the measured migration and must not be described as a theme-only benchma
 When the target requires newer tools, preflight stops before changing locks. Update `toolchain.json`, run
 `python3 scripts/site_toolchain.py --sync`, install those versions, and retry. `--check` verifies the derived Go and legacy Netlify settings. Never
 lower the upstream minimum to make preflight pass. Production Hugo warnings are blocking; do not hide them through `ignoreLogs` or disable strict checks.
+An upstream release may omit `theme.toml`'s optional `min_version`. This does not relax the pinned toolchain, the native CSS minimum or the smoke build;
+any declared minimum must remain valid and compatible.
 
 ## Automatic steps and review
 
@@ -52,8 +54,21 @@ The default run collects evidence before asking for review acknowledgement. Upst
 Quick success never updates `scripts/oink-overrides.json`. Only successful full validation advances that inventory. A same-version run validates further
 fixes; an incremental patch upgrade starts a fresh directory so the previous accepted release becomes its baseline.
 
+When a PR changes the theme pin, the read-only visual job also collects paired
+latest-only evidence on one runner. It finds the most recent theme transition,
+so follow-up fixes keep the same Before commit. `capture_oink_evidence.py` reuses
+the local capture functions and uploads screenshots, raw search samples, asset
+sizes and logs. Its `ci-evidence-only` status is advisory, never full acceptance;
+failed captures retain their failure report. A different baseline Hugo requires
+`BEFORE_HUGO_BIN` rather than assuming the new compiler can render the old site.
+
 The Shell entry point remains intentionally thin. Python owns orchestration and reports, using the standard library and the existing validators,
 version cache and parallel build runner. Local and CI checks use the same commands; privileged CI job boundaries remain separate.
+
+For PRs that change the theme pin, the advisory CI visual job also captures paired latest-only evidence on one runner. It selects the commit immediately
+before the nearest OINK pin transition, ignoring subsequent fixes and Go-only edits, and reuses the same capture and measurement functions as the updater.
+Its `ci-evidence-only` report is not full acceptance and never advances the reviewed inventory. Blocking build/E2E gates remain mandatory.
+If the baseline needs a different Hugo, capture fails explicitly; supply its pinned compiler with `BEFORE_HUGO_BIN` when rerunning the helper.
 
 ## Evidence and failure recovery
 
@@ -80,6 +95,7 @@ use the original transaction or restore its locks. Writable artifact paths must 
 The updater does not automatically revert code, commit, push or publish.
 
 A task-local installed Chromium can be selected with `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` (resolved to an executable file before any build).
+Each invocation, including resume, runs `npm ci` before browser validation; later stages in that invocation reuse it only while the checkout and lock match.
 Playwright rechecks its managed browser cache on each setup, including resume. Full acceptance still requires the Firefox/WebKit checks;
 unavailable browsers are a failed prerequisite, not a skip that counts as a pass. CI installs the pinned Playwright browsers.
 
@@ -87,8 +103,8 @@ unavailable browsers are a failed prerequisite, not a skip that counts as a pass
 
 | Integration | Local entry | Required evidence |
 | --- | --- | --- |
-| Native CSS and branding | `assets/css/project*`, CSS bundle hooks, `data/`, `i18n/` | Four reader presets, light/dark, responsive and Print; no retired Sass hooks or CSP data-URL regression |
-| Navigation and keyboard behavior | `navbar.html`, `footer.html`, shell hooks | Native overflow/version menus, mobile utilities and keyboard focus; no removed Bootstrap JS dependency |
+| Native CSS and branding | `assets/css/project*`, CSS bundle hooks, `data/`, `i18n/` | Six reader presets, light/dark, responsive and Print; no retired Sass hooks or CSP data-URL regression |
+| Navigation and keyboard behavior | `navbar.html`, `footer.html`, shell hooks | Native overflow/version menus, top help panel, history, mobile utilities, keyboard focus and IME |
 | Full-text and field search | Site search config, `.fields`, field anchors | All existing ranking cases, split/body indexes, lazy loading and exact parameter destinations |
 | Page actions and Duo View | `actions/manifest.html`, compare public interfaces | Page-scoped real translation availability, lazy panes, mobile tabs and history |
 | Historical shell and languages | `language-preference.js`, `hugegraph-shell.js`, version partials | Existing URLs, language/version navigation, no duplicate controllers |
@@ -97,8 +113,12 @@ unavailable browsers are a failed prerequisite, not a skip that counts as a pass
 | Archive assembly and caches | `versioning.py`, `version_cache.py`, `versions.json` | Every configured release, valid digests and toolchain/theme invalidation; restored artifacts revalidated |
 
 The inventory stores upstream hashes, not copied sources. It watches matching local overrides, CSS selectors and the search/fields/navigation/appearance/
-comparison interfaces. Additions, removals and changes require review. Unchanged hashes alone do not prove interaction compatibility. Prefer deleting
+comparison interfaces, plus consumed keyboard, history, rich-copy, media, Timeline and Update entry points. Additions, removals and changes require review.
+Unchanged hashes alone do not prove interaction compatibility. Prefer deleting
 redundant overrides when the target's native implementation meets the site's requirements.
+
+Native reading history stays in the browser's local storage, scoped to the site's base path. Turning off single-key shortcuts does not disable history;
+check its clear/remove controls and version-path isolation as well as the keyboard preference. Keep native reading-width and rich-copy behavior.
 
 Use `.fields` only for real parameter definitions where stable anchors and layout improve navigation. Preserve explicit public IDs. Keep ordinary tables
 compact and avoid bulk conversion of archived parameter tables. Check current and archived content against shared CSS changes.
@@ -128,7 +148,7 @@ Full mode runs source/link tests, a fresh strict latest build, every configured 
 regression suite, Firefox/WebKit compatibility checks, visual checks and measured search samples. A temporary oversized Markdown fixture also exercises
 native index splitting, Save-Data and failed-body retry;
 these fixture checks do not claim a production performance benefit. This includes the original search-ranking requirements,
-field destinations, four themes, mobile layouts, native components, keyboard behavior, Kapa/consent and ASF CSP. Review representative Before/After images
+field destinations, six themes, mobile layouts, native components, keyboard behavior, Kapa/consent and ASF CSP. Review representative Before/After images
 and a short interaction GIF; keep the full captures as diagnostic evidence rather than putting every screenshot into a PR.
 
 Latest always rebuilds. Historical caches require matching source, shared shell, theme lock, Hugo/Go/WebP versions, origins, year fingerprints and file

@@ -45,13 +45,13 @@ test.describe("language defaults and remembered manual choices", () => {
 
   test("native language shortcuts are remembered without handling typed input", async ({ page }) => {
     await page.goto(preferenceOrigin + "/cn/docs/");
-    await page.keyboard.press("l");
+    await page.keyboard.press("x");
     await expect(page).toHaveURL(/^https:\/\/hugegraph\.apache\.org\/docs\/$/);
     expect(await page.evaluate(() => localStorage.getItem("hg-language"))).toBe("en");
     await page.goto(preferenceOrigin + "/");
     await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
     await page.locator("[data-td-shell-search-open]").first().click();
-    await page.locator(".td-shell-search__input").fill("l");
+    await page.locator("#td-shell-search .td-shell-search__input").fill("x");
     await expect(page).toHaveURL(/^https:\/\/hugegraph\.apache\.org\/$/);
   });
 
@@ -198,7 +198,7 @@ for (const route of ["/docs/", "/cn/docs/"]) {
     });
     await page.goto("http://127.0.0.1:4175" + route);
     await page.locator("[data-td-shell-search-open]").first().click();
-    await page.locator(".td-shell-search__input").fill("server");
+    await page.locator("#td-shell-search .td-shell-search__input").fill("server");
     await expect(page.locator('[role="option"]').first()).toBeVisible();
     await expect(page.locator("[data-hg-ask-ai]")).toHaveCount(0);
     await expect(page.locator('script[src*="kapa-adapter"]')).toHaveCount(0);
@@ -215,10 +215,10 @@ test("enabled AI makes no third-party request before consent", async ({ page }) 
   });
   await page.goto("/docs/");
   await page.locator("[data-td-shell-search-open]").first().click();
-  await page.locator(".td-shell-search__input").fill("server");
+  await page.locator("#td-shell-search .td-shell-search__input").fill("server");
   await expect(page.locator('[role="option"]').first()).toBeVisible();
   expect(kapaRequests).toEqual([]);
-  await page.locator(".td-shell-search__input").press("Escape");
+  await page.locator("#td-shell-search .td-shell-search__input").press("Escape");
   const launcher = page.locator("[data-hg-ask-ai]").first();
   await expect(launcher).toBeVisible();
   await expect(page.locator("[data-hg-ai-consent]")).toBeHidden();
@@ -241,7 +241,7 @@ test("search index failure keeps one stable, focusable retry control", async ({
   });
   await page.goto("/docs/");
   await page.locator("[data-td-shell-search-open]").first().click();
-  await page.locator(".td-shell-search__input").fill("server");
+  await page.locator("#td-shell-search .td-shell-search__input").fill("server");
   const retry = page.locator("[data-hg-search-retry]");
   await expect(retry).toHaveCount(1);
   const mutations = await retry.evaluate((node) => {
@@ -264,7 +264,7 @@ test("search index failure keeps one stable, focusable retry control", async ({
   await button.click();
   await expect.poll(() => attempts).toBe(2);
   await expect(page.locator('[role="option"]').first()).toBeVisible();
-  await expect(page.locator(".td-shell-search__input")).toBeFocused();
+  await expect(page.locator("#td-shell-search .td-shell-search__input")).toBeFocused();
   await expect(retry).toHaveCount(0);
 });
 

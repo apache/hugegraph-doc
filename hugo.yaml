@@ -107,6 +107,8 @@ params:
   logo: img/logo.svg
   # Visible navigation lockup; keep the longer site title for metadata/SEO.
   brand_name: HugeGraph
+  # Brand chrome stays purple; reading presets keep their native accents.
+  brand_color: '#532fc9'
   version: latest
   # Historical entries are enabled only after the aggregate artifact exists.
   version_menu_pagelinks: false
@@ -140,11 +142,12 @@ params:
   copyright: false
   print:
     toc: true
+  # External media remains a link card; only local media is played on-site.
+  video_embeds: []
   ui:
-    # Keep Slate by default; explicitly opt in to all four native styles.
+    # Keep Slate by default; explicitly offer all six native reading presets.
     preset: slate
-    preset_menu: [paper, slate, ink, terminal]
-    theme_color: '#532fc9'
+    preset_menu: [paper, slate, github, ink, news, terminal]
     dark_mode:
       enable: true
       show_menu: true

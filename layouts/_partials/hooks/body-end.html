@@ -26,7 +26,7 @@
 {{- if $ai.enabled -}}
   {{- $lang := .Site.Language.Lang -}}
   {{- $sourceGroup := index $ai.sourceGroups $lang -}}
-  {{- $themeColor := index .Site.Params.ui "theme_color" -}}
+  {{- $themeColor := .Site.Params.brand_color -}}
   {{- $versionNotice := T "ui_ask_ai_version" (dict "Version" $ai.version) -}}
   {{- if not $sourceGroup }}{{ $versionNotice = T "ui_ask_ai_unindexed" (dict "Version" $ai.version) }}{{ end -}}
   {{- $labels := dict

@@ -73,6 +73,21 @@ function jobBody(name) {
   return body[1];
 }
 
+test("paired upgrade evidence is conditional, advisory and isolated from publication", () => {
+  const visual = jobBody("visual");
+  assert.match(visual, /continue-on-error: true/);
+  assert.match(visual, /permissions: \{ contents: read \}/);
+  assert.match(visual, /fetch-depth: 0/);
+  assert.match(visual, /if: github\.event_name == 'pull_request'/);
+  assert.match(visual, /--pr-base "\$PR_BASE_SHA" --plan/);
+  assert.equal((visual.match(/if: steps\.upgrade-evidence\.outputs\.changed == 'true'/g) ?? []).length, 4);
+  assert.match(visual, /capture_oink_evidence\.py.*--output "\$RUNNER_TEMP\/oink-evidence"/);
+  assert.match(visual, /oink-evidence\/before-browser/);
+  assert.match(visual, /oink-evidence\/after-browser/);
+  assert.doesNotMatch(visual, /test:ci|--accept-reviewed|before-source/);
+  assert.doesNotMatch(jobBody("publish"), /needs\.visual/);
+});
+
 test("all Hugo jobs share the pinned native Hugo compiler setup", () => {
   const action = fs.readFileSync(path.resolve(__dirname, "../../.github/actions/setup-site-tools/action.yml"), "utf8");
   assert.doesNotMatch(workflow, /HUGO_VERSION:|go-version-file:/);

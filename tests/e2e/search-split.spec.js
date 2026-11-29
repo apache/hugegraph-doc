@@ -114,7 +114,7 @@ async function openSearch(page) {
   expect(eager, 'Native indexes must stay lazy until readers open search').toEqual([]);
   page.off('request', watch);
   await page.locator('[data-td-shell-search-open]').first().click();
-  await page.locator('.td-shell-search__input').fill('splitmetadataneedle');
+  await page.locator('#td-shell-search .td-shell-search__input').fill('splitmetadataneedle');
   await expect(result(page)).toHaveCount(1);
 }
 
@@ -125,7 +125,7 @@ test('native split index answers metadata before the automatic body fetch finish
   try {
     await openSearch(page);
     await expect.poll(() => requests).toBe(1);
-    await page.locator('.td-shell-search__input').fill(bodyQuery);
+    await page.locator('#td-shell-search .td-shell-search__input').fill(bodyQuery);
     await expect(result(page)).toHaveCount(0);
     release();
     await expect(result(page)).toHaveCount(1);
@@ -142,12 +142,12 @@ test('Save-Data waits for explicit body search and fetches it only once', async 
   await openSearch(page);
   await expect(loadBody(page)).toBeVisible();
   expect(requests).toBe(0);
-  await page.locator('.td-shell-search__input').fill(bodyQuery);
+  await page.locator('#td-shell-search .td-shell-search__input').fill(bodyQuery);
   await expect(result(page)).toHaveCount(0);
   await loadBody(page).click();
   await expect(result(page)).toHaveCount(1);
   await expect(loadBody(page)).toHaveCount(0);
-  await page.locator('.td-shell-search__input').fill('splitmetadataneedle');
+  await page.locator('#td-shell-search .td-shell-search__input').fill('splitmetadataneedle');
   await expect(result(page)).toHaveCount(1);
   expect(requests).toBe(1);
 });
@@ -159,7 +159,7 @@ test('a failed body download preserves metadata results and offers native retry'
   await openSearch(page);
   await expect(loadBody(page)).toBeVisible();
   expect(requests).toBe(1);
-  await page.locator('.td-shell-search__input').fill(bodyQuery);
+  await page.locator('#td-shell-search .td-shell-search__input').fill(bodyQuery);
   await expect(result(page)).toHaveCount(0);
   await loadBody(page).click();
   await expect(result(page)).toHaveCount(1);

@@ -3,6 +3,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const states = [
+  ["en-upgrade-help-desktop-light", "/docs/introduction/", { width: 1440, height: 900 }, "light", "help"],
+  ...["en", "cn"].map(language => [
+    `${language}-upgrade-release-mobile-light`, `${language === "cn" ? "/cn" : ""}/docs/changelog/hugegraph-1.8.0-release-notes/`,
+    { width: 390, height: 844 }, "light", "release"
+  ]),
+  ...["paper", "slate", "github", "ink", "news", "terminal"].map(preset => [
+    `cn-reading-${preset}-dark`, "/cn/docs/config/config-option/", { width: 390, height: 844 }, "dark", "fields", preset
+  ]),
   ["en-docs-desktop-light", "/docs/", { width: 1440, height: 900 }, "light", "default"],
   ["cn-docs-desktop-dark", "/cn/docs/", { width: 1440, height: 900 }, "dark", "default"],
   ["en-duo-desktop-light", "/docs/quickstart/hugegraph/hugegraph-server/", { width: 1440, height: 900 }, "light", "duo"],
@@ -186,6 +194,12 @@ for (const [name, url, viewport, theme, state, preset = "slate"] of states) {
         await expect.poll(() => component.locator('.td-blog-card__image')
           .evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
       }
+    } else if (state === "release") {
+      sectionHeading = page.locator('.td-content h3').first();
+      await sectionHeading.scrollIntoViewIfNeeded();
+    } else if (state === "help") {
+      await page.locator('.td-site-header .td-shell-keyboard__trigger').hover();
+      await expect(page.locator('.td-site-header .td-shell-keyboard-help')).toBeVisible();
     } else if (state === "appearance" || state === "paper") {
       await page.locator('[data-td-appearance-trigger][aria-controls="td-appearance-navbar"]').click();
       const panel = page.locator("#td-appearance-navbar");
@@ -212,7 +226,7 @@ for (const [name, url, viewport, theme, state, preset = "slate"] of states) {
       }
     } else if (state === "search") {
       await page.locator("[data-td-shell-search-open]").first().click();
-      await page.locator(".td-shell-search__input").fill(url.startsWith("/cn/") ? "服务端" : "server");
+      await page.locator("#td-shell-search .td-shell-search__input").fill(url.startsWith("/cn/") ? "服务端" : "server");
       await expect(page.locator('[role="option"]').first()).toBeVisible();
     } else if (state === "collapse") {
       await page.locator(".td-shell-sidebar__collapse").click();
@@ -247,7 +261,7 @@ for (const [name, url, viewport, theme, state, preset = "slate"] of states) {
       animations: "disabled",
       path: path.join(directory, `${name}.png`),
       fullPage: !["duo", "duo-mobile", "gallery", "chart", "longcode", "markmap", "terminal", "math",
-        "fields", "pd", "computer", "config-api", "helm", "footer", "hubble-import", "hubble-nodes"].includes(state)
+        "fields", "release", "help", "pd", "computer", "config-api", "helm", "footer", "hubble-import", "hubble-nodes"].includes(state)
     });
     if (sectionHeading) {
       expect(await sectionHeading.evaluate(node => Math.abs(node.getBoundingClientRect().top - 108))).toBeLessThan(2);

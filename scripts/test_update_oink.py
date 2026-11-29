@@ -195,7 +195,8 @@ class UpgradeInventoryTest(unittest.TestCase):
     def test_readonly_baseline_rejection_preserves_locks_with_real_hugo_proxy(self):
         # Make this test independent of the order in which real-theme tests ran:
         # only the synthetic extra module should need the file-only proxy below.
-        update_oink.download_locked(update_oink.ROOT)
+        module = update_oink.download_locked(update_oink.ROOT)
+        update_oink.verify_hugo_graph(update_oink.ROOT, module["Version"])
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             proxy = base / "proxy/example.com/extra/@v"

@@ -1,8 +1,8 @@
-{{- $themeColor := index .Site.Params.ui "theme_color" | default "" -}}
-{{- if not (findRE `^#[0-9a-fA-F]{6}$` $themeColor) -}}
-  {{- errorf "params.ui.theme_color must be a six-digit hexadecimal color" -}}
+{{- $brandColor := .Site.Params.brand_color | default "" -}}
+{{- if not (findRE `^#[0-9a-fA-F]{6}$` $brandColor) -}}
+  {{- errorf "params.brand_color must be a six-digit hexadecimal color" -}}
 {{- end }}
-<style>:root { --hg-theme-color: {{ $themeColor | safeCSS }}; }</style>
+<style>:root { --hg-theme-color: {{ $brandColor | safeCSS }}; }</style>
 {{- $targets := partialCached "language-targets.html" . .Site.BaseURL .RelPermalink .Site.Language.Lang -}}
 {{- $auto := and .IsHome (eq .Site.Language.Lang "en") (eq (.Site.Params.version | default "latest") "latest") -}}
 <script type="application/json" id="hg-language-config">{{ dict "auto" $auto "locale" .Site.Language.Lang "targets" $targets | jsonify | safeJS }}</script>

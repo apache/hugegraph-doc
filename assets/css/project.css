@@ -1,28 +1,7 @@
 /* HugeGraph homepage: preserve the original product copy and isometric brand
  * artwork while using OINK's accessible navigation and landing primitives.
- * `params.ui.theme_color` publishes the project accent as this CSS custom
+ * `params.brand_color` publishes the project accent as this CSS custom
  * property in hooks/head-end.html. */
-:root {
-  --hg-theme-color-soft: color-mix(
-    in srgb,
-    var(--hg-theme-color) 12%,
-    var(--bs-body-bg)
-  );
-  --hg-theme-color-hover: color-mix(
-    in srgb,
-    var(--hg-theme-color) 18%,
-    var(--bs-body-bg)
-  );
-}
-
-:where(a, button, input, summary):focus-visible {
-  outline-color: var(--hg-theme-color);
-}
-
-::selection {
-  background: var(--hg-theme-color-soft);
-}
-
 .td-home {
 /* Keep OINK's display face for headings, but restore the original site's
  * native system stack for body copy, links, buttons, and navigation. */
@@ -129,7 +108,7 @@
 }
 
 .td-site-header .td-shell-keyboard-help {
-  width: min(21rem, calc(100vw - 2rem));
+  width: min(54rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 5rem);
   gap: 0;
   padding: 0;

@@ -29,7 +29,7 @@ for (const language of ['en', 'cn']) {
       expect(anchor).toBeTruthy();
       const title = (await page.locator('h1').first().textContent()).trim();
       await page.locator('[data-td-shell-search-open]').first().click();
-      await page.locator('.td-shell-search__input').fill(name);
+      await page.locator('#td-shell-search .td-shell-search__input').fill(name);
       const results = page.locator('#td-shell-search-results .td-shell-search__group').first().getByRole('option');
       const match = results.filter({ has: page.locator('.td-shell-search__item-title', { hasText: `${title} › ${name}` }) });
       await expect(match).toHaveCount(1);

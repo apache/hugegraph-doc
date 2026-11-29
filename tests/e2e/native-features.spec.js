@@ -13,6 +13,50 @@ for (const language of ['en', 'cn']) {
   const prefix = language === 'cn' ? '/cn' : '';
   const releaseRoute = `${prefix}/docs/changelog/hugegraph-1.7.0-release-notes/`;
   const configurationRoute = `${prefix}/docs/config/config-option/`;
+  const compatibilityTitle = language === 'cn'
+    ? '升级与兼容性重点（Breaking Changes）' : 'Key Breaking Changes & Compatibility';
+  const compatibilityAnchor = language === 'cn'
+    ? '升级与兼容性重点breaking-changes' : 'key-breaking-changes--compatibility';
+  const compatibilityTags = language === 'cn'
+    ? ['Gremlin', '配置', '客户端'] : ['Gremlin', 'Configuration', 'Client'];
+
+  test(`${language} native release timeline and update keep readable content, public anchors and Markdown`, async ({ page, request }) => {
+    const route = `${prefix}/docs/changelog/hugegraph-1.8.0-release-notes/`;
+    await page.goto(route);
+    const timeline = page.locator('.td-content dl.timeline');
+    const heading = page.locator('h3.update');
+    await expect(timeline).toHaveCount(1);
+    await expect(timeline.locator('dt')).toHaveText(['1.7.0', '1.8.0']);
+    await expect(timeline.locator('dd')).toHaveCount(3);
+    await expect(timeline.locator('dd').nth(0)).toContainText('Java 11');
+    await expect(timeline.locator('dd').nth(1)).toContainText('Java 17');
+    await expect(timeline.locator('dd').nth(2)).toContainText('TinkerPop 3.8.1');
+    await expect(timeline.locator('dd').nth(2)).toContainText('Groovy 4.0.25');
+    await expect(heading).toHaveText(compatibilityTitle);
+    await expect(heading).toHaveAttribute('id', compatibilityAnchor);
+    expect(decodeURIComponent(await heading.locator('a').getAttribute('href'))).toBe(`#${compatibilityAnchor}`);
+    const metadata = heading.locator('xpath=following-sibling::*[1]');
+    await expect(metadata).toHaveClass('td-update-meta');
+    await expect(metadata.locator('.td-update-tag')).toHaveText(compatibilityTags);
+    // This release note is still WIP: presentation must not invent a date.
+    await expect(metadata.locator('time')).toHaveCount(0);
+
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await timeline.scrollIntoViewIfNeeded();
+      await expect(timeline.locator('dd').last()).toBeVisible();
+      expect(await timeline.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    }
+
+    const markdown = await request.get(`${route}index.md`);
+    expect(markdown.ok()).toBe(true);
+    const text = await markdown.text();
+    for (const term of ['Java 11', 'Java 17', 'TinkerPop 3.8.1', 'Groovy 4.0.25', '{.timeline}', ...compatibilityTags]) {
+      expect(text).toContain(term);
+    }
+    expect(text).toContain('{.update tags=');
+  });
 
   test(`${language} native release card derives real release links and date in HTML and Markdown`, async ({ page, request }) => {
     await page.goto(releaseRoute);
@@ -164,6 +208,18 @@ for (const language of ['en', 'cn']) {
     await expect(card).toHaveCount(1);
     await expect(card.locator('time')).toHaveAttribute('datetime', '2025-11-16');
     expect(await card.locator('a').evaluateAll(links => links.map(link => link.getAttribute('href')))).toEqual(releaseLinks);
+    const timeline = page.locator('dl.timeline').filter({ hasText: 'TinkerPop 3.8.1' });
+    await expect(timeline).toHaveCount(1);
+    await expect(timeline.locator('dt')).toHaveText(['1.7.0', '1.8.0']);
+    await expect(timeline.locator('dd')).toHaveCount(3);
+    await expect(timeline).toContainText('Java 11');
+    await expect(timeline).toContainText('Java 17');
+    const update = page.locator('h3.update').filter({ hasText: compatibilityTitle });
+    await expect(update).toHaveCount(1);
+    expect(await update.getAttribute('id')).toMatch(new RegExp(`--${compatibilityAnchor}$`));
+    const metadata = update.locator('xpath=following-sibling::*[1]');
+    await expect(metadata).toHaveClass('td-update-meta');
+    await expect(metadata.locator('.td-update-tag')).toHaveText(compatibilityTags);
     const table = page.locator('table').filter({ hasText: configurationKey });
     await expect(table).toHaveCount(1);
     expect(await table.locator('tbody tr').count()).toBeGreaterThan(20);

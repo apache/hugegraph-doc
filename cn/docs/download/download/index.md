@@ -25,9 +25,9 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
   </ul>
   <div class="td-asset-list td-asset-list--static hg-asf-release__assets">
     <div class="td-asset-list__table-wrap" tabindex="0" role="region" data-td-asset-table-scroll
-      aria-label="下载资产 · Apache HugeGraph 1.7.0">
+      aria-label="下载文件 · Apache HugeGraph 1.7.0">
       <table class="td-asset-list__table">
-        <caption class="visually-hidden">下载资产 · Apache HugeGraph 1.7.0</caption>
+        <caption class="visually-hidden">下载文件 · Apache HugeGraph 1.7.0</caption>
         <thead>
           <tr>
             <th scope="col">组件</th>
@@ -43,7 +43,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>二进制</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.7.0/apache-hugegraph-incubating-1.7.0.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-incubating-1.7.0.tar.gz"><code>apache-hugegraph-incubating-1.7.0.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-incubating-1.7.0.tar.gz"><code>apache-hugegraph-incubating-1.7.0.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.7.0/apache-hugegraph-incubating-1.7.0.tar.gz.asc" aria-label="ASC: apache-hugegraph-incubating-1.7.0.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.7.0/apache-hugegraph-incubating-1.7.0.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-incubating-1.7.0.tar.gz">SHA512</a></td>
@@ -53,7 +53,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>二进制</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.7.0/apache-hugegraph-toolchain-incubating-1.7.0.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-toolchain-incubating-1.7.0.tar.gz"><code>apache-hugegraph-toolchain-incubating-1.7.0.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-toolchain-incubating-1.7.0.tar.gz"><code>apache-hugegraph-toolchain-incubating-1.7.0.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.7.0/apache-hugegraph-toolchain-incubating-1.7.0.tar.gz.asc" aria-label="ASC: apache-hugegraph-toolchain-incubating-1.7.0.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.7.0/apache-hugegraph-toolchain-incubating-1.7.0.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-toolchain-incubating-1.7.0.tar.gz">SHA512</a></td>
@@ -63,7 +63,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>源码</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.7.0/apache-hugegraph-incubating-1.7.0-src.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-incubating-1.7.0-src.tar.gz"><code>apache-hugegraph-incubating-1.7.0-src.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-incubating-1.7.0-src.tar.gz"><code>apache-hugegraph-incubating-1.7.0-src.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.7.0/apache-hugegraph-incubating-1.7.0-src.tar.gz.asc" aria-label="ASC: apache-hugegraph-incubating-1.7.0-src.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.7.0/apache-hugegraph-incubating-1.7.0-src.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-incubating-1.7.0-src.tar.gz">SHA512</a></td>
@@ -73,7 +73,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>源码</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.7.0/apache-hugegraph-toolchain-incubating-1.7.0-src.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-toolchain-incubating-1.7.0-src.tar.gz"><code>apache-hugegraph-toolchain-incubating-1.7.0-src.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-toolchain-incubating-1.7.0-src.tar.gz"><code>apache-hugegraph-toolchain-incubating-1.7.0-src.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.7.0/apache-hugegraph-toolchain-incubating-1.7.0-src.tar.gz.asc" aria-label="ASC: apache-hugegraph-toolchain-incubating-1.7.0-src.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.7.0/apache-hugegraph-toolchain-incubating-1.7.0-src.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-toolchain-incubating-1.7.0-src.tar.gz">SHA512</a></td>
@@ -83,7 +83,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>源码</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.7.0/apache-hugegraph-ai-incubating-1.7.0-src.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-ai-incubating-1.7.0-src.tar.gz"><code>apache-hugegraph-ai-incubating-1.7.0-src.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-ai-incubating-1.7.0-src.tar.gz"><code>apache-hugegraph-ai-incubating-1.7.0-src.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.7.0/apache-hugegraph-ai-incubating-1.7.0-src.tar.gz.asc" aria-label="ASC: apache-hugegraph-ai-incubating-1.7.0-src.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.7.0/apache-hugegraph-ai-incubating-1.7.0-src.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-ai-incubating-1.7.0-src.tar.gz">SHA512</a></td>
@@ -93,7 +93,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>源码</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.7.0/apache-hugegraph-computer-incubating-1.7.0-src.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-computer-incubating-1.7.0-src.tar.gz"><code>apache-hugegraph-computer-incubating-1.7.0-src.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-computer-incubating-1.7.0-src.tar.gz"><code>apache-hugegraph-computer-incubating-1.7.0-src.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.7.0/apache-hugegraph-computer-incubating-1.7.0-src.tar.gz.asc" aria-label="ASC: apache-hugegraph-computer-incubating-1.7.0-src.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.7.0/apache-hugegraph-computer-incubating-1.7.0-src.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-computer-incubating-1.7.0-src.tar.gz">SHA512</a></td>
@@ -124,9 +124,9 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
   </ul>
   <div class="td-asset-list td-asset-list--static hg-asf-release__assets">
     <div class="td-asset-list__table-wrap" tabindex="0" role="region" data-td-asset-table-scroll
-      aria-label="下载资产 · Apache HugeGraph 1.5.0">
+      aria-label="下载文件 · Apache HugeGraph 1.5.0">
       <table class="td-asset-list__table">
-        <caption class="visually-hidden">下载资产 · Apache HugeGraph 1.5.0</caption>
+        <caption class="visually-hidden">下载文件 · Apache HugeGraph 1.5.0</caption>
         <thead>
           <tr>
             <th scope="col">组件</th>
@@ -142,7 +142,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>二进制</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.5.0/apache-hugegraph-incubating-1.5.0.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-incubating-1.5.0.tar.gz"><code>apache-hugegraph-incubating-1.5.0.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-incubating-1.5.0.tar.gz"><code>apache-hugegraph-incubating-1.5.0.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.5.0/apache-hugegraph-incubating-1.5.0.tar.gz.asc" aria-label="ASC: apache-hugegraph-incubating-1.5.0.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.5.0/apache-hugegraph-incubating-1.5.0.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-incubating-1.5.0.tar.gz">SHA512</a></td>
@@ -152,7 +152,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>二进制</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.5.0/apache-hugegraph-toolchain-incubating-1.5.0.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-toolchain-incubating-1.5.0.tar.gz"><code>apache-hugegraph-toolchain-incubating-1.5.0.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-toolchain-incubating-1.5.0.tar.gz"><code>apache-hugegraph-toolchain-incubating-1.5.0.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.5.0/apache-hugegraph-toolchain-incubating-1.5.0.tar.gz.asc" aria-label="ASC: apache-hugegraph-toolchain-incubating-1.5.0.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.5.0/apache-hugegraph-toolchain-incubating-1.5.0.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-toolchain-incubating-1.5.0.tar.gz">SHA512</a></td>
@@ -162,7 +162,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>源码</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.5.0/apache-hugegraph-incubating-1.5.0-src.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-incubating-1.5.0-src.tar.gz"><code>apache-hugegraph-incubating-1.5.0-src.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-incubating-1.5.0-src.tar.gz"><code>apache-hugegraph-incubating-1.5.0-src.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.5.0/apache-hugegraph-incubating-1.5.0-src.tar.gz.asc" aria-label="ASC: apache-hugegraph-incubating-1.5.0-src.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.5.0/apache-hugegraph-incubating-1.5.0-src.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-incubating-1.5.0-src.tar.gz">SHA512</a></td>
@@ -172,7 +172,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>源码</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.5.0/apache-hugegraph-toolchain-incubating-1.5.0-src.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-toolchain-incubating-1.5.0-src.tar.gz"><code>apache-hugegraph-toolchain-incubating-1.5.0-src.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-toolchain-incubating-1.5.0-src.tar.gz"><code>apache-hugegraph-toolchain-incubating-1.5.0-src.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.5.0/apache-hugegraph-toolchain-incubating-1.5.0-src.tar.gz.asc" aria-label="ASC: apache-hugegraph-toolchain-incubating-1.5.0-src.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.5.0/apache-hugegraph-toolchain-incubating-1.5.0-src.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-toolchain-incubating-1.5.0-src.tar.gz">SHA512</a></td>
@@ -182,7 +182,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>源码</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.5.0/apache-hugegraph-ai-incubating-1.5.0-src.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-ai-incubating-1.5.0-src.tar.gz"><code>apache-hugegraph-ai-incubating-1.5.0-src.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-ai-incubating-1.5.0-src.tar.gz"><code>apache-hugegraph-ai-incubating-1.5.0-src.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.5.0/apache-hugegraph-ai-incubating-1.5.0-src.tar.gz.asc" aria-label="ASC: apache-hugegraph-ai-incubating-1.5.0-src.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.5.0/apache-hugegraph-ai-incubating-1.5.0-src.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-ai-incubating-1.5.0-src.tar.gz">SHA512</a></td>
@@ -192,7 +192,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>源码</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.5.0/apache-hugegraph-computer-incubating-1.5.0-src.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-computer-incubating-1.5.0-src.tar.gz"><code>apache-hugegraph-computer-incubating-1.5.0-src.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-computer-incubating-1.5.0-src.tar.gz"><code>apache-hugegraph-computer-incubating-1.5.0-src.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.5.0/apache-hugegraph-computer-incubating-1.5.0-src.tar.gz.asc" aria-label="ASC: apache-hugegraph-computer-incubating-1.5.0-src.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.5.0/apache-hugegraph-computer-incubating-1.5.0-src.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-computer-incubating-1.5.0-src.tar.gz">SHA512</a></td>
@@ -210,9 +210,9 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
   </ul>
   <div class="td-asset-list td-asset-list--static hg-asf-release__assets">
     <div class="td-asset-list__table-wrap" tabindex="0" role="region" data-td-asset-table-scroll
-      aria-label="下载资产 · Apache HugeGraph 1.3.0">
+      aria-label="下载文件 · Apache HugeGraph 1.3.0">
       <table class="td-asset-list__table">
-        <caption class="visually-hidden">下载资产 · Apache HugeGraph 1.3.0</caption>
+        <caption class="visually-hidden">下载文件 · Apache HugeGraph 1.3.0</caption>
         <thead>
           <tr>
             <th scope="col">组件</th>
@@ -228,7 +228,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>二进制</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.3.0/apache-hugegraph-incubating-1.3.0.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-incubating-1.3.0.tar.gz"><code>apache-hugegraph-incubating-1.3.0.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-incubating-1.3.0.tar.gz"><code>apache-hugegraph-incubating-1.3.0.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.3.0/apache-hugegraph-incubating-1.3.0.tar.gz.asc" aria-label="ASC: apache-hugegraph-incubating-1.3.0.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.3.0/apache-hugegraph-incubating-1.3.0.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-incubating-1.3.0.tar.gz">SHA512</a></td>
@@ -238,7 +238,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>二进制</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.3.0/apache-hugegraph-toolchain-incubating-1.3.0.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-toolchain-incubating-1.3.0.tar.gz"><code>apache-hugegraph-toolchain-incubating-1.3.0.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-toolchain-incubating-1.3.0.tar.gz"><code>apache-hugegraph-toolchain-incubating-1.3.0.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.3.0/apache-hugegraph-toolchain-incubating-1.3.0.tar.gz.asc" aria-label="ASC: apache-hugegraph-toolchain-incubating-1.3.0.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.3.0/apache-hugegraph-toolchain-incubating-1.3.0.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-toolchain-incubating-1.3.0.tar.gz">SHA512</a></td>
@@ -248,7 +248,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>源码</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.3.0/apache-hugegraph-incubating-1.3.0-src.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-incubating-1.3.0-src.tar.gz"><code>apache-hugegraph-incubating-1.3.0-src.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-incubating-1.3.0-src.tar.gz"><code>apache-hugegraph-incubating-1.3.0-src.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.3.0/apache-hugegraph-incubating-1.3.0-src.tar.gz.asc" aria-label="ASC: apache-hugegraph-incubating-1.3.0-src.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.3.0/apache-hugegraph-incubating-1.3.0-src.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-incubating-1.3.0-src.tar.gz">SHA512</a></td>
@@ -258,7 +258,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>源码</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.3.0/apache-hugegraph-toolchain-incubating-1.3.0-src.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-toolchain-incubating-1.3.0-src.tar.gz"><code>apache-hugegraph-toolchain-incubating-1.3.0-src.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-toolchain-incubating-1.3.0-src.tar.gz"><code>apache-hugegraph-toolchain-incubating-1.3.0-src.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.3.0/apache-hugegraph-toolchain-incubating-1.3.0-src.tar.gz.asc" aria-label="ASC: apache-hugegraph-toolchain-incubating-1.3.0-src.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.3.0/apache-hugegraph-toolchain-incubating-1.3.0-src.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-toolchain-incubating-1.3.0-src.tar.gz">SHA512</a></td>
@@ -268,7 +268,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>源码</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.3.0/apache-hugegraph-ai-incubating-1.3.0-src.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-ai-incubating-1.3.0-src.tar.gz"><code>apache-hugegraph-ai-incubating-1.3.0-src.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-ai-incubating-1.3.0-src.tar.gz"><code>apache-hugegraph-ai-incubating-1.3.0-src.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.3.0/apache-hugegraph-ai-incubating-1.3.0-src.tar.gz.asc" aria-label="ASC: apache-hugegraph-ai-incubating-1.3.0-src.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.3.0/apache-hugegraph-ai-incubating-1.3.0-src.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-ai-incubating-1.3.0-src.tar.gz">SHA512</a></td>
@@ -278,7 +278,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>源码</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.3.0/apache-hugegraph-commons-incubating-1.3.0-src.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-commons-incubating-1.3.0-src.tar.gz"><code>apache-hugegraph-commons-incubating-1.3.0-src.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-commons-incubating-1.3.0-src.tar.gz"><code>apache-hugegraph-commons-incubating-1.3.0-src.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.3.0/apache-hugegraph-commons-incubating-1.3.0-src.tar.gz.asc" aria-label="ASC: apache-hugegraph-commons-incubating-1.3.0-src.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.3.0/apache-hugegraph-commons-incubating-1.3.0-src.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-commons-incubating-1.3.0-src.tar.gz">SHA512</a></td>
@@ -296,9 +296,9 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
   </ul>
   <div class="td-asset-list td-asset-list--static hg-asf-release__assets">
     <div class="td-asset-list__table-wrap" tabindex="0" role="region" data-td-asset-table-scroll
-      aria-label="下载资产 · Apache HugeGraph 1.2.0">
+      aria-label="下载文件 · Apache HugeGraph 1.2.0">
       <table class="td-asset-list__table">
-        <caption class="visually-hidden">下载资产 · Apache HugeGraph 1.2.0</caption>
+        <caption class="visually-hidden">下载文件 · Apache HugeGraph 1.2.0</caption>
         <thead>
           <tr>
             <th scope="col">组件</th>
@@ -314,7 +314,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>二进制</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.2.0/apache-hugegraph-incubating-1.2.0.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-incubating-1.2.0.tar.gz"><code>apache-hugegraph-incubating-1.2.0.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-incubating-1.2.0.tar.gz"><code>apache-hugegraph-incubating-1.2.0.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.2.0/apache-hugegraph-incubating-1.2.0.tar.gz.asc" aria-label="ASC: apache-hugegraph-incubating-1.2.0.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.2.0/apache-hugegraph-incubating-1.2.0.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-incubating-1.2.0.tar.gz">SHA512</a></td>
@@ -324,7 +324,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>二进制</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.2.0/apache-hugegraph-toolchain-incubating-1.2.0.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-toolchain-incubating-1.2.0.tar.gz"><code>apache-hugegraph-toolchain-incubating-1.2.0.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-toolchain-incubating-1.2.0.tar.gz"><code>apache-hugegraph-toolchain-incubating-1.2.0.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.2.0/apache-hugegraph-toolchain-incubating-1.2.0.tar.gz.asc" aria-label="ASC: apache-hugegraph-toolchain-incubating-1.2.0.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.2.0/apache-hugegraph-toolchain-incubating-1.2.0.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-toolchain-incubating-1.2.0.tar.gz">SHA512</a></td>
@@ -334,7 +334,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>源码</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.2.0/apache-hugegraph-incubating-1.2.0-src.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-incubating-1.2.0-src.tar.gz"><code>apache-hugegraph-incubating-1.2.0-src.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-incubating-1.2.0-src.tar.gz"><code>apache-hugegraph-incubating-1.2.0-src.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.2.0/apache-hugegraph-incubating-1.2.0-src.tar.gz.asc" aria-label="ASC: apache-hugegraph-incubating-1.2.0-src.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.2.0/apache-hugegraph-incubating-1.2.0-src.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-incubating-1.2.0-src.tar.gz">SHA512</a></td>
@@ -344,7 +344,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>源码</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.2.0/apache-hugegraph-toolchain-incubating-1.2.0-src.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-toolchain-incubating-1.2.0-src.tar.gz"><code>apache-hugegraph-toolchain-incubating-1.2.0-src.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-toolchain-incubating-1.2.0-src.tar.gz"><code>apache-hugegraph-toolchain-incubating-1.2.0-src.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.2.0/apache-hugegraph-toolchain-incubating-1.2.0-src.tar.gz.asc" aria-label="ASC: apache-hugegraph-toolchain-incubating-1.2.0-src.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.2.0/apache-hugegraph-toolchain-incubating-1.2.0-src.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-toolchain-incubating-1.2.0-src.tar.gz">SHA512</a></td>
@@ -354,7 +354,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>源码</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.2.0/apache-hugegraph-computer-incubating-1.2.0-src.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-computer-incubating-1.2.0-src.tar.gz"><code>apache-hugegraph-computer-incubating-1.2.0-src.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-computer-incubating-1.2.0-src.tar.gz"><code>apache-hugegraph-computer-incubating-1.2.0-src.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.2.0/apache-hugegraph-computer-incubating-1.2.0-src.tar.gz.asc" aria-label="ASC: apache-hugegraph-computer-incubating-1.2.0-src.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.2.0/apache-hugegraph-computer-incubating-1.2.0-src.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-computer-incubating-1.2.0-src.tar.gz">SHA512</a></td>
@@ -364,7 +364,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>源码</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.2.0/apache-hugegraph-commons-incubating-1.2.0-src.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-commons-incubating-1.2.0-src.tar.gz"><code>apache-hugegraph-commons-incubating-1.2.0-src.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-commons-incubating-1.2.0-src.tar.gz"><code>apache-hugegraph-commons-incubating-1.2.0-src.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.2.0/apache-hugegraph-commons-incubating-1.2.0-src.tar.gz.asc" aria-label="ASC: apache-hugegraph-commons-incubating-1.2.0-src.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.2.0/apache-hugegraph-commons-incubating-1.2.0-src.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-commons-incubating-1.2.0-src.tar.gz">SHA512</a></td>
@@ -382,9 +382,9 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
   </ul>
   <div class="td-asset-list td-asset-list--static hg-asf-release__assets">
     <div class="td-asset-list__table-wrap" tabindex="0" role="region" data-td-asset-table-scroll
-      aria-label="下载资产 · Apache HugeGraph 1.0.0">
+      aria-label="下载文件 · Apache HugeGraph 1.0.0">
       <table class="td-asset-list__table">
-        <caption class="visually-hidden">下载资产 · Apache HugeGraph 1.0.0</caption>
+        <caption class="visually-hidden">下载文件 · Apache HugeGraph 1.0.0</caption>
         <thead>
           <tr>
             <th scope="col">组件</th>
@@ -400,7 +400,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>二进制</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.0.0/apache-hugegraph-incubating-1.0.0.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-incubating-1.0.0.tar.gz"><code>apache-hugegraph-incubating-1.0.0.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-incubating-1.0.0.tar.gz"><code>apache-hugegraph-incubating-1.0.0.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.0.0/apache-hugegraph-incubating-1.0.0.tar.gz.asc" aria-label="ASC: apache-hugegraph-incubating-1.0.0.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.0.0/apache-hugegraph-incubating-1.0.0.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-incubating-1.0.0.tar.gz">SHA512</a></td>
@@ -410,7 +410,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>二进制</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.0.0/apache-hugegraph-toolchain-incubating-1.0.0.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-toolchain-incubating-1.0.0.tar.gz"><code>apache-hugegraph-toolchain-incubating-1.0.0.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-toolchain-incubating-1.0.0.tar.gz"><code>apache-hugegraph-toolchain-incubating-1.0.0.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.0.0/apache-hugegraph-toolchain-incubating-1.0.0.tar.gz.asc" aria-label="ASC: apache-hugegraph-toolchain-incubating-1.0.0.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.0.0/apache-hugegraph-toolchain-incubating-1.0.0.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-toolchain-incubating-1.0.0.tar.gz">SHA512</a></td>
@@ -420,7 +420,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>二进制</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.0.0/apache-hugegraph-computer-incubating-1.0.0.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-computer-incubating-1.0.0.tar.gz"><code>apache-hugegraph-computer-incubating-1.0.0.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-computer-incubating-1.0.0.tar.gz"><code>apache-hugegraph-computer-incubating-1.0.0.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.0.0/apache-hugegraph-computer-incubating-1.0.0.tar.gz.asc" aria-label="ASC: apache-hugegraph-computer-incubating-1.0.0.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.0.0/apache-hugegraph-computer-incubating-1.0.0.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-computer-incubating-1.0.0.tar.gz">SHA512</a></td>
@@ -430,7 +430,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>源码</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.0.0/apache-hugegraph-incubating-1.0.0-src.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-incubating-1.0.0-src.tar.gz"><code>apache-hugegraph-incubating-1.0.0-src.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-incubating-1.0.0-src.tar.gz"><code>apache-hugegraph-incubating-1.0.0-src.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.0.0/apache-hugegraph-incubating-1.0.0-src.tar.gz.asc" aria-label="ASC: apache-hugegraph-incubating-1.0.0-src.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.0.0/apache-hugegraph-incubating-1.0.0-src.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-incubating-1.0.0-src.tar.gz">SHA512</a></td>
@@ -440,7 +440,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>源码</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.0.0/apache-hugegraph-toolchain-incubating-1.0.0-src.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-toolchain-incubating-1.0.0-src.tar.gz"><code>apache-hugegraph-toolchain-incubating-1.0.0-src.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-toolchain-incubating-1.0.0-src.tar.gz"><code>apache-hugegraph-toolchain-incubating-1.0.0-src.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.0.0/apache-hugegraph-toolchain-incubating-1.0.0-src.tar.gz.asc" aria-label="ASC: apache-hugegraph-toolchain-incubating-1.0.0-src.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.0.0/apache-hugegraph-toolchain-incubating-1.0.0-src.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-toolchain-incubating-1.0.0-src.tar.gz">SHA512</a></td>
@@ -450,7 +450,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>源码</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.0.0/apache-hugegraph-computer-incubating-1.0.0-src.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-computer-incubating-1.0.0-src.tar.gz"><code>apache-hugegraph-computer-incubating-1.0.0-src.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-computer-incubating-1.0.0-src.tar.gz"><code>apache-hugegraph-computer-incubating-1.0.0-src.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.0.0/apache-hugegraph-computer-incubating-1.0.0-src.tar.gz.asc" aria-label="ASC: apache-hugegraph-computer-incubating-1.0.0-src.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.0.0/apache-hugegraph-computer-incubating-1.0.0-src.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-computer-incubating-1.0.0-src.tar.gz">SHA512</a></td>
@@ -460,7 +460,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
             <td>源码</td>
             <td class="td-asset-list__file">
               <a href="https://www.apache.org/dyn/closer.lua/hugegraph/1.0.0/apache-hugegraph-commons-incubating-1.0.0-src.tar.gz?action=download" dir="auto"
-                aria-label="下载资产: apache-hugegraph-commons-incubating-1.0.0-src.tar.gz"><code>apache-hugegraph-commons-incubating-1.0.0-src.tar.gz</code></a>
+                aria-label="下载文件: apache-hugegraph-commons-incubating-1.0.0-src.tar.gz"><code>apache-hugegraph-commons-incubating-1.0.0-src.tar.gz</code></a>
             </td>
             <td><a href="https://downloads.apache.org/hugegraph/1.0.0/apache-hugegraph-commons-incubating-1.0.0-src.tar.gz.asc" aria-label="ASC: apache-hugegraph-commons-incubating-1.0.0-src.tar.gz">ASC</a></td>
             <td><a href="https://downloads.apache.org/hugegraph/1.0.0/apache-hugegraph-commons-incubating-1.0.0-src.tar.gz.sha512" aria-label="SHA512: apache-hugegraph-commons-incubating-1.0.0-src.tar.gz">SHA512</a></td>

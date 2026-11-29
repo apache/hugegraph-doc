@@ -68,6 +68,55 @@ class CaptureEvidenceTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "never overwritten"):
                 evidence.capture(work, selected)
 
+    def test_capture_rejects_untracked_inputs_but_allows_ci_outputs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "site"
+            root.mkdir()
+            env = dict(os.environ, GIT_AUTHOR_NAME="Fixture", GIT_AUTHOR_EMAIL="fixture@example.test",
+                       GIT_COMMITTER_NAME="Fixture", GIT_COMMITTER_EMAIL="fixture@example.test")
+
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=root, env=env, text=True).strip()
+
+            git("init", "--quiet")
+            ignores = (evidence.upgrade.ROOT / ".gitignore").read_text()
+            (root / ".gitignore").write_text(ignores)
+            git("add", ".gitignore")
+            git("commit", "--quiet", "-m", "fixture")
+            for name in ("public-site/index.html", "tests/e2e/node_modules/package/index.js",
+                         "resources/generated.css", "content/en/.DS_Store"):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("CI or ignored output")
+            selected = {"baseHead": "a" * 40, "head": "b" * 40, "from": "v1.6.0", "to": "v1.8.0"}
+            output = Path(directory) / "evidence"
+            with patch.object(evidence.upgrade, "ROOT", root), \
+                 patch.object(evidence, "comparison", return_value=selected), \
+                 patch.object(evidence, "capture") as capture, \
+                 patch("sys.argv", ["capture", "--pr-base", "a" * 40, "--output", str(output)]):
+                evidence.main()
+                capture.assert_called_once_with(output, selected)
+                capture.reset_mock()
+                for name in ("content/en/untracked.md", "assets/css/untracked.css"):
+                    with self.subTest(input=name):
+                        path = root / name
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        path.write_text("Uncommitted build input")
+                        self.assertEqual(git("diff", "--name-only", "HEAD"), "")
+                        with self.assertRaisesRegex(ValueError, "requires committed sources"):
+                            evidence.main()
+                        capture.assert_not_called()
+                        path.unlink()
+                # Preserve the broader tracked-file gate, including staged edits.
+                (root / ".gitignore").write_text(ignores + "\nextra-ignore\n")
+                for staged in (False, True):
+                    if staged:
+                        git("add", ".gitignore")
+                    with self.subTest(staged=staged), self.assertRaisesRegex(ValueError, "requires committed sources"):
+                        evidence.main()
+                    capture.assert_not_called()
+                self.assertFalse(output.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

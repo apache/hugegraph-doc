@@ -2,7 +2,7 @@ const base = require('./playwright.config');
 
 module.exports = {
   ...base,
-  testMatch: 'compatibility.spec.js',
+  testMatch: ['compatibility.spec.js', 'reading-experience.spec.js'],
   outputDir: 'test-results-compat',
   reporter: [['line'], ['html', { outputFolder: 'playwright-compat-report', open: 'never' }]],
   use: { ...base.use, launchOptions: {} },

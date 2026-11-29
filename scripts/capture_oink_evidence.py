@@ -96,7 +96,11 @@ def main():
     if selected is None:
         print("OINK pin unchanged; no paired upgrade capture needed")
         return
-    if git(upgrade.ROOT, "diff", "--name-only", "HEAD"):
+    # Hugo consumes untracked inputs too. Limit this check to site inputs so
+    # downloaded public-site/ artifacts and ignored build/test outputs are safe.
+    untracked = git(upgrade.ROOT, "ls-files", "--others", "--exclude-standard", "--",
+                    "content", "static", "assets", "layouts", "data", "i18n", "config", "_vendor")
+    if git(upgrade.ROOT, "diff", "--name-only", "HEAD") or untracked:
         raise ValueError("capture requires committed sources so the report identifies the rendered head")
     capture(args.output.resolve(), selected)
 

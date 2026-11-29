@@ -54,19 +54,12 @@ The default run collects evidence before asking for review acknowledgement. Upst
 Quick success never updates `scripts/oink-overrides.json`. Only successful full validation advances that inventory. A same-version run validates further
 fixes; an incremental patch upgrade starts a fresh directory so the previous accepted release becomes its baseline.
 
-When a PR changes the theme pin, the read-only visual job also collects paired
-latest-only evidence on one runner. It finds the most recent theme transition,
-so follow-up fixes keep the same Before commit. `capture_oink_evidence.py` reuses
-the local capture functions and uploads screenshots, raw search samples, asset
-sizes and logs. Its `ci-evidence-only` status is advisory, never full acceptance;
-failed captures retain their failure report. A different baseline Hugo requires
-`BEFORE_HUGO_BIN` rather than assuming the new compiler can render the old site.
-
 The Shell entry point remains intentionally thin. Python owns orchestration and reports, using the standard library and the existing validators,
 version cache and parallel build runner. Local and CI checks use the same commands; privileged CI job boundaries remain separate.
 
-For PRs that change the theme pin, the advisory CI visual job also captures paired latest-only evidence on one runner. It selects the commit immediately
-before the nearest OINK pin transition, ignoring subsequent fixes and Go-only edits, and reuses the same capture and measurement functions as the updater.
+For PRs that change the theme pin, the read-only advisory CI visual job also captures paired latest-only evidence on one runner. It selects the commit
+immediately before the nearest OINK pin transition, ignoring subsequent fixes and Go-only edits. `capture_oink_evidence.py` reuses the updater's capture
+and measurement functions, uploading screenshots, raw search samples, asset sizes and logs; failed captures retain their failure report.
 Its `ci-evidence-only` report is not full acceptance and never advances the reviewed inventory. Blocking build/E2E gates remain mandatory.
 If the baseline needs a different Hugo, capture fails explicitly; supply its pinned compiler with `BEFORE_HUGO_BIN` when rerunning the helper.
 

@@ -865,8 +865,18 @@ for (const language of ['en', 'cn']) {
     await player.locator('.ap-overlay-start .ap-play-button').click();
     await expect(player).toContainText('hugo v0.165.0', { timeout: 15000 });
     await expect(player).toContainText('github.com/pgsty/oink@v1.2.0', { timeout: 15000 });
-    await expect.poll(() => player.locator('.ap-term-text .ap-line span').first()
-      .evaluate(node => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(11);
+    // Measure rendered text after scaling, without depending on vendor row classes.
+    await expect.poll(() => player.locator('.ap-term-text').evaluate(node => {
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+      let text;
+      while ((text = walker.nextNode())) {
+        if (!text.textContent.includes('hugo v0.165.0')) continue;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        return range.getBoundingClientRect().height;
+      }
+      return 0;
+    })).toBeGreaterThanOrEqual(11);
   });
 
   test(`${language} selected components fit a narrow screen and retain native output fallbacks`, async ({ page, request }) => {

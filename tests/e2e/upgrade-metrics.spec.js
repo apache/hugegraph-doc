@@ -17,11 +17,12 @@ const cases = [
   ['en', 'auth.token_secret', '/docs/config/config-authentication/', 'body'],
   ['cn', '重启后继续有效', '/cn/docs/config/config-authentication/', 'body']
 ];
-const indexes = Object.fromEntries(['en', 'cn'].map(locale => {
+const indexes = output ? Object.fromEntries(['en', 'cn'].map(locale => {
   const name = fs.readdirSync(process.env.SITE_ROOT)
     .find(file => file.startsWith(`offline-search-index.${locale}.`) && file.endsWith('.json'));
+  if (!name) throw new Error(`Missing ${locale} search index for upgrade measurements in ${process.env.SITE_ROOT}`);
   return [locale, JSON.parse(fs.readFileSync(path.join(process.env.SITE_ROOT, name), 'utf8'))];
-}));
+})) : {};
 
 // Measure in the page, including index download and the native input handler.
 // MutationObserver + one animation frame ends at a visible, correct result;

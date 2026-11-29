@@ -72,10 +72,17 @@ for (const locale of ['en', 'cn']) {
     expect(await preview.locator('.td-shell-keyboard-help__body').evaluate(node =>
       getComputedStyle(node).gridTemplateColumns.split(' ').length)).toBe(3);
     const overlaps = await preview.locator('.td-shell-keyboard-help__row').evaluateAll(rows => rows.filter(row => {
-      const label = document.createRange();
-      label.selectNodeContents(row.querySelector('dd'));
       const keys = row.querySelector('dt').getBoundingClientRect();
-      return Array.from(label.getClientRects()).some(rect => rect.right > keys.left - 4);
+      const text = document.createTreeWalker(row.querySelector('dd'), NodeFilter.SHOW_TEXT);
+      while (text.nextNode()) {
+        // Native unavailable-state notes are clipped for sighted users; Range
+        // still reports their unclipped text, so measure only visible labels.
+        if (text.currentNode.parentElement.closest('.visually-hidden[data-td-shortcut-state]')) continue;
+        const label = document.createRange();
+        label.selectNodeContents(text.currentNode);
+        if (Array.from(label.getClientRects()).some(rect => rect.right > keys.left - 4)) return true;
+      }
+      return false;
     }).map(row => row.dataset.tdShortcut));
     expect(overlaps, 'Shortcut labels must not overlap their keycaps').toEqual([]);
 

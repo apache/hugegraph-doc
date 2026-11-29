@@ -188,13 +188,27 @@ test("assembly runs blocking browser tests on its local artifact", () => {
   assert.doesNotMatch(workflow, /^  e2e:/m);
   assert.match(aggregate, /SITE_ROOT: \$\{\{ runner.temp \}\}\/public-site/);
   assert.match(aggregate, /id: e2e/);
-  assert.match(aggregate, /run: \|\n\s+npm run test:ci\n\s+npm run test:browsers/);
+  assert.match(aggregate, /run: \|\n\s+npm run test:browsers\n\s+npm run test:ci/);
   assert.match(aggregate, /playwright install --with-deps chromium firefox webkit/);
   assert.doesNotMatch(aggregate, /continue-on-error:/);
   assert.match(aggregate, /^    name: deploy$/m);
   assert.match(aggregate, /needs: \[prepare, build\]/);
   assert.doesNotMatch(workflow, /^  deploy:/m);
   assert.match(jobBody("publish"), /needs: \[prepare, aggregate\]/);
+});
+
+test("browser gate fails early on compatibility errors and requires both suites", () => {
+  const { spawnSync } = require("node:child_process");
+  const script = 'npm() { printf "%s\\n" "$*"; test "$2" != "$FAIL_SUITE"; }\n'
+    + stepScript("Run blocking browser contracts");
+  for (const failure of ["", "test:browsers", "test:ci"]) {
+    const result = spawnSync("bash", ["--noprofile", "--norc", "-p", "-e", "-c", script], {
+      encoding: "utf8", env: {...process.env, BASH_ENV: "", FAIL_SUITE: failure}
+    });
+    assert.equal(result.status === 0, failure === "", result.stderr);
+    assert.deepEqual(result.stdout.trim().split("\n"), failure === "test:browsers"
+      ? ["run test:browsers"] : ["run test:browsers", "run test:ci"]);
+  }
 });
 
 test("required gate rejects failed, skipped and cancelled prerequisites", () => {

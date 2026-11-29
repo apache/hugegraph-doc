@@ -669,10 +669,9 @@ def _validate(work, mode="full"):
              "--environment", "production", "--printPathWarnings", "--printI18nWarnings", "--logLevel", "info"])
     env = dict(os.environ, SITE_ROOT=str(work / "site"), AI_SITE_ROOT=str(work / "ai"),
                AI_DISABLED_SITE_ROOT=str(work / "ai-disabled"), VISUAL_RESULTS_DIR=str(work / "after-site"))
-    browser_setup(work)
-    run(["npm", "run", "test:ci"], cwd=ROOT / "tests/e2e", env=env)
     browser_setup(work, full=True)
     run(["npm", "run", "test:browsers"], cwd=ROOT / "tests/e2e", env=env)
+    run(["npm", "run", "test:ci"], cwd=ROOT / "tests/e2e", env=env)
     run(["npm", "run", "test:visual"], cwd=ROOT / "tests/e2e", env=env)
 
 

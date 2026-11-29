@@ -189,13 +189,13 @@ for (const version of versions) {
 }
 
 for (const locale of ['en', 'cn']) {
-  test(`${locale} rich copy preserves selected configuration text without page controls`, async ({ page }) => {
+  test(`${locale} rich copy preserves selected configuration text without page controls`, async ({ page, browserName, headless }) => {
     await page.addInitScript(() => localStorage.setItem('td-color-theme', 'dark'));
     await page.goto(`${locale === 'cn' ? '/cn' : ''}/docs/config/config-option/`);
     const field = page.locator('[data-td-search-entry="restserver.connection_max_requests"]');
     // Give the browser content real input focus before selecting and copying.
     await field.locator('.td-field__description').click();
-    // Observe a real keyboard copy after the native document handler. Read
+    // Observe a native copy after the document handler. Read
     // clipboardData during dispatch: Firefox does not reuse a DataTransfer
     // passed to a synthetic ClipboardEvent, and event data may expire later.
     const text = await field.evaluate(node => {
@@ -215,7 +215,14 @@ for (const locale of ['en', 'cn']) {
       }, { once: true });
       return selection.toString();
     });
-    await page.keyboard.press('ControlOrMeta+c');
+    if (browserName === 'webkit' && process.platform === 'linux' && headless) {
+      // Headless Linux WebKit uses WPE, whose keyboard editor returns before
+      // Copy for non-editable content. Invoke the native command directly;
+      // the trusted event and complete clipboard payload remain required.
+      expect(await page.evaluate(() => document.execCommand('copy'))).toBe(true);
+    } else {
+      await page.keyboard.press('ControlOrMeta+c');
+    }
     await expect.poll(() => page.evaluate(() => window.__readingTestCopy)).not.toBeNull();
     const copied = await page.evaluate(() => window.__readingTestCopy);
     expect(copied.trusted).toBe(true);

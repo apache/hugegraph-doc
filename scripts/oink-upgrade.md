@@ -141,8 +141,8 @@ language preference and Kapa initialization inside `window.OinkComparePane`. Bef
 
 ## Full acceptance and cache behavior
 
-Full mode runs source/link tests, a fresh strict latest build, every configured version, aggregate/output validation, both AI modes, the complete Chromium
-regression suite, Firefox/WebKit compatibility checks, visual checks and measured search samples. A temporary oversized Markdown fixture also exercises
+Full mode runs source/link tests, a fresh strict latest build, every configured version, aggregate/output validation, both AI modes, Firefox/WebKit
+compatibility checks, the complete Chromium regression suite, visual checks and measured search samples. A temporary oversized Markdown fixture also exercises
 native index splitting, Save-Data and failed-body retry;
 these fixture checks do not claim a production performance benefit. This includes the original search-ranking requirements,
 field destinations, six themes, mobile layouts, native components, keyboard behavior, Kapa/consent and ASF CSP. Review representative Before/After images

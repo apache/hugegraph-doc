@@ -362,15 +362,16 @@ class UpgradeInventoryTest(unittest.TestCase):
             (work / "toolchain.json").write_text(json.dumps(dict(hugo="hugo 0.168.0", go="go1.27.3", webp="1.6.0")))
             (work / "resolved.json").write_text(json.dumps({"versions": []}))
             with patch.object(update_oink, "validation_snapshot", return_value="local-snapshot"), \
-                 patch.object(update_oink, "capture_browser") as captures, patch.object(update_oink, "browser_setup"), \
+                 patch.object(update_oink, "capture_browser") as captures, patch.object(update_oink, "browser_setup") as setup, \
                  patch.object(update_oink, "run") as run:
                 update_oink.validate(work)
             captures.assert_called_once_with(work, work / "strict", "after")
+            setup.assert_called_once_with(work, full=True)
             calls = run.call_args_list
             browser = next(call for call in calls if call.args[0] == ["npm", "run", "test:ci"])
+            compatibility = next(call for call in calls if call.args[0] == ["npm", "run", "test:browsers"])
             for name, config, variable in [("ai", "ai-enabled", "AI_SITE_ROOT"),
                                             ("ai-disabled", "ai-disabled", "AI_DISABLED_SITE_ROOT")]:
-                self.assertEqual(browser.kwargs["env"][variable], str(work / name))
                 builds = [call for call in calls if "--destination" in call.args[0]
                           and call.args[0][call.args[0].index("--destination") + 1] == work / name]
                 self.assertEqual(len(builds), 1)
@@ -378,7 +379,9 @@ class UpgradeInventoryTest(unittest.TestCase):
                 self.assertEqual(builds[0].args[0][1], "scripts/hugo_build.py")
                 self.assertIn("--printPathWarnings", builds[0].args[0])
                 self.assertIn("--printI18nWarnings", builds[0].args[0])
-                self.assertLess(calls.index(builds[0]), calls.index(browser))
+                for suite in (compatibility, browser):
+                    self.assertEqual(suite.kwargs["env"][variable], str(work / name))
+                    self.assertLess(calls.index(builds[0]), calls.index(suite))
             plan = next(call.args[0] for call in calls if "scripts/version_cache.py" in call.args[0])
             self.assertNotIn("--sass-version", plan)
             versions = next(call for call in calls if "scripts/build_versions.py" in call.args[0])
@@ -389,9 +392,8 @@ class UpgradeInventoryTest(unittest.TestCase):
             visual = next(call for call in calls if call.args[0] == ["npm", "run", "test:visual"])
             self.assertEqual(visual.kwargs["env"]["VISUAL_RESULTS_DIR"], str(work / "after-site"))
             self.assertEqual(visual.kwargs["env"]["SITE_ROOT"], str(work / "site"))
-            compatibility = next(call for call in calls if call.args[0] == ["npm", "run", "test:browsers"])
-            self.assertLess(calls.index(browser), calls.index(compatibility))
-            self.assertLess(calls.index(compatibility), calls.index(visual))
+            self.assertLess(calls.index(compatibility), calls.index(browser))
+            self.assertLess(calls.index(browser), calls.index(visual))
 
     def test_validation_snapshot_captures_worktree_sources_without_mutating_git_state(self):
         with tempfile.TemporaryDirectory() as directory:

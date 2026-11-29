@@ -529,8 +529,8 @@ jobs:
           AI_DISABLED_SITE_ROOT: ${{ runner.temp }}/ai-disabled-site
           EXPECTED_VERSIONS: ${{ needs.prepare.outputs.selection }}
         run: |
-          npm run test:ci
           npm run test:browsers
+          npm run test:ci
       - name: Upload E2E report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7

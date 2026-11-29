@@ -184,7 +184,7 @@ test('real Docs page lazily opens, synchronizes, restores and exposes all native
   await expect.poll(() => page.evaluate(() => history.state?.oinkCompareReader || null)).toBe(null);
 
   await page.locator('[data-td-shell-search-open]').first().click();
-  const input = page.locator('.td-shell-search__input');
+  const input = page.locator('#td-shell-search .td-shell-search__input');
   await input.fill('Duo View');
   await page.getByRole('group', { name: 'Actions' }).getByText('Duo View', { exact: true }).click();
   ({ dialog } = await paneFrames(page));

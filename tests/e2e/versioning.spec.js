@@ -248,7 +248,7 @@ test("Palette version choice uses the same equivalent target", async ({ page }) 
   await page.goto("/docs/quickstart/hugegraph/?query=server#server");
   const option = await versionOption(page, "1.7");
   await page.locator("[data-td-shell-search-open]").first().click();
-  const input = page.locator(".td-shell-search__input");
+  const input = page.locator("#td-shell-search .td-shell-search__input");
   await input.fill("Releases");
   await page
     .locator('[role="option"]')
@@ -319,7 +319,7 @@ test("historical selectors preserve the readme route across desktop, mobile, and
     "/versions/1.5/docs/introduction/readme/"
   );
   await page.locator("[data-td-shell-search-open]").first().click();
-  const input = page.locator(".td-shell-search__input");
+  const input = page.locator("#td-shell-search .td-shell-search__input");
   await input.fill("Releases");
   await page
     .locator('[role="option"]')
@@ -384,7 +384,7 @@ test("introduction aliases resolve bidirectionally without merging canonical pag
   option = await versionOption(page, "latest");
   expect(new URL(option.url).pathname).toBe("/docs/introduction/");
   await page.locator("[data-td-shell-search-open]").first().click();
-  await page.locator(".td-shell-search__input").fill("Releases");
+  await page.locator("#td-shell-search .td-shell-search__input").fill("Releases");
   await page
     .locator('[role="option"]')
     .filter({ hasText: /^Releases$/ })

@@ -13,12 +13,15 @@ belong in [oink-upgrade.md](oink-upgrade.md).
 | Actions readers perform in order | Ordered list + `{.steps}` | [Local preview](../content/en/community/documentation.md) |
 | Equivalent commands or configurations | Adjacent fences with `{tab="…"}` | [Server serializers](../content/en/docs/quickstart/hugegraph/hugegraph-server.md) |
 | Annotated directories | `filetree` fence; `wrap=true` for complete comments | Use for actual directory layouts, keeping comments short |
-| Technical catalogs | Table + `{.wide}`; optional `.expand` | [Configuration](../content/en/docs/config/config-option.md) |
+| Parameter definitions with direct search targets | Table + `{.fields}` | [Server configuration](../content/en/docs/config/config-option.md) |
+| Technical comparisons and catalogs | Table + `{.wide}`; optional `.expand` | [RocksDB configuration](../content/en/docs/config/config-backend-rocksdb.md) |
 | Architecture, dependencies or a decision flow | `mermaid` fence | [Server installation flow](../content/en/docs/quickstart/hugegraph/hugegraph-server.md) |
 | Text hierarchy | `markmap` fence | [Server module outline](../content/en/docs/quickstart/hugegraph/hugegraph-server.md) |
 | Quantitative comparison | `echarts` fence with its source table and test conditions | Benchmark content only when the chart clarifies a comparison |
 | Screenshots inside an explanation | `gallery` fence | [Hubble screenshots](../content/en/docs/quickstart/toolchain/hugegraph-hubble.md) |
 | Published release facts | `release-card` | [1.7.0 notes](../content/en/docs/changelog/hugegraph-1.7.0-release-notes.md) |
+| Version or event progression | Definition list + `{.timeline}` | [Runtime transition in 1.8.0 notes](../content/en/docs/changelog/hugegraph-1.8.0-release-notes.md) |
+| A release entry with dates or category labels | Heading + `{.update}` | [Compatibility highlights](../content/en/docs/changelog/hugegraph-1.8.0-release-notes.md) |
 
 Automatic section cards already come from `params.ui.section_index: cards` and
 child-page metadata. Keep that metadata accurate instead of duplicating a
@@ -45,7 +48,7 @@ The site's `markup.goldmark.parser.attribute.block: true` enables these markers.
 {.steps}
 ```
 
-OINK 1.4.0 adds compact presentation for short lists:
+OINK supports compact presentation for short lists:
 `{.cards .td-cards-list}` and `{.steps .td-steps-compact}`.
 Select them where each item is brief; longer descriptions and nested commands
 benefit from the regular layout. Cards are unordered choices; Steps express order.
@@ -54,7 +57,7 @@ benefit from the regular layout. Cards are unordered choices; Steps express orde
 
 Use standard language-labelled fences, including `text` for plain text. Global
 Hugo highlighting supplies inline line numbers. Ordinary snippets do not need a
-filename or title bar. For one short standalone command, OINK 1.4.0 supports:
+filename or title bar. For one short standalone command, use:
 
 ````markdown
 ```bash {class="td-code-command" lineNos=false}
@@ -113,6 +116,34 @@ pages and historical source branches need no mechanical migration.
 Do not combine `.expand` with `.fields`, which renders a definition list.
 See [upstream tables](https://oink.pgsty.com/docs/components/table/).
 
+### Searchable parameter definitions
+
+Use `.fields` for a genuine parameter reference: the first column names the
+field, the last describes it, and any middle columns become labelled metadata.
+The native renderer creates a definition list and stable `field-…` anchors;
+local search can open the corresponding definition directly.
+
+```markdown
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `server.port` | int | `8080` | Port used by the service. |
+{.fields meta="type default"}
+```
+
+`meta` explicitly assigns roles to middle columns; omit it to keep their
+authored labels. The `required` role treats every nonempty cell as required,
+so do not assign it to a column containing both `true` and `false` values.
+Do not combine `.fields` with `.expand` or `.full-width`. Keep matrices,
+environment-variable comparisons and ordinary prose tables as tables.
+
+Latest Server, PD and Store parameter pages adopt this form selectively.
+Historical source tables keep their existing structure and use the current
+theme and search engine. Do not mechanically convert every table. Where an
+existing field anchor must be preserved, use native `fields` / `field`
+shortcodes with the field's explicit `id`, then test a real search click and
+fragment scroll in both languages. Also check mobile, Duo View and the complete
+Print/Markdown output. See [upstream fields](https://oink.pgsty.com/docs/components/fields/).
+
 ### Release cards
 
 The release box is a native shortcode, not copied HTML. Its only source of
@@ -138,16 +169,48 @@ The card complements HugeGraph's ASF download, signature and checksum guidance.
 It also has readable Print, Markdown and RSS output.
 See [release authoring](https://oink.pgsty.com/docs/write/releases/).
 
+### Timelines and update headings
+
+Use a definition list for a real progression of versions or dated events. Keep
+ordered instructions as Steps and comparisons as tables. Timeline adds only CSS;
+the marker and event text remain readable in Print and Markdown.
+
+```markdown
+1.7.0
+: The last release supporting Java 11.
+
+1.8.0
+: Server, PD and Store require Java 17 for runtime and source builds.
+{.timeline}
+```
+
+The `{.timeline}` line must touch the final definition. A blank line detaches the
+marker and triggers an upstream warning. Multiple definitions under one marker
+group related changes without repeating the version or date.
+
+Use `.update` on an existing release heading when category labels or a known
+date help readers scan the changes:
+
+```markdown
+### Key Breaking Changes & Compatibility {.update tags="Gremlin, Configuration, Client"}
+```
+
+The heading keeps its original text, anchor, TOC entry and search title. `date`
+is optional and accepts a quoted calendar value such as `date="2025-11-16"`;
+year and month precision are also supported. Do not invent a release date for
+work in progress or repeat metadata under every ordinary heading. The native
+metadata line retains its date and labels in Print, Markdown and RSS.
+
 ## Diagrams and images
 
 Use Mermaid for relationships and flows, Markmap for text outlines, and ECharts
-for numerical comparisons. OINK 1.4.0 gives existing Mermaid diagrams a shared
+for numerical comparisons. OINK gives existing Mermaid diagrams a shared
 reader with zoom/pan, source and SVG access; authors keep the same fence syntax.
 Keep required diagram resources local and let OINK load runtimes only on pages
 that use them. Enable another runtime only when real content needs it.
 
 Published Markmap content is limited to text outlines and code. Its front matter
-allows only a finite, nonnegative `spacingHorizontal`; active images, links,
+allows only a finite, nonnegative `levelGap`; active images, links,
 raw HTML and other front matter fail the site's validator. ECharts needs its
 source table, units and test conditions alongside the chart. Keep options within
 the URL, HTML and CSS sinks accepted by `dist/validate-site-output.py`;
@@ -176,7 +239,33 @@ Expo's generated previews, neighboring-original preload and album layout work
 do not apply to Gallery. Supply intrinsic `width` and `height` on standalone
 Markdown images to reserve space; those attributes do not compress the file.
 Inspect generated HTML and measure bytes/timing before claiming an improvement.
-See the [tagged Expo implementation](https://github.com/pgsty/oink/blob/v1.5.1/layouts/_partials/expo/items.html).
+Consult `layouts/_partials/expo/items.html` in the module version pinned by `go.mod`.
+
+### Video, audio and external references
+
+For a real local recording, use a standalone Markdown image whose destination
+is the local media file; OINK recognizes supported video/audio extensions and
+renders its media player. Provide an informative title, captions or a transcript
+where needed, and keep commands or essential instructions readable without
+playback. Do not create a recording solely to demonstrate the component.
+
+OINK progressively enhances the HTML media element with playback, seeking,
+speed and volume controls; without JavaScript, native controls remain available.
+Check keyboard operation, captions, mobile playback and the linked Print/Markdown
+fallback. Keep autoplay off for instructional media.
+
+YouTube, Bilibili and Vimeo destinations render as external link cards. Keep
+`params.video_embeds: []`: a reader follows the link to watch on the provider's
+site. Do not add remote posters, third-party iframes or loosen CSP to turn these
+cards into embedded players. Local playback does not require enabling embeds.
+External direct media files (for example, an HTTPS MP4 or MP3) must use ordinary
+links rather than image syntax; the output validator rejects off-site media sources.
+
+For an attributed social reference, the pinned theme uses a native
+`> [!SOCIAL]` callout. The earlier `social` shortcode is retired; preserve the
+source link and author rather than copying a platform widget. Use these cards
+only when a real quoted post adds context. Interactive maps remain disabled;
+an ordinary location link is sufficient unless actual content justifies a map.
 
 ### Terminal recordings
 
@@ -199,7 +288,7 @@ The recorder is an authoring tool, not a build dependency.
 
 ## Native Duo View
 
-OINK 1.5.1 calls the feature **Duo View** in English and **双列视图** in
+OINK calls the feature **Duo View** in English and **双列视图** in
 Chinese. Use **Sync Scroll / 同步滚动** for its optional approximate heading
 alignment. The configuration and action IDs remain `params.ui.compare` and
 `compare_translations`; do not rename those public identifiers.
@@ -217,21 +306,39 @@ diagrams, code controls and fragment links continue to work inside each pane.
 
 ## Site integration and output checks
 
-- `hugo.yaml` owns appearance, search and output configuration. Four style
-  presets are selected with `params.ui.preset_menu: [paper, slate, ink, terminal]`;
-  boolean `true` offers only Paper/Slate. Ink and Terminal are experimental.
-  Style and light/dark mode are independent; OINK owns saved preferences.
+- `hugo.yaml` owns appearance, search and output configuration. Six style
+  presets are selected with `params.ui.preset_menu: [paper, slate, github, ink, news, terminal]`;
+  Slate remains the default. Boolean `true` offers only Paper/Slate; GitHub, Ink,
+  News and Terminal are experimental. Style and light/dark mode are independent;
+  OINK owns saved preferences. Keep purple navigation branding separate from the
+  reading area's native preset colours.
 - Header and mobile drawers use the public `shell/appearance-menu.html` partial.
   Sidebar persistence uses `OinkSidebar`; AI integration uses the public
   search-tail API. Keep HugeGraph consent, version/language scope and local
   availability behavior in their existing hooks/adapters.
-- Local search uses `params.offline_search_index: content` so configuration names,
-  error messages and other body-only terms are searchable in both languages.
-  OINK loads the current language's index on demand; full content increases its
-  size and first-search initialization cost. Keep accurate titles, descriptions
-  and keywords for ranking. Run `tests/e2e/search-ranking.spec.js`, which preserves
-  the 24 metadata cases and separately checks 11 body-only queries with real
-  result clicks. Do not add keywords or boosts merely to satisfy body queries.
+- The top navigation retains the native shortcut-help entry and opens OINK's
+  complete panel. Use its native key definitions and preference control, without
+  a second shortcut registry. Check input focus, Chinese IME composition and
+  Escape handling; disabling single-key shortcuts must leave Ctrl/Cmd+K usable.
+- Native reading width (`-` / `=`), rich copy (`params.ui.rich_copy`) and browsing
+  history improve long-page reading without local controllers. Rich copy uses
+  semantic HTML with the print palette while preserving plain text; verify code
+  copy separately. History stores up to 100 page paths, query strings, titles and
+  timestamps in local storage, scoped to the site's base path, with filtering,
+  individual deletion and clear controls. It makes no remote history request.
+  Turning off single-key shortcuts does not disable history. Check saved width
+  and history across languages, archived paths and Duo View without recording
+  comparison panes as extra visits.
+- Local search uses native BM25 with `params.offline_search_index: content`, so
+  configuration names, error messages and body-only terms remain searchable in
+  both languages without a separate browser-built Lunr index. OINK loads the
+  current language's index on demand and splits it only above its native 2 MiB
+  threshold. A split body up to 8 MiB loads in the background; larger bodies or
+  Save-Data require the reader's explicit load action. Do not force splitting
+  for a small index or duplicate the engine. Keep accurate titles, descriptions
+  and keywords. Run `tests/e2e/search-ranking.spec.js`: all 24 metadata and 11
+  independent full-text ranking/click contracts remain mandatory, alongside
+  field-anchor checks. Do not add keywords or boosts merely to satisfy queries.
 - Blog sections provide default covers and reading-time metadata; articles own
   their real tags, categories and series order. Confirm authorship before adding
   an author profile. `blog_index: cards` is a card index; it is distinct from
@@ -243,8 +350,30 @@ diagrams, code controls and fragment links continue to work inside each pane.
   fallbacks. Check RSS where the component appears in a feed. A successful Hugo
   render alone does not establish compatibility.
 
-The [1.5.1 release](https://github.com/pgsty/oink/releases/tag/v1.5.1),
-[changelog](https://github.com/pgsty/oink/blob/v1.5.1/CHANGELOG.md) and
-[tagged source](https://github.com/pgsty/oink/tree/v1.5.1) are the reference for
-the current pin. Consult the pinned release before extending a component; the
-upstream website can describe a newer version.
+## Styles and runtime boundaries
+
+Site styles are plain CSS in `assets/css/project.css`; OINK publishes this after
+the theme bundle. The community roster loads its own plain CSS only where used.
+There is no Sass compiler or Extended-edition requirement. Use native custom
+properties and public components before adding a style or script override.
+
+The blog's copy-link bar uses native `share: [copy]`, scoped by the configuration
+cascade. Leave global sharing disabled; the native bar supplies accessible copy
+feedback without a custom template or third-party share scripts.
+
+The small `css/bundle.html` adapter preserves the native layer order and maps
+reviewed Bootstrap SVG data URIs to the existing local control images through
+`data/oink_css_assets.json`. Unknown data URIs fail the build and require review;
+never relax ASF CSP or the output validator to make a theme upgrade pass.
+Keep published CSS under `/css/` so relative fonts and control images work in
+the latest and archived version directories.
+
+The theme supplies its own navigation, version menus, tabs and search runtime.
+Do not rely on `window.bootstrap`, Bootstrap data attributes or `window.lunr`.
+Native component engines load near the viewport; tests must scroll a component
+into view before asserting it is interactive. Markmap renders SVG text through
+local ESM modules, and ReDoc uses a same-origin frame.
+
+The exact [module pin](../go.mod), its downloaded `CHANGELOG.md` and tagged
+source are the reference for the current site. Consult that release before
+extending a component; the upstream website may describe a newer version.

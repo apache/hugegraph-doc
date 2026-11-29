@@ -8,10 +8,15 @@ weight: 1
 
 ### Runtime & Version Requirements
 
-- **Java Environment**: **1.8.0** HugeGraph components (Server, PD, Store) require **Java 17** for runtime and source builds (1.7.0 is the last release supporting Java 11).
-- **Query & Script Engine**: Graph traversal framework upgraded to **Apache TinkerPop 3.8.1**, script engine upgraded to **Groovy 4.0.25**.
+1.7.0
+: The last release supporting **Java 11**.
 
-### Key Breaking Changes & Compatibility
+1.8.0
+: **Server, PD and Store require Java 17** for runtime and source builds.
+: The graph traversal framework upgrades to **Apache TinkerPop 3.8.1** and the script engine to **Groovy 4.0.25**.
+{.timeline}
+
+### Key Breaking Changes & Compatibility {.update tags="Gremlin, Configuration, Client"}
 
 #### 1. Critical Gremlin Traversal Breaking Changes
 - **Removed `has(key, traversal)` overload**: In Groovy on HugeGraph 1.8, legacy syntax fails immediately with an `Invalid data type of query value` exception due to strong type checks (pure TinkerGraph returns empty results). Use `has('age', gt(30))` for simple conditions, or `filter(__.values('age').is(gt(30)))` for child traversals.

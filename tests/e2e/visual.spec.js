@@ -3,6 +3,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const states = [
+  ["en-upgrade-help-desktop-light", "/docs/introduction/", { width: 1440, height: 900 }, "light", "help"],
+  ...["en", "cn"].map(language => [
+    `${language}-upgrade-release-mobile-light`, `${language === "cn" ? "/cn" : ""}/docs/changelog/hugegraph-1.8.0-release-notes/`,
+    { width: 390, height: 844 }, "light", "release"
+  ]),
+  ...["paper", "slate", "github", "ink", "news", "terminal"].map(preset => [
+    `cn-reading-${preset}-dark`, "/cn/docs/config/config-option/", { width: 390, height: 844 }, "dark", "fields", preset
+  ]),
   ["en-docs-desktop-light", "/docs/", { width: 1440, height: 900 }, "light", "default"],
   ["cn-docs-desktop-dark", "/cn/docs/", { width: 1440, height: 900 }, "dark", "default"],
   ["en-duo-desktop-light", "/docs/quickstart/hugegraph/hugegraph-server/", { width: 1440, height: 900 }, "light", "duo"],
@@ -19,6 +27,8 @@ const states = [
   ["cn-appearance-mobile-dark", "/cn/docs/introduction/", { width: 390, height: 844 }, "dark", "appearance"],
   ["en-paper-desktop-light", "/docs/introduction/", { width: 1440, height: 900 }, "light", "paper"],
   ["cn-paper-mobile-dark", "/cn/docs/introduction/", { width: 390, height: 844 }, "dark", "paper"],
+  ["en-fields-desktop-light", "/docs/config/config-option/", { width: 1440, height: 1000 }, "light", "fields"],
+  ["cn-fields-mobile-dark", "/cn/docs/config/config-option/", { width: 390, height: 844 }, "dark", "fields"],
   ...["en", "cn"].flatMap(language => {
     const prefix = language === "cn" ? "/cn" : "";
     return ["slate", "paper"].flatMap(preset => ["light", "dark"].flatMap(theme => {
@@ -84,6 +94,10 @@ for (const [name, url, viewport, theme, state, preset = "slate"] of states) {
     await expect(page.locator("body")).toBeVisible();
     let sectionHeading;
     if (["gallery", "chart", "longcode", "markmap", "terminal", "math"].includes(state)) {
+      if (state === "markmap") {
+        // The SVG exists only after the native lazy runtime reaches the fence.
+        await page.locator('pre:has(code.language-markmap), div.markmap').first().scrollIntoViewIfNeeded();
+      }
       const selector = { gallery: ".td-gallery", chart: "[data-td-echarts-canvas]",
         longcode: "[data-td-collapse-lines]", markmap: ".markmap svg",
         terminal: "[data-td-asciinema]", math: ".katex-display" }[state];
@@ -109,10 +123,12 @@ for (const [name, url, viewport, theme, state, preset = "slate"] of states) {
         })).toBe(true);
       }
       else if (state === "markmap") {
-        // Ensure the fit animation has settled into legible labels before capture.
-        await expect.poll(() => component.locator("foreignObject").evaluateAll(nodes => nodes.every(node => {
+        // The baseline uses HTML labels; native 1.6 uses SVG text. Check the
+        // real labels in either renderer, never an empty selection.
+        await expect.poll(() => component.locator('foreignObject, [data-key^="node:"] text')
+          .evaluateAll(nodes => nodes.length === 7 && nodes.every(node => {
           const matrix = node.getScreenCTM();
-          const text = node.querySelector("div");
+          const text = node.querySelector("div, tspan");
           const bounds = node.getBoundingClientRect();
           return parseFloat(getComputedStyle(text).fontSize) * Math.hypot(matrix.a, matrix.b) >= 12 &&
             bounds.left >= 0 && bounds.right <= innerWidth;
@@ -121,9 +137,18 @@ for (const [name, url, viewport, theme, state, preset = "slate"] of states) {
       else if (state === "terminal") {
         await component.locator(".ap-overlay-start .ap-play-button").click();
         await expect(component).toContainText("github.com/pgsty/oink@v1.2.0", { timeout: 15000 });
-        // Measure text after fit-to-width scaling, which CSS font-size alone misses.
-        await expect.poll(() => component.locator(".ap-term-text .ap-line span").first()
-          .evaluate(node => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(11);
+        // Measure rendered text after scaling, without depending on vendor row classes.
+        await expect.poll(() => component.locator(".ap-term-text").evaluate(node => {
+          const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+          let text;
+          while ((text = walker.nextNode())) {
+            if (!text.textContent.includes("hugo v0.165.0")) continue;
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            return range.getBoundingClientRect().height;
+          }
+          return 0;
+        })).toBeGreaterThanOrEqual(11);
       }
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     } else if (state === "hubble-import" || state === "hubble-nodes") {
@@ -137,6 +162,13 @@ for (const [name, url, viewport, theme, state, preset = "slate"] of states) {
       await heading.scrollIntoViewIfNeeded();
       await page.waitForLoadState("networkidle");
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    } else if (state === "fields") {
+      // Match the same real section before (table) and after (native fields).
+      sectionHeading = page.locator('.td-content h3').filter({ hasText: /^Rest Server & API / });
+      await expect(sectionHeading).toHaveCount(1);
+      await sectionHeading.scrollIntoViewIfNeeded();
+      await expect(page.locator('.td-content table, .td-content .td-fields')
+        .filter({ hasText: 'restserver.connection_max_requests' })).toHaveCount(1);
     } else if (state === "pd") {
       // Content-based selection works for both the old local class and native wide tables.
       const table = page.locator(".td-content table").filter({ hasText: "HG_PD_AUTH_SECRET_KEY" });
@@ -171,6 +203,12 @@ for (const [name, url, viewport, theme, state, preset = "slate"] of states) {
         await expect.poll(() => component.locator('.td-blog-card__image')
           .evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
       }
+    } else if (state === "release") {
+      sectionHeading = page.locator('.td-content h3').first();
+      await sectionHeading.scrollIntoViewIfNeeded();
+    } else if (state === "help") {
+      await page.locator('.td-site-header .td-shell-keyboard__trigger').hover();
+      await expect(page.locator('.td-site-header .td-shell-keyboard-help')).toBeVisible();
     } else if (state === "appearance" || state === "paper") {
       await page.locator('[data-td-appearance-trigger][aria-controls="td-appearance-navbar"]').click();
       const panel = page.locator("#td-appearance-navbar");
@@ -197,7 +235,7 @@ for (const [name, url, viewport, theme, state, preset = "slate"] of states) {
       }
     } else if (state === "search") {
       await page.locator("[data-td-shell-search-open]").first().click();
-      await page.locator(".td-shell-search__input").fill(url.startsWith("/cn/") ? "服务端" : "server");
+      await page.locator("#td-shell-search .td-shell-search__input").fill(url.startsWith("/cn/") ? "服务端" : "server");
       await expect(page.locator('[role="option"]').first()).toBeVisible();
     } else if (state === "collapse") {
       await page.locator(".td-shell-sidebar__collapse").click();
@@ -232,7 +270,7 @@ for (const [name, url, viewport, theme, state, preset = "slate"] of states) {
       animations: "disabled",
       path: path.join(directory, `${name}.png`),
       fullPage: !["duo", "duo-mobile", "gallery", "chart", "longcode", "markmap", "terminal", "math",
-        "pd", "computer", "config-api", "helm", "footer", "hubble-import", "hubble-nodes"].includes(state)
+        "fields", "release", "help", "appearance", "pd", "computer", "config-api", "helm", "footer", "hubble-import", "hubble-nodes"].includes(state)
     });
     if (sectionHeading) {
       expect(await sectionHeading.evaluate(node => Math.abs(node.getBoundingClientRect().top - 108))).toBeLessThan(2);

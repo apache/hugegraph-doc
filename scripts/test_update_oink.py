@@ -100,16 +100,23 @@ class UpgradeInventoryTest(unittest.TestCase):
                             "assert 'HUGO_PANICONWARNING' not in os.environ\n" +
                             "assert os.environ['GOWORK'] == 'off'\n" +
                             "assert os.environ['HUGO_MODULE_WORKSPACE'] == 'off'\n" +
+                            "assert os.environ['GOTOOLCHAIN'] == 'local'\n" +
                             f"print('{SITE_MODULE} {MODULE}@v1.2.0')\n")
             hugo.chmod(0o755)
             preview = {"HUGO_BIN": str(hugo), "HUGO_MODULE_REPLACEMENTS": "oink -> /tmp/local-theme",
                        "HUGO_THEME": "/tmp/local-preview", "HUGO_PANICONWARNING": "true",
                        "GOWORK": "/tmp/go.work", "HUGO_MODULE_WORKSPACE": "/tmp/hugo.work"}
-            with patch.dict(os.environ, preview):
-                with update_oink.isolated_release():
-                    update_oink.verify_hugo_graph(root, "v1.2.0")
-                for key, value in preview.items():
-                    self.assertEqual(os.environ[key], value)
+            for toolchain in (None, "auto", "go1.99.0"):
+                with self.subTest(toolchain=toolchain), patch.dict(os.environ, preview):
+                    if toolchain is None:
+                        os.environ.pop("GOTOOLCHAIN", None)
+                    else:
+                        os.environ["GOTOOLCHAIN"] = toolchain
+                    with update_oink.isolated_release():
+                        update_oink.verify_hugo_graph(root, "v1.2.0")
+                    for key, value in preview.items():
+                        self.assertEqual(os.environ[key], value)
+                    self.assertEqual(os.environ.get("GOTOOLCHAIN"), toolchain)
 
     def test_hugo_graph_rejects_wrong_release_replacement_and_vendor(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -193,6 +200,10 @@ class UpgradeInventoryTest(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which(os.environ.get("HUGO_BIN", "hugo")), "Hugo executable is required")
     def test_readonly_baseline_rejection_preserves_locks_with_real_hugo_proxy(self):
+        # Make this test independent of the order in which real-theme tests ran:
+        # only the synthetic extra module should need the file-only proxy below.
+        module = update_oink.download_locked(update_oink.ROOT)
+        update_oink.verify_hugo_graph(update_oink.ROOT, module["Version"])
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             proxy = base / "proxy/example.com/extra/@v"
@@ -325,13 +336,16 @@ class UpgradeInventoryTest(unittest.TestCase):
                 self.assertEqual(env["GOWORK"], "off")
                 self.assertEqual(env["HUGO_MODULE_WORKSPACE"], "off")
                 self.assertEqual(env["HUGO_BIN"], "/resolved/hugo")
+                self.assertEqual(env["RUNNER_TEMP"], str(work.resolve()))
 
             with patch.dict(os.environ, {"HUGO_BIN": "./relative-hugo", "HUGO_MODULE_REPLACEMENTS": "preview",
-                                         "HUGO_PANICONWARNING": "true"}), \
+                                         "HUGO_PANICONWARNING": "true", "RUNNER_TEMP": "/original-runner-temp"}), \
                  patch.object(update_oink.shutil, "which", return_value="/resolved/hugo"), \
                  patch.object(update_oink, "validation_snapshot", return_value="local-snapshot"), \
+                 patch.object(update_oink, "capture_browser"), patch.object(update_oink, "browser_setup"), \
                  patch.object(update_oink, "run", side_effect=run):
                 update_oink.validate(work)
+                self.assertEqual(os.environ["RUNNER_TEMP"], "/original-runner-temp")
             self.assertTrue(any("scripts/build_versions.py" in argv and "--force-rebuild" not in argv for argv in observations))
             self.assertTrue(any(argv[1:3] == ["scripts/hugo_build.py", "/resolved/hugo"] for argv in observations))
             self.assertTrue(any("discover" in argv for argv in observations))
@@ -348,13 +362,16 @@ class UpgradeInventoryTest(unittest.TestCase):
             (work / "toolchain.json").write_text(json.dumps(dict(hugo="hugo 0.168.0", go="go1.27.3", webp="1.6.0")))
             (work / "resolved.json").write_text(json.dumps({"versions": []}))
             with patch.object(update_oink, "validation_snapshot", return_value="local-snapshot"), \
+                 patch.object(update_oink, "capture_browser") as captures, patch.object(update_oink, "browser_setup") as setup, \
                  patch.object(update_oink, "run") as run:
                 update_oink.validate(work)
+            captures.assert_called_once_with(work, work / "strict", "after")
+            setup.assert_called_once_with(work, full=True)
             calls = run.call_args_list
             browser = next(call for call in calls if call.args[0] == ["npm", "run", "test:ci"])
+            compatibility = next(call for call in calls if call.args[0] == ["npm", "run", "test:browsers"])
             for name, config, variable in [("ai", "ai-enabled", "AI_SITE_ROOT"),
                                             ("ai-disabled", "ai-disabled", "AI_DISABLED_SITE_ROOT")]:
-                self.assertEqual(browser.kwargs["env"][variable], str(work / name))
                 builds = [call for call in calls if "--destination" in call.args[0]
                           and call.args[0][call.args[0].index("--destination") + 1] == work / name]
                 self.assertEqual(len(builds), 1)
@@ -362,7 +379,9 @@ class UpgradeInventoryTest(unittest.TestCase):
                 self.assertEqual(builds[0].args[0][1], "scripts/hugo_build.py")
                 self.assertIn("--printPathWarnings", builds[0].args[0])
                 self.assertIn("--printI18nWarnings", builds[0].args[0])
-                self.assertLess(calls.index(builds[0]), calls.index(browser))
+                for suite in (compatibility, browser):
+                    self.assertEqual(suite.kwargs["env"][variable], str(work / name))
+                    self.assertLess(calls.index(builds[0]), calls.index(suite))
             plan = next(call.args[0] for call in calls if "scripts/version_cache.py" in call.args[0])
             self.assertNotIn("--sass-version", plan)
             versions = next(call for call in calls if "scripts/build_versions.py" in call.args[0])
@@ -371,7 +390,10 @@ class UpgradeInventoryTest(unittest.TestCase):
             self.assertEqual(versions.args[0][versions.args[0].index("--workers") + 1], "2")
             self.assertEqual(versions.kwargs["env"]["HUGO_CACHEDIR"], str(work / "hugo-cache"))
             visual = next(call for call in calls if call.args[0] == ["npm", "run", "test:visual"])
-            self.assertEqual(visual.kwargs["env"]["VISUAL_RESULTS_DIR"], str(work / "after"))
+            self.assertEqual(visual.kwargs["env"]["VISUAL_RESULTS_DIR"], str(work / "after-site"))
+            self.assertEqual(visual.kwargs["env"]["SITE_ROOT"], str(work / "site"))
+            self.assertLess(calls.index(compatibility), calls.index(browser))
+            self.assertLess(calls.index(browser), calls.index(visual))
 
     def test_validation_snapshot_captures_worktree_sources_without_mutating_git_state(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -466,6 +488,7 @@ class UpgradeInventoryTest(unittest.TestCase):
                  patch.object(update_oink, "download_locked", side_effect=download), \
                  patch.object(update_oink, "verify_hugo_graph", return_value="verified"), \
                  patch.object(update_oink, "snapshot", return_value={}), \
+                 patch.object(update_oink, "capture_before"), patch.object(update_oink, "performance_comparison", return_value={}), \
                  patch.object(update_oink, "validate") as validate, \
                  patch.object(update_oink, "command") as command, \
                  patch.object(update_oink.tempfile, "mkdtemp", return_value=str(root.parent / "artifacts")), \
@@ -475,6 +498,61 @@ class UpgradeInventoryTest(unittest.TestCase):
                     update_oink.main()
                 command.assert_not_called()
                 self.assertEqual(validate.call_count, 2)
+
+    @unittest.skipUnless(shutil.which(os.environ.get("GO_BIN", "go")), "Go executable is required")
+    def test_real_go_resume_restores_missing_target_checksums_only_in_original_transaction(self):
+        module = update_oink.download_locked(update_oink.ROOT)
+        target = module["Version"]
+        old = "v1.5.1" if target != "v1.5.1" else "v1.3.1"
+        previous = update_oink.prior_release(update_oink.ROOT, old)
+        target_mod = (update_oink.ROOT / "go.mod").read_text()
+        target_sums = (update_oink.ROOT / "go.sum").read_text().splitlines()
+        old_sums = f"{MODULE} {old} {previous['Sum']}\n{MODULE} {old}/go.mod {previous['GoModSum']}\n"
+        with tempfile.TemporaryDirectory() as directory:
+            for missing in (1, 2, 3):
+                with self.subTest(missing=missing):
+                    root, work = Path(directory) / f"source-{missing}", Path(directory) / f"work-{missing}"
+                    root.mkdir()
+                    (root / "go.mod").write_text(target_mod.replace(target, old))
+                    (root / "go.sum").write_text(old_sums)
+                    baseline = root / "baseline.json"
+                    baseline.write_text(json.dumps({"version": old, "files": {}}))
+                    update_oink.prepare_work(root, baseline, work, False, target)
+                    # Simulate Go's real ordering: committed go.mod, then an
+                    # interruption before one/both checksums reached go.sum.
+                    (root / "go.mod").write_text(target_mod)
+                    retained = [line for index, line in enumerate(target_sums) if not (missing & (1 << index))]
+                    (root / "go.sum").write_text(old_sums + "\n".join(retained) + "\n")
+                    update_oink.prepare_work(root, baseline, work, True, target)
+                    with patch.dict(os.environ, {"GOPROXY": "off", "GOSUMDB": "off", "GOTOOLCHAIN": "local"}), \
+                         patch.object(update_oink, "command", wraps=update_oink.command) as command:
+                        update_oink.resume_checksums(root, target, work)
+                        self.assertEqual(update_oink.download_locked(root)["Sum"], module["Sum"])
+                        command.assert_called_once_with(["get", MODULE + "@" + target], root)
+                    self.assertEqual((root / "go.sum").read_text().splitlines(), target_sums)
+                    self.assertEqual((work / "before/go.sum").read_text(), old_sums)
+                    self.assertEqual(json.loads((work / "review.json").read_text())["checksumRecovery"]["status"], "passed")
+            conflicting = f"{MODULE} {target} h1:{'A' * 43}=\n"
+            (root / "go.sum").write_text(conflicting)
+            with patch.dict(os.environ, {"GOPROXY": "off", "GOSUMDB": "off", "GOTOOLCHAIN": "local"}):
+                with self.assertRaisesRegex(ValueError, "checksum mismatch"):
+                    update_oink.resume_checksums(root, target, work)
+            self.assertEqual((root / "go.sum").read_text(), conflicting)
+
+    def test_missing_checksums_do_not_authorize_repair_from_fresh_resume_or_same_version_backup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for started_from_resume in (False, True):
+                root, work = Path(directory) / f"source-{started_from_resume}", Path(directory) / f"work-{started_from_resume}"
+                root.mkdir()
+                for name in ("go.mod", "go.sum", "baseline.json"):
+                    (root / name).write_text("")
+                update_oink.prepare_work(root, root / "baseline.json", work, started_from_resume, "v1.6.0")
+                with patch.object(update_oink, "locked_version", return_value="v1.6.0"), \
+                     patch.object(update_oink, "command") as command:
+                    with self.assertRaisesRegex(ValueError, "original upgrade transaction"):
+                        update_oink.resume_checksums(root, "v1.6.0", work)
+                    command.assert_not_called()
+                self.assertEqual((root / "go.sum").read_text(), "")
 
     def test_data_override_and_locale_inventory(self):
         with tempfile.TemporaryDirectory() as directory:

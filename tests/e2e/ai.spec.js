@@ -36,7 +36,7 @@ for (const [locale, route, source, language] of [
     await expect(page.locator("[data-hg-ai-consent]")).toBeHidden();
 
     await page.locator("[data-td-shell-search-open]").first().click();
-    const input = page.locator(".td-shell-search__input");
+    const input = page.locator("#td-shell-search .td-shell-search__input");
     await input.fill("  server auth  ");
     const tail = page.getByRole("option").filter({ hasText: /Ask AI|询问 AI|问 AI/ });
     await expect(tail).toBeVisible();
@@ -109,7 +109,7 @@ test("AI consent cancel and Escape keep native search local", async ({ page }) =
   await expect(launcher).toBeFocused();
   expect(requests).toEqual([]);
   await page.locator("[data-td-shell-search-open]").first().click();
-  await expect(page.locator(".td-shell-search__input")).toBeVisible();
+  await expect(page.locator("#td-shell-search .td-shell-search__input")).toBeVisible();
 });
 
 test("AI 500 remains non-blocking and retry issues one fresh request", async ({ page }) => {
@@ -195,7 +195,7 @@ test("native AI row supports keyboard selection, IME, and consent focus handoff"
   await expect(page.locator("[data-hg-ai-consent]")).toBeVisible();
   await page.locator("[data-hg-ai-cancel]").click();
   await page.locator("[data-td-shell-search-open]").first().click();
-  const input = page.locator(".td-shell-search__input");
+  const input = page.locator("#td-shell-search .td-shell-search__input");
   await input.fill("server");
   const tail = page.getByRole("option").filter({ hasText: "Ask AI:" });
   await expect(tail).toBeVisible();
@@ -232,7 +232,7 @@ test("reopening native search cancels a pending AI handoff", async ({ page }) =>
   });
   await page.goto(AI_ORIGIN + "/docs/");
   await page.locator("[data-td-shell-search-open]").first().click();
-  const input = page.locator(".td-shell-search__input");
+  const input = page.locator("#td-shell-search .td-shell-search__input");
   await input.fill("zzzxqnonexistentzzzxq");
   await expect(page.getByRole("option").filter({ hasText: "Ask AI:" })).toBeVisible();
   await input.press("Enter");
@@ -338,8 +338,8 @@ test("explicit Ask AI activation shows a nonmodal disclosure before agreement", 
   await expect(page.locator(".hg-ask-ai-launcher")).toBeHidden();
   // Reading and native search remain interactive before making any AI choice.
   await page.locator("[data-td-shell-search-open]").first().click();
-  await expect(page.locator(".td-shell-search__input")).toBeFocused();
-  await page.locator(".td-shell-search__input").press("Escape");
+  await expect(page.locator("#td-shell-search .td-shell-search__input")).toBeFocused();
+  await page.locator("#td-shell-search .td-shell-search__input").press("Escape");
   expect(requests).toHaveLength(0);
   await notice.locator("[data-hg-ai-continue]").click();
   await expect.poll(() => requests.length).toBe(1);
@@ -377,7 +377,7 @@ for (const dismiss of ["button", "escape"]) {
     expect(requests).toHaveLength(0);
     await fresh.close();
     await page.locator("[data-td-shell-search-open]").first().click();
-    await page.locator(".td-shell-search__input").fill("zzzxqnonexistentzzzxq");
+    await page.locator("#td-shell-search .td-shell-search__input").fill("zzzxqnonexistentzzzxq");
     await page.getByRole("option").filter({ hasText: /Ask AI|询问 AI|问 AI/ }).click();
     await expect(page.locator("[data-hg-ai-consent]")).toBeVisible();
     expect(requests).toHaveLength(0);
@@ -432,7 +432,7 @@ test("blocked adapter leaves consent and launcher hidden and native search usabl
   await expect(page.locator(".hg-ask-ai-launcher")).toBeHidden();
   await expect(page.locator("[data-hg-ai-revoke]")).toHaveCount(0);
   await page.locator("[data-td-shell-search-open]").first().click();
-  await expect(page.locator(".td-shell-search__input")).toBeFocused();
+  await expect(page.locator("#td-shell-search .td-shell-search__input")).toBeFocused();
   expect(requests).toHaveLength(0);
 });
 
@@ -597,7 +597,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     });
     await page.goto(AI_ORIGIN + "/docs/");
     await page.locator("[data-td-shell-search-open]").first().click();
-    await page.locator(".td-shell-search__input").fill("hugegraph");
+    await page.locator("#td-shell-search .td-shell-search__input").fill("hugegraph");
     await expect.poll(() => page.getByRole("option").count()).toBeGreaterThan(5);
     const action = page.getByRole("option").filter({ hasText: /Ask AI|询问 AI|问 AI/ });
     await expect(action).toBeVisible();
@@ -610,7 +610,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
         box.left >= Math.max(0, dialog.left) && box.right <= Math.min(innerWidth, dialog.right);
     })).toBe(true);
     // Keyboard scrolling must keep the last document above the action too.
-    const input = page.locator(".td-shell-search__input");
+    const input = page.locator("#td-shell-search .td-shell-search__input");
     await input.press("Control+End");
     await input.press("ArrowUp");
     const selected = page.locator('[role="option"][aria-selected="true"]');
@@ -655,7 +655,7 @@ for (const locale of ['en', 'cn']) {
       await page.locator('[data-td-shell-search-open]').first().click();
       const search = page.locator('#td-shell-search');
       await expect(search).toBeVisible();
-      await page.locator('.td-shell-search__input').fill('RocksDB');
+      await page.locator('#td-shell-search .td-shell-search__input').fill('RocksDB');
       const pageResult = search.getByRole('option').filter({ has: page.locator('.td-shell-search__item-excerpt') })
         .filter({ hasText: /RocksDB/i }).first();
       await expect(pageResult).toBeVisible();
@@ -728,7 +728,7 @@ for (const rememberedConsent of [false, true]) {
     await expect(page.locator('[data-hg-ai-status]')).toContainText('no documentation index for 1.3');
     await expect(page.locator('[data-hg-ai-consent]')).toBeHidden();
     await page.locator('[data-td-shell-search-open]').first().click();
-    await page.locator('.td-shell-search__input').fill('auth');
+    await page.locator('#td-shell-search .td-shell-search__input').fill('auth');
     await page.getByRole('option').filter({ hasText: 'Ask AI:' }).click();
     await expect(page.locator('[data-hg-ai-status]')).toBeVisible();
     await expect(launcher).toBeFocused();

@@ -42,8 +42,8 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
-def request(url, body=None, hubble=False):
-    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+def request(url, body=None, hubble=False, raw=False):
+    headers = {"Content-Type": "application/json", "Accept": "text/plain" if raw else "application/json"}
     if not hubble:
         headers["Authorization"] = AUTH
     data = json.dumps(body).encode() if body is not None else None
@@ -51,6 +51,8 @@ def request(url, body=None, hubble=False):
         payload = response.read()
         if response.headers.get("Content-Encoding", "").lower() == "gzip":
             payload = gzip.decompress(payload)
+        if raw:
+            return payload.decode()
         result = json.loads(payload)
     if hubble:
         require(result.get("status") == 200, f"Hubble business failure: {result}")
@@ -86,6 +88,44 @@ def server():
         require(gremlin("g.V().count()") == [0], "Expected a fresh disposable graph")
     wait_for(ready)
     print("PASS: authenticated Server graph API and Gremlin")
+
+
+METRIC_NAME = re.compile(r"[a-zA-Z_:][a-zA-Z0-9_:]*")
+METRIC_LABELS = re.compile(r'\{(?:[a-zA-Z_][a-zA-Z0-9_]*="(?:[^"\\\n]|\\.)*",?)*\}')
+METRIC_SAMPLE = re.compile(r"([^\s{#]+)(\{[^}]*\})?\s+\S+")
+
+
+def prometheus_problems(text):
+    problems, families = [], set()
+    for line in text.splitlines():
+        if line.startswith("# TYPE "):
+            name = line.split()[2]
+            if name in families:
+                problems.append(f"repeated TYPE {name}")
+            families.add(name)
+            continue
+        sample = METRIC_SAMPLE.match(line)
+        if not sample:
+            continue
+        if not METRIC_NAME.fullmatch(sample.group(1)):
+            problems.append(f"invalid metric name {sample.group(1)}")
+        if sample.group(2) and not METRIC_LABELS.fullmatch(sample.group(2)):
+            problems.append(f"invalid labels {line}")
+    return problems
+
+
+def metrics():
+    # Repeated families (apache/hugegraph#3348) appear only after ServerReporter's
+    # first report, 60 s after startup, so an earlier scrape passes on affected
+    # builds. /metrics/gauges returns that report and stays empty until it exists.
+    wait_for(lambda: require(request(SERVER + "/metrics/gauges"), "ServerReporter has not reported yet"), 180)
+    statistics = request(SERVER + "/metrics/statistics", raw=True)
+    # Request samples such as metrics_gauges_GET{name=...} carry the label under test;
+    # hugegraph_info{version="..."} is quoted even on affected builds.
+    require("{name=" in statistics, "No request sample in /metrics/statistics to check")
+    problems = prometheus_problems(request(SERVER + "/metrics", raw=True)) + prometheus_problems(statistics)
+    require(not problems, "Invalid Prometheus text: " + "; ".join(problems[:5]))
+    print("PASS: /metrics and /metrics/statistics are valid Prometheus text after the first metrics report")
 
 
 def loader():
@@ -289,7 +329,7 @@ def extract(filename, destination):
 
 if __name__ == "__main__":
     commands = {
-        "server": server, "loader": loader, "hubble": hubble, "ports": ports,
+        "server": server, "metrics": metrics, "loader": loader, "hubble": hubble, "ports": ports,
         "checksum": checksum, "extract": extract, "properties": properties,
         "binary-licenses": binary_licenses, "staging-origin": staging_origin,
         "embedded-versions": embedded_versions, "stopped": lambda port: stopped(int(port)),

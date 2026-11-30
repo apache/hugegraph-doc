@@ -758,6 +758,7 @@ run_packages() {
     HUBBLE_DIR=$hubble
     (cd "$hubble" && bin/start-hubble.sh)
     python3 "$SCRIPT_DIR/release-smoke.py" hubble
+    python3 "$SCRIPT_DIR/release-smoke.py" metrics
     stop_services
     success "$label Server, Client, ordinary Loader, Tools and Hubble"
 }

@@ -125,7 +125,8 @@ def metrics():
     require("{name=" in statistics, "No request sample in /metrics/statistics to check")
     problems = prometheus_problems(request(SERVER + "/metrics", raw=True)) + prometheus_problems(statistics)
     require(not problems, "Invalid Prometheus text: " + "; ".join(problems[:5]))
-    print("PASS: /metrics and /metrics/statistics are valid Prometheus text after the first metrics report")
+    print("PASS: no repeated # TYPE, invalid metric name or unquoted label in /metrics and "
+          "/metrics/statistics after the first metrics report")
 
 
 def loader():

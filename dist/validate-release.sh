@@ -315,7 +315,8 @@ check_binary_files() {
 
         # Check if documented in LICENSE
         if [[ ( "$binary_file" == ./docs/images/* || "$binary_file" == ./helm/*/images/* ||
-                "$binary_file" == ./hugegraph-hubble/docs/images/* || "$binary_file" == ./.github/images/* ||
+                "$binary_file" == ./hugegraph-hubble/docs/images/* || "$binary_file" == ./hugegraph-hubble/docs/assets/* ||
+                "$binary_file" == ./.github/images/* ||
                 "$binary_file" == ./hugegraph-hubble/hubble-fe/public/* ||
                 "$binary_file" == ./hugegraph-hubble/hubble-fe/src/assets/* ) &&
               ( "$binary_file" == *.png || "$binary_file" == *.jpg ) ]]; then

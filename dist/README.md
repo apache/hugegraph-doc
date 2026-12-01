@@ -6,7 +6,7 @@
 ## 环境
 
 需要 Java 17（含 `javac`）、Maven、Python 3.9+、GPG、curl、tar、shasum、Perl 和标准 Unix 工具。
-SVN 下载模式还需要 Subversion；源码预构建需要 Git 和 Linux 的 `libgomp1`。Hubble 的 Maven 构建自动下载其固定的 Node/Yarn。
+SVN 下载模式还需要 Subversion；源码预构建需要 Git 和 Linux 的 `libgomp1`。构建 Toolchain 源码时，Hubble 前端需要 Node 24（见 `hugegraph-hubble/hubble-fe/.node-version`），并先运行 `corepack enable`，由 Corepack 提供 `package.json` 固定的 pnpm。
 macOS 需要 coreutils，供发行项目的打包脚本使用。
 
 ## 严格 RC 验证

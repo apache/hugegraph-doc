@@ -3198,7 +3198,7 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/edgeexis
 ###### Params
 
 - source：起始顶点 id，必填项
-- steps：遍历的步骤，必填项，每个 step 支持以下字段：
+- steps：非空的遍历步骤数组。省略、传入 `null` 或传入空数组均返回 HTTP 400。每个步骤支持以下字段：
     - direction：顶点向外发散的方向（OUT,IN,BOTH），选填项，默认是 BOTH
     - labels：当前 step 的边类型列表，选填项，默认代表所有 edge label
     - properties：当前 step 的边属性过滤条件，选填项

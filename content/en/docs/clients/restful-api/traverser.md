@@ -3205,7 +3205,7 @@ Count the vertices reached from a starting vertex after a series of traversal st
 ###### Params
 
 - source: ID of the starting vertex, required.
-- steps: Steps of the traversal, required. Each step accepts the following fields:
+- steps: A nonempty array of traversal steps. An omitted value, `null`, or an empty array returns HTTP 400. Each step supports the following fields:
     - direction: Direction in which the vertex expands outward (OUT, IN, BOTH). Optional, default is BOTH.
     - labels: List of edge labels of the step. Optional, default represents all edge labels.
     - properties: Property filter of the edges of the step. Optional.

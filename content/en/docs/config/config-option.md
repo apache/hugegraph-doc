@@ -113,12 +113,21 @@ Write these options in the properties file for the graph specified by `auth.grap
 
 | config option | default value | description |
 |---------------|---------------|-------------|
-| auth.audit_log_rate | 1000.0 | Maximum audit records per user per second. Non-negative values are truncated to integers: `1.9` becomes `1`; `0` or values below `1` suppress audit logging. Use a positive integer to retain audit records. |
+| auth.audit_log_rate | 1000.0 | Maximum authentication-proxy audit records per user per second. See [Audit log rate](#audit-log-rate). |
 | auth.cache_capacity | 10240 | Maximum entries per authentication cache; a non-negative integer. |
 | auth.cache_expire | 600 | Authentication client and Server cache expiration in seconds; a non-negative integer. |
 | auth.token_expire | 86400 | JWT lifetime in seconds; a non-negative integer. |
 | auth.token_secret | 32 random bytes encoded as Base64 | Authentication graph setting; the default is not written back to the file. Explicitly set the same strong random value on every node to validate tokens across restarts or nodes. HS256 requires at least 32 UTF-8 bytes. |
 {.td-table--wide}
+
+#### Audit log rate {#audit-log-rate}
+
+At `0`, the authentication proxy emits no audit records. Authentication and authorization continue to run.
+
+For a positive rate below `1`, the first record can be logged immediately. At `0.5`, subsequent records are at least two seconds apart while the user's
+limiter remains in the cache. The limiter state is held in memory and resets when the cache entry is removed or the Server restarts.
+Values of `1` or above use the existing fixed window of one second. The limit uses the integer part of the configured rate, capped at
+`Integer.MAX_VALUE` records per second. For example, `1.9` is treated as one record per second.
 
 ### Basic Config Options
 

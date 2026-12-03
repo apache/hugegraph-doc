@@ -522,10 +522,12 @@ The Store node exposes these read-only endpoints on `server.port`:
 | GET | `/-/echo?name=<text>` | Echo check |
 | GET | `/-/scan` | State of the running scan streams |
 | GET | `/v1/partitions` | All Raft groups on this node with per-partition metrics. Add `?flags=accurate` for exact key counts, which is slower. |
-| GET | `/v1/partition/{id}` | One Raft group by partition id, including role, leader, peers and committed index |
+| GET | `/v1/partition/{id}` | One local Raft group, including role, leader and committed index. Returns HTTP 404 if the node has no such group. |
 | GET | `/metrics/system` | Host CPU and memory metrics |
 | GET | `/metrics/drive` | Disk metrics for the data paths |
 | GET | `/metrics/raft` | JRaft node metrics, needs `raft.metrics: true` |
+
+`GET /v1/partition/{id}` includes `peers` and `learners` once the leader reads both lists. Followers and nodes that step down during those reads still return the partition details, with both fields null or omitted.
 
 `GET /-/lifecycle` reports the process lifecycle status as JSON, such as `{"status":0,"text":"STARTED"}`. The `text` field has four possible values:
 - `STARTING`: Spring application context or gRPC service is still initializing;

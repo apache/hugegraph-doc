@@ -302,6 +302,9 @@ In a general graph structure,find the first N vertices of each layer with the hi
 
 In graph words:  to go out from the starting point, get the probability of going to each vertex of each layer.
 
+The REST endpoint sums all contributions to each candidate before keeping up to 100,000 of the highest-scoring vertices in each layer.
+This limit is fixed. The next layer expands only the retained vertices.
+
 ###### Params
 
 - source: id of source vertex，required
@@ -309,11 +312,11 @@ In graph words:  to go out from the starting point, get the probability of going
 - steps: a path rule for source vertex visited,it's a list of Step,each Step map to a layout in result,required.The structure of each Step as follows：
 	- direction：the direction of edge（OUT, IN, BOTH）, BOTH for default.
 	- labels：a list of edge types, will union all edge types
-	- max_degree：in query process, the max iteration number of adjacency edge for a vertex, default `10000` 
-        - max_degree: Maximum adjacent edges traversed per vertex, defaulting to 10000; the parameter name `degree` is also accepted.
+	- `max_degree` limits adjacent edges traversed per vertex. The default is `10000`. The alias `degree` is also accepted.
 	- skip_degree: the threshold above which a super vertex is skipped in this layer, default `0` (no skipping)
-	- top： retains only the top N results with the highest weight in each layer of the results, default 10, max 1000 
-- capacity: the maximum number of vertexes visited during the traversal, optional, default 10000000
+	- `top` limits the number of highest-scoring results shown per layer in the response. It defaults to 10, with a maximum of 1000.
+- `capacity` limits the total number of new candidate path nodes across all layers. Paths that reach the same vertex each count once.
+  It defaults to `10000000`. Use `-1` for no request-wide limit. The fixed per-layer limit is 100,000 vertices.
 
 ##### 4.2.2.2 Usage
 

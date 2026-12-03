@@ -1241,6 +1241,8 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/singleso
 
 查找指定顶点集两两之间的最短路径
 
+图查询必须找到 2 到 10 个起始顶点。指定 `ids` 时，只统计实际查到的顶点。遍历读到第 11 个顶点后立即停止读取并拒绝请求。
+
 ###### Params
 
 - vertices：定义起始顶点，必填项，指定方式包括：

@@ -1244,6 +1244,9 @@ Used to find the weighted shortest path from one vertex to other vertices, for e
 
 Finds the shortest paths between pairs of specified vertices.
 
+The graph lookup must return 2 to 10 starting vertices. With `ids`, only vertices found in the graph count.
+The traverser stops reading and rejects the request as soon as it reads the eleventh vertex.
+
 ###### Params
 
 - vertices: Defines the starting vertices, required. It can be specified in the following ways:

@@ -203,18 +203,6 @@ http://localhost:8080/metrics/?type=json
     }
   },
   "counters": {
-    "favicon.ico/GET/FAILED_COUNTER": {
-      "count": 1
-    },
-    "favicon.ico/GET/TOTAL_COUNTER": {
-      "count": 1
-    },
-    "metrics/POST/FAILED_COUNTER": {
-      "count": 1
-    },
-    "metrics/POST/TOTAL_COUNTER": {
-      "count": 1
-    },
     "metrics/backend/GET/SUCCESS_COUNTER": {
       "count": 2
     },
@@ -232,41 +220,9 @@ http://localhost:8080/metrics/?type=json
     },
     "metrics/system/GET/TOTAL_COUNTER": {
       "count": 2
-    },
-    "system/GET/FAILED_COUNTER": {
-      "count": 1
-    },
-    "system/GET/TOTAL_COUNTER": {
-      "count": 1
     }
   },
   "histograms": {
-    "favicon.ico/GET/RESPONSE_TIME_HISTOGRAM": {
-      "count": 1,
-      "min": 1,
-      "mean": 1,
-      "max": 1,
-      "stddev": 0,
-      "p50": 1,
-      "p75": 1,
-      "p95": 1,
-      "p98": 1,
-      "p99": 1,
-      "p999": 1
-    },
-    "metrics/POST/RESPONSE_TIME_HISTOGRAM": {
-      "count": 1,
-      "min": 21,
-      "mean": 21,
-      "max": 21,
-      "stddev": 0,
-      "p50": 21,
-      "p75": 21,
-      "p95": 21,
-      "p98": 21,
-      "p99": 21,
-      "p999": 21
-    },
     "metrics/backend/GET/RESPONSE_TIME_HISTOGRAM": {
       "count": 2,
       "min": 6,
@@ -305,19 +261,6 @@ http://localhost:8080/metrics/?type=json
       "p98": 40,
       "p99": 40,
       "p999": 40
-    },
-    "system/GET/RESPONSE_TIME_HISTOGRAM": {
-      "count": 1,
-      "min": 2,
-      "mean": 2,
-      "max": 2,
-      "stddev": 0,
-      "p50": 2,
-      "p75": 2,
-      "p95": 2,
-      "p98": 2,
-      "p99": 2,
-      "p999": 2
     }
   },
   "meters": {
@@ -721,23 +664,11 @@ GET http://localhost:8080/metrics/counters
 
 ```json
 {
-  "favicon.ico/GET/FAILED_COUNTER": {
-    "count": 1
-  },
-  "favicon.ico/GET/TOTAL_COUNTER": {
-    "count": 1
-  },
   "metrics//GET/SUCCESS_COUNTER": {
     "count": 2
   },
   "metrics//GET/TOTAL_COUNTER": {
     "count": 2
-  },
-  "metrics/POST/FAILED_COUNTER": {
-    "count": 1
-  },
-  "metrics/POST/TOTAL_COUNTER": {
-    "count": 1
   },
   "metrics/backend/GET/SUCCESS_COUNTER": {
     "count": 2
@@ -768,12 +699,6 @@ GET http://localhost:8080/metrics/counters
   },
   "metrics/timers/GET/TOTAL_COUNTER": {
     "count": 1
-  },
-  "system/GET/FAILED_COUNTER": {
-    "count": 1
-  },
-  "system/GET/TOTAL_COUNTER": {
-    "count": 1
   }
 }
 ```
@@ -797,19 +722,6 @@ GET http://localhost:8080/metrics/gauges
 
 ```json
 {
-  "favicon.ico/GET/RESPONSE_TIME_HISTOGRAM": {
-    "count": 1,
-    "min": 1,
-    "mean": 1.0,
-    "max": 1,
-    "stddev": 0.0,
-    "p50": 1.0,
-    "p75": 1.0,
-    "p95": 1.0,
-    "p98": 1.0,
-    "p99": 1.0,
-    "p999": 1.0
-  },
   "metrics//GET/RESPONSE_TIME_HISTOGRAM": {
     "count": 2,
     "min": 10,
@@ -822,19 +734,6 @@ GET http://localhost:8080/metrics/gauges
     "p98": 10.0,
     "p99": 10.0,
     "p999": 10.0
-  },
-  "metrics/POST/RESPONSE_TIME_HISTOGRAM": {
-    "count": 1,
-    "min": 21,
-    "mean": 21.0,
-    "max": 21,
-    "stddev": 0.0,
-    "p50": 21.0,
-    "p75": 21.0,
-    "p95": 21.0,
-    "p98": 21.0,
-    "p99": 21.0,
-    "p999": 21.0
   },
   "metrics/backend/GET/RESPONSE_TIME_HISTOGRAM": {
     "count": 2,
@@ -900,19 +799,6 @@ GET http://localhost:8080/metrics/gauges
     "p98": 3.0,
     "p99": 3.0,
     "p999": 3.0
-  },
-  "system/GET/RESPONSE_TIME_HISTOGRAM": {
-    "count": 1,
-    "min": 2,
-    "mean": 2.0,
-    "max": 2,
-    "stddev": 0.0,
-    "p50": 2.0,
-    "p75": 2.0,
-    "p95": 2.0,
-    "p98": 2.0,
-    "p99": 2.0,
-    "p999": 2.0
   }
 }
 ```
@@ -1042,6 +928,19 @@ GET http://localhost:8080/metrics/timers
 
 ## 2.Statistical Metrics
 
+REST request counters and histograms use keys in the form `<route>/<method>/<metric suffix>`. The matched route template supplies
+parameter names in place of request values. For example, a vertex lookup uses
+`graphspaces/graphspace/graphs/graph/graph/vertices/id/GET/TOTAL_COUNTER`.
+`/metrics/statistics?type=json` groups statistics by `<route>/<method>`.
+
+Requests without a matched resource method use the `_unmatched` route. `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, and `OPTIONS`
+retain their method names. Other methods use `_other`. Requests matched to a resource method keep the request method, including
+resource-defined extensions.
+
+For example, `GET /favicon.ico` and `POST /metrics` use `_unmatched/GET/TOTAL_COUNTER` and `_unmatched/POST/TOTAL_COUNTER`, respectively.
+An unmatched request with another method uses `_unmatched/_other/TOTAL_COUNTER`. These examples show only the key format.
+The response excerpts below retain historical sample values.
+
 ##### Params
 
 - type: If the passed value is JSON, it is returned in JSON format, otherwise it is returned in
@@ -1060,18 +959,6 @@ GET http://localhost:8080/metrics/statistics
 # TYPE hugegraph_info untyped
 hugegraph_info{version="0.69",
 } 1.0
-# HELP metrics_POST
-# TYPE metrics_POST gauge
-metrics_POST{name=FAILED_REQUEST,} 1
-metrics_POST{name=MEAN_RESPONSE_TIME,} 21.0
-metrics_POST{
-name=MAX_RESPONSE_TIME,
-} 21
-metrics_POST{name=SUCCESS_REQUEST,
-} 0
-metrics_POST{
-name=TOTAL_REQUEST,
-} 1
 # HELP metrics_backend_GET
 # TYPE metrics_backend_GET gauge
 metrics_backend_GET{name=FAILED_REQUEST,
@@ -1086,16 +973,6 @@ metrics_backend_GET{
 name=SUCCESS_REQUEST,
 } 2
 metrics_backend_GET{name=TOTAL_REQUEST,} 2
-# HELP system_GET
-# TYPE system_GET gauge
-system_GET{name=FAILED_REQUEST,} 1
-system_GET{name=MEAN_RESPONSE_TIME,} 2.0
-system_GET{name=MAX_RESPONSE_TIME,} 2
-system_GET{
-name=SUCCESS_REQUEST,
-} 0
-system_GET{name=TOTAL_REQUEST,
-} 1
 # HELP metrics_gauges_GET
 # TYPE metrics_gauges_GET gauge
 metrics_gauges_GET{name=FAILED_REQUEST,} 0
@@ -1108,18 +985,6 @@ metrics_gauges_GET{
 name=SUCCESS_REQUEST,
 } 1
 metrics_gauges_GET{
-name=TOTAL_REQUEST,
-} 1
-# HELP favicon.ico_GET
-# TYPE favicon.ico_GET gauge
-favicon.ico_GET{name=FAILED_REQUEST,
-} 1
-favicon.ico_GET{
-name=MEAN_RESPONSE_TIME,
-} 1.0
-favicon.ico_GET{name=MAX_RESPONSE_TIME,} 1
-favicon.ico_GET{name=SUCCESS_REQUEST,} 0
-favicon.ico_GET{
 name=TOTAL_REQUEST,
 } 1
 # HELP metrics__GET
@@ -1170,13 +1035,6 @@ GET http://localhost:8080/metrics/statistics?type=json
 
 ```json
 {
-  "metrics/POST": {
-    "FAILED_REQUEST": 1,
-    "MEAN_RESPONSE_TIME": 21,
-    "MAX_RESPONSE_TIME": 21,
-    "SUCCESS_REQUEST": 0,
-    "TOTAL_REQUEST": 1
-  },
   "metrics/backend/GET": {
     "FAILED_REQUEST": 0,
     "MEAN_RESPONSE_TIME": 12.6852124529148,
@@ -1184,25 +1042,11 @@ GET http://localhost:8080/metrics/statistics?type=json
     "SUCCESS_REQUEST": 2,
     "TOTAL_REQUEST": 2
   },
-  "system/GET": {
-    "FAILED_REQUEST": 1,
-    "MEAN_RESPONSE_TIME": 2,
-    "MAX_RESPONSE_TIME": 2,
-    "SUCCESS_REQUEST": 0,
-    "TOTAL_REQUEST": 1
-  },
   "metrics/gauges/GET": {
     "FAILED_REQUEST": 0,
     "MEAN_RESPONSE_TIME": 7,
     "MAX_RESPONSE_TIME": 7,
     "SUCCESS_REQUEST": 1,
-    "TOTAL_REQUEST": 1
-  },
-  "favicon.ico/GET": {
-    "FAILED_REQUEST": 1,
-    "MEAN_RESPONSE_TIME": 1,
-    "MAX_RESPONSE_TIME": 1,
-    "SUCCESS_REQUEST": 0,
     "TOTAL_REQUEST": 1
   },
   "metrics//GET": {

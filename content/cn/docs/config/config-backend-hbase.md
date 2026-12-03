@@ -91,16 +91,14 @@ hbase.kerberos_keytab=/etc/security/keytabs/hugegraph.keytab
 
 | 配置项                     | 默认值  | 说明                                                     |
 |-------------------------|------|--------------------------------------------------------|
-| hbase.enable_partition  | true | 是否为 HBase 启用预分区。它同时决定后端是否声明支持前缀扫描和范围扫描。                 |
-| hbase.vertex_partitions | 10   | HBase 顶点表的分区数，不允许为负数。                                  |
-| hbase.edge_partitions   | 30   | HBase 边表的分区数，不允许为负数。                                   |
+| hbase.enable_partition  | true | 是否使用分区前缀编码 rowkey。关闭时支持前缀扫描和范围扫描。 |
+| hbase.vertex_partitions | 10   | 顶点表的分区数，范围为 `1`–`32767`。关闭分区前缀时也接受 `0`。 |
+| hbase.edge_partitions   | 30   | 每张边表的分区数，范围为 `1`–`32767`。关闭分区前缀时也接受 `0`。 |
 {.td-table--wide}
 
-启用预分区后，顶点表按 `hbase.vertex_partitions` 个 region 创建，两张边表各按 `hbase.edge_partitions` 个 region 创建，序列化器会在 rowkey 前面加上 id 哈希得到的分区前缀。
+建表时，顶点表使用 `hbase.vertex_partitions` 指定的 region 数量，两张边表各使用 `hbase.edge_partitions` 指定的数量。关闭分区前缀时，`0` 表示对应的新表创建为一个 region。
 
-> 注意：请在初始化后端之前，按实际数据量和 region server 数量调整分区数。它对导入速度影响很大，并且只在建表时生效。
-
-关闭 `hbase.enable_partition` 会恢复不带前缀的原始 rowkey。作为交换，后端此时会声明支持前缀扫描和范围扫描，这两类扫描在预分区 rowkey 下无法工作。
+启用 `hbase.enable_partition` 后，序列化器根据 ID 和对应分区数为 rowkey 添加前缀。已有前缀的图需要保留原有分区配置，修改配置不会重新划分现有 HBase region。关闭此选项的图使用不带前缀的 rowkey，后端支持前缀扫描和范围扫描。
 
 ### Namespace 与表结构
 

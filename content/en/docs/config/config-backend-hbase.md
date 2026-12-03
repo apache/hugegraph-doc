@@ -91,16 +91,14 @@ hbase.kerberos_keytab=/etc/security/keytabs/hugegraph.keytab
 
 | Option                  | Default | Description                                                                        |
 |-------------------------|---------|------------------------------------------------------------------------------------|
-| hbase.enable_partition  | true    | Is pre-split partitions enabled for HBase. Also decides whether the backend reports support for key-prefix and key-range scans. |
-| hbase.vertex_partitions | 10      | The number of partitions of the HBase vertex table. Must not be negative.          |
-| hbase.edge_partitions   | 30      | The number of partitions of the HBase edge table. Must not be negative.            |
+| hbase.enable_partition  | true    | Whether to prefix row keys with the partition number. Prefix and range scans are available when this is off. |
+| hbase.vertex_partitions | 10      | Partition count for the vertex table, from `1` to `32767`. Also accepts `0` when row-key partitioning is off. |
+| hbase.edge_partitions   | 30      | Partition count for each edge table, from `1` to `32767`. Also accepts `0` when row-key partitioning is off. |
 {.td-table--wide}
 
-With pre-split enabled, the vertex table is created with `hbase.vertex_partitions` regions and each of the two edge tables with `hbase.edge_partitions` regions, and the serializer prefixes row keys with the partition the id hashes to.
+On table creation, `hbase.vertex_partitions` sets the region count of the vertex table, and `hbase.edge_partitions` sets the count of each edge table. With row-key partitioning off, a count of `0` creates the corresponding new table with one region.
 
-> Note: set the partition counts to match the actual data volume and the number of region servers before the store is initialized. They change the load speed considerably, and they are only applied at table creation time.
-
-Turning `hbase.enable_partition` off restores plain, unprefixed row keys. In exchange the backend then reports support for key-prefix scans and key-range scans, which pre-split row keys cannot serve.
+When `hbase.enable_partition` is on, the serializer uses each ID and the corresponding partition count to prefix row keys. Keep the original partition settings for a graph with prefixed row keys. Updating the options leaves existing HBase region boundaries in place. Graphs with row-key partitioning off use plain keys and support key-prefix and key-range scans.
 
 ### Namespace and Table Layout
 

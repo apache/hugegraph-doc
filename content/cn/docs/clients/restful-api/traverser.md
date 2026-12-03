@@ -3205,7 +3205,7 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/edgeexis
     - max_degree：当前 step 中单个顶点遍历的最大邻接边数目，选填项，默认为 10000
     - skip_degree：当前 step 中跳过超级点的阈值，选填项，默认为 100000
 - contains_traversed：是否把中间各步到达的顶点也计入结果，选填项，默认为 false
-- dedup_size：用于去重的顶点数上限，`-1` 表示不限制，选填项，默认为 1000000
+- dedup_size：用于去重的顶点数上限。省略时为 1000000，`0` 关闭去重，`-1` 保留去重且不限制数量。传入 `null` 或小于 `-1` 的整数会返回 HTTP 400。
 
 ##### 3.2.27.2 使用方法
 

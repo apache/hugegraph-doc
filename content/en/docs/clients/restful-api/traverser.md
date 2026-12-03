@@ -3212,7 +3212,7 @@ Count the vertices reached from a starting vertex after a series of traversal st
     - max_degree: Maximum number of adjacent edges to traverse for each vertex in this step. Optional, default is 10000.
     - skip_degree: Threshold above which a super vertex is skipped in this step. Optional, default is 100000.
 - contains_traversed: Whether to also count the vertices reached by the intermediate steps. Optional, default is false.
-- dedup_size: Maximum number of vertices kept for deduplication, `-1` means no limit. Optional, default is 1000000.
+- dedup_size: Maximum number of vertices kept for deduplication. The default is 1000000 when omitted. Use `0` to disable deduplication and `-1` to deduplicate without a limit. A `null` value or an integer below `-1` returns HTTP 400.
 
 ##### 3.2.27.2 Usage Method
 

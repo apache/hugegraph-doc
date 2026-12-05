@@ -1794,3 +1794,23 @@ syntax:"<number>";inherits:true;initial-value:1
   .hg-landing .panel .copy { max-width: none; }
   .hg-landing.live .panel, .hg-landing .panel { position: static; display: block; padding-block: 18px; opacity: 1 !important; visibility: visible !important; transform: none !important; break-inside: avoid; }
 }
+
+/* Beat hand-over. Scroll picks the beat. Under plain scrolling inside the story render() sets .stage-in.timed and the swap is
+   timed and interruptible: the leaving copy clears in 120 ms and only then leaves the page, the arriving copy rises to rest
+   after it. Transitions, not keyframes, so a reversal never flashes. Without .timed (story entry, layer shortcuts, jumps,
+   the static-to-live switch) every change is frame-exact. Screen and full motion only: the static story and print never
+   see these rules. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .hg-landing.live .panel .copy { opacity: 0; transform: translateY(10px); }
+  .hg-landing.live .panel.on .copy { opacity: 1; transform: none; }
+  .hg-landing.live .stage-in.timed .panel { transition: opacity .12s linear, visibility 0s linear .12s; }
+  .hg-landing.live .stage-in.timed .panel.on { transition: none; }
+  .hg-landing.live .stage-in.timed .panel .copy { transition: opacity 0s linear .12s, transform 0s linear .12s; }
+  /* a plain ease-out: the page's expo --ease would spend the rise in its first 100 ms and read as a cut */
+  .hg-landing.live .stage-in.timed .panel.on .copy { transition: opacity .36s cubic-bezier(.22,.61,.36,1) .14s, transform .36s cubic-bezier(.22,.61,.36,1) .14s; }
+}
+/* Desktop: the four beats share one grid cell, so the tallest defines the block and every heading starts on the same line. */
+@media screen and (min-width: 1024px) {
+  .hg-landing.live .stage-in { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; padding-top: var(--nav-h); }
+  .hg-landing.live .panel { position: relative; inset: auto; grid-area: 1 / 1; align-self: start; transform: translateY(var(--dy, 0px)); }
+}

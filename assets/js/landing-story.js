@@ -679,7 +679,7 @@
     const S = window.HGStack, sroot = S.root, GEO = S.geom;
     const story = $('#story'), stage = $('#stage'), hero = $('#hero'), copy = $('.hero-copy'), rig = $('#rig');
     const veil = $('#veil'), cv = $('#world'), ctx = cv.getContext('2d');
-    const readout = $('#readout');
+    const readout = $('#readout'), stageIn = $('.stage-in');
     const plane = $('.hgs-plane', sroot), scene = $('.hgs-scene', sroot), labels = $('.hgs-labels', sroot);
     const ground = $('.hgs-ground', sroot), guides = $$('.hgs-guide', sroot);
     const layer = id => $(`.hgs-layer[data-id="${id}"]`, sroot);
@@ -723,6 +723,12 @@
     let W = 0, H = 0, small = false, ps = 0, running = false, raf = 0, note = '';
     let diving = false, gone = false, lastP = -1;
     let tau = 0.12, lastNow = 0, snapNext = true, travel = null;
+    /* Beat hand-over. aim: the real scroll progress behind the smoothed one. held: the beat whose copy is shown (-1 while the
+       smoothed position only crosses beats on its way to aim). leap: the page jumped instead of scrolling. timed: CSS owns the
+       swap, set for plain scrolling inside the story only; the story entry, layer shortcuts, jumps and forced redraws stay
+       frame-exact. */
+    let aim = 0, held = -2, timed = false, leap = false;
+    let ui = 0, said = '', fade = 1, phase = 0, swapT = 0;   // readout: strength from scroll, line on screen, hand-over state
     const t0 = performance.now();
 
     /* orthographic projection of a point on the plane after rotateX(a) rotateZ(b), relative to the plane centre */
@@ -799,7 +805,7 @@
     }
 
     /* One timeline: any progress value renders the correct frame, forwards or backwards. */
-    function render(p, t) {
+    function render(p, t, snapped = false) {
       if (isPrinting()) return;
       const changed = p !== lastP;
       if (changed) {
@@ -819,15 +825,26 @@
         const fx = lerp(G.mx / W, small ? 0.5 : W < 1280 ? 0.74 : 0.71, e), fy = lerp(G.my / H, small ? 0.31 : 0.54, e);
         draw(ctx, W, H, q, t, { z, k: G.k, fx, fy, mainOnly: small, clear: small ? (x, y) => y < H * 0.4 : x => x > W * 0.52 });
       }
-      if (!changed) return;
+      if (!changed) { if (phase) say(t); return; }
+      const cut = lastP < 0 || snapped;   // first frame, restart, resize or forced redraw
       lastP = p;
-      const ui = sstep(0.075, 0.14, q).toFixed(3);
-      readout.style.opacity = ui;
-      // While a layer shortcut moves past other stops, show only the departure and destination copy.
-      let bi = beats.findIndex(beat => q < beat.end);
-      if (travel) bi = travel.fraction < 0.5 ? travel.fromBeat : travel.toBeat;
+      ui = sstep(0.075, 0.14, q);
       const entry = sstep(...storyEntry, p);
       veil.style.opacity = entry.toFixed(3);
+      // While a layer shortcut moves past other stops, show only the departure and destination copy.
+      let bi = beats.findIndex(beat => q < beat.end), plain = !travel && !cut && !leap && entry >= 1;
+      if (travel) held = bi = travel.fraction < 0.5 ? travel.fromBeat : travel.toBeat;
+      else {
+        if (entry <= 0) held = -1;   // the hero shows no beat
+        if (bi !== held) {
+          // A beat the smoothed position only crosses on its way to where the page really is (another beat, or the hero)
+          // never takes the copy, and the beat it arrives at after such a crossing appears at once.
+          const aq = qmap(aim), from = held;
+          held = bi = aim > storyEntry[0] && beats.findIndex(beat => aq < beat.end) === bi ? bi : -1;
+          if (from < 0 && bi >= 0) plain = false;
+        }
+      }
+      if (plain !== timed) stageIn.classList.toggle('timed', timed = plain);
       const currentBeat = entry > 0 && bi >= 0 ? beats[bi].id : null;
       let copyOpacity = entry;
       if (travel) {
@@ -848,8 +865,26 @@
         // Hidden panels already leave the accessibility tree through visibility.
         el.inert = active && copyOpacity < 0.5;
       });
-      const txt = bi < 0 ? '' : beats[bi].note;
-      if (txt !== note) readout.textContent = note = txt;
+      note = bi < 0 ? '' : beats[bi].note;
+      say(t);
+    }
+    /* The readout changes line on the scene's own clock, with the timing of the copy: the line on screen clears in 120 ms, the
+       new one is written while it is empty and then returns. A line nobody can see, or one reached by a jump or a layer shortcut,
+       is replaced at once. Only the newest line is ever written, so a beat that was passed never shows its line. */
+    function say(t) {
+      if (said !== note && phase !== 1) {
+        if (said && ui && timed) { phase = 1; swapT = t - (1 - fade) * 0.12; }
+        else { readout.textContent = said = note; phase = 0; fade = 1; }
+      }
+      if (phase === 1) {
+        fade = 1 - (t - swapT) / 0.12;
+        if (fade <= 0) { readout.textContent = said = note; phase = 2; swapT = t; fade = 0; }
+      } else if (phase === 2) {
+        const x = clamp((t - swapT - 0.02) / 0.36, 0, 1);
+        fade = 1 - (1 - x) ** 3;
+        if (x === 1) phase = 0;
+      }
+      readout.style.opacity = (ui * fade).toFixed(3);
     }
 
     /* The scene follows a smoothed copy of the scroll position (frame-rate independent, time constant tau), so a wheel notch
@@ -860,17 +895,21 @@
       const rect = story.getBoundingClientRect();
       const spanPx = Math.max(1, rect.height - innerHeight);
       const target = clamp(-rect.top / spanPx, 0, 1);
+      // More than half a screen in one frame is a jump (scrollTo, a scrollbar click), not scrolling: frame-exact until the scene is there.
+      if (Math.abs(target - aim) * spanPx > innerHeight / 2) leap = true; else if (ps === target) leap = false;
+      aim = target;
       const elapsed = (now - lastNow) / 1000, dt = clamp(elapsed, 0.001, 0.1); lastNow = now;
       // A scrollbar drag or external navigation can move the page without a wheel or touch event.
       if (travel && Math.abs(scrollY - travel.scrollY) > 1) interrupt();
       const move = travel;
+      let snapped = false;
       if (move) {
         move.fraction = clamp((now - move.start) / move.duration, 0, 1);
         ps = lerp(move.from, move.to, sstep(0, 1, move.fraction));
         scrollTo({ top: scrollY + rect.top + ps * spanPx, behavior: 'instant' });
         move.scrollY = scrollY;
         snapNext = false;
-      } else if (snapNext) { ps = target; snapNext = false; }
+      } else if (snapNext) { ps = target; snapNext = false; snapped = true; }
       else {
         let next = ps + (target - ps) * (1 - Math.exp(-dt / tau));
         /* PageDown, Space, a scrollbar drag or a flick move the scroll position past the lift-off in one step. The smoothed
@@ -883,7 +922,7 @@
         ps = next;
         if (Math.abs(target - ps) * spanPx < 0.34) ps = target;
       }
-      render(ps, (now - t0) / 1000);
+      render(ps, (now - t0) / 1000, snapped);
       if (move && move.fraction === 1) {
         travel = null;
         if (move.byKeyboard) $('#beat-' + move.id + ' .story-guide')?.focus({ preventScroll: true });
@@ -931,7 +970,7 @@
       travel = null;
       const rect = story.getBoundingClientRect();
       scrollTo({ top: scrollY + rect.top + to * Math.max(1, rect.height - innerHeight), behavior: 'instant' });
-      ps = to;
+      ps = aim = to;
       lastP = -1;
       render(to, (performance.now() - t0) / 1000);
       if (byKeyboard) $('#beat-' + id + ' .story-guide')?.focus({ preventScroll: true });
@@ -945,8 +984,8 @@
       const hit = e.target.closest('[data-layer]');
       if (hit) go(S.layers[Number(hit.dataset.layer)].id, e.detail === 0);
     });
-    listen(window, 'wheel', () => { tau = 0.12; interrupt(); }, { passive: true });
-    listen(window, 'touchmove', () => { tau = 0.05; interrupt(); }, { passive: true });
+    listen(window, 'wheel', () => { tau = 0.12; leap = false; interrupt(); }, { passive: true });
+    listen(window, 'touchmove', () => { tau = 0.05; leap = false; interrupt(); }, { passive: true });
 
     const scrollKeys = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
     listen(window, 'keydown', event => {
@@ -978,6 +1017,7 @@
         for (const el of [cv, veil, readout]) {
           el.style.removeProperty('opacity'); el.style.removeProperty('visibility');
         }
+        stageIn.classList.remove('timed');
         panels.forEach(el => {
           el.removeAttribute('style'); el.classList.remove('on');
           el.inert = false;

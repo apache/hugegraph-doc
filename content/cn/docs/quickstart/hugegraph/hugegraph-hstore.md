@@ -274,12 +274,17 @@ Store 使用无界队列处理 gRPC 回调，避免队列满时丢弃取消或�
 | `job.interruptableThreadPool.core` | `128` | TTL 清理线程池的核心线程数。设为 `0` 时取 CPU 核数。 |
 | `job.interruptableThreadPool.max` | `256` | TTL 清理线程池的最大线程数。设为 `0` 时取 CPU 核数的 4 倍。 |
 | `job.interruptableThreadPool.queue` | `2147483647` | TTL 清理线程池的队列容量。 |
-| `job.uninterruptibleThreadPool.core` | `0` | 存储引擎不可中断任务线程池的核心线程数。设为 `0` 时取 CPU 核数。 |
-| `job.uninterruptibleThreadPool.max` | `256` | 不可中断任务线程池的最大线程数。 |
+| `job.uninterruptibleThreadPool.core` | `0` | 存储引擎不可中断任务线程池的核心线程数。设为 `0` 时自动计算。 |
+| `job.uninterruptibleThreadPool.max` | 1.7.0 为 `256`，包含下方修复的构建为 `0` | 不可中断任务线程池的最大线程数。 |
 | `job.uninterruptibleThreadPool.queue` | `2147483647` | 不可中断任务线程池的队列容量。 |
 | `job.cleaner.batch.size` | `10000` | TTL 清理任务每批删除的 key 数量。 |
 | `job.start-time` | `0` | 每日 TTL 清理执行的小时数（0 到 23）。超出该范围时回退为 19。 |
 {.td-table--wide}
+
+在 Store 1.7.0 中，引擎会将最大线程数设为 JVM 可用处理器数的 4 倍，忽略配置中的 `core` 和 `max`。
+包含[线程池配置修复](https://github.com/hugegraph/hugegraph/pull/385)的构建会采用配置的线程数。
+此时 `core=0` 表示取 JVM 可用处理器数，上限为实际最大线程数。
+`max=0` 表示取 JVM 可用处理器数的 4 倍与配置的 `core` 值中的较大者。
 
 **内置 PD 模式**
 

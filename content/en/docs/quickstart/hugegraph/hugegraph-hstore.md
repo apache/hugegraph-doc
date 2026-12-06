@@ -277,12 +277,17 @@ resources; do not rely on `thread.pool.grpc.queue` for load control. Version 1.7
 | `job.interruptableThreadPool.core` | `128` | Core threads of the TTL cleaner pool. `0` means the CPU count. |
 | `job.interruptableThreadPool.max` | `256` | Maximum threads of the TTL cleaner pool. `0` means 4 times the CPU count. |
 | `job.interruptableThreadPool.queue` | `2147483647` | Queue capacity of the TTL cleaner pool. |
-| `job.uninterruptibleThreadPool.core` | `0` | Core threads of the engine's uninterruptible job pool. `0` means the CPU count. |
-| `job.uninterruptibleThreadPool.max` | `256` | Maximum threads of the uninterruptible job pool. |
+| `job.uninterruptibleThreadPool.core` | `0` | Core threads of the engine's uninterruptible job pool. `0` selects automatic sizing. |
+| `job.uninterruptibleThreadPool.max` | `256` in 1.7.0, `0` with the fix below | Maximum threads of the uninterruptible job pool. |
 | `job.uninterruptibleThreadPool.queue` | `2147483647` | Queue capacity of the uninterruptible job pool. |
 | `job.cleaner.batch.size` | `10000` | Keys deleted per batch by the TTL cleaner. |
 | `job.start-time` | `0` | Hour of day (0 to 23) at which the daily TTL cleanup runs. Values outside that range fall back to 19. |
 {.td-table--wide}
+
+In Store 1.7.0, the engine sets the maximum to four times the number of processors available to the JVM and ignores the configured `core` and `max`.
+Builds that include the [thread pool configuration fix](https://github.com/hugegraph/hugegraph/pull/385) use the configured thread counts.
+With this fix, `core=0` uses the number of processors available to the JVM, capped by the effective maximum.
+`max=0` selects the larger of four times the number of processors available to the JVM and the configured `core` value.
 
 **Built-in PD mode**
 

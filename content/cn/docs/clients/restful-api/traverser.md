@@ -1241,7 +1241,8 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/singleso
 
 查找指定顶点集两两之间的最短路径
 
-图查询必须找到 2 到 10 个起始顶点。指定 `ids` 时，只统计实际查到的顶点。遍历读到第 11 个顶点后立即停止读取并拒绝请求。
+图查询必须找到 2 到 10 个起始顶点。指定 `ids` 时，只统计实际查到的顶点。Apache HugeGraph 1.7.0 在读完所有匹配顶点后检查上限。
+包含[遍历限制改动](https://github.com/hugegraph/hugegraph/pull/396)的构建会在读到第 11 个顶点时停止读取并拒绝请求。
 
 ###### Params
 

@@ -92,11 +92,15 @@ hbase.kerberos_keytab=/etc/security/keytabs/hugegraph.keytab
 | Option                  | Default | Description                                                                        |
 |-------------------------|---------|------------------------------------------------------------------------------------|
 | hbase.enable_partition  | true    | Whether to prefix row keys with the partition number. Prefix and range scans are available when this is off. |
-| hbase.vertex_partitions | 10      | Partition count for the vertex table, from `1` to `32767`. Also accepts `0` when row-key partitioning is off. |
-| hbase.edge_partitions   | 30      | Partition count for each edge table, from `1` to `32767`. Also accepts `0` when row-key partitioning is off. |
+| hbase.vertex_partitions | 10      | Partition count for the vertex table. |
+| hbase.edge_partitions   | 30      | Partition count for each edge table. |
 {.td-table--wide}
 
-On table creation, `hbase.vertex_partitions` sets the region count of the vertex table, and `hbase.edge_partitions` sets the count of each edge table. With row-key partitioning off, a count of `0` creates the corresponding new table with one region.
+On table creation, `hbase.vertex_partitions` sets the region count of the vertex table, and `hbase.edge_partitions` sets the count of each edge table.
+Use a positive count on earlier releases, including Apache HugeGraph 1.7.0, where a count of `0` fails when creating a new table.
+
+Builds that include the [HBase partition-count fix](https://github.com/hugegraph/hugegraph/pull/399) accept `1` through `32767` with row-key
+partitioning on, and `0` through `32767` with it off. In those builds, a count of `0` creates the corresponding new table with one region.
 
 When `hbase.enable_partition` is on, the serializer uses each ID and the corresponding partition count to prefix row keys. Keep the original partition settings for a graph with prefixed row keys. Updating the options leaves existing HBase region boundaries in place. Graphs with row-key partitioning off use plain keys and support key-prefix and key-range scans.
 

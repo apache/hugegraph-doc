@@ -92,11 +92,14 @@ hbase.kerberos_keytab=/etc/security/keytabs/hugegraph.keytab
 | 配置项                     | 默认值  | 说明                                                     |
 |-------------------------|------|--------------------------------------------------------|
 | hbase.enable_partition  | true | 是否使用分区前缀编码 rowkey。关闭时支持前缀扫描和范围扫描。 |
-| hbase.vertex_partitions | 10   | 顶点表的分区数，范围为 `1`–`32767`。关闭分区前缀时也接受 `0`。 |
-| hbase.edge_partitions   | 30   | 每张边表的分区数，范围为 `1`–`32767`。关闭分区前缀时也接受 `0`。 |
+| hbase.vertex_partitions | 10   | 顶点表的分区数。 |
+| hbase.edge_partitions   | 30   | 每张边表的分区数。 |
 {.td-table--wide}
 
-建表时，顶点表使用 `hbase.vertex_partitions` 指定的 region 数量，两张边表各使用 `hbase.edge_partitions` 指定的数量。关闭分区前缀时，`0` 表示对应的新表创建为一个 region。
+建表时，顶点表使用 `hbase.vertex_partitions` 指定的 region 数量，两张边表各使用 `hbase.edge_partitions` 指定的数量。
+包括 Apache HugeGraph 1.7.0 在内的早期版本应使用正数，设为 `0` 会导致新表创建失败。
+
+包含 [HBase 分区数修复](https://github.com/hugegraph/hugegraph/pull/399)的构建在开启分区前缀时接受 `1` 到 `32767`，关闭时接受 `0` 到 `32767`。这类构建中，设为 `0` 时对应的新表创建为一个 region。
 
 启用 `hbase.enable_partition` 后，序列化器根据 ID 和对应分区数为 rowkey 添加前缀。已有前缀的图需要保留原有分区配置，修改配置不会重新划分现有 HBase region。关闭此选项的图使用不带前缀的 rowkey，后端支持前缀扫描和范围扫描。
 

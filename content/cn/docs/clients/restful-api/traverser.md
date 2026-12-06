@@ -3193,19 +3193,22 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/edgeexis
 
 ##### 3.2.27.1 功能介绍
 
-统计从起始顶点出发，经过若干步遍历后可达的顶点数量，不返回顶点本身。
+统计从起始顶点出发，经过若干步遍历后到达的目标数量。最后一步按匹配的边计数。即使设置 `dedup_size: -1`，两个中间顶点各沿一条匹配的边到达同一目标时，也会计入两次。
 
 ###### Params
 
 - source：起始顶点 id，必填项
-- steps：非空的遍历步骤数组。省略、传入 `null` 或传入空数组均返回 HTTP 400。每个步骤支持以下字段：
+- steps：非空的遍历步骤数组。每个步骤支持以下字段：
     - direction：顶点向外发散的方向（OUT,IN,BOTH），选填项，默认是 BOTH
     - labels：当前 step 的边类型列表，选填项，默认代表所有 edge label
     - properties：当前 step 的边属性过滤条件，选填项
     - max_degree：当前 step 中单个顶点遍历的最大邻接边数目，选填项，默认为 10000
     - skip_degree：当前 step 中跳过超级点的阈值，选填项，默认为 100000
 - contains_traversed：是否把中间各步到达的顶点也计入结果，选填项，默认为 false
-- dedup_size：用于去重的顶点数上限。省略时为 1000000，`0` 关闭去重，`-1` 保留去重且不限制数量。传入 `null` 或小于 `-1` 的整数会返回 HTTP 400。
+- dedup_size：最后一步之前用于去重的顶点数上限，默认为 1000000。设为 `0` 关闭去重，设为 `-1` 则去重且不限制数量。
+
+包含 [Count API 参数校验改动](https://github.com/hugegraph/hugegraph/pull/384)的构建会在以下情况返回 HTTP 400：请求体为 `null`，
+`steps` 缺失、为 `null`、为空数组或包含 `null`，或者 `dedup_size` 为 `null` 或小于 `-1`。
 
 ##### 3.2.27.2 使用方法
 

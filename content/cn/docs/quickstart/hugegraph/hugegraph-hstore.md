@@ -517,12 +517,15 @@ Store 节点在 `server.port` 上提供以下只读接口：
 | GET | `/-/echo?name=<text>` | 回显检查 |
 | GET | `/-/scan` | 当前扫描流的状态 |
 | GET | `/v1/partitions` | 本节点上的所有 Raft 组及分区指标。加上 `?flags=accurate` 可获取精确的 key 数量，但更慢。 |
-| GET | `/v1/partition/{id}` | 查询本节点上的单个 Raft 组，包含角色、Leader 和已提交索引。本节点没有该组时返回 HTTP 404。 |
+| GET | `/v1/partition/{id}` | 查询本节点上的单个 Raft 组，包含角色、Leader 和已提交索引。 |
 | GET | `/metrics/system` | 主机 CPU 和内存指标 |
 | GET | `/metrics/drive` | 数据路径所在磁盘的指标 |
 | GET | `/metrics/raft` | JRaft 节点指标，需要 `raft.metrics: true` |
 
-`GET /v1/partition/{id}` 在 Leader 完整读取成员列表后返回 `peers` 和 `learners`。跟随者或读取期间退位的节点仍返回分区详情，此时这两个字段为 `null` 或省略。
+在包含[分区诊断改动](https://github.com/hugegraph/hugegraph/pull/391)的 Store 构建中，
+如果本节点没有对应的 Raft 组，`GET /v1/partition/{id}` 返回 HTTP 404。Leader 读完两个成员列表后，返回 `peers` 和 `learners`。
+Follower 或在读取期间退位的节点仍返回基本分区详情，这两个字段为 `null` 或省略。
+在早期版本中，本节点缺少对应的组，或在读取期间失去 Leader 身份，都可能导致请求失败。
 
 `GET /-/lifecycle` 返回 JSON 格式的进程生命周期状态，形如 `{"status":0,"text":"STARTED"}`。其中 `text` 包含四种状态：
 - `STARTING`：Spring 上下文或 gRPC 服务仍在启动中；

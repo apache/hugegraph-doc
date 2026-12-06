@@ -1040,6 +1040,7 @@
       if (lifetime.signal.aborted) return;
       syncPrintLayout();
       if (isPrinting()) return;
+      staticLabels();
       clearTimeout(rt); rt = setTimeout(renderStills, 150);
     });
     resize.observe(landing);
@@ -1093,6 +1094,13 @@
   window.addEventListener('beforeprint', beforePrint);
   window.addEventListener('afterprint', afterPrint);
   printMedia.addEventListener('change', event => event.matches ? beforePrint() : afterPrint());
+  // Static mode uses the plain page's legend: beside the plates only on a wide screen with a 712 px stack.
+  function staticLabels() {
+    const sroot = $('#hg-stack');
+    if (!sroot) return;
+    sroot.dataset.labels = 'side';
+    if (innerWidth < 1024 || sroot.getBoundingClientRect().width < 712) sroot.dataset.labels = 'none';
+  }
   function updateMotion(fromTop) {
     const live = !held && !stillMotion.matches && Boolean(window.HGStack);
     // Preserve the screen layout until its saved scroll position has been restored.
@@ -1110,12 +1118,7 @@
     cancelAnimationFrame(themeRaf);
     landing.classList.toggle('live', live);
     landing.classList.toggle('held', !live);
-    const sroot = $('#hg-stack');
-    // Static mode uses the plain page's legend: beside the plates only on a wide screen with a 712 px stack.
-    if (!live && sroot) {
-      sroot.dataset.labels = 'side';
-      if (innerWidth < 1024 || sroot.getBoundingClientRect().width < 712) sroot.dataset.labels = 'none';
-    }
+    if (!live) staticLabels();
     window.HGStack?.setPaused(!live);
     window.HGStack?.setInteractive(true);
     mode = live ? startLive(beat) : startStatic();

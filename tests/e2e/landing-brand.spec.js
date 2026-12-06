@@ -288,3 +288,15 @@ for (const motion of ["no-preference", "reduce"]) {
     for (const key of ["left", "top", "width"]) expect(Math.abs(after[key] - before[key])).toBeLessThanOrEqual(2);
   });
 }
+
+test("the static legend follows a resize", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const stack = page.locator("#hg-stack");
+  await expect(stack).toHaveAttribute("data-labels", "none");
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await expect(stack).toHaveAttribute("data-labels", "side");
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect(stack).toHaveAttribute("data-labels", "none");
+});

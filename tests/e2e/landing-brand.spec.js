@@ -258,3 +258,33 @@ test("a late story script still leaves reduced-motion readers on the static page
     await expect(page.locator(`#beat-${beat}`)).toBeVisible();
   }
 });
+
+for (const motion of ["no-preference", "reduce"]) {
+  test(`a late story script keeps a stack narrower than 712 px in place (${motion})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await page.emulateMedia({ reducedMotion: motion });
+    let release;
+    const arrived = new Promise(resolve => { release = resolve; });
+    await page.route(/\/js\/landing-story[^/]*\.js(\?|$)/, async route => {
+      await arrived;
+      await route.fallback();
+    });
+    await page.goto("/", { waitUntil: "commit" });
+    const landing = page.locator("#hg-landing");
+    await expect(page.locator("#community-title")).toBeAttached();
+    await page.evaluate(() => document.fonts.ready);
+    await page.evaluate(() => scrollTo({ top: 400, behavior: "instant" }));
+    const box = () => page.locator("#hg-stack .hgs-scene").evaluate(node => {
+      const r = node.getBoundingClientRect();
+      const columns = getComputedStyle(document.querySelector("#hg-stack .hgs-labels")).gridTemplateColumns.split(" ").length;
+      return { left: r.left, top: r.top + scrollY, width: r.width, columns };
+    });
+    const before = await box();
+    release();
+    await expect(landing).toHaveClass(/\bjs\b/);
+    await page.waitForTimeout(300);
+    const after = await box();
+    expect(after.columns).toBe(before.columns);
+    for (const key of ["left", "top", "width"]) expect(Math.abs(after[key] - before[key])).toBeLessThanOrEqual(2);
+  });
+}

@@ -27,9 +27,10 @@
   });
   const heldTop = heldLine ? heldLine.getBoundingClientRect().top : 0;
   landing.classList.add('js');
-  // Keeps the hero where the plain page had it, so the later upgrade at the top does not move it.
-  landing.classList.toggle('held', held);
-  landing.classList.toggle('live', !held && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // Static mode, held or reduced motion, keeps the plain page's hero, so starting the script does not move it.
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  landing.classList.toggle('held', held || still);
+  landing.classList.toggle('live', !held && !still);
 
 /* HugeGraph isometric stack module (Stack v5). Exposes window.HGStack:
      setActive(index | id | null)   lift one layer and dim the others (same visual as hover); also clears any user hover
@@ -696,7 +697,7 @@
     const LIFT_RATE = (T.gone - HERO_P) / 0.65;
     /* --scene-light at which the leading edge of the rising surface meets the top of the stage, where the header sits */
     const NAV_HERO = 0.5;
-    let navHero = false;
+    let navHero = false, inView = true;
     const PQ = [[0.125, 0.06], [0.2, 0.2], [0.31, 0.36], [0.41, 0.5], [0.53, 0.66], [0.66, 0.82], [0.8, 1], [1, 1.25]];   // scroll progress p -> story progress q
     /* Text is a stable reading surface. The graph keeps interpolating, while exactly one beat's copy is shown at full
        strength. Scrubbing or stopping between beats can never leave two headings or barely visible paragraphs stacked. */
@@ -815,7 +816,7 @@
         stage.style.setProperty('--scene-light', light.toFixed(4));
         // The header keeps the hero's colours until the rising surface reaches the top of the stage.
         // The class marks that state only, so a header without it is the ordinary scrolled header.
-        if ((light < NAV_HERO) !== navHero) { navHero = !navHero; landing.classList.toggle('nav-over-hero', navHero); }
+        if ((inView && light < NAV_HERO) !== navHero) { navHero = !navHero; landing.classList.toggle('nav-over-hero', navHero); }
         liftoff(p);
       }
       const q = qmap(p), aCv = sstep(T.cv[0], T.cv[1], p);
@@ -872,6 +873,7 @@
        new one is written while it is empty and then returns. A line nobody can see, or one reached by a jump or a layer shortcut,
        is replaced at once. Only the newest line is ever written, so a beat that was passed never shows its line. */
     function say(t) {
+      if (!timed && (said !== note || phase)) { readout.textContent = said = note; phase = 0; fade = 1; }
       if (said !== note && phase !== 1) {
         if (said && ui && timed) { phase = 1; swapT = t - (1 - fade) * 0.12; }
         else { readout.textContent = said = note; phase = 0; fade = 1; }
@@ -940,9 +942,10 @@
     resize.observe(stage);
     const visibility = new IntersectionObserver(es => {
       if (lifetime.signal.aborted) return;
-      running = es[0].isIntersecting && !document.hidden;
+      inView = es[0].isIntersecting;
+      running = inView && !document.hidden;
       // A jump past the story stops the loop mid-crossing; the header must not keep its over-hero look below it.
-      if (!es[0].isIntersecting && navHero) { navHero = false; landing.classList.remove('nav-over-hero'); lastP = -1; }
+      if (!inView && navHero) { navHero = false; landing.classList.remove('nav-over-hero'); lastP = -1; }
       kick();
     });
     visibility.observe(story);
@@ -1106,6 +1109,13 @@
     mode?.destroy(); reveal?.disconnect();
     cancelAnimationFrame(themeRaf);
     landing.classList.toggle('live', live);
+    landing.classList.toggle('held', !live);
+    const sroot = $('#hg-stack');
+    // Static mode uses the plain page's legend: beside the plates only on a wide screen with a 712 px stack.
+    if (!live && sroot) {
+      sroot.dataset.labels = 'side';
+      if (innerWidth < 1024 || sroot.getBoundingClientRect().width < 712) sroot.dataset.labels = 'none';
+    }
     window.HGStack?.setPaused(!live);
     window.HGStack?.setInteractive(true);
     mode = live ? startLive(beat) : startStatic();
@@ -1135,7 +1145,6 @@
       if (scrollY >= TOP || isPrinting()) return;
       removeEventListener('scroll', release);
       held = false;
-      landing.classList.remove('held');
       updateMotion(true);
     };
     addEventListener('scroll', release, { passive: true });

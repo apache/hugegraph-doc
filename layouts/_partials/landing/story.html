@@ -406,7 +406,7 @@
           </button>
         </div>
         <p class="sr-only" id="copy-status" role="status" aria-live="polite"></p>
-        <p class="next-step reveal" style="--i:3">
+        <p class="next-step">
           {{ range slice $data.quickstart.install $data.quickstart.next }}
           <a href="{{ .url | relURL }}">{{ .label }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
           {{ end }}

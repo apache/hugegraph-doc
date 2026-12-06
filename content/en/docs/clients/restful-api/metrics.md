@@ -12,6 +12,8 @@ categories: basic metrics, statistical metrics, system metrics, and backend stor
 
 ## 1. Basic Metrics
 
+The response examples for counters and histograms use the route-based keys described in [Metric names by server version](#metric-names-by-server-version).
+
 ### 1.1 Get All Basic Metrics
 
 ##### Params
@@ -664,10 +666,10 @@ GET http://localhost:8080/metrics/counters
 
 ```json
 {
-  "metrics//GET/SUCCESS_COUNTER": {
+  "metrics/GET/SUCCESS_COUNTER": {
     "count": 2
   },
-  "metrics//GET/TOTAL_COUNTER": {
+  "metrics/GET/TOTAL_COUNTER": {
     "count": 2
   },
   "metrics/backend/GET/SUCCESS_COUNTER": {
@@ -708,7 +710,7 @@ GET http://localhost:8080/metrics/counters
 ##### Method & Url
 
 ```text
-GET http://localhost:8080/metrics/gauges
+GET http://localhost:8080/metrics/histograms
 
 ```
 
@@ -722,7 +724,7 @@ GET http://localhost:8080/metrics/gauges
 
 ```json
 {
-  "metrics//GET/RESPONSE_TIME_HISTOGRAM": {
+  "metrics/GET/RESPONSE_TIME_HISTOGRAM": {
     "count": 2,
     "min": 10,
     "mean": 10.0,
@@ -928,18 +930,24 @@ GET http://localhost:8080/metrics/timers
 
 ## 2.Statistical Metrics
 
-REST request counters and histograms use keys in the form `<route>/<method>/<metric suffix>`. The matched route template supplies
-parameter names in place of request values. For example, a vertex lookup uses
+### Metric names by server version {#metric-names-by-server-version}
+
+Apache HugeGraph 1.7.0 and builds without the [route-based metrics change](https://github.com/hugegraph/hugegraph/pull/401) derive metric keys from request
+paths. For example, `GET /metrics` appears as `metrics//GET` in JSON statistics and `metrics__GET` in Prometheus. Unmatched paths use individual keys
+such as `favicon.ico/GET`.
+
+Builds that include the change use `<route>/<method>/<metric suffix>` for REST counters and histograms, and `<route>/<method>` for JSON statistics.
+The route template supplies parameter names in place of request values. For example, a vertex lookup uses
 `graphspaces/graphspace/graphs/graph/graph/vertices/id/GET/TOTAL_COUNTER`.
-`/metrics/statistics?type=json` groups statistics by `<route>/<method>`.
 
-Requests without a matched resource method use the `_unmatched` route. `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, and `OPTIONS`
-retain their method names. Other methods use `_other`. Requests matched to a resource method keep the request method, including
+Requests without a matched resource method share the `_unmatched` route. `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, and `OPTIONS`
+retain their method names, and other methods use `_other`. Requests matched to a resource method keep the request method, including
 resource-defined extensions.
+For example, `POST /metrics` uses `_unmatched/POST/TOTAL_COUNTER`.
 
-For example, `GET /favicon.ico` and `POST /metrics` use `_unmatched/GET/TOTAL_COUNTER` and `_unmatched/POST/TOTAL_COUNTER`, respectively.
-An unmatched request with another method uses `_unmatched/_other/TOTAL_COUNTER`. These examples show only the key format.
-The response excerpts below retain historical sample values.
+When upgrading to a build with route-based keys, update dashboards and alert rules from `metrics//GET` to `metrics/GET` in JSON and from `metrics__GET`
+to `metrics_GET` in Prometheus. Replace per-path rules such as `favicon.ico/GET` with `_unmatched/GET` when you want the combined total for unmatched
+GET requests. The response excerpts use route-based keys with historical sample values.
 
 ##### Params
 
@@ -987,16 +995,16 @@ name=SUCCESS_REQUEST,
 metrics_gauges_GET{
 name=TOTAL_REQUEST,
 } 1
-# HELP metrics__GET
-# TYPE metrics__GET gauge
-metrics__GET{name=FAILED_REQUEST,} 0
-metrics__GET{name=MEAN_RESPONSE_TIME,} 10.0
-metrics__GET{name=MAX_RESPONSE_TIME,
+# HELP metrics_GET
+# TYPE metrics_GET gauge
+metrics_GET{name=FAILED_REQUEST,} 0
+metrics_GET{name=MEAN_RESPONSE_TIME,} 10.0
+metrics_GET{name=MAX_RESPONSE_TIME,
 } 10
-metrics__GET{
+metrics_GET{
 name=SUCCESS_REQUEST,
 } 2
-metrics__GET{
+metrics_GET{
 name=TOTAL_REQUEST,
 } 2
 # HELP metrics_system_GET
@@ -1049,7 +1057,7 @@ GET http://localhost:8080/metrics/statistics?type=json
     "SUCCESS_REQUEST": 1,
     "TOTAL_REQUEST": 1
   },
-  "metrics//GET": {
+  "metrics/GET": {
     "FAILED_REQUEST": 0,
     "MEAN_RESPONSE_TIME": 10,
     "MAX_RESPONSE_TIME": 10,

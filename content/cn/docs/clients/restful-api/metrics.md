@@ -10,6 +10,8 @@ HugeGraph 提供了获取监控信息的 Metrics 接口，比如各个 Gremlin �
 
 ## 1. 基础指标
 
+计数器和直方图的响应示例使用[各服务端版本的指标名称](#metric-names-by-server-version)中说明的路由指标键。
+
 ### 1.1 获取所有基础指标
 
 ##### Params
@@ -661,10 +663,10 @@ GET http://localhost:8080/metrics/counters
 
 ```json
 {
-  "metrics//GET/SUCCESS_COUNTER": {
+  "metrics/GET/SUCCESS_COUNTER": {
     "count": 2
   },
-  "metrics//GET/TOTAL_COUNTER": {
+  "metrics/GET/TOTAL_COUNTER": {
     "count": 2
   },
   "metrics/backend/GET/SUCCESS_COUNTER": {
@@ -705,7 +707,7 @@ GET http://localhost:8080/metrics/counters
 ##### Method & Url
 
 ```text
-GET http://localhost:8080/metrics/gauges
+GET http://localhost:8080/metrics/histograms
 
 ```
 
@@ -719,7 +721,7 @@ GET http://localhost:8080/metrics/gauges
 
 ```json
 {
-  "metrics//GET/RESPONSE_TIME_HISTOGRAM": {
+  "metrics/GET/RESPONSE_TIME_HISTOGRAM": {
     "count": 2,
     "min": 10,
     "mean": 10.0,
@@ -925,15 +927,20 @@ GET http://localhost:8080/metrics/timers
 
 ## 2.统计指标
 
-REST 请求计数器和直方图使用 `<路由>/<方法>/<指标后缀>` 作为键。路由取自匹配到的模板，以参数名代替请求中的值。
-例如，查询一个顶点的请求总数使用 `graphspaces/graphspace/graphs/graph/graph/vertices/id/GET/TOTAL_COUNTER`。
-`/metrics/statistics?type=json` 按 `<路由>/<方法>` 汇总统计。
+### 各服务端版本的指标名称 {#metric-names-by-server-version}
+
+Apache HugeGraph 1.7.0 和未包含[路由指标修复](https://github.com/hugegraph/hugegraph/pull/401)的构建根据请求路径生成指标键。例如，`GET /metrics` 在 JSON 统计中使用
+`metrics//GET`，在 Prometheus 中使用 `metrics__GET`。未匹配的路径也各有自己的键，例如 `favicon.ico/GET`。
+
+包含此修复的构建使用 `<路由>/<方法>/<指标后缀>` 表示 REST 请求的计数器和直方图，并按 `<路由>/<方法>` 汇总 JSON 统计。
+路由取自匹配到的模板，以参数名代替请求中的值。例如，查询一个顶点的请求总数使用 `graphspaces/graphspace/graphs/graph/graph/vertices/id/GET/TOTAL_COUNTER`。
 
 未匹配到资源方法的请求统一使用 `_unmatched` 路由。`GET`、`HEAD`、`POST`、`PUT`、`PATCH`、`DELETE` 和 `OPTIONS` 保留方法名，其他方法归入 `_other`。
 匹配到资源方法的请求保留原 HTTP 方法，包括资源声明的扩展方法。
+例如，`POST /metrics` 使用 `_unmatched/POST/TOTAL_COUNTER`。
 
-例如 `GET /favicon.ico` 和 `POST /metrics` 的计数器键分别为 `_unmatched/GET/TOTAL_COUNTER` 和 `_unmatched/POST/TOTAL_COUNTER`。
-未匹配请求使用其他方法时，对应 `_unmatched/_other/TOTAL_COUNTER`。这些例子只展示键的格式。下方响应节选中的数值沿用历史样例。
+升级到使用路由指标键的构建后，请更新仪表盘和告警规则。JSON 中的 `metrics//GET` 改为 `metrics/GET`，Prometheus 中的 `metrics__GET` 改为 `metrics_GET`。
+如要监控未匹配的 GET 请求总量，将 `favicon.ico/GET` 等按路径统计的规则改用 `_unmatched/GET`。响应节选使用路由指标键，数值沿用历史样例。
 
 ##### Params
 
@@ -980,16 +987,16 @@ name=SUCCESS_REQUEST,
 metrics_gauges_GET{
 name=TOTAL_REQUEST,
 } 1
-# HELP metrics__GET
-# TYPE metrics__GET gauge
-metrics__GET{name=FAILED_REQUEST,} 0
-metrics__GET{name=MEAN_RESPONSE_TIME,} 10.0
-metrics__GET{name=MAX_RESPONSE_TIME,
+# HELP metrics_GET
+# TYPE metrics_GET gauge
+metrics_GET{name=FAILED_REQUEST,} 0
+metrics_GET{name=MEAN_RESPONSE_TIME,} 10.0
+metrics_GET{name=MAX_RESPONSE_TIME,
 } 10
-metrics__GET{
+metrics_GET{
 name=SUCCESS_REQUEST,
 } 2
-metrics__GET{
+metrics_GET{
 name=TOTAL_REQUEST,
 } 2
 # HELP metrics_system_GET
@@ -1042,7 +1049,7 @@ GET http://localhost:8080/metrics/statistics?type=json
     "SUCCESS_REQUEST": 1,
     "TOTAL_REQUEST": 1
   },
-  "metrics//GET": {
+  "metrics/GET": {
     "FAILED_REQUEST": 0,
     "MEAN_RESPONSE_TIME": 10,
     "MAX_RESPONSE_TIME": 10,

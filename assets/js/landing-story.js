@@ -945,7 +945,9 @@
       inView = es[0].isIntersecting;
       running = inView && !document.hidden;
       // A jump past the story stops the loop mid-crossing; the header must not keep its over-hero look below it.
-      if (!inView && navHero) { navHero = false; landing.classList.remove('nav-over-hero'); lastP = -1; }
+      if (!inView && navHero) { navHero = false; landing.classList.remove('nav-over-hero'); }
+      // Coming back always redraws, even at the progress last drawn off screen (after printing, say).
+      lastP = -1;
       kick();
     });
     visibility.observe(story);

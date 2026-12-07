@@ -278,14 +278,14 @@ resources; do not rely on `thread.pool.grpc.queue` for load control. Version 1.7
 | `job.interruptableThreadPool.max` | `256` | Maximum threads of the TTL cleaner pool. `0` means 4 times the CPU count. |
 | `job.interruptableThreadPool.queue` | `2147483647` | Queue capacity of the TTL cleaner pool. |
 | `job.uninterruptibleThreadPool.core` | `0` | Core threads of the engine's uninterruptible job pool. `0` selects automatic sizing. |
-| `job.uninterruptibleThreadPool.max` | `256` in 1.7.0, `0` with the fix below | Maximum threads of the uninterruptible job pool. |
+| `job.uninterruptibleThreadPool.max` | `256` in 1.7.0, `0` on Apache master after #3508 | Maximum threads of the uninterruptible job pool. |
 | `job.uninterruptibleThreadPool.queue` | `2147483647` | Queue capacity of the uninterruptible job pool. |
 | `job.cleaner.batch.size` | `10000` | Keys deleted per batch by the TTL cleaner. |
 | `job.start-time` | `0` | Hour of day (0 to 23) at which the daily TTL cleanup runs. Values outside that range fall back to 19. |
 {.td-table--wide}
 
-In Store 1.7.0, the engine sets the maximum to four times the number of processors available to the JVM and ignores the configured `core` and `max`.
-Builds that include the [thread pool configuration fix](https://github.com/hugegraph/hugegraph/pull/385) use the configured thread counts.
+Store 1.7.0 ignores the configured `core` and `max`. It uses the JVM's available processor count for core threads and four times that count for the maximum.
+Apache master honors both settings after [#3508](https://github.com/apache/hugegraph/pull/3508).
 With this fix, `core=0` uses the number of processors available to the JVM, capped by the effective maximum.
 `max=0` selects the larger of four times the number of processors available to the JVM and the configured `core` value.
 
@@ -532,11 +532,8 @@ The Store node exposes these read-only endpoints on `server.port`:
 | GET | `/metrics/drive` | Disk metrics for the data paths |
 | GET | `/metrics/raft` | JRaft node metrics, needs `raft.metrics: true` |
 
-On Store builds that include the [partition diagnostics change](https://github.com/hugegraph/hugegraph/pull/391),
-`GET /v1/partition/{id}` returns HTTP 404 if this node has no matching Raft group.
-The response includes `peers` and `learners` when the leader reads both lists.
-Followers and nodes that step down during either read return the basic partition details with both fields null or omitted.
-On earlier releases, either a missing group or leadership loss during the reads can cause the request to fail.
+For an existing local Raft group, the leader includes `peers` and `learners` in the response. Followers leave both fields unset.
+The request can fail if the group is absent or the node loses leadership while reading the membership lists.
 
 `GET /-/lifecycle` reports the process lifecycle status as JSON, such as `{"status":0,"text":"STARTED"}`. The `text` field has four possible values:
 - `STARTING`: Spring application context or gRPC service is still initializing;

@@ -275,14 +275,14 @@ Store 使用无界队列处理 gRPC 回调，避免队列满时丢弃取消或�
 | `job.interruptableThreadPool.max` | `256` | TTL 清理线程池的最大线程数。设为 `0` 时取 CPU 核数的 4 倍。 |
 | `job.interruptableThreadPool.queue` | `2147483647` | TTL 清理线程池的队列容量。 |
 | `job.uninterruptibleThreadPool.core` | `0` | 存储引擎不可中断任务线程池的核心线程数。设为 `0` 时自动计算。 |
-| `job.uninterruptibleThreadPool.max` | 1.7.0 为 `256`，包含下方修复的构建为 `0` | 不可中断任务线程池的最大线程数。 |
+| `job.uninterruptibleThreadPool.max` | 1.7.0 为 `256`，合入 #3508 后的 Apache master 为 `0` | 不可中断任务线程池的最大线程数。 |
 | `job.uninterruptibleThreadPool.queue` | `2147483647` | 不可中断任务线程池的队列容量。 |
 | `job.cleaner.batch.size` | `10000` | TTL 清理任务每批删除的 key 数量。 |
 | `job.start-time` | `0` | 每日 TTL 清理执行的小时数（0 到 23）。超出该范围时回退为 19。 |
 {.td-table--wide}
 
-在 Store 1.7.0 中，引擎会将最大线程数设为 JVM 可用处理器数的 4 倍，忽略配置中的 `core` 和 `max`。
-包含[线程池配置修复](https://github.com/hugegraph/hugegraph/pull/385)的构建会采用配置的线程数。
+Store 1.7.0 忽略配置中的 `core` 和 `max`，核心线程数取 JVM 可用处理器数，最大线程数取该数值的 4 倍。
+Apache master 合入 [#3508](https://github.com/apache/hugegraph/pull/3508) 后会读取这两项配置。
 此时 `core=0` 表示取 JVM 可用处理器数，上限为实际最大线程数。
 `max=0` 表示取 JVM 可用处理器数的 4 倍与配置的 `core` 值中的较大者。
 
@@ -527,10 +527,8 @@ Store 节点在 `server.port` 上提供以下只读接口：
 | GET | `/metrics/drive` | 数据路径所在磁盘的指标 |
 | GET | `/metrics/raft` | JRaft 节点指标，需要 `raft.metrics: true` |
 
-在包含[分区诊断改动](https://github.com/hugegraph/hugegraph/pull/391)的 Store 构建中，
-如果本节点没有对应的 Raft 组，`GET /v1/partition/{id}` 返回 HTTP 404。Leader 读完两个成员列表后，返回 `peers` 和 `learners`。
-Follower 或在读取期间退位的节点仍返回基本分区详情，这两个字段为 `null` 或省略。
-在早期版本中，本节点缺少对应的组，或在读取期间失去 Leader 身份，都可能导致请求失败。
+对于本节点已有的 Raft 组，Leader 会返回 `peers` 和 `learners`，Follower 不设置这两个字段。
+如果本节点没有对应的组，或在读取成员列表时失去 Leader 身份，请求可能失败。
 
 `GET /-/lifecycle` 返回 JSON 格式的进程生命周期状态，形如 `{"status":0,"text":"STARTED"}`。其中 `text` 包含四种状态：
 - `STARTING`：Spring 上下文或 gRPC 服务仍在启动中；

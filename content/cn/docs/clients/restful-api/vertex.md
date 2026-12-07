@@ -447,7 +447,7 @@ PUT http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/vertices/"1
 | P.gte(number)                      | 属性值大于等于 number 的顶点              |
 | P.between(number1,number2)         | 属性值大于等于 number1 且小于 number2 的顶点 |
 | P.inside(number1,number2)          | 属性值大于 number1 且小于 number2 的顶点   |
-| P.outside(number1,number2)         | 属性值小于 number1 且大于 number2 的顶点   |
+| P.outside(number1,number2)         | 属性值严格小于 `number1` 或严格大于 `number2` 的顶点 |
 | P.within(value1,value2,value3,...) | 属性值等于任何一个给定 value 的顶点           |
 
 **查询所有 age 为 29 且 label 为 person 的顶点**

@@ -933,10 +933,11 @@ GET http://localhost:8080/metrics/timers
 ### Metric names by server version {#metric-names-by-server-version}
 
 Apache HugeGraph 1.7.0 and builds without the [route-based metrics change](https://github.com/hugegraph/hugegraph/pull/401) derive metric keys from request
-paths. For example, `GET /metrics` appears as `metrics//GET` in JSON statistics and `metrics__GET` in Prometheus. Unmatched paths use individual keys
-such as `favicon.ico/GET`.
+paths. `GET /metrics` appears as `metrics/GET` in JSON statistics and `metrics_GET` in Prometheus. With a trailing slash, `GET /metrics/` appears as
+`metrics//GET` and `metrics__GET`, respectively. Unmatched paths use individual keys such as `favicon.ico/GET`.
 
 Builds that include the change use `<route>/<method>/<metric suffix>` for REST counters and histograms, and `<route>/<method>` for JSON statistics.
+Both `GET /metrics` and `GET /metrics/` use the same key, `metrics/GET` in JSON and `metrics_GET` in Prometheus.
 The route template supplies parameter names in place of request values. For example, a vertex lookup uses
 `graphspaces/graphspace/graphs/graph/graph/vertices/id/GET/TOTAL_COUNTER`.
 

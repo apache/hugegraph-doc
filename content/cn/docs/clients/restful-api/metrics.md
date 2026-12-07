@@ -929,10 +929,12 @@ GET http://localhost:8080/metrics/timers
 
 ### 各服务端版本的指标名称 {#metric-names-by-server-version}
 
-Apache HugeGraph 1.7.0 和未包含[路由指标修复](https://github.com/hugegraph/hugegraph/pull/401)的构建根据请求路径生成指标键。例如，`GET /metrics` 在 JSON 统计中使用
-`metrics//GET`，在 Prometheus 中使用 `metrics__GET`。未匹配的路径也各有自己的键，例如 `favicon.ico/GET`。
+Apache HugeGraph 1.7.0 和未包含[路由指标修复](https://github.com/hugegraph/hugegraph/pull/401)的构建根据请求路径生成指标键。
+`GET /metrics` 在 JSON 统计中使用 `metrics/GET`，在 Prometheus 中使用 `metrics_GET`。
+带尾斜杠的 `GET /metrics/` 则使用 `metrics//GET` 和 `metrics__GET`。未匹配的路径也各有自己的键，例如 `favicon.ico/GET`。
 
 包含此修复的构建使用 `<路由>/<方法>/<指标后缀>` 表示 REST 请求的计数器和直方图，并按 `<路由>/<方法>` 汇总 JSON 统计。
+`GET /metrics` 和 `GET /metrics/` 归入同一个键，即 JSON 中的 `metrics/GET` 和 Prometheus 中的 `metrics_GET`。
 路由取自匹配到的模板，以参数名代替请求中的值。例如，查询一个顶点的请求总数使用 `graphspaces/graphspace/graphs/graph/graph/vertices/id/GET/TOTAL_COUNTER`。
 
 未匹配到资源方法的请求统一使用 `_unmatched` 路由。`GET`、`HEAD`、`POST`、`PUT`、`PATCH`、`DELETE` 和 `OPTIONS` 保留方法名，其他方法归入 `_other`。

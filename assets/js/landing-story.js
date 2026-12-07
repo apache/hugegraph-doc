@@ -679,6 +679,7 @@
       target.addEventListener(event, handler, { ...options, signal: lifetime.signal });
     const S = window.HGStack, sroot = S.root, GEO = S.geom;
     const story = $('#story'), stage = $('#stage'), hero = $('#hero'), copy = $('.hero-copy'), rig = $('#rig');
+    const header = $('.td-site-header', document);
     const veil = $('#veil'), cv = $('#world'), ctx = cv.getContext('2d');
     const readout = $('#readout'), stageIn = $('.stage-in');
     const plane = $('.hgs-plane', sroot), scene = $('.hgs-scene', sroot), labels = $('.hgs-labels', sroot);
@@ -809,14 +810,18 @@
     function render(p, t, snapped = false) {
       if (isPrinting()) return;
       const changed = p !== lastP;
+      const light = sstep(HERO_P, T.plate[1], p);
+      // Actual scroll position can move the stage out from behind the header before the scene catches up.
+      const overHero = inView && light < NAV_HERO &&
+        stage.getBoundingClientRect().bottom >= (header?.getBoundingClientRect().bottom ?? 0);
+      if (overHero !== navHero) {
+        navHero = overHero;
+        landing.classList.toggle('nav-over-hero', navHero);
+      }
       if (changed) {
         // The background hand-off shares the graph timeline, including reverse
         // scrolling and direct layer navigation. Finish before the canvas appears.
-        const light = sstep(HERO_P, T.plate[1], p);
         stage.style.setProperty('--scene-light', light.toFixed(4));
-        // The header keeps the hero's colours until the rising surface reaches the top of the stage.
-        // The class marks that state only, so a header without it is the ordinary scrolled header.
-        if ((inView && light < NAV_HERO) !== navHero) { navHero = !navHero; landing.classList.toggle('nav-over-hero', navHero); }
         liftoff(p);
       }
       const q = qmap(p), aCv = sstep(T.cv[0], T.cv[1], p);

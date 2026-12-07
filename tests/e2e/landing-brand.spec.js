@@ -176,6 +176,27 @@ test("a jump from the hero past the story does not leave the header in its over-
   await expect(landing).toHaveClass(/\bnav-over-hero\b/);
 });
 
+test("a jump leaving only the end of the story visible immediately restores header contrast", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openHome(page);
+  await expect(page.locator("#hg-landing")).toHaveClass(/\bnav-over-hero\b/);
+  const firstFrame = await page.locator("#story").evaluate(async story => {
+    const header = document.querySelector(".td-site-header");
+    const headerBottom = header.getBoundingClientRect().bottom;
+    scrollBy({ top: story.getBoundingClientRect().bottom - headerBottom / 4, behavior: "instant" });
+    await new Promise(requestAnimationFrame);
+    return {
+      storyBottom: story.getBoundingClientRect().bottom,
+      headerBottom,
+      overHero: document.querySelector("#hg-landing").classList.contains("nav-over-hero")
+    };
+  });
+  expect(firstFrame.storyBottom).toBeGreaterThan(0);
+  expect(firstFrame.storyBottom).toBeLessThan(firstFrame.headerBottom);
+  expect(firstFrame.overHero).toBe(false);
+});
+
 for (const [language, prefix] of [["en", ""], ["cn", "/cn"]]) {
   test(`${language} late story script leaves a scrolled reader in place and upgrades at the top`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });

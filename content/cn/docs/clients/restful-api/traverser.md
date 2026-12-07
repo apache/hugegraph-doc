@@ -3207,9 +3207,6 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/edgeexis
 - contains_traversed：是否把中间各步到达的顶点也计入结果，选填项，默认为 false
 - dedup_size：最后一步之前用于去重的顶点数上限，默认为 1000000。设为 `0` 关闭去重，设为 `-1` 则去重且不限制数量。
 
-包含 [Count API 参数校验改动](https://github.com/hugegraph/hugegraph/pull/384)的构建会在以下情况返回 HTTP 400：请求体为 `null`，
-`steps` 缺失、为 `null`、为空数组或包含 `null`，或者 `dedup_size` 为 `null` 或小于 `-1`。
-
 ##### 3.2.27.2 使用方法
 
 ###### Method & Url

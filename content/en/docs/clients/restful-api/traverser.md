@@ -3216,9 +3216,6 @@ vertices with matching edges to the same destination contribute two to the count
 - dedup_size: Maximum number of vertices tracked for deduplication before the final step. The default is 1000000.
   Use `0` to disable deduplication and `-1` to deduplicate without a limit while expanding the traversal.
 
-Builds that include the [companion Count API validation change](https://github.com/hugegraph/hugegraph/pull/384) return HTTP 400 for a null request body,
-omitted, null or empty `steps`, a null step, or a `dedup_size` that is null or below `-1`.
-
 ##### 3.2.27.2 Usage Method
 
 ###### Method & Url

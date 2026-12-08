@@ -130,16 +130,17 @@ Server 仓库中的 `docker/hbase` 会构建一个 HBase 2.6.5 单机镜像（`h
 ```bash
 docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml build --no-cache hbase
 HBASE_MASTER_HOSTNAME=localhost HBASE_REGIONSERVER_HOSTNAME=localhost \
-docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml up -d --wait
+docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml up -d --wait --wait-timeout 900
 ```
 
 为运行在同一个 Docker 网络中的容器化 HugeGraph 启动 HBase：
 
 ```bash
-HBASE_HOSTNAME=hbase docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml up -d --wait
+HBASE_HOSTNAME=hbase docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml up -d --wait --wait-timeout 900
 ```
 
-如果 Server 源码已包含 HBase 服务探针，`--wait` 会检查 ZooKeeper、活动的 Master 和存活的 RegionServer。
+此命令最多等待 900 秒。如果 Server 源码已包含 Master 初始化检查，`--wait` 会检查 ZooKeeper
+和存活的 RegionServer，并通过只读命名空间查询确认 Master 已完成初始化。
 使用较早版本时，先在容器日志中确认 `HBase is ready. Master + RegionServer online.`，再启动 HugeGraph。
 
 对外公布的主机名很重要：容器启动时会把 `HBASE_MASTER_HOSTNAME` 和 `HBASE_REGIONSERVER_HOSTNAME` 写入自己的 `hbase-site.xml`，未设置时回退到 `HBASE_HOSTNAME`（默认 `hbase`）。如果客户端无法解析这个主机名，即使 ZooKeeper 可用，也会报 `UnknownHostException: hbase:16000`。

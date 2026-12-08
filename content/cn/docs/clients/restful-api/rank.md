@@ -5,13 +5,13 @@ weight: 10
 description: "Rank（图排序）REST 接口:执行图节点排序算法,如 PageRank、个性化 PageRank 等中心性分析。"
 ---
 
-### 4.1 rank API 概述
+## 4.1 rank API 概述
 
 HugeGraphServer 除了上一节提到的遍历（traverser）方法，还提供了一类专门做推荐的方法，我们称为`rank API`，可在图中为一个点推荐与其关系密切的其它点。
 
-### 4.2 rank API 详解
+## 4.2 rank API 详解
 
-#### 4.2.1 Personal Rank API
+### 4.2.1 Personal Rank API
 
 Personal Rank 算法典型场景是用于推荐应用中，根据某个点现有的出边，推荐具有相近 / 相同关系的其他点，比如根据某个人的阅读记录 / 习惯，向它推荐其他可能感兴趣的书，或潜在的书友，举例如下：
 
@@ -20,7 +20,7 @@ Personal Rank 算法典型场景是用于推荐应用中，根据某个点现有
 3. 由于 tom 已经看过的书不需要重复推荐，所以返回结果里应该期望推荐有共同喜好的其他书友看过，但 tom 没看过的书，比如推荐 "f"  和 "g" 书，且优先级 f > g
 4. 此时再计算 tom 的个性化 rank 值，就会返回排序后 TopN 推荐的 书友 + 书 的结果了 (如果只需要推荐的书，选择 OTHER_LABEL 即可)
 
-##### 4.2.1.0 数据准备
+#### 4.2.1.0 数据准备
 
 上面是一个简单的例子，这里再提供一个公开的 1MB 测试数据集 [MovieLens](https://grouplens.org/datasets/movielens/) 为例，用户需下载该数据集，然后使用 HugeGraph-Loader 导入到 HugeGraph 中，简单起见，数据中顶点 user
 和 movie 的属性都忽略，仅使用 id 字段即可，边 rating 的具体评分值也忽略。loader 使用的元数据文件和输入源映射文件内容如下：
@@ -112,7 +112,7 @@ schema.edgeLabel("rating")
 
 > 注意将映射文件中`input.path`的值修改为自己本地的路径。
 
-##### 4.2.1.1 功能介绍
+#### 4.2.1.1 功能介绍
 
 适用于二分图，给出所有源顶点相关的其他顶点及其相关性组成的列表。
 
@@ -127,7 +127,7 @@ schema.edgeLabel("rating")
    3. 重复步骤 2；
 3. 达到一定步数或达到精度后收敛，得到推荐列表。
 
-###### Params
+##### Params
 
 **必填项**:
 - source: 源顶点 id
@@ -145,15 +145,15 @@ schema.edgeLabel("rating")
 - max_diff: 提前收敛的精度差，默认为 `0.0001` (*后续实现*)
 - sorted：返回的结果是否根据 rank 排序，为 true 时降序排列，反之不排序，默认为 `true`
 
-##### 4.2.1.2 使用方法
+#### 4.2.1.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/personalrank
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -167,13 +167,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/perso
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -190,7 +190,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/perso
 }
 ```
 
-##### 4.2.1.3 适用场景
+#### 4.2.1.3 适用场景
 
 两类不同顶点连接形成的二分图中，给某个点推荐相关性最高的其他顶点，例如：
 
@@ -198,9 +198,9 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/perso
 - 社交推荐: 找出拥有相同关注话题的其他**博主**, 也可以推荐可能感兴趣的**新闻/消息** (例: Weibo 中的 "热点推荐" 功能)
 - 商品推荐: 通过某人现在的购物习惯, 找出应优先推给它的**商品列表**, 也可以给它推荐**带货**播主 (例: TaoBao 的 "猜你喜欢" 功能)
 
-#### 4.2.2 Neighbor Rank API
+### 4.2.2 Neighbor Rank API
 
-##### 4.2.2.0 数据准备
+#### 4.2.2.0 数据准备
 
 ```java
 public class Loader {
@@ -284,11 +284,11 @@ public class Loader {
 }
 ```
 
-##### 4.2.2.1 功能介绍
+#### 4.2.2.1 功能介绍
 
 在一般图结构中，找出每一层与给定起点相关性最高的前 N 个顶点及其相关度，用图的语义理解就是：从起点往外走，走到各层各个顶点的概率。
 
-###### Params
+##### Params
 
 - source: 源顶点 id，必填项
 - alpha：每轮迭代时从某个点往外走的概率，与 PageRank 算法中的 alpha 类似，必填项，取值区间为 (0, 1]
@@ -300,15 +300,15 @@ public class Loader {
 	- top：在结果中每一层只保留权重最高的前 N 个结果，默认为 10，最大值为 1000
 - capacity: 遍历过程中最大的访问的顶点数目，选填项，默认为 10000000
 
-##### 4.2.2.2 使用方法
+#### 4.2.2.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/neighborrank
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -345,13 +345,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/neigh
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -381,7 +381,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/neigh
 }
 ```
 
-##### 4.2.2.3 适用场景
+#### 4.2.2.3 适用场景
 
 为给定的起点在不同的层中找到最应该推荐的顶点。
 

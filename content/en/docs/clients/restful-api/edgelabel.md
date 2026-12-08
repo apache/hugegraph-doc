@@ -5,7 +5,7 @@ weight: 4
 description: "EdgeLabel REST API: Define edge types and relationship constraints between source and target vertices to construct graph connection rules."
 ---
 
-### 1.4 EdgeLabel
+## 1.4 EdgeLabel
 
 Assuming PropertyKeys from version 1.2.3 and VertexLabels from version 1.3.3 have already been created.
 
@@ -20,15 +20,15 @@ Params Explanation
 - nullable_keys: Nullable properties, optional (default: nullable).
 - enable_label_index: Whether to enable type indexing, disabled by default.
 
-#### 1.4.1 Create an EdgeLabel
+### 1.4.1 Create an EdgeLabel
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/edgelabels
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -45,13 +45,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/edgelabel
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -125,19 +125,19 @@ Additionally, when the edge has a property called "createdTime" and you want to 
 }
 ```
 
-#### 1.4.2 Add properties or userdata to an existing EdgeLabel, or remove userdata (removing properties is currently not supported)
+### 1.4.2 Add properties or userdata to an existing EdgeLabel, or remove userdata (removing properties is currently not supported)
 
-##### Params
+#### Params
 
 - action: Indicates whether the current action is to add or remove, with values `append` (add) and `eliminate` (remove).
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/edgelabels/created?action=append
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -151,13 +151,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/edgelabels
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -182,21 +182,21 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/edgelabels
 }
 ```
 
-#### 1.4.3 Get all EdgeLabels
+### 1.4.3 Get all EdgeLabels
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/edgelabels
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -244,21 +244,21 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/edgelabels
 }
 ```
 
-#### 1.4.4 Get EdgeLabel by name
+### 1.4.4 Get EdgeLabel by name
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/edgelabels/created
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -285,23 +285,23 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/edgelabels
 }
 ```
 
-#### 1.4.5 Delete EdgeLabel by name
+### 1.4.5 Delete EdgeLabel by name
 
 Deleting an EdgeLabel will result in the deletion of corresponding edges and related index data. This operation will generate an asynchronous task.
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/edgelabels/created
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 202
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {

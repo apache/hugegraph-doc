@@ -5,7 +5,7 @@ weight: 9
 description: "Traverser REST API: Execute complex graph algorithms and path queries including shortest path, k-neighbors, similarity computation, and advanced analytics."
 ---
 
-### 3.1 Overview of Traverser API
+## 3.1 Overview of Traverser API
 
 HugeGraphServer provides a RESTful API interface for the HugeGraph graph database. In addition to the basic CRUD operations for vertices and edges, it also offers several traversal methods, which we refer to as the `traverser API`. These traversal methods implement various complex graph algorithms, making it convenient for users to analyze and explore the graph.
 
@@ -56,7 +56,7 @@ The Traverser API supported by HugeGraph includes:
 	- Getting the partitions of edges.
 	- Querying edges by partition.
 
-### 3.2 Detailed Explanation of Traverser API
+## 3.2 Detailed Explanation of Traverser API
 
 The usage examples provided in this section are based on the graph presented on the TinkerPop official website:
 
@@ -196,13 +196,13 @@ The edge IDs are:
 "S1:marko>2>>S2:lop"
 ```
 
-#### 3.2.1 K-out API (GET, Basic Version)
+### 3.2.1 K-out API (GET, Basic Version)
 
-##### 3.2.1.1 Functionality Overview
+#### 3.2.1.1 Functionality Overview
 
 The K-out API allows you to find vertices that are exactly "depth" steps away from a given starting vertex, considering the specified direction, edge type (optional), and depth.
 
-###### Params
+##### Params
 
 - source: ID of the starting vertex (required)
 - direction: Direction of traversal from the starting vertex (OUT, IN, BOTH). Optional, default is BOTH.
@@ -213,21 +213,21 @@ The K-out API allows you to find vertices that are exactly "depth" steps away fr
 - capacity: Maximum number of vertices to be visited during the traversal. Optional, default is 10000000.
 - limit: Maximum number of vertices to be returned. Optional, default is 10000000.
 
-##### 3.2.1.2 Usage Example
+#### 3.2.1.2 Usage Example
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kout?source="1:marko"&max_depth=2
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -238,16 +238,16 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kout?sou
 }
 ```
 
-##### 3.2.1.3 Use Cases
+#### 3.2.1.3 Use Cases
 
 Finding vertices that are exactly N steps away in a relationship. Two examples:
 
 - In a family relationship, finding all grandchildren of a person. The set of vertices that can be reached by person A through two consecutive "son" edges.
 - Discovering potential friends in a social network. For example, finding users who are two degrees of friendship away from the target user, reachable through two consecutive "friend" edges.
 
-#### 3.2.2 K-out API (POST, Advanced Version)
+### 3.2.2 K-out API (POST, Advanced Version)
 
-##### 3.2.2.1 Functionality Overview
+#### 3.2.2.1 Functionality Overview
 
 The K-out API allows you to find vertices that are exactly "depth" steps away from a given starting vertex, considering the specified steps (including direction, edge type, and attribute filtering).
 
@@ -256,7 +256,7 @@ The K-out API allows you to find vertices that are exactly "depth" steps away fr
 > - Supports edge attribute filtering
 > - Supports returning the shortest path to the neighbor
 
-###### Params
+##### Params
 
 - source: The ID of the starting vertex, required.
 - steps: Steps from the starting point, required, with the following structure:
@@ -287,15 +287,15 @@ The K-out API allows you to find vertices that are exactly "depth" steps away fr
 - limit: Maximum number of vertices to return. Optional, default is 10000000.
 - traverse_mode: Traversal mode. There are two options: "breadth_first_search" and "depth_first_search", default is "breadth_first_search".
 
-##### 3.2.2.2 Usage
+#### 3.2.2.2 Usage
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kout
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -340,13 +340,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kout
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -433,19 +433,19 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kout
 
 ```
 
-##### 3.2.2.3 Use Cases
+#### 3.2.2.3 Use Cases
 
 Refer to 3.2.1.3.
 
-#### 3.2.3 K-neighbor (GET, Basic Version)
+### 3.2.3 K-neighbor (GET, Basic Version)
 
-##### 3.2.3.1 Function Introduction
+#### 3.2.3.1 Function Introduction
 
 Find all vertices that are reachable within depth steps, including the starting vertex, based on the starting vertex, direction, edge type (optional), and depth.
 
 > Equivalent to the union of: starting vertex, K-out(1), K-out(2), ..., K-out(max_depth).
 
-###### Params
+##### Params
 
 - source: ID of the starting vertex, required.
 - direction: Direction in which the starting vertex's edges extend (OUT, IN, BOTH). Optional, default is BOTH.
@@ -454,21 +454,21 @@ Find all vertices that are reachable within depth steps, including the starting 
 - max_degree: Maximum number of adjacent edges to traverse for a single vertex during the query process. Optional, default is 10000.
 - limit: Maximum number of vertices to return, also represents the maximum number of vertices to visit during traversal. Optional, default is 10000000.
 
-##### 3.2.3.2 Usage
+#### 3.2.3.2 Usage
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kneighbor?source=%221:marko%22&max_depth=2
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -483,16 +483,16 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kneighbo
 }
 ```
 
-##### 3.2.3.3 Use Cases
+#### 3.2.3.3 Use Cases
 
 Find all vertices reachable within N steps, for example:
 
 - In a family relationship, find all descendants within five generations of a person. This can be achieved by traversing five consecutive "parent-child" edges from person A.
 - In a social network, discover friend circles. For example, users who can be reached by 1, 2, or 3 "friend" edges from the target user can form the target user's friend circle.
 
-#### 3.2.4 K-neighbor API (POST, Advanced Version)
+### 3.2.4 K-neighbor API (POST, Advanced Version)
 
-##### 3.2.4.1 Function Introduction
+#### 3.2.4.1 Function Introduction
 
 Find all vertices that are reachable within depth steps from the starting vertex, based on the starting vertex, steps (including direction, edge type, and filter properties), and depth.
 
@@ -501,7 +501,7 @@ Find all vertices that are reachable within depth steps from the starting vertex
 > - It supports filtering edges based on their properties.
 > - It supports returning the shortest path to reach the neighbors.
 
-###### Params
+##### Params
 
 - source: Starting vertex ID, required.
 - steps: Steps from the starting point, required, with the following structure:
@@ -529,15 +529,15 @@ Find all vertices that are reachable within depth steps from the starting vertex
     - When false, it only returns vertex IDs.
 - limit: Maximum number of vertices to be returned. Also, the maximum number of vertices visited during the traversal process. This is an optional parameter. Default is 10000000.
 
-##### 3.2.4.2 Usage Method
+#### 3.2.4.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kneighbor
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -582,13 +582,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kneighb
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -736,17 +736,17 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kneighb
 }
 ```
 
-##### 3.2.4.3 Use Cases
+#### 3.2.4.3 Use Cases
 
 See 3.2.3.3
 
-#### 3.2.5 Same Neighbors
+### 3.2.5 Same Neighbors
 
-##### 3.2.5.1 Function Introduction
+#### 3.2.5.1 Function Introduction
 
 Retrieve the common neighbors of two vertices.
 
-###### Params
+##### Params
 
 - vertex: ID of one vertex, required.
 - other: ID of another vertex, required.
@@ -755,21 +755,21 @@ Retrieve the common neighbors of two vertices.
 - max_degree: Maximum number of adjacent edges to traverse for each vertex during the query process. Optional, default is 10000.
 - limit: Maximum number of common neighbors to be returned. Optional, default is 10000000.
 
-##### 3.2.5.2 Usage Method
+#### 3.2.5.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/sameneighbors?vertex=%221:marko%22&other=%221:josh%22
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -779,15 +779,15 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/sameneig
 }
 ```
 
-##### 3.2.5.3 Use Cases
+#### 3.2.5.3 Use Cases
 
 Find the common neighbors of two vertices:
 
 - In a social network, find the common followers or users both users are following.
 
-#### 3.2.6 Jaccard Similarity (GET)
+### 3.2.6 Jaccard Similarity (GET)
 
-##### 3.2.6.1 Function Introduction
+#### 3.2.6.1 Function Introduction
 
 Compute the Jaccard similarity between two vertices (the intersection of the neighbors of the two vertices divided by the union of the neighbors of the two vertices).
 
@@ -797,7 +797,7 @@ For neighbor sets `N(u)` and `N(v)` with a nonempty union, the definition above 
 J(u,v) = \frac{|N(u) \cap N(v)|}{|N(u) \cup N(v)|}
 ```
 
-###### Params
+##### Params
 
 - vertex: ID of one vertex, required.
 - other: ID of another vertex, required.
@@ -805,21 +805,21 @@ J(u,v) = \frac{|N(u) \cap N(v)|}{|N(u) \cup N(v)|}
 - label: Edge type. Optional, default represents all edge labels.
 - max_degree: Maximum number of adjacent edges to traverse for each vertex during the query process. Optional, default is 10000.
 
-##### 3.2.6.2 Usage Method
+#### 3.2.6.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/jaccardsimilarity?vertex="1:marko"&other="1:josh"
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -827,19 +827,19 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/jaccards
 }
 ```
 
-##### 3.2.6.3 Use Cases
+#### 3.2.6.3 Use Cases
 
 Used to evaluate the similarity or closeness between two vertices.
 
-#### 3.2.7 Jaccard Similarity (POST)
+### 3.2.7 Jaccard Similarity (POST)
 
-##### 3.2.7.1 Function Introduction
+#### 3.2.7.1 Function Introduction
 
 Compute the N vertices with the highest Jaccard similarity to a specified vertex.
 
 > The Jaccard similarity is calculated as the intersection of the neighbors of the two vertices divided by the union of the neighbors of the two vertices.
 
-###### Params
+##### Params
 
 - vertex: ID of a vertex, required.
 - Steps from the starting point, required. The structure is as follows:
@@ -851,15 +851,15 @@ Compute the N vertices with the highest Jaccard similarity to a specified vertex
 - top: Return the top N vertices with the highest Jaccard similarity for a starting vertex. Optional, default is 100.
 - capacity: Maximum number of vertices to be visited during the traversal process. Optional, default is 10000000.
 
-##### 3.2.7.2 Usage Method
+#### 3.2.7.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/jaccardsimilarity
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -874,13 +874,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/jaccard
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -890,17 +890,17 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/jaccard
 }
 ```
 
-##### 3.2.7.3 Use Cases
+#### 3.2.7.3 Use Cases
 
 Used to find the vertices in the graph that have the highest similarity to a specified vertex.
 
-#### 3.2.8 Shortest Path
+### 3.2.8 Shortest Path
 
-##### 3.2.8.1 Function Introduction
+#### 3.2.8.1 Function Introduction
 
 Find the shortest path between a starting vertex and a target vertex based on the direction, edge type (optional), and maximum depth.
 
-###### Params
+##### Params
 
 - source: ID of the starting vertex, required.
 - target: ID of the target vertex, required.
@@ -911,21 +911,21 @@ Find the shortest path between a starting vertex and a target vertex based on th
 - skip_degree: Used to set the minimum number of edges to skip super vertices during the query process. If the number of adjacent edges for a vertex is greater than skip_degree, the vertex is completely skipped. Optional, default is 0 (not enabled), which means no skipping. (Note: When this configuration is enabled, the traversal will attempt to access skip_degree edges of a vertex, not just max_degree edges. This incurs additional traversal overhead and may have a significant impact on query performance. Please enable it after understanding and confirming.)
 - capacity: Maximum number of vertices to be visited during the traversal process. Optional, default is 10000000.
 
-##### 3.2.8.2 Usage Method
+#### 3.2.8.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/shortestpath?source="1:marko"&target="2:ripple"&max_depth=3
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -937,20 +937,20 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/shortest
 }
 ```
 
-##### 3.2.8.3 Use Cases
+#### 3.2.8.3 Use Cases
 
 Used to find the shortest path between two vertices, for example:
 
 - In a social network, finding the shortest path between two users, representing the closest friend relationship chain.
 - In a device association network, finding the shortest association relationship between two devices.
 
-#### 3.2.9 All Shortest Paths
+### 3.2.9 All Shortest Paths
 
-##### 3.2.9.1 Function Introduction
+#### 3.2.9.1 Function Introduction
 
 Find all shortest paths between a starting vertex and a target vertex based on the direction, edge type (optional), and maximum depth.
 
-###### Params
+##### Params
 
 - source: ID of the starting vertex, required.
 - target: ID of the target vertex, required.
@@ -961,21 +961,21 @@ Find all shortest paths between a starting vertex and a target vertex based on t
 - skip_degree: Used to set the minimum number of edges to skip super vertices during the query process. If the number of adjacent edges for a vertex is greater than skip_degree, the vertex is completely skipped. Optional, default is 0 (not enabled), which means no skipping. (Note: When this configuration is enabled, the traversal will attempt to access skip_degree edges of a vertex, not just max_degree edges. This incurs additional traversal overhead and may have a significant impact on query performance. Please enable it after understanding and confirming.)
 - capacity: Maximum number of vertices to be visited during the traversal process. Optional, default is 10000000.
 
-##### 3.2.9.2 Usage Method
+#### 3.2.9.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/allshortestpaths?source="A"&target="Z"&max_depth=10
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -1000,20 +1000,20 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/allshort
 }
 ```
 
-##### 3.2.9.3 Use Cases
+#### 3.2.9.3 Use Cases
 
 Used to find all shortest paths between two vertices, for example:
 
 - In a social network, finding all shortest paths between two users, representing all the closest friend relationship chains.
 - In a device association network, finding all shortest association relationships between two devices.
 
-#### 3.2.10 Weighted Shortest Path
+### 3.2.10 Weighted Shortest Path
 
-##### 3.2.10.1 Function Introduction
+#### 3.2.10.1 Function Introduction
 
 Find a weighted shortest path between a starting vertex and a target vertex based on the direction, edge type (optional), maximum depth, and edge weight property.
 
-###### Params
+##### Params
 
 - source: ID of the starting vertex, required.
 - target: ID of the target vertex, required.
@@ -1025,21 +1025,21 @@ Find a weighted shortest path between a starting vertex and a target vertex base
 - capacity: Maximum number of vertices to be visited during the traversal process. Optional, default is 10000000.
 - with_vertex: true to include complete vertex information (all vertices in the path) in the result, false to only return vertex IDs. Optional, default is false.
 
-##### 3.2.10.2 Usage Method
+#### 3.2.10.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/weightedshortestpath?source="1:marko"&target="2:ripple"&weight="weight"&with_vertex=true
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -1086,19 +1086,19 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/weighted
 }
 ```
 
-##### 3.2.10.3 Use Cases
+#### 3.2.10.3 Use Cases
 
 Used to find the weighted shortest path between two vertices, for example:
 
 - In a transportation network, finding the transportation method that requires the least cost from city A to city B.
 
-#### 3.2.11 Single Source Shortest Path
+### 3.2.11 Single Source Shortest Path
 
-##### 3.2.11.1 Function Introduction
+#### 3.2.11.1 Function Introduction
 
 Starting from a vertex, find the shortest paths from that vertex to other vertices in the graph (optional with weight).
 
-###### Params
+##### Params
 
 - source: ID of the starting vertex, required.
 - direction: Direction in which the starting vertex expands (OUT, IN, BOTH). Optional, default is BOTH.
@@ -1110,21 +1110,21 @@ Starting from a vertex, find the shortest paths from that vertex to other vertic
 - limit: Number of target vertices to be queried and the number of shortest paths to be returned. Optional, default is 10.
 - with_vertex: true to include complete vertex information (all vertices in the path) in the result, false to only return vertex IDs. Optional, default is false.
 
-##### 3.2.11.2 Usage Method
+#### 3.2.11.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/singlesourceshortestpath?source="1:marko"&with_vertex=true
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -1232,19 +1232,19 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/singleso
 }
 ```
 
-##### 3.2.11.3 Use Cases
+#### 3.2.11.3 Use Cases
 
 Used to find the weighted shortest path from one vertex to other vertices, for example:
 
 - Finding the shortest travel time by bus from Beijing to all other cities in the country.
 
-#### 3.2.12 Multi Node Shortest Path
+### 3.2.12 Multi Node Shortest Path
 
-##### 3.2.12.1 Function Introduction
+#### 3.2.12.1 Function Introduction
 
 Finds the shortest paths between pairs of specified vertices.
 
-###### Params
+##### Params
 
 - vertices: Defines the starting vertices, required. It can be specified in the following ways:
 	- ids: Provide a list of vertex IDs as starting vertices.
@@ -1262,15 +1262,15 @@ Finds the shortest paths between pairs of specified vertices.
 - capacity: Maximum number of vertices to be visited during the traversal process. Optional, default is 10000000.
 - with_vertex: true to include complete vertex information (all vertices in the path) in the result, false to only return vertex IDs. Optional, default is false.
 
-##### 3.2.12.2 Usage Method
+#### 3.2.12.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/multinodeshortestpath
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -1288,13 +1288,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/multino
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -1467,19 +1467,19 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/multino
 }
 ```
 
-##### 3.2.12.3 Use Cases
+#### 3.2.12.3 Use Cases
 
 Used to find the shortest paths between multiple vertices, for example:
 
 - Finding the shortest paths between multiple companies and their legal representatives.
 
-#### 3.2.13 Paths (GET, Basic Version)
+### 3.2.13 Paths (GET, Basic Version)
 
-##### 3.2.13.1 Function Introduction
+#### 3.2.13.1 Function Introduction
 
 Finds all paths based on conditions such as the starting vertex, destination vertex, direction, edge types (optional), and maximum depth.
 
-###### Params
+##### Params
 
 - source: ID of the starting vertex, required.
 - target: ID of the destination vertex, required.
@@ -1490,21 +1490,21 @@ Finds all paths based on conditions such as the starting vertex, destination ver
 - capacity: Maximum number of vertices to be visited during the traversal process. Optional, default is 10000000.
 - limit: Maximum number of paths to be returned. Optional, default is 10.
 
-##### 3.2.13.2 Usage Method
+#### 3.2.13.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/paths?source="1:marko"&target="1:josh"&max_depth=5
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -1526,20 +1526,20 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/paths?so
 }
 ```
 
-##### 3.2.13.3 Use Cases
+#### 3.2.13.3 Use Cases
 
 Used to find all paths between two vertices, for example:
 
 - In a social network, finding all possible relationship paths between two users.
 - In a device association network, finding all associated paths between two devices.
 
-#### 3.2.14 Paths (POST, Advanced Version)
+### 3.2.14 Paths (POST, Advanced Version)
 
-##### 3.2.14.1 Function Introduction
+#### 3.2.14.1 Function Introduction
 
 Finds all paths based on conditions such as the starting vertex, destination vertex, steps (step), and maximum depth.
 
-###### Params
+##### Params
 
 - sources: Defines the starting vertices, required. The specification methods include:
 	- ids: Provide the starting vertices through a list of vertex IDs.
@@ -1565,15 +1565,15 @@ Finds all paths based on conditions such as the starting vertex, destination ver
 - limit: Maximum number of paths to be returned. Optional, default is 10.
 - with_vertex: When true, the results include complete vertex information (all vertices in the path). When false, only the vertex IDs are returned. Optional, default is false.
 
-##### 3.2.14.2 Usage Method
+#### 3.2.14.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/paths
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -1596,13 +1596,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/paths
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -1627,20 +1627,20 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/paths
 
 ```
 
-##### 3.2.14.3 Use Cases
+#### 3.2.14.3 Use Cases
 
 Used to find all paths between two vertices, for example:
 
 - In a social network, finding all possible relationship paths between two users.
 - In a device association network, finding all associated paths between two devices.
 
-#### 3.2.15 Customized Paths
+### 3.2.15 Customized Paths
 
-##### 3.2.15.1 Function Introduction
+#### 3.2.15.1 Function Introduction
 
 Finds all paths that meet the specified conditions based on a batch of starting vertices, edge rules (including direction, edge types, and property filters), and maximum depth.
 
-###### Params
+##### Params
 
 - sources: Defines the starting vertices, required. The specification methods include:
 	- ids: Provide the starting vertices through a list of vertex IDs.
@@ -1664,15 +1664,15 @@ Finds all paths that meet the specified conditions based on a batch of starting 
 - limit: Maximum number of paths to be returned. Optional, default is 10.
 - with_vertex: When true, the results include complete vertex information (all vertices in the path). When false, only the vertex IDs are returned. Optional, default is false.
 
-##### 3.2.15.2 Usage Method
+#### 3.2.15.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/customizedpaths
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -1711,13 +1711,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/customi
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -1814,20 +1814,20 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/customi
 }
 ```
 
-##### 3.2.15.3 Use Cases
+#### 3.2.15.3 Use Cases
 
 Suitable for finding various complex sets of paths, for example:
 
 - In a social network, finding the paths from users who have watched movies directed by Zhang Yimou to the influencers they follow (Zhang Yimou ---> Movie ---> User ---> Influencer).
 - In a risk control network, finding the paths from multiple high-risk users to the friends of their direct relatives (High-risk user ---> Direct relative ---> Friend).
 
-#### 3.2.16 Template Paths
+### 3.2.16 Template Paths
 
-##### 3.2.16.1 Function Introduction
+#### 3.2.16.1 Function Introduction
 
 Finds all paths that meet the specified conditions based on a batch of starting vertices, edge rules (including direction, edge types, and property filters), and maximum depth.
 
-###### Params
+##### Params
 
 - sources: Defines the starting vertices, required. The specification methods include:
 	- ids: Provide the starting vertices through a list of vertex IDs.
@@ -1855,15 +1855,15 @@ Finds all paths that meet the specified conditions based on a batch of starting 
 
  false.
 
-##### 3.2.16.2 Usage Method
+#### 3.2.16.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/templatepaths
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -1921,13 +1921,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/templat
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -1998,17 +1998,17 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/templat
 
 ```
 
-##### 3.2.16.3 Use Cases
+#### 3.2.16.3 Use Cases
 
 Suitable for finding various complex template paths, such as personA -(Friend)-> personB -(Classmate)-> personC, where the "Friend" and "Classmate" edges can have a maximum depth of 3 and 4 layers, respectively.
 
-#### 3.2.17 Crosspoints
+### 3.2.17 Crosspoints
 
-##### 3.2.17.1 Function Introduction
+#### 3.2.17.1 Function Introduction
 
 Finds the intersection points based on the specified conditions, including starting vertices, destination vertices, direction, edge types (optional), and maximum depth.
 
-###### Params
+##### Params
 
 - source: ID of the starting vertex, required.
 - target: ID of the destination vertex, required.
@@ -2019,21 +2019,21 @@ Finds the intersection points based on the specified conditions, including start
 - capacity: Maximum number of vertices to be visited during the traversal process. Optional, default is 10000000.
 - limit: Maximum number of intersection points to be returned. Optional, default is 10.
 
-##### 3.2.17.2 Usage Method
+#### 3.2.17.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/crosspoints?source="2:lop"&target="2:ripple"&max_depth=5&direction=IN
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -2050,20 +2050,20 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/crosspoi
 }
 ```
 
-##### 3.2.17.3 Use Cases
+#### 3.2.17.3 Use Cases
 
 Used to find the intersection points and their paths between two vertices, such as:
 
 - In a social network, finding the topics or influencers that two users have in common.
 - In a family relationship, finding common ancestors.
 
-#### 3.2.18 Customized Crosspoints
+### 3.2.18 Customized Crosspoints
 
-##### 3.2.18.1 Function Introduction
+#### 3.2.18.1 Function Introduction
 
 Finds the intersection of destination vertices that satisfy the specified conditions, including starting vertices, multiple edge rules (including direction, edge type, and property filters), and maximum depth.
 
-###### Params
+##### Params
 
 - sources: Defines the starting vertices, required. The specified options include:
 	- ids: Provides a list of vertex IDs as starting vertices.
@@ -2089,15 +2089,15 @@ Finds the intersection of destination vertices that satisfy the specified condit
 		- When with_path is false, it returns complete information of all intersection points.
 	- When set to false, only the vertex IDs are returned.
 
-##### 3.2.18.2 Usage Method
+#### 3.2.18.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/customizedcrosspoints
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -2127,13 +2127,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/customi
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -2234,21 +2234,21 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/customi
 }
 ```
 
-##### 3.2.18.3 Use Cases
+#### 3.2.18.3 Use Cases
 
 Used to query a group of vertices that have intersections at the destination through multiple paths. For example:
 
 - In a product knowledge graph, multiple models of smartphones, learning devices, and gaming devices belong to the top-level category of electronic devices through different lower-level category paths.
 
-#### 3.2.19 Rings
+### 3.2.19 Rings
 
-##### 3.2.19.1 Function Introduction
+#### 3.2.19.1 Function Introduction
 
 Finds reachable cycles based on the specified conditions, including starting vertices, direction, edge types (optional), and maximum depth.
 
 For example: 1 -> 25 -> 775 -> 14690 -> 25, where the cycle is 25 -> 775 -> 14690 -> 25.
 
-###### Params
+##### Params
 
 - source: Starting vertex ID, required.
 - direction: Direction of edges emitted from the starting vertex (OUT, IN, BOTH). Optional. Default is BOTH.
@@ -2259,21 +2259,21 @@ For example: 1 -> 25 -> 775 -> 14690 -> 25, where the cycle is 25 -> 775 -> 1469
 - capacity: Maximum number of vertices to be visited during the traversal process. Optional. Default is 10000000.
 - limit: Maximum number of reachable cycles to be returned. Optional. Default is 10.
 
-##### 3.2.19.2 Usage Method
+#### 3.2.19.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/rings?source="1:marko"&max_depth=2
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -2303,22 +2303,22 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/rings?so
 }
 ```
 
-##### 3.2.19.3 Use Cases
+#### 3.2.19.3 Use Cases
 
 Used to query cycles reachable from the starting vertex, for example:
 
 - In a risk control project, querying individuals or devices involved in a circular guarantee that a user is connected to.
 - In a device network, discovering devices that have circular references around a specific device.
 
-#### 3.2.20 Rays
+### 3.2.20 Rays
 
-##### 3.2.20.1 Function Introduction
+#### 3.2.20.1 Function Introduction
 
 Finds paths that diverge from the starting vertex and reach boundary vertices based on the specified conditions, including starting vertices, direction, edge types (optional), and maximum depth.
 
 For example: 1 -> 25 -> 775 -> 14690 -> 2289 -> 18379, where 18379 is the boundary vertex, meaning there are no edges emitted from 18379.
 
-###### Params
+##### Params
 
 - source: Starting vertex ID, required.
 - direction: Direction of edges emitted from the starting vertex (OUT, IN, BOTH). Optional. Default is BOTH.
@@ -2328,21 +2328,21 @@ For example: 1 -> 25 -> 775 -> 14690 -> 2289 -> 18379, where 18379 is the bounda
 - capacity: Maximum number of vertices to be visited during the traversal process. Optional. Default is 10000000.
 - limit: Maximum number of non-cycle paths to be returned. Optional. Default is 10.
 
-##### 3.2.20.2 Usage Method
+#### 3.2.20.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/rays?source="1:marko"&max_depth=2&direction=OUT
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -2377,20 +2377,20 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/rays?sou
 }
 ```
 
-##### 3.2.20.3 Use Cases
+#### 3.2.20.3 Use Cases
 
 Used to find paths from the starting vertex to boundary vertices based on a specific relationship, for example:
 
 - In a family relationship, finding paths from a person to all descendants who do not have children.
 - In a device network, discovering paths from a specific device to terminal devices.
 
-#### 3.2.21 Fusiform Similarity
+### 3.2.21 Fusiform Similarity
 
-##### 3.2.21.1 Function Introduction
+#### 3.2.21.1 Function Introduction
 
 Queries a batch of "fusiform similar vertices" based on specified conditions. When two vertices share a certain relationship with many common vertices, they are considered "fusiform similar vertices." For example, if "Reader A" has read 100 books, readers who have read 80 or more of these 100 books can be defined as "fusiform similar vertices" of "Reader A."
 
-###### Params
+##### Params
 
 - sources: Starting vertices, required. Specify using:
 	- ids: Provide a list of vertex IDs as starting vertices.
@@ -2417,15 +2417,15 @@ Queries a batch of "fusiform similar vertices" based on specified conditions. Wh
 	- true: Returns complete vertex information in the results.
 	- false: Only returns vertex IDs.
 
-##### 3.2.21.2 Usage Method
+#### 3.2.21.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/fusiformsimilarity
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -2453,13 +2453,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/fusif
 
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -2511,34 +2511,34 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/fusif
 }
 ```
 
-##### 3.2.21.3 Use Cases
+#### 3.2.21.3 Use Cases
 
 Used to query vertices that have high similarity with a group of vertices. For example:
 
 - Readers with similar book lists to a specific reader.
 - Players who play similar games to a specific player.
 
-#### 3.2.22 Vertices
+### 3.2.22 Vertices
 
-##### 3.2.22.1 Batch Query Vertices by Vertex IDs
+#### 3.2.22.1 Batch Query Vertices by Vertex IDs
 
-###### Params
+##### Params
 
 - ids: List of vertex IDs to be queried.
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/vertices?ids="1:marko"&ids="2:lop"
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -2597,27 +2597,27 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/vertic
 }
 ```
 
-##### 3.2.22.2 Get Vertex Shard Information
+#### 3.2.22.2 Get Vertex Shard Information
 
 Obtain vertex shard information by specifying the shard size `split_size` (can be used in conjunction with Scan in 3.2.21.3 to retrieve vertices).
 
-###### Params
+##### Params
 
 - split_size: Shard size, required.
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/vertices/shards?split_size=67108864
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -2647,30 +2647,30 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/vertic
 }
 ```
 
-##### 3.2.22.3 Batch Retrieve Vertices Based on Shard Information
+#### 3.2.22.3 Batch Retrieve Vertices Based on Shard Information
 
 Retrieve vertices in batches based on the specified shard information (refer to 3.2.21.2 Shard for obtaining shard information).
 
-###### Params
+##### Params
 
 - start: Shard start position, required.
 - end: Shard end position, required.
 - page: Page position for pagination, optional. Default is null, no pagination. When page is "", it represents the first page of pagination starting from the position indicated by start.
 - page_limit: The upper limit of the number of vertices per page when retrieving vertices with pagination, optional. Default is 100000.
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/vertices/scan?start=0&end=4294967295
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -2829,32 +2829,32 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/vertic
 }
 ```
 
-##### 3.2.22.4 Use Cases
+#### 3.2.22.4 Use Cases
 
 - Querying vertices by ID list, which can be used for batch vertex queries. For example, after querying multiple paths in a path search, you can further query all vertex properties of a specific path.
 - Retrieving shards and querying vertices by shard, which can be used to traverse all vertices.
 
-#### 3.2.23 Edges
+### 3.2.23 Edges
 
-##### 3.2.23.1 Batch Retrieve Edges Based on Edge IDs
+#### 3.2.23.1 Batch Retrieve Edges Based on Edge IDs
 
-###### Params
+##### Params
 
 - ids: List of edge IDs to be queried.
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/edges?ids="S1:josh>1>>S2:lop"&ids="S1:josh>1>>S2:ripple"
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -2889,27 +2889,27 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/edges?
 }
 ```
 
-##### 3.2.23.2 Retrieve Edge Shard Information
+#### 3.2.23.2 Retrieve Edge Shard Information
 
 Retrieve shard information for edges by specifying the shard size (`split_size`). This can be used in conjunction with the Scan operation described in section 3.2.22.3 to retrieve edges.
 
-###### Params
+##### Params
 
 - split_size: Shard size, required field.
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/edges/shards?split_size=4294967295
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -2943,30 +2943,30 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/edges/
 }
 ```
 
-##### 3.2.23.3 Batch Retrieve Edges Based on Shard Information
+#### 3.2.23.3 Batch Retrieve Edges Based on Shard Information
 
 Batch retrieve edges by specifying shard information (refer to section 3.2.22.2 for shard retrieval).
 
-###### Params
+##### Params
 
 - start: Shard starting position, required field.
 - end: Shard ending position, required field.
 - page: Page position for pagination, optional field. Default is null, which means no pagination. When `page` is empty, it indicates the first page of pagination starting from the position indicated by `start`.
 - page_limit: Upper limit of the number of edges per page for paginated retrieval, optional field. Default is 100000.
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/edges/scan?start=0&end=3221225469
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -3053,18 +3053,18 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/edges/
 }
 ```
 
-##### 3.2.23.4 Use Cases
+#### 3.2.23.4 Use Cases
 
 - Querying edges based on ID list, suitable for batch retrieval of edges.
 - Retrieving shard information and querying edges based on shards, useful for traversing all edges.
 
-#### 3.2.24 Adamic-Adar
+### 3.2.24 Adamic-Adar
 
-##### 3.2.24.1 Function Introduction
+#### 3.2.24.1 Function Introduction
 
 Compute the [Adamic-Adar](https://en.wikipedia.org/wiki/Adamic/Adar_index) index of two vertices: the sum of the reciprocal of the logarithm of the degree of each common neighbor.
 
-###### Params
+##### Params
 
 - vertex: ID of one vertex, required.
 - other: ID of another vertex, required. It must differ from `vertex`.
@@ -3073,21 +3073,21 @@ Compute the [Adamic-Adar](https://en.wikipedia.org/wiki/Adamic/Adar_index) index
 - max_degree: Maximum number of adjacent edges to traverse for each vertex during the query process. Optional, default is 10000.
 - limit: Maximum number of common neighbors taken into account. Optional, default is 10000000.
 
-##### 3.2.24.2 Usage Method
+#### 3.2.24.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/adamicadar?vertex="1:marko"&other="1:josh"
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 Common neighbors with a degree of 0 are skipped, so the result is 0.0 when the two vertices share no neighbor.
 
@@ -3097,17 +3097,17 @@ Common neighbors with a degree of 0 are skipped, so the result is 0.0 when the t
 }
 ```
 
-##### 3.2.24.3 Use Cases
+#### 3.2.24.3 Use Cases
 
 Predict whether a link is likely to appear between two vertices, where rare common neighbors weigh more than popular ones.
 
-#### 3.2.25 Resource Allocation
+### 3.2.25 Resource Allocation
 
-##### 3.2.25.1 Function Introduction
+#### 3.2.25.1 Function Introduction
 
 Compute the resource allocation index of two vertices: the sum of the reciprocal of the degree of each common neighbor.
 
-###### Params
+##### Params
 
 - vertex: ID of one vertex, required.
 - other: ID of another vertex, required. It must differ from `vertex`.
@@ -3116,21 +3116,21 @@ Compute the resource allocation index of two vertices: the sum of the reciprocal
 - max_degree: Maximum number of adjacent edges to traverse for each vertex during the query process. Optional, default is 10000.
 - limit: Maximum number of common neighbors taken into account. Optional, default is 10000000.
 
-##### 3.2.25.2 Usage Method
+#### 3.2.25.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/resourceallocation?vertex="1:marko"&other="1:josh"
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -3138,17 +3138,17 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/resource
 }
 ```
 
-##### 3.2.25.3 Use Cases
+#### 3.2.25.3 Use Cases
 
 Link prediction, as an alternative to Adamic-Adar with a stronger penalty on high-degree common neighbors.
 
-#### 3.2.26 Edge Existence
+### 3.2.26 Edge Existence
 
-##### 3.2.26.1 Function Introduction
+#### 3.2.26.1 Function Introduction
 
 Return the edges that exist between a source vertex and a target vertex.
 
-###### Params
+##### Params
 
 - source: ID of the source vertex, required.
 - target: ID of the target vertex, required.
@@ -3156,21 +3156,21 @@ Return the edges that exist between a source vertex and a target vertex.
 - sort_values: Value of the sort keys, required for edge labels of the `MULTIPLE` frequency to pick one of several parallel edges. Optional, default is an empty string.
 - limit: Maximum number of edges to be returned. Optional, default is 100.
 
-##### 3.2.26.2 Usage Method
+#### 3.2.26.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/edgeexist?source="1:marko"&target="2:lop"
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -3192,18 +3192,18 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/edgeexis
 }
 ```
 
-##### 3.2.26.3 Use Cases
+#### 3.2.26.3 Use Cases
 
 Check whether two vertices are directly connected, and get the properties of the connecting edges in one request.
 
-#### 3.2.27 Count
+### 3.2.27 Count
 
-##### 3.2.27.1 Function Introduction
+#### 3.2.27.1 Function Introduction
 
 Count targets from a starting vertex after a series of traversal steps. The final step counts matching edges. For example, two intermediate
 vertices with matching edges to the same destination contribute two to the count, even with `dedup_size: -1`.
 
-###### Params
+##### Params
 
 - source: ID of the starting vertex, required.
 - steps: A nonempty array of traversal steps. Each step supports the following fields:
@@ -3216,15 +3216,15 @@ vertices with matching edges to the same destination contribute two to the count
 - dedup_size: Maximum number of vertices tracked for deduplication before the final step. The default is 1000000.
   Use `0` to disable deduplication and `-1` to deduplicate without a limit while expanding the traversal.
 
-##### 3.2.27.2 Usage Method
+#### 3.2.27.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/count
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -3252,13 +3252,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/count
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -3266,19 +3266,19 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/count
 }
 ```
 
-##### 3.2.27.3 Use Cases
+#### 3.2.27.3 Use Cases
 
 Get the size of a multi-step neighborhood when only the number matters, so the vertices do not have to be serialized and transferred.
 
-#### 3.2.28 Same Neighbors Batch (POST)
+### 3.2.28 Same Neighbors Batch (POST)
 
-##### 3.2.28.1 Function Introduction
+#### 3.2.28.1 Function Introduction
 
 Independently compute the common neighbors of multiple vertex pairs in a single batch HTTP request.
 Unlike the GET `sameneighbors` endpoint which accepts two vertices, or the single-pair POST endpoint which computes one intersection across all vertices,
 `sameneighborsbatch` accepts an array of pairs and evaluates each pair independently.
 
-###### Params
+##### Params
 
 - vertex_list: A list of vertex pairs, required. Each entry must contain exactly two non-null vertex IDs. Numeric IDs must be whole
   numbers in the 64-bit integer range (`-9223372036854775808` to `9223372036854775807`). String and UUID formats are also supported.
@@ -3287,15 +3287,15 @@ Unlike the GET `sameneighbors` endpoint which accepts two vertices, or the singl
 - max_degree: Maximum number of adjacent edges to traverse per vertex. Optional, default is `10000`. Must be positive or `-1` (unlimited).
 - limit: Maximum number of common neighbors returned per pair. Optional, default is `10000000`. Must be positive up to `2147483647` or `-1`.
 
-##### 3.2.28.2 Usage Method
+#### 3.2.28.2 Usage Method
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/sameneighborsbatch
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -3310,13 +3310,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/samenei
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 The response contains `same_neighbors`, an array of arrays in input-pair order, and `measure` with traversal iteration counts and elapsed time:
 
@@ -3340,7 +3340,7 @@ The response contains `same_neighbors`, an array of arrays in input-pair order, 
 > All pairs in `vertex_list` are validated before traversal begins. If any ID is malformed or invalid, the request is rejected immediately.
 > Pairs with no common neighbors contribute an empty array `[]`. Traversal counters in `measure` aggregate across all evaluated pairs.
 
-##### 3.2.28.3 Use Cases
+#### 3.2.28.3 Use Cases
 
 Batch querying common connections or followers across multiple candidate pairs (e.g. recommendation systems, mutual friends scoring)
 without issuing multiple sequential HTTP requests.

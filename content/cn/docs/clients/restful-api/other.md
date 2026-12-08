@@ -5,23 +5,23 @@ weight: 18
 description: "Other（其他接口）REST 接口:提供版本查询、API 列表、异常堆栈开关、IP 白名单和 Arthas 诊断代理等辅助功能。"
 ---
 
-### 11.1 Other
+## 11.1 Other
 
-#### 11.1.1 查看HugeGraph的版本信息
+### 11.1.1 查看HugeGraph的版本信息
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/versions
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -34,23 +34,23 @@ GET http://localhost:8080/versions
 }
 ```
 
-#### 11.1.2 查看服务的概要信息
+### 11.1.2 查看服务的概要信息
 
 返回服务名、内核版本、文档地址以及当前节点注册的 API 分组。
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 `swagger_ui` 由 `restserver.url` 拼接得到，`apis` 是当前节点注册的 API 分组，按名称排序。
 
@@ -80,23 +80,23 @@ GET http://localhost:8080/
 }
 ```
 
-#### 11.1.3 列出服务的全部 API
+### 11.1.3 列出服务的全部 API
 
 按 API 分组和资源类列出所有已注册的接口方法，每条记录包含 url、HTTP 方法，以及查询参数的类型和默认值。
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/apis
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 返回内容较长，下面的片段展示了它的结构：
 
@@ -122,23 +122,23 @@ GET http://localhost:8080/apis
 }
 ```
 
-#### 11.1.4 查看和切换异常堆栈开关
+### 11.1.4 查看和切换异常堆栈开关
 
 服务返回的错误信息中是否带上 `exception` 和 `cause` 等异常堆栈字段，由 `exception.allow_trace` 配置项（默认 `true`）决定。下面的接口是一个节点级别的运行期覆盖开关：打开时无论配置项取值如何都会带上堆栈。`GET` 返回的是该覆盖开关的状态，初始为 `false`。
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/exception/trace
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -146,25 +146,25 @@ GET http://localhost:8080/exception/trace
 }
 ```
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/exception/trace
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 true
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -172,25 +172,25 @@ true
 }
 ```
 
-#### 11.1.5 管理 IP 白名单，**该操作需要管理员权限**
+### 11.1.5 管理 IP 白名单，**该操作需要管理员权限**
 
 白名单只在开关打开时生效，参见 `white_ip.status` 配置项（默认 `disable`）。
 
-##### 查看白名单
+#### 查看白名单
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/whiteiplist
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -200,20 +200,20 @@ GET http://localhost:8080/whiteiplist
 }
 ```
 
-##### 向白名单添加或删除 IP
+#### 向白名单添加或删除 IP
 
-##### Params
+#### Params
 
 - ips: IPv4 地址列表
 - action: `load` 表示添加，`remove` 表示删除
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/whiteiplist
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -225,13 +225,13 @@ POST http://localhost:8080/whiteiplist
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 202
 ```
 
-##### Response Body
+#### Response Body
 
 `existed_ips` 是已经在白名单中的地址，`added_ips` 是新增的地址，`illegal_ips` 只在存在非法 IPv4 地址时返回。`action=remove` 时返回的是 `removed_ips` 和 `non_existed_ips`。
 
@@ -245,25 +245,25 @@ POST http://localhost:8080/whiteiplist
 }
 ```
 
-##### 启用或关闭白名单
+#### 启用或关闭白名单
 
-##### Params
+#### Params
 
 - status: `true` 表示启用，`false` 表示关闭
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/whiteiplist?status=true
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -271,7 +271,7 @@ PUT http://localhost:8080/whiteiplist?status=true
 }
 ```
 
-#### 11.1.6 启动 Arthas 诊断代理
+### 11.1.6 启动 Arthas 诊断代理
 
 自 HugeGraph 1.8.0 起，Server 与 Store 发行包统一内置 Arthas 4.1.5（PD 未内置）。
 可通过本地脚本或管理员 HTTP 接口挂载到正在运行的 JVM 进行在线诊断。
@@ -290,7 +290,7 @@ PUT http://localhost:8080/whiteiplist?status=true
 | Server（未开启认证） | 本地脚本 `bin/arthas.sh` | HTTP 接口直接返回 `403`（包括 loopback 与代理请求） |
 | Store | 本地脚本 `bin/arthas.sh` | `GET /v1/arthasstart` 已禁用并返回 `403` |
 
-##### 激活与使用方式
+#### 激活与使用方式
 
 ```bash {tab="本地免重启诊断 (推荐)"}
 # 以服务进程所属的 OS 用户执行（离线使用内置代理，无需重启）
@@ -319,7 +319,7 @@ curl -u admin:pa -X PUT http://127.0.0.1:8080/arthas
 bin/arthas.sh --telnet-port 8562
 ```
 
-##### 运维说明与安全配置
+#### 运维说明与安全配置
 
 - **会话退出与清理**：本地脚本会在退出时（输入 `quit`、`stop` 或 `--command` 执行完成）自动停止 Arthas 代理并释放端口，
   服务 JVM 保持运行。若仅通过 HTTP API 激活，会话结束后需显式执行 `stop` 彻底卸载代理。
@@ -330,7 +330,7 @@ bin/arthas.sh --telnet-port 8562
   （以逗号分隔，如 `jad,mc`）。请勿禁用 `session` 与 `stop`，以便工具管理生命周期。
   各命令详情请参见 [Arthas 官方命令列表](https://arthas.aliyun.com/doc/commands.html)。
 
-##### HTTP 响应体示例
+#### HTTP 响应体示例
 
 成功激活后返回 HTTP `200` 及生效配置：
 

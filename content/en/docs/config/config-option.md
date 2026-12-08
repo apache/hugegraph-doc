@@ -391,8 +391,8 @@ Basic Config Options and Backend Config Options correspond to configuration file
 > | hbase.krb5_conf           | /etc/krb5.conf                 | Kerberos configuration file, including KDC IP, default realm, etc.       |
 > | hbase.hbase_site          | /etc/hbase/conf/hbase-site.xml | The HBase's configuration file                                           |
 > | hbase.enable_partition    | true                           | Whether to prefix row keys with the partition number. |
-> | hbase.vertex_partitions | 10 | Vertex table partition count. See [version-specific values](./config-backend-hbase.md#pre-split-partition-options). |
-> | hbase.edge_partitions | 30 | Edge table partition count. See [version-specific values](./config-backend-hbase.md#pre-split-partition-options). |
+> | hbase.vertex_partitions | 10 | Vertex table partition count. See [pre-split options](./config-backend-hbase.md#pre-split-partition-options). |
+> | hbase.edge_partitions | 30 | Edge table partition count. See [pre-split options](./config-backend-hbase.md#pre-split-partition-options). |
 > {.td-table--wide}
 
 

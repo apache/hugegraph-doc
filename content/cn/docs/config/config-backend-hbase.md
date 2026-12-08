@@ -97,9 +97,7 @@ hbase.kerberos_keytab=/etc/security/keytabs/hugegraph.keytab
 {.td-table--wide}
 
 建表时，顶点表使用 `hbase.vertex_partitions` 指定的 region 数量，两张边表各使用 `hbase.edge_partitions` 指定的数量。
-包括 Apache HugeGraph 1.7.0 在内的早期版本应使用正数，设为 `0` 会导致新表创建失败。
-
-包含 [HBase 分区数修复](https://github.com/hugegraph/hugegraph/pull/399)的构建在开启分区前缀时接受 `1` 到 `32767`，关闭时接受 `0` 到 `32767`。这类构建中，设为 `0` 时对应的新表创建为一个 region。
+新建表时请使用 `1` 到 `32767` 的分区数。HugeGraph 1.7.0 的分区数设为 `0` 时会建表失败。
 
 启用 `hbase.enable_partition` 后，序列化器根据 ID 和对应分区数为 rowkey 添加前缀。关闭此选项的图使用不带前缀的 rowkey，后端支持前缀扫描和范围扫描。已有图应沿用原来的前缀配置和参与前缀计算的分区数。切换前缀模式或改变前缀计算会导致部分顶点和边无法按原 ID 查到。需要调整时，先将数据迁移到使用新配置的表。
 
@@ -167,7 +165,7 @@ mvn test -pl hugegraph-server/hugegraph-test -am -P core-test,hbase
 docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml down -v
 ```
 
-该镜像会分别启动 ZooKeeper、master 和 region server 三个守护进程，并等到 master 上报有存活的 server 之后才开始 tail 日志，因此首次启动会比较慢。请给 Docker 分配至少 4 GB 内存。compose 的健康检查也因此设置了 90 秒的 start period。
+该镜像会分别启动 ZooKeeper、Master 和 RegionServer 三个守护进程。请给 Docker 分配至少 4 GB 内存。更新后的 Compose 文件为 HBase 留出 12 分钟的启动宽限时间。
 
 ### 限制
 

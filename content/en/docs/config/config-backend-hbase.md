@@ -97,10 +97,7 @@ hbase.kerberos_keytab=/etc/security/keytabs/hugegraph.keytab
 {.td-table--wide}
 
 On table creation, `hbase.vertex_partitions` sets the region count of the vertex table, and `hbase.edge_partitions` sets the count of each edge table.
-Use a positive count on earlier releases, including Apache HugeGraph 1.7.0, where a count of `0` fails when creating a new table.
-
-Builds that include the [HBase partition-count fix](https://github.com/hugegraph/hugegraph/pull/399) accept `1` through `32767` with row-key
-partitioning on, and `0` through `32767` with it off. In those builds, a count of `0` creates the corresponding new table with one region.
+Use counts from `1` through `32767` when creating tables. In HugeGraph 1.7.0, a count of `0` fails during table creation.
 
 When `hbase.enable_partition` is on, the serializer uses each ID and the corresponding partition count to prefix row keys. Graphs with row-key partitioning off use plain keys and support key-prefix and key-range scans. Keep the original prefix setting and the counts used to compute prefixes for existing graphs. Switching the prefix mode or changing how prefixes are computed can make vertices and edges unreachable by ID. Migrate the data to new tables before using a different prefix configuration.
 
@@ -169,7 +166,7 @@ Stop it and remove its volumes:
 docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml down -v
 ```
 
-The image starts ZooKeeper, the master and the region server as separate daemons and waits for the master to report a live server before it starts tailing the logs, so the first startup can take a while. Give Docker at least 4 GB of memory. The compose health check has a 90 second start period for the same reason.
+The image starts ZooKeeper, Master and RegionServer as separate daemons. Give Docker at least 4 GB of memory. The updated Compose file gives HBase a 12-minute startup grace period.
 
 ### Limitations
 

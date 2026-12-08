@@ -25,7 +25,7 @@ The following example migrates `person` vertices and `knows` edges from a source
 These two jobs migrate only the selected labels and properties. They do not copy every source schema setting, such as indexes and TTLs. Pause writes to the source graph during the migration so both jobs read a consistent point in time. Afterward, compare vertex and edge counts and sample properties.
 
 To retain schema IDs and index definitions for ordinary edge labels, see the Chart's
-[schema copy and per-label examples](https://github.com/apache/hugegraph/tree/96ce802a25672f8b7b0d08c49e68db694231f5e4/helm/hugegraph/examples/seatunnel/clone).
+[schema copy and per-label examples](https://github.com/apache/hugegraph/tree/0fd0313bd45252dc3175a48a9b4a56266c377ba5/helm/hugegraph/examples/seatunnel/clone).
 The helper rejects inherited `PARENT/SUB` edge labels before accessing the target; it does not migrate inheritance automatically.
 
 Use the final URLs, including graph names, for both graphs. Avoid HTTP redirects. If the copy stops partway through, inspect the target first.

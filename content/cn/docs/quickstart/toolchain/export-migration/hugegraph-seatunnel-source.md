@@ -28,6 +28,7 @@ SeaTunnel 3.0+ 提供 HugeGraph Source，支持图模型自动发现和多标签
 
 源图和目标图都应填写带图名的最终 URL，避免经过 HTTP 重定向。复制中断后先检查目标图。
 如果目标图已写入部分 Schema，或仍处于 `RESTORING` 模式，请使用一个空的、处于 `NONE` 模式的新目标图重新复制。
+如果更换了目标图名，请更新复制脚本的目标 URL 和所有迁移任务中 HugeGraph Sink 的 `graph_name`。
 
 ```filetree {wrap=true title="跨图迁移示例目录结构"}
 helm/hugegraph/examples/seatunnel/clone/

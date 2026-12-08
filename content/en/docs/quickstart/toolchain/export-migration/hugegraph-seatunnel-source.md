@@ -30,6 +30,7 @@ The helper rejects inherited `PARENT/SUB` edge labels before accessing the targe
 
 Use the final URLs, including graph names, for both graphs. Avoid HTTP redirects. If the copy stops partway through, inspect the target first.
 If it contains a partial schema or is still in `RESTORING` mode, retry with a new empty target graph in `NONE` mode.
+If the target graph name changes, update the schema copy target URL and the HugeGraph Sink `graph_name` in every migration job.
 
 ```filetree {wrap=true title="Graph Migration Sample Layout"}
 helm/hugegraph/examples/seatunnel/clone/

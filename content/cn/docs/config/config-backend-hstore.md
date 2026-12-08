@@ -209,4 +209,7 @@ Server 启动后，后端指标接口会返回 PD 当前认为处于活跃状态
 curl http://localhost:8080/metrics/backend
 ```
 
-响应中的 `nodes` 就是 PD 返回的活跃 Store 数量。`nodes` 为 `0` 说明 Server 连上了 PD，但 PD 中没有状态为 `Up` 的 Store，通常是 Store 节点还没注册，或者因为不在 PD 的 `pd.initial-store-list` 中而注册成了 `Pending`。
+在提供 PD 查询错误信息的 Server 版本中，`nodes` 为 `0` 且响应没有 `exception`，表示 PD 当前没有状态为 `Up` 的 Store。
+Store 可能尚未注册，也可能因不在 `pd.initial-store-list` 中而以 `Pending` 状态注册。
+
+如果 Server 查询 PD 失败，`nodes` 仍为整数 `0`，`exception` 会给出 PD 错误码或 gRPC 状态。判断集群是否为空时，请同时检查两个字段。

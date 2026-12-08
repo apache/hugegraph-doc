@@ -151,6 +151,15 @@ HugeGraph 支持 Gremlin 遍历规范定义的各项步骤。完整说明与高�
 - **`LONG`、`INT` 与 `BYTE` 属性键：** 取值范围内的整数字面量可通过 `Long.valueOf` /
   `Integer.valueOf` / `Byte.valueOf` 转换；但传入带小数点的字面量（如 `1.0`，类型为 `BigDecimal`）会因整型解析失败而抛出 `IllegalArgumentException`。
 - **索引要求：** 在 `g.V()` 或 `g.E()` 上按用户属性过滤时，必须先为该属性键建立索引（例如数值属性的 `.range()` 范围索引），除非顶点查询已指定标签及全部主键属性（`GraphTransaction.optimizeQuery` 会将其转为主键查询）。未建索引且非主键查询时，无论字面量是否带后缀，HugeGraph 均会抛出 `NoIndexException`。
+- **遍历起点：** 索引规则适用于全局 `g.V()` 或 `g.E()` 扫描。从已知顶点出发并沿其边扩展的遍历（如 `g.V(vertexId).outE('DocEdge').has('tag', 'x')`）会通过该顶点解析候选边，因此不需要为 `tag` 建立索引。既无索引又无已知起点时，即使只有一个元素匹配，HugeGraph 也会抛出 `NoIndexException`。
+
+```groovy
+// 全局扫描：`tag` 谓词需要为 `tag` 建立索引
+g.E().hasLabel('DocEdge').has('tag', 'x').count()
+
+// 已知顶点：同一谓词在该顶点的边上执行
+g.V('doc-a').outE('DocEdge').has('tag', 'x').count()
+```
 
 显式指定 Groovy 数值后缀或类型转换（`DOUBLE` 使用 `d`/`D`，`FLOAT` 使用 `f`/`F`，`LONG` 使用 `L`，
 `BYTE` 使用 `(byte)`）可直接传入目标 Java 数值类型，避免经由字符串中转转换：

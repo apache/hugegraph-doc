@@ -162,7 +162,6 @@ value-compared `EQ` / `NEQ` relations (`ConditionQueryFlatten` / `NumericUtil.co
   queries that specify the label and all its primary keys (where `GraphTransaction.optimizeQuery`
   converts them to an id query). Without an applicable index or primary-key lookup, HugeGraph throws
   `NoIndexException` regardless of literal suffix.
-
 Using explicit Groovy numeric suffixes or casts (`d`/`D` for `DOUBLE`, `f`/`F` for `FLOAT`,
 `L` for `LONG`, `(byte)` for `BYTE`) passes the target Java numeric class directly without
 intermediate string conversion:
@@ -184,6 +183,25 @@ schema.indexLabel('edgeByWeight').onE('DocEdge').by('weight').range().ifNotExist
 // Both unsuffixed BigDecimal (1.0) and explicit Double (1.0d) match by numeric value when indexed
 g.E().has('weight', P.within(1.0)).count()
 g.E().has('weight', P.lt(1.5d)).count()
+```
+
+### Index Requirement for Global has() Queries
+
+The index rule depends on where the traversal starts. A global `g.V()` or `g.E()` scan needs an
+index on every user property used by `has()` (for example, a `.range()` index on numeric
+properties). A traversal that starts from a known vertex and expands through its edges, such as
+`g.V(vertexId).outE('DocEdge').has('tag', 'x')`, resolves the candidate edges through that vertex
+and does not need an index on `tag`. Without an applicable index, primary-key lookup, or known
+starting vertex, HugeGraph throws `NoIndexException` even when only one element matches.
+
+The following example assumes `DocEdge` has an unindexed `tag` property:
+
+```groovy
+// Global scan: the `tag` predicate needs an index on `tag`
+g.E().hasLabel('DocEdge').has('tag', 'x').count()
+
+// Known vertex: the same predicate is evaluated on that vertex's edges
+g.V('doc-a').outE('DocEdge').has('tag', 'x').count()
 ```
 
 See also the [Cypher & Gremlin Comparison Matrix](/docs/language/cypher-compatibility/) and [PropertyKey REST API](/docs/clients/restful-api/propertykey/).

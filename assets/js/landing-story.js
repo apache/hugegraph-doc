@@ -6,8 +6,31 @@
   'use strict';
   const landing = document.getElementById('hg-landing');
   if (!landing) return;
+  /* Late arrival. The page is readable before this file runs. If it only arrives after the reader has scrolled into
+     the plain page, pinning the story now would rearrange the page under them, so the story stays in document flow
+     (static mode, with the still diagrams) and becomes the pinned story when they are back at the top, where the two
+     hero layouts coincide. A fresh navigation without a fragment starts at the top, so any offset is the reader's own.
+     A reload, a history navigation or a fragment restores an offset by itself: that counts as late only when this file
+     starts more than a second after the first paint, long enough for the plain page to have been read. */
+  const TOP = 2, LATE_MS = 1000;
+  let held = (() => {
+    if (scrollY < TOP) return false;
+    const nav = performance.getEntriesByType?.('navigation')[0];
+    if ((!nav || nav.type === 'navigate') && location.hash.length < 2) return true;
+    const paint = performance.getEntriesByName?.('first-contentful-paint')[0];
+    return Boolean(paint) && performance.now() - paint.startTime > LATE_MS;
+  })();
+  // The line the reader is on, so the stills that static mode adds above it do not move it.
+  const heldLine = held && [...landing.querySelectorAll('h1, h2, h3, p, li, pre')].find(el => {
+    const box = el.getBoundingClientRect();
+    return box.height > 0 && box.bottom > 80 && !el.closest('#hg-stack');
+  });
+  const heldTop = heldLine ? heldLine.getBoundingClientRect().top : 0;
   landing.classList.add('js');
-  landing.classList.toggle('live', !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // Static mode, held or reduced motion, keeps the plain page's hero, so starting the script does not move it.
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  landing.classList.toggle('held', held || still);
+  landing.classList.toggle('live', !held && !still);
 
 /* HugeGraph isometric stack module (Stack v5). Exposes window.HGStack:
      setActive(index | id | null)   lift one layer and dim the others (same visual as hover); also clears any user hover
@@ -656,8 +679,9 @@
       target.addEventListener(event, handler, { ...options, signal: lifetime.signal });
     const S = window.HGStack, sroot = S.root, GEO = S.geom;
     const story = $('#story'), stage = $('#stage'), hero = $('#hero'), copy = $('.hero-copy'), rig = $('#rig');
+    const header = $('.td-site-header', document);
     const veil = $('#veil'), cv = $('#world'), ctx = cv.getContext('2d');
-    const readout = $('#readout');
+    const readout = $('#readout'), stageIn = $('.stage-in');
     const plane = $('.hgs-plane', sroot), scene = $('.hgs-scene', sroot), labels = $('.hgs-labels', sroot);
     const ground = $('.hgs-ground', sroot), guides = $$('.hgs-guide', sroot);
     const layer = id => $(`.hgs-layer[data-id="${id}"]`, sroot);
@@ -669,6 +693,12 @@
     const HERO_P = 0.0075;
     const T = { out: [HERO_P, 0.036], away: [0.011, 0.058], ground: [HERO_P, 0.048], turn: [0.018, 0.1], plate: [0.042, 0.095], move: [HERO_P, 0.105], size: [0.022, 0.105], cv: [0.105, 0.117], rig: [0.117, 0.127], gone: 0.13 };
     const heroExit = [0.02, 0.052], storyEntry = [0.042, 0.073];
+    /* The fastest the rendered progress may cross the lift-off, in p per second: the whole window takes at least 0.65 s however
+       far the scroll position jumped. Scrolling slower than that (about 1050 px/s at 1440x900) is never held back. */
+    const LIFT_RATE = (T.gone - HERO_P) / 0.65;
+    /* --scene-light at which the leading edge of the rising surface meets the top of the stage, where the header sits */
+    const NAV_HERO = 0.5;
+    let navHero = false, inView = true;
     const PQ = [[0.125, 0.06], [0.2, 0.2], [0.31, 0.36], [0.41, 0.5], [0.53, 0.66], [0.66, 0.82], [0.8, 1], [1, 1.25]];   // scroll progress p -> story progress q
     /* Text is a stable reading surface. The graph keeps interpolating, while exactly one beat's copy is shown at full
        strength. Scrubbing or stopping between beats can never leave two headings or barely visible paragraphs stacked. */
@@ -695,6 +725,12 @@
     let W = 0, H = 0, small = false, ps = 0, running = false, raf = 0, note = '';
     let diving = false, gone = false, lastP = -1;
     let tau = 0.12, lastNow = 0, snapNext = true, travel = null;
+    /* Beat hand-over. aim: the real scroll progress behind the smoothed one. held: the beat whose copy is shown (-1 while the
+       smoothed position only crosses beats on its way to aim). leap: the page jumped instead of scrolling. timed: CSS owns the
+       swap, set for plain scrolling inside the story only; the story entry, layer shortcuts, jumps and forced redraws stay
+       frame-exact. */
+    let aim = 0, held = -2, timed = false, leap = false;
+    let ui = 0, said = '', fade = 1, phase = 0, swapT = 0;   // readout: strength from scroll, line on screen, hand-over state
     const t0 = performance.now();
 
     /* orthographic projection of a point on the plane after rotateX(a) rotateZ(b), relative to the plane centre */
@@ -771,13 +807,21 @@
     }
 
     /* One timeline: any progress value renders the correct frame, forwards or backwards. */
-    function render(p, t) {
+    function render(p, t, snapped = false) {
       if (isPrinting()) return;
       const changed = p !== lastP;
+      const light = sstep(HERO_P, T.plate[1], p);
+      // Actual scroll position can move the stage out from behind the header before the scene catches up.
+      const overHero = inView && light < NAV_HERO &&
+        stage.getBoundingClientRect().bottom >= (header?.getBoundingClientRect().bottom ?? 0);
+      if (overHero !== navHero) {
+        navHero = overHero;
+        landing.classList.toggle('nav-over-hero', navHero);
+      }
       if (changed) {
         // The background hand-off shares the graph timeline, including reverse
         // scrolling and direct layer navigation. Finish before the canvas appears.
-        stage.style.setProperty('--scene-light', sstep(HERO_P, T.plate[1], p).toFixed(4));
+        stage.style.setProperty('--scene-light', light.toFixed(4));
         liftoff(p);
       }
       const q = qmap(p), aCv = sstep(T.cv[0], T.cv[1], p);
@@ -787,15 +831,26 @@
         const fx = lerp(G.mx / W, small ? 0.5 : W < 1280 ? 0.74 : 0.71, e), fy = lerp(G.my / H, small ? 0.31 : 0.54, e);
         draw(ctx, W, H, q, t, { z, k: G.k, fx, fy, mainOnly: small, clear: small ? (x, y) => y < H * 0.4 : x => x > W * 0.52 });
       }
-      if (!changed) return;
+      if (!changed) { if (phase) say(t); return; }
+      const cut = lastP < 0 || snapped;   // first frame, restart, resize or forced redraw
       lastP = p;
-      const ui = sstep(0.075, 0.14, q).toFixed(3);
-      readout.style.opacity = ui;
-      // While a layer shortcut moves past other stops, show only the departure and destination copy.
-      let bi = beats.findIndex(beat => q < beat.end);
-      if (travel) bi = travel.fraction < 0.5 ? travel.fromBeat : travel.toBeat;
+      ui = sstep(0.075, 0.14, q);
       const entry = sstep(...storyEntry, p);
       veil.style.opacity = entry.toFixed(3);
+      // While a layer shortcut moves past other stops, show only the departure and destination copy.
+      let bi = beats.findIndex(beat => q < beat.end), plain = !travel && !cut && !leap && entry >= 1;
+      if (travel) held = bi = travel.fraction < 0.5 ? travel.fromBeat : travel.toBeat;
+      else {
+        if (entry <= 0) held = -1;   // the hero shows no beat
+        if (bi !== held) {
+          // A beat the smoothed position only crosses on its way to where the page really is (another beat, or the hero)
+          // never takes the copy, and the beat it arrives at after such a crossing appears at once.
+          const aq = qmap(aim), from = held;
+          held = bi = aim > storyEntry[0] && beats.findIndex(beat => aq < beat.end) === bi ? bi : -1;
+          if (from < 0 && bi >= 0) plain = false;
+        }
+      }
+      if (plain !== timed) stageIn.classList.toggle('timed', timed = plain);
       const currentBeat = entry > 0 && bi >= 0 ? beats[bi].id : null;
       let copyOpacity = entry;
       if (travel) {
@@ -816,8 +871,27 @@
         // Hidden panels already leave the accessibility tree through visibility.
         el.inert = active && copyOpacity < 0.5;
       });
-      const txt = bi < 0 ? '' : beats[bi].note;
-      if (txt !== note) readout.textContent = note = txt;
+      note = bi < 0 ? '' : beats[bi].note;
+      say(t);
+    }
+    /* The readout changes line on the scene's own clock, with the timing of the copy: the line on screen clears in 120 ms, the
+       new one is written while it is empty and then returns. A line nobody can see, or one reached by a jump or a layer shortcut,
+       is replaced at once. Only the newest line is ever written, so a beat that was passed never shows its line. */
+    function say(t) {
+      if (!timed && (said !== note || phase)) { readout.textContent = said = note; phase = 0; fade = 1; }
+      if (said !== note && phase !== 1) {
+        if (said && ui && timed) { phase = 1; swapT = t - (1 - fade) * 0.12; }
+        else { readout.textContent = said = note; phase = 0; fade = 1; }
+      }
+      if (phase === 1) {
+        fade = 1 - (t - swapT) / 0.12;
+        if (fade <= 0) { readout.textContent = said = note; phase = 2; swapT = t; fade = 0; }
+      } else if (phase === 2) {
+        const x = clamp((t - swapT - 0.02) / 0.36, 0, 1);
+        fade = 1 - (1 - x) ** 3;
+        if (x === 1) phase = 0;
+      }
+      readout.style.opacity = (ui * fade).toFixed(3);
     }
 
     /* The scene follows a smoothed copy of the scroll position (frame-rate independent, time constant tau), so a wheel notch
@@ -828,19 +902,34 @@
       const rect = story.getBoundingClientRect();
       const spanPx = Math.max(1, rect.height - innerHeight);
       const target = clamp(-rect.top / spanPx, 0, 1);
-      const dt = clamp((now - lastNow) / 1000, 0.001, 0.1); lastNow = now;
+      // More than half a screen in one frame is a jump (scrollTo, a scrollbar click), not scrolling: frame-exact until the scene is there.
+      if (Math.abs(target - aim) * spanPx > innerHeight / 2) leap = true; else if (ps === target) leap = false;
+      aim = target;
+      const elapsed = (now - lastNow) / 1000, dt = clamp(elapsed, 0.001, 0.1); lastNow = now;
       // A scrollbar drag or external navigation can move the page without a wheel or touch event.
       if (travel && Math.abs(scrollY - travel.scrollY) > 1) interrupt();
       const move = travel;
+      let snapped = false;
       if (move) {
         move.fraction = clamp((now - move.start) / move.duration, 0, 1);
         ps = lerp(move.from, move.to, sstep(0, 1, move.fraction));
         scrollTo({ top: scrollY + rect.top + ps * spanPx, behavior: 'instant' });
         move.scrollY = scrollY;
         snapNext = false;
-      } else if (snapNext) { ps = target; snapNext = false; }
-      else { ps += (target - ps) * (1 - Math.exp(-dt / tau)); if (Math.abs(target - ps) * spanPx < 0.34) ps = target; }
-      render(ps, (now - t0) / 1000);
+      } else if (snapNext) { ps = target; snapNext = false; snapped = true; }
+      else {
+        let next = ps + (target - ps) * (1 - Math.exp(-dt / tau));
+        /* PageDown, Space, a scrollbar drag or a flick move the scroll position past the lift-off in one step. The smoothed
+           copy may not follow faster than LIFT_RATE while it is inside the window, in either direction, so the transformation
+           still plays as one motion. Before and after the window the glide is unchanged. */
+        // Real elapsed time (bounded), so the crossing stays near its intended duration at low frame rates.
+        const step = LIFT_RATE * clamp(elapsed, 0.001, 0.3);
+        if (next > ps) { if (ps < T.gone && next > HERO_P) next = Math.min(next, Math.max(ps, HERO_P) + step); }
+        else if (ps > HERO_P && next < T.gone) next = Math.max(next, Math.min(ps, T.gone) - step);
+        ps = next;
+        if (Math.abs(target - ps) * spanPx < 0.34) ps = target;
+      }
+      render(ps, (now - t0) / 1000, snapped);
       if (move && move.fraction === 1) {
         travel = null;
         if (move.byKeyboard) $('#beat-' + move.id + ' .story-guide')?.focus({ preventScroll: true });
@@ -856,7 +945,16 @@
       if (running && !raf) kick();
     });
     resize.observe(stage);
-    const visibility = new IntersectionObserver(es => { if (lifetime.signal.aborted) return; running = es[0].isIntersecting && !document.hidden; kick(); });
+    const visibility = new IntersectionObserver(es => {
+      if (lifetime.signal.aborted) return;
+      inView = es[0].isIntersecting;
+      running = inView && !document.hidden;
+      // A jump past the story stops the loop mid-crossing; the header must not keep its over-hero look below it.
+      if (!inView && navHero) { navHero = false; landing.classList.remove('nav-over-hero'); }
+      // Coming back always redraws, even at the progress last drawn off screen (after printing, say).
+      lastP = -1;
+      kick();
+    });
     visibility.observe(story);
     listen(document, 'visibilitychange', () => { if (document.hidden) running = false; else { const r = story.getBoundingClientRect(); running = r.bottom > 0 && r.top < innerHeight; kick(); } });
     if (!isPrinting()) size();
@@ -882,7 +980,7 @@
       travel = null;
       const rect = story.getBoundingClientRect();
       scrollTo({ top: scrollY + rect.top + to * Math.max(1, rect.height - innerHeight), behavior: 'instant' });
-      ps = to;
+      ps = aim = to;
       lastP = -1;
       render(to, (performance.now() - t0) / 1000);
       if (byKeyboard) $('#beat-' + id + ' .story-guide')?.focus({ preventScroll: true });
@@ -896,8 +994,8 @@
       const hit = e.target.closest('[data-layer]');
       if (hit) go(S.layers[Number(hit.dataset.layer)].id, e.detail === 0);
     });
-    listen(window, 'wheel', () => { tau = 0.12; interrupt(); }, { passive: true });
-    listen(window, 'touchmove', () => { tau = 0.05; interrupt(); }, { passive: true });
+    listen(window, 'wheel', () => { tau = 0.12; leap = false; interrupt(); }, { passive: true });
+    listen(window, 'touchmove', () => { tau = 0.05; leap = false; interrupt(); }, { passive: true });
 
     const scrollKeys = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
     listen(window, 'keydown', event => {
@@ -925,9 +1023,11 @@
         running = false; cancelAnimationFrame(raf); raf = 0;
         clearLift();
         stage.style.removeProperty('--scene-light');
+        landing.classList.remove('nav-over-hero');
         for (const el of [cv, veil, readout]) {
           el.style.removeProperty('opacity'); el.style.removeProperty('visibility');
         }
+        stageIn.classList.remove('timed');
         panels.forEach(el => {
           el.removeAttribute('style'); el.classList.remove('on');
           el.inert = false;
@@ -947,6 +1047,7 @@
       if (lifetime.signal.aborted) return;
       syncPrintLayout();
       if (isPrinting()) return;
+      staticLabels();
       clearTimeout(rt); rt = setTimeout(renderStills, 150);
     });
     resize.observe(landing);
@@ -1000,8 +1101,15 @@
   window.addEventListener('beforeprint', beforePrint);
   window.addEventListener('afterprint', afterPrint);
   printMedia.addEventListener('change', event => event.matches ? beforePrint() : afterPrint());
-  function updateMotion() {
-    const live = !stillMotion.matches && Boolean(window.HGStack);
+  // Static mode uses the plain page's legend: beside the plates only on a wide screen with a 712 px stack.
+  function staticLabels() {
+    const sroot = $('#hg-stack');
+    if (!sroot) return;
+    sroot.dataset.labels = 'side';
+    if (innerWidth < 1024 || sroot.getBoundingClientRect().width < 712) sroot.dataset.labels = 'none';
+  }
+  function updateMotion(fromTop) {
+    const live = !held && !stillMotion.matches && Boolean(window.HGStack);
     // Preserve the screen layout until its saved scroll position has been restored.
     if (mode && (isPrinting() || live === landing.classList.contains('live'))) return;
     const active = document.activeElement;
@@ -1011,11 +1119,13 @@
     const headerSpace = parseFloat(getComputedStyle(document.scrollingElement).scrollPaddingTop) || 0;
     const readingCenter = (headerSpace + innerHeight) / 2;
     const withinStory = box.top < innerHeight && box.bottom >= readingCenter;
-    const beat = mode && withinStory ? mode.currentBeat() : null;
+    const beat = mode && withinStory && fromTop !== true ? mode.currentBeat() : null;
     const contentTop = mode && !withinStory ? content.getBoundingClientRect().top : null;
     mode?.destroy(); reveal?.disconnect();
     cancelAnimationFrame(themeRaf);
     landing.classList.toggle('live', live);
+    landing.classList.toggle('held', !live);
+    if (!live) staticLabels();
     window.HGStack?.setPaused(!live);
     window.HGStack?.setInteractive(true);
     mode = live ? startLive(beat) : startStatic();
@@ -1039,6 +1149,16 @@
     syncTheme(0);
   }
   updateMotion();
+  if (held) {
+    if (heldLine) scrollBy({ top: heldLine.getBoundingClientRect().top - heldTop, behavior: 'instant' });
+    const release = () => {
+      if (scrollY >= TOP || isPrinting()) return;
+      removeEventListener('scroll', release);
+      held = false;
+      updateMotion(true);
+    };
+    addEventListener('scroll', release, { passive: true });
+  }
   if (printMedia.matches) beforePrint();
   stillMotion.addEventListener('change', updateMotion);
 

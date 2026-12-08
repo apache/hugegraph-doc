@@ -28,6 +28,9 @@ To retain schema IDs and index definitions for ordinary edge labels, see the Cha
 [schema copy and per-label examples](https://github.com/apache/hugegraph/tree/96ce802a25672f8b7b0d08c49e68db694231f5e4/helm/hugegraph/examples/seatunnel/clone).
 The helper rejects inherited `PARENT/SUB` edge labels before accessing the target; it does not migrate inheritance automatically.
 
+Use the final URLs, including graph names, for both graphs. Avoid HTTP redirects. If the copy stops partway through, inspect the target first.
+If it contains a partial schema or is still in `RESTORING` mode, retry with a new empty target graph in `NONE` mode.
+
 ```filetree {wrap=true title="Graph Migration Sample Layout"}
 helm/hugegraph/examples/seatunnel/clone/
   copy-schema.py             # Copies schema from source to target graph (preserves IDs & indexes)

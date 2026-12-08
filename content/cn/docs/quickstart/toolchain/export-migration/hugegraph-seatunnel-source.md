@@ -26,6 +26,9 @@ SeaTunnel 3.0+ 提供 HugeGraph Source，支持图模型自动发现和多标签
 [Schema 复制及分标签示例](https://github.com/apache/hugegraph/tree/96ce802a25672f8b7b0d08c49e68db694231f5e4/helm/hugegraph/examples/seatunnel/clone)。
 其中的脚本遇到继承边 `PARENT/SUB` 会在访问目标图前退出，不会自动迁移继承关系。
 
+源图和目标图都应填写带图名的最终 URL，避免经过 HTTP 重定向。复制中断后先检查目标图。
+如果目标图已写入部分 Schema，或仍处于 `RESTORING` 模式，请使用一个空的、处于 `NONE` 模式的新目标图重新复制。
+
 ```filetree {wrap=true title="跨图迁移示例目录结构"}
 helm/hugegraph/examples/seatunnel/clone/
   copy-schema.py             # 读取源图并写入目标图 Schema（保留 Schema ID 与普通索引）

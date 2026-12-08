@@ -162,6 +162,19 @@ value-compared `EQ` / `NEQ` relations (`ConditionQueryFlatten` / `NumericUtil.co
   queries that specify the label and all its primary keys (where `GraphTransaction.optimizeQuery`
   converts them to an id query). Without an applicable index or primary-key lookup, HugeGraph throws
   `NoIndexException` regardless of literal suffix.
+- **Traversal starting point:** The index rule applies to a global `g.V()` or `g.E()` scan.
+  A traversal that starts from a known vertex and expands through its edges, such as
+  `g.V(vertexId).outE('DocEdge').has('tag', 'x')`, resolves the candidate edges through that
+  vertex and does not need an index on `tag`. Without an index or a known starting vertex,
+  HugeGraph throws `NoIndexException` even when only one element matches.
+
+```groovy
+// Global scan: the `tag` predicate needs an index on `tag`
+g.E().hasLabel('DocEdge').has('tag', 'x').count()
+
+// Known vertex: the same predicate is evaluated on that vertex's edges
+g.V('doc-a').outE('DocEdge').has('tag', 'x').count()
+```
 
 Using explicit Groovy numeric suffixes or casts (`d`/`D` for `DOUBLE`, `f`/`F` for `FLOAT`,
 `L` for `LONG`, `(byte)` for `BYTE`) passes the target Java numeric class directly without

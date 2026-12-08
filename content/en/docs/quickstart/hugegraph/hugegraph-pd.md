@@ -168,7 +168,7 @@ install-snapshot timeout, and id allocation runs no ReadIndex wait.
 | Key | Master distribution value | Built-in default | Description |
 |-----|---------------|------------------|-------------|
 | `pd.data-path` | `./pd_data` | none, required | Metadata directory. Holds the RocksDB store in `rocksdb/` and the Raft log, metadata and snapshots in `pd_raft/`. |
-| `pd.patrol-interval` | `1800` | `300` | Seconds between patrol runs, which check partition health across stores and rebalance partition counts. |
+| `pd.patrol-interval` | `1800` | `300` | Unused in 1.7.0 and master. PD checks Store health every 60 seconds. Request replica or leader balance separately. |
 | `pd.initial-store-count` | `1` | `3` | Minimum number of active Store nodes. Below this the cluster state becomes `Cluster_Not_Ready` and the cluster is treated as unavailable. Set it to the number of stores you deploy. |
 | `pd.min-store-count` | not set | `0` | Minimum active Store count required during Store drain/retirement checks. If remaining active stores fall below this value, the transition to `Exiting` is rejected. |
 | `pd.initial-store-list` | `127.0.0.1:8500` | empty | Comma separated Store gRPC addresses (`ip:port`) that are activated automatically when they register. An entry may also carry a group id as `store_address/group_id`. |
@@ -183,8 +183,12 @@ install-snapshot timeout, and id allocation runs no ReadIndex wait.
 | `store.max-down-time` | `172800` | `1800` | Seconds after which a Store is treated as permanently unavailable and its replicas are reallocated to other machines. |
 | `store.monitor_data_enabled` | `true` | `false` | Whether to persist Store monitoring samples. |
 | `store.monitor_data_interval` | `1 minute` | `1 minute` | Sampling interval, written as `<number> <unit>` with unit one of `second`, `minute`, `hour`, `day`, `month`, `year`. The number defaults to 1 when omitted. |
-| `store.monitor_data_retention` | `1 day` | `1 day` | How long monitoring samples are kept, same format as above. |
+| `store.monitor_data_retention` | `1 day` | `1 day` | Age at which monitoring samples become eligible for cleanup, in the same format as above. |
 {.fields}
+
+In 1.7.0 and master, PD schedules cleanup only if the local node is leader when the scheduler
+starts and monitoring is enabled. A follower that becomes leader later can collect samples, but
+promotion alone does not start cleanup.
 
 **Partitions**
 

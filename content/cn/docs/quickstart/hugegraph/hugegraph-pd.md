@@ -164,7 +164,7 @@ PD 启动脚本读取安装目录中的 `conf/application.yml`。请使用与安
 | 配置项 | 主线目录值 | 内置默认值 | 描述 |
 |--------|--------------|------------|------|
 | `pd.data-path` | `./pd_data` | 无，必填 | 元数据目录。`rocksdb/` 子目录存放 RocksDB 数据，`pd_raft/` 子目录存放 Raft 日志、元信息和快照。 |
-| `pd.patrol-interval` | `1800` | `300` | 巡检周期（秒）。巡检会检查各 Store 上的分区健康状况并平衡分区数量。 |
+| `pd.patrol-interval` | `1800` | `300` | 在 1.7.0 和当前主线中均未使用。PD 每 60 秒检查 Store 健康状态，分片和 leader 再均衡需单独发起。 |
 | `pd.initial-store-count` | `1` | `3` | 活跃 Store 节点的最小数量。低于该值时集群状态变为 `Cluster_Not_Ready`，整个集群视为不可用。建议设为实际部署的 Store 数量。 |
 | `pd.min-store-count` | 未设置 | `0` | Store 排空/下线容量校验所需的最小活跃 Store 数量。若下线后剩余活跃 Store 低于该值，拒绝转入 `Exiting` 状态。 |
 | `pd.initial-store-list` | `127.0.0.1:8500` | 空 | 逗号分隔的 Store gRPC 地址（`ip:port`），列表中的 Store 注册后自动激活。条目也可以带分组 id，写作 `store_address/group_id`。 |
@@ -179,8 +179,11 @@ PD 启动脚本读取安装目录中的 `conf/application.yml`。请使用与安
 | `store.max-down-time` | `172800` | `1800` | 超过该时间（秒）后 Store 视为永久不可用，其副本重新分配到其他机器。 |
 | `store.monitor_data_enabled` | `true` | `false` | 是否持久化 Store 监控采样数据。 |
 | `store.monitor_data_interval` | `1 minute` | `1 minute` | 采样间隔，格式为 `<数字> <单位>`，单位为 `second`、`minute`、`hour`、`day`、`month`、`year` 之一；省略数字时按 1 计。 |
-| `store.monitor_data_retention` | `1 day` | `1 day` | 监控数据保留时长，格式同上。 |
+| `store.monitor_data_retention` | `1 day` | `1 day` | 监控数据达到此时长后可被清理，格式同上。 |
 {.fields}
+
+在 1.7.0 和当前主线中，只有在调度器启动时本节点是 leader 且已启用监控，PD 才会注册清理任务。
+Follower 后续当选 leader 后可以采集数据，但当选本身不会触发清理任务。
 
 **分区**
 

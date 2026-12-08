@@ -277,12 +277,17 @@ resources; do not rely on `thread.pool.grpc.queue` for load control. Version 1.7
 | `job.interruptableThreadPool.core` | `128` | Core threads of the TTL cleaner pool. `0` means the CPU count. |
 | `job.interruptableThreadPool.max` | `256` | Maximum threads of the TTL cleaner pool. `0` means 4 times the CPU count. |
 | `job.interruptableThreadPool.queue` | `2147483647` | Queue capacity of the TTL cleaner pool. |
-| `job.uninterruptibleThreadPool.core` | `0` | Core threads of the engine's uninterruptible job pool. `0` means the CPU count. |
-| `job.uninterruptibleThreadPool.max` | `256` | Maximum threads of the uninterruptible job pool. |
+| `job.uninterruptibleThreadPool.core` | `0` | Core threads of the engine's uninterruptible job pool. `0` selects automatic sizing. |
+| `job.uninterruptibleThreadPool.max` | `256` in 1.7.0, `0` on Apache master after #3508 | Maximum threads of the uninterruptible job pool. |
 | `job.uninterruptibleThreadPool.queue` | `2147483647` | Queue capacity of the uninterruptible job pool. |
 | `job.cleaner.batch.size` | `10000` | Keys deleted per batch by the TTL cleaner. |
 | `job.start-time` | `0` | Hour of day (0 to 23) at which the daily TTL cleanup runs. Values outside that range fall back to 19. |
 {.td-table--wide}
+
+Store 1.7.0 ignores the configured `core` and `max`. It uses the JVM's available processor count for core threads and four times that count for the maximum.
+Apache master honors both settings after [#3508](https://github.com/apache/hugegraph/pull/3508).
+With this fix, `core=0` uses the number of processors available to the JVM, capped by the effective maximum.
+`max=0` selects the larger of four times the number of processors available to the JVM and the configured `core` value.
 
 **Built-in PD mode**
 
@@ -522,10 +527,13 @@ The Store node exposes these read-only endpoints on `server.port`:
 | GET | `/-/echo?name=<text>` | Echo check |
 | GET | `/-/scan` | State of the running scan streams |
 | GET | `/v1/partitions` | All Raft groups on this node with per-partition metrics. Add `?flags=accurate` for exact key counts, which is slower. |
-| GET | `/v1/partition/{id}` | One Raft group by partition id, including role, leader, peers and committed index |
+| GET | `/v1/partition/{id}` | One local Raft group, including role, leader and committed index. |
 | GET | `/metrics/system` | Host CPU and memory metrics |
 | GET | `/metrics/drive` | Disk metrics for the data paths |
 | GET | `/metrics/raft` | JRaft node metrics, needs `raft.metrics: true` |
+
+For an existing local Raft group, the leader includes `peers` and `learners` in the response. Followers leave both fields unset.
+The request can fail if the group is absent or the node loses leadership while reading the membership lists.
 
 `GET /-/lifecycle` reports the process lifecycle status as JSON, such as `{"status":0,"text":"STARTED"}`. The `text` field has four possible values:
 - `STARTING`: Spring application context or gRPC service is still initializing;

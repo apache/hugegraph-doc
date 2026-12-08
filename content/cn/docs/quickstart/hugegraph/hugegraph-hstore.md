@@ -274,12 +274,17 @@ Store 使用无界队列处理 gRPC 回调，避免队列满时丢弃取消或�
 | `job.interruptableThreadPool.core` | `128` | TTL 清理线程池的核心线程数。设为 `0` 时取 CPU 核数。 |
 | `job.interruptableThreadPool.max` | `256` | TTL 清理线程池的最大线程数。设为 `0` 时取 CPU 核数的 4 倍。 |
 | `job.interruptableThreadPool.queue` | `2147483647` | TTL 清理线程池的队列容量。 |
-| `job.uninterruptibleThreadPool.core` | `0` | 存储引擎不可中断任务线程池的核心线程数。设为 `0` 时取 CPU 核数。 |
-| `job.uninterruptibleThreadPool.max` | `256` | 不可中断任务线程池的最大线程数。 |
+| `job.uninterruptibleThreadPool.core` | `0` | 存储引擎不可中断任务线程池的核心线程数。设为 `0` 时自动计算。 |
+| `job.uninterruptibleThreadPool.max` | 1.7.0 为 `256`，合入 #3508 后的 Apache master 为 `0` | 不可中断任务线程池的最大线程数。 |
 | `job.uninterruptibleThreadPool.queue` | `2147483647` | 不可中断任务线程池的队列容量。 |
 | `job.cleaner.batch.size` | `10000` | TTL 清理任务每批删除的 key 数量。 |
 | `job.start-time` | `0` | 每日 TTL 清理执行的小时数（0 到 23）。超出该范围时回退为 19。 |
 {.td-table--wide}
+
+Store 1.7.0 忽略配置中的 `core` 和 `max`，核心线程数取 JVM 可用处理器数，最大线程数取该数值的 4 倍。
+Apache master 合入 [#3508](https://github.com/apache/hugegraph/pull/3508) 后会读取这两项配置。
+此时 `core=0` 表示取 JVM 可用处理器数，上限为实际最大线程数。
+`max=0` 表示取 JVM 可用处理器数的 4 倍与配置的 `core` 值中的较大者。
 
 **内置 PD 模式**
 
@@ -517,10 +522,13 @@ Store 节点在 `server.port` 上提供以下只读接口：
 | GET | `/-/echo?name=<text>` | 回显检查 |
 | GET | `/-/scan` | 当前扫描流的状态 |
 | GET | `/v1/partitions` | 本节点上的所有 Raft 组及分区指标。加上 `?flags=accurate` 可获取精确的 key 数量，但更慢。 |
-| GET | `/v1/partition/{id}` | 按分区 id 查询单个 Raft 组，包含角色、leader、peers 和已提交索引 |
+| GET | `/v1/partition/{id}` | 查询本节点上的单个 Raft 组，包含角色、Leader 和已提交索引。 |
 | GET | `/metrics/system` | 主机 CPU 和内存指标 |
 | GET | `/metrics/drive` | 数据路径所在磁盘的指标 |
 | GET | `/metrics/raft` | JRaft 节点指标，需要 `raft.metrics: true` |
+
+对于本节点已有的 Raft 组，Leader 会返回 `peers` 和 `learners`，Follower 不设置这两个字段。
+如果本节点没有对应的组，或在读取成员列表时失去 Leader 身份，请求可能失败。
 
 `GET /-/lifecycle` 返回 JSON 格式的进程生命周期状态，形如 `{"status":0,"text":"STARTED"}`。其中 `text` 包含四种状态：
 - `STARTING`：Spring 上下文或 gRPC 服务仍在启动中；

@@ -245,6 +245,8 @@ active:
 curl http://localhost:8080/metrics/backend
 ```
 
-The `nodes` value in the response is the count of active stores PD returns. A `nodes` value of `0` means the
-Server reached PD but PD has no store in state `Up`, which usually means the Store nodes have not registered
-yet, or registered as `Pending` because they are not in PD's `pd.initial-store-list`.
+In Apache HugeGraph 1.7.0 and the current Apache development branch, `nodes: 0`
+can mean either that PD has no stores in state `Up` or that the Server's lookup
+failed. Check connectivity to PD and confirm Store status in PD before treating
+the cluster as empty. A Store may still be `Pending` if it registered without
+being included in PD's `pd.initial-store-list`.

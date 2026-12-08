@@ -209,4 +209,6 @@ Server 启动后，后端指标接口会返回 PD 当前认为处于活跃状态
 curl http://localhost:8080/metrics/backend
 ```
 
-响应中的 `nodes` 就是 PD 返回的活跃 Store 数量。`nodes` 为 `0` 说明 Server 连上了 PD，但 PD 中没有状态为 `Up` 的 Store，通常是 Store 节点还没注册，或者因为不在 PD 的 `pd.initial-store-list` 中而注册成了 `Pending`。
+在 Apache HugeGraph 1.7.0 和当前 Apache 开发分支中，`nodes: 0` 可能表示 PD 中没有状态为 `Up` 的 Store，
+也可能表示 Server 查询 PD 失败。判断集群是否为空前，先检查 PD 连通性，并直接在 PD 中确认 Store 状态。
+已注册的 Store 若不在 PD 的 `pd.initial-store-list` 中，可能仍处于 `Pending` 状态。

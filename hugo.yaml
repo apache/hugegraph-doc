@@ -71,6 +71,8 @@ imaging:
     quality: 75
 
 markup:
+  tableOfContents:
+    endLevel: 4
   goldmark:
     renderer:
       unsafe: true

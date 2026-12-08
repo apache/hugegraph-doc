@@ -265,21 +265,25 @@ test("progressive graph remains rendered while each stopped scene has one readab
     // The scene eases toward the real scroll position. Stopping mid-story
     // must settle into readable text rather than a perpetual cross-fade.
     await expect.poll(async () => (await visibleStoryPanels(page)).map(panel => panel.id)).toEqual([`beat-${id}`]);
+    // The copy fades in while the scene catches up with a jump; the stopped scene must end fully readable.
+    await expect.poll(async () => (await visibleStoryPanels(page))[0]?.opacity ?? 0).toBeGreaterThanOrEqual(0.95);
     const [panel] = await visibleStoryPanels(page);
-    expect(panel.opacity).toBeGreaterThanOrEqual(0.95);
     expect(panel.text).not.toBe("");
     scenes.push(panel.id);
     const canvas = page.locator("#world");
     await expect(canvas).toBeVisible();
-    const frame = await canvas.evaluate(node => {
+    const readFrame = () => canvas.evaluate(node => {
       const context = node.getContext("2d");
       const pixels = context.getImageData(0, 0, node.width, node.height).data;
       let drawn = 0;
       for (let i = 3; i < pixels.length; i += 16) if (pixels[i] > 16) drawn++;
       return { drawn, image: node.toDataURL() };
     });
-    expect(frame.drawn).toBeGreaterThan(50);
-    frames.push(frame.image);
+    // A jump from the hero plays the stack-to-graph transformation in full, so
+    // the first explanation is readable shortly before the canvas takes over.
+    // The stopped scene must still end with the graph painted.
+    await expect.poll(async () => (await readFrame()).drawn).toBeGreaterThan(50);
+    frames.push((await readFrame()).image);
   }
   expect(scenes).toEqual(["beat-database", "beat-toolchain", "beat-computing", "beat-ai"]);
   expect(new Set(frames).size).toBe(4);

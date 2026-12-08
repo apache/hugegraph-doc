@@ -209,7 +209,6 @@ Server 启动后，后端指标接口会返回 PD 当前认为处于活跃状态
 curl http://localhost:8080/metrics/backend
 ```
 
-在提供 PD 查询错误信息的 Server 版本中，`nodes` 为 `0` 且响应没有 `exception`，表示 PD 当前没有状态为 `Up` 的 Store。
-Store 可能尚未注册，也可能因不在 `pd.initial-store-list` 中而以 `Pending` 状态注册。
-
-如果 Server 查询 PD 失败，`nodes` 仍为整数 `0`，`exception` 会给出 PD 错误码或 gRPC 状态。判断集群是否为空时，请同时检查两个字段。
+在 Apache HugeGraph 1.7.0 和当前 Apache 开发分支中，`nodes: 0` 可能表示 PD 中没有状态为 `Up` 的 Store，
+也可能表示 Server 查询 PD 失败。判断集群是否为空前，先检查 PD 连通性，并直接在 PD 中确认 Store 状态。
+已注册的 Store 若不在 PD 的 `pd.initial-store-list` 中，可能仍处于 `Pending` 状态。

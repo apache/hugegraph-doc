@@ -216,13 +216,6 @@ This file contains only `rocksdb` and Actuator exposure settings.
 | `app.label.<name>` | not set | none | Arbitrary key/value labels sent to PD in the store heartbeat. The node adds `rest.port` on its own. |
 {.fields}
 
-For builds that include the multi-disk placement fix, Store assigns new partitions
-to the writable directory with the fewest assigned partitions while each eligible
-directory uses less than 20% of its own filesystem capacity. Once any eligible
-directory reaches 20%, Store favors the most usable space after allowing for
-growth of existing partitions. Existing partitions retain their saved locations.
-The first configured directory also holds the placement metadata and must stay available.
-
 **RocksDB**
 
 | Key | Master distribution value | Code default | Meaning |

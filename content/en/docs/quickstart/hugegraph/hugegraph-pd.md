@@ -183,8 +183,12 @@ install-snapshot timeout, and id allocation runs no ReadIndex wait.
 | `store.max-down-time` | `172800` | `1800` | Seconds after which a Store is treated as permanently unavailable and its replicas are reallocated to other machines. |
 | `store.monitor_data_enabled` | `true` | `false` | Whether to persist Store monitoring samples. |
 | `store.monitor_data_interval` | `1 minute` | `1 minute` | Sampling interval, written as `<number> <unit>` with unit one of `second`, `minute`, `hour`, `day`, `month`, `year`. The number defaults to 1 when omitted. |
-| `store.monitor_data_retention` | `1 day` | `1 day` | How long monitoring samples are kept, same format as above. |
+| `store.monitor_data_retention` | `1 day` | `1 day` | Age at which monitoring samples become eligible for cleanup, in the same format as above. |
 {.fields}
+
+In 1.7.0 and master, PD schedules cleanup only if the local node is leader when the scheduler
+starts and monitoring is enabled. A follower that becomes leader later can collect samples, but
+promotion alone does not start cleanup.
 
 **Partitions**
 

@@ -179,8 +179,11 @@ PD 启动脚本读取安装目录中的 `conf/application.yml`。请使用与安
 | `store.max-down-time` | `172800` | `1800` | 超过该时间（秒）后 Store 视为永久不可用，其副本重新分配到其他机器。 |
 | `store.monitor_data_enabled` | `true` | `false` | 是否持久化 Store 监控采样数据。 |
 | `store.monitor_data_interval` | `1 minute` | `1 minute` | 采样间隔，格式为 `<数字> <单位>`，单位为 `second`、`minute`、`hour`、`day`、`month`、`year` 之一；省略数字时按 1 计。 |
-| `store.monitor_data_retention` | `1 day` | `1 day` | 监控数据保留时长，格式同上。 |
+| `store.monitor_data_retention` | `1 day` | `1 day` | 监控数据达到此时长后可被清理，格式同上。 |
 {.fields}
+
+在 1.7.0 和当前主线中，只有在调度器启动时本节点是 leader 且已启用监控，PD 才会注册清理任务。
+Follower 后续当选 leader 后可以采集数据，但当选本身不会触发清理任务。
 
 **分区**
 

@@ -131,15 +131,18 @@ Start HBase for a HugeGraph server running on the host:
 ```bash
 docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml build --no-cache hbase
 HBASE_MASTER_HOSTNAME=localhost HBASE_REGIONSERVER_HOSTNAME=localhost \
-docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml up -d
-until docker exec hg-hbase-test nc -z localhost 2181 >/dev/null 2>&1; do sleep 2; done
+docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml up -d --wait
 ```
 
 Start HBase for a HugeGraph server running in a container on the same Docker network:
 
 ```bash
-HBASE_HOSTNAME=hbase docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml up -d
+HBASE_HOSTNAME=hbase docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml up -d --wait
 ```
+
+When the Server checkout includes the HBase service probe, `--wait` checks ZooKeeper,
+an active Master and a live RegionServer. With older checkouts, wait for
+`HBase is ready. Master + RegionServer online.` in the container logs before starting HugeGraph.
 
 The advertised hostnames matter: the container writes `HBASE_MASTER_HOSTNAME` and `HBASE_REGIONSERVER_HOSTNAME` into its `hbase-site.xml` on startup, falling back to `HBASE_HOSTNAME` (default `hbase`). A client that cannot resolve the advertised name fails with `UnknownHostException: hbase:16000` even though ZooKeeper answers.
 

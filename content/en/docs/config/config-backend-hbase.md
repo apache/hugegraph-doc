@@ -102,7 +102,7 @@ Use a positive count on earlier releases, including Apache HugeGraph 1.7.0, wher
 Builds that include the [HBase partition-count fix](https://github.com/hugegraph/hugegraph/pull/399) accept `1` through `32767` with row-key
 partitioning on, and `0` through `32767` with it off. In those builds, a count of `0` creates the corresponding new table with one region.
 
-When `hbase.enable_partition` is on, the serializer uses each ID and the corresponding partition count to prefix row keys. Keep the original partition settings for a graph with prefixed row keys. Updating the options leaves existing HBase region boundaries in place. Graphs with row-key partitioning off use plain keys and support key-prefix and key-range scans.
+When `hbase.enable_partition` is on, the serializer uses each ID and the corresponding partition count to prefix row keys. Graphs with row-key partitioning off use plain keys and support key-prefix and key-range scans. Keep the original prefix setting and the counts used to compute prefixes for existing graphs. Switching the prefix mode or changing how prefixes are computed can make vertices and edges unreachable by ID. Migrate the data to new tables before using a different prefix configuration.
 
 ### Namespace and Table Layout
 

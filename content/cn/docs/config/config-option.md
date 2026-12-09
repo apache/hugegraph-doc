@@ -388,9 +388,9 @@ HStore 后端还会从图配置文件 `{graph-name}.properties` 中读取以下�
 > | hbase.kerberos_principal  |                                | The HBase's principal for kerberos authentication.                       |
 > | hbase.krb5_conf           | /etc/krb5.conf                 | Kerberos configuration file, including KDC IP, default realm, etc.       |
 > | hbase.hbase_site          | /etc/hbase/conf/hbase-site.xml | The HBase's configuration file                                           |
-> | hbase.enable_partition    | true                           | Is pre-split partitions enabled for HBase.                               |
-> | hbase.vertex_partitions   | 10                             | The number of partitions of the HBase vertex table.                      |
-> | hbase.edge_partitions     | 30                             | The number of partitions of the HBase edge table.                        |
+> | hbase.enable_partition    | true                           | 是否使用分区前缀编码 rowkey。 |
+> | hbase.vertex_partitions   | 10                             | 顶点表的分区数。参见[预分区配置](./config-backend-hbase.md#预分区配置项)。 |
+> | hbase.edge_partitions     | 30                             | 每张边表的分区数。参见[预分区配置](./config-backend-hbase.md#预分区配置项)。 |
 > {.td-table--wide}
 
 

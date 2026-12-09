@@ -930,6 +930,9 @@ GET http://localhost:8080/metrics/timers
 
 ## 2.Statistical Metrics
 
+The Server reporter collects metric keys every 60 seconds. After startup or the first request to a route,
+its statistical entry may appear only after the next report.
+
 ### Metric names by server version {#metric-names-by-server-version}
 
 Apache HugeGraph 1.7.0 and builds without the [route-based metrics change](https://github.com/hugegraph/hugegraph/pull/401) derive metric keys from request
@@ -947,8 +950,9 @@ resource-defined extensions.
 For example, `POST /metrics` uses `_unmatched/POST/TOTAL_COUNTER`.
 
 When upgrading to a build with route-based keys, update dashboards and alert rules from `metrics//GET` to `metrics/GET` in JSON and from `metrics__GET`
-to `metrics_GET` in Prometheus. Replace per-path rules such as `favicon.ico/GET` with `_unmatched/GET` when you want the combined total for unmatched
-GET requests. The response excerpts use route-based keys with historical sample values.
+to `metrics_GET` in Prometheus. For unmatched GET totals, use the `_unmatched/GET/TOTAL_COUNTER` counter at `/metrics?type=json`.
+The counter excludes HTTP 415 and 500. The `/metrics/statistics` endpoint reports only keys with a response-time histogram.
+The response excerpts use route-based keys with historical sample values.
 
 ##### Params
 

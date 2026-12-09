@@ -927,6 +927,8 @@ GET http://localhost:8080/metrics/timers
 
 ## 2.统计指标
 
+服务端每 60 秒收集一次指标键。启动服务或首次访问某条路由后，相应的统计项可能要等到下一次采集才会出现。
+
 ### 各服务端版本的指标名称 {#metric-names-by-server-version}
 
 Apache HugeGraph 1.7.0 和未包含[路由指标修复](https://github.com/hugegraph/hugegraph/pull/401)的构建根据请求路径生成指标键。
@@ -942,7 +944,9 @@ Apache HugeGraph 1.7.0 和未包含[路由指标修复](https://github.com/hugeg
 例如，`POST /metrics` 使用 `_unmatched/POST/TOTAL_COUNTER`。
 
 升级到使用路由指标键的构建后，请更新仪表盘和告警规则。JSON 中的 `metrics//GET` 改为 `metrics/GET`，Prometheus 中的 `metrics__GET` 改为 `metrics_GET`。
-如要监控未匹配的 GET 请求总量，将 `favicon.ico/GET` 等按路径统计的规则改用 `_unmatched/GET`。响应节选使用路由指标键，数值沿用历史样例。
+如要监控未匹配的 GET 请求总量，请读取 `/metrics?type=json` 中的 `_unmatched/GET/TOTAL_COUNTER`。
+该计数器排除 HTTP 415 和 500 响应。`/metrics/statistics` 只列出已记录响应时间直方图的统计项。
+响应节选使用路由指标键，数值沿用历史样例。
 
 ##### Params
 

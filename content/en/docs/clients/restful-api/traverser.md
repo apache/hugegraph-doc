@@ -1259,11 +1259,11 @@ Apache HugeGraph 1.7.0 checks the limit after reading all matching vertices. Bui
 - step: Represents the path from the starting vertices to the destination vertices, required. The structure of the step is as follows:
 	- direction: Represents the direction of the edges (OUT, IN, BOTH). Default is BOTH.
 	- labels: List of edge types.
-	- properties: Filters the edges based on property values.
+	- `properties`: This endpoint accepts the field but ignores it during search. Use `labels` to restrict edge types.
 	- max_degree: Maximum adjacent edges traversed per vertex, defaulting to 10000; the parameter name `degree` is also accepted.
 	- skip_degree: Used to set the minimum number of edges to skip super vertices during the query process. If the number of adjacent edges for a vertex is greater than skip_degree, the vertex is completely skipped. Optional, default is 0 (not enabled), which means no skipping. (Note: When this configuration is enabled, the traversal will attempt to access skip_degree edges of a vertex, not just max_degree edges. This incurs additional traversal overhead and may have a significant impact on query performance. Please enable it after understanding and confirming.)
 - max_depth: Number of steps, required.
-- capacity: Maximum number of vertices to be visited during the traversal process. Optional, default is 10000000.
+- `capacity`: The traversal capacity applies independently to each pair of starting vertices. The default is `10000000`.
 - with_vertex: true to include complete vertex information (all vertices in the path) in the result, false to only return vertex IDs. Optional, default is false.
 
 ##### 3.2.12.2 Usage Method
@@ -1282,9 +1282,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/multino
         "ids": ["382:marko", "382:josh", "382:vadas", "382:peter", "383:lop", "383:ripple"]
     },
     "step": {
-        "direction": "BOTH",
-        "properties": {
-        }
+        "direction": "BOTH"
     },
     "max_depth": 10,
     "capacity": 100000000,

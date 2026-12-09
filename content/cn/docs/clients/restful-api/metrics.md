@@ -10,6 +10,8 @@ HugeGraph 提供了获取监控信息的 Metrics 接口，比如各个 Gremlin �
 
 ## 1. 基础指标
 
+计数器和直方图的响应示例使用[各服务端版本的指标名称](#metric-names-by-server-version)中说明的路由指标键。
+
 ### 1.1 获取所有基础指标
 
 ##### Params
@@ -200,18 +202,6 @@ http://localhost:8080/metrics/?type=json
     }
   },
   "counters": {
-    "favicon.ico/GET/FAILED_COUNTER": {
-      "count": 1
-    },
-    "favicon.ico/GET/TOTAL_COUNTER": {
-      "count": 1
-    },
-    "metrics/POST/FAILED_COUNTER": {
-      "count": 1
-    },
-    "metrics/POST/TOTAL_COUNTER": {
-      "count": 1
-    },
     "metrics/backend/GET/SUCCESS_COUNTER": {
       "count": 2
     },
@@ -229,41 +219,9 @@ http://localhost:8080/metrics/?type=json
     },
     "metrics/system/GET/TOTAL_COUNTER": {
       "count": 2
-    },
-    "system/GET/FAILED_COUNTER": {
-      "count": 1
-    },
-    "system/GET/TOTAL_COUNTER": {
-      "count": 1
     }
   },
   "histograms": {
-    "favicon.ico/GET/RESPONSE_TIME_HISTOGRAM": {
-      "count": 1,
-      "min": 1,
-      "mean": 1,
-      "max": 1,
-      "stddev": 0,
-      "p50": 1,
-      "p75": 1,
-      "p95": 1,
-      "p98": 1,
-      "p99": 1,
-      "p999": 1
-    },
-    "metrics/POST/RESPONSE_TIME_HISTOGRAM": {
-      "count": 1,
-      "min": 21,
-      "mean": 21,
-      "max": 21,
-      "stddev": 0,
-      "p50": 21,
-      "p75": 21,
-      "p95": 21,
-      "p98": 21,
-      "p99": 21,
-      "p999": 21
-    },
     "metrics/backend/GET/RESPONSE_TIME_HISTOGRAM": {
       "count": 2,
       "min": 6,
@@ -302,19 +260,6 @@ http://localhost:8080/metrics/?type=json
       "p98": 40,
       "p99": 40,
       "p999": 40
-    },
-    "system/GET/RESPONSE_TIME_HISTOGRAM": {
-      "count": 1,
-      "min": 2,
-      "mean": 2,
-      "max": 2,
-      "stddev": 0,
-      "p50": 2,
-      "p75": 2,
-      "p95": 2,
-      "p98": 2,
-      "p99": 2,
-      "p999": 2
     }
   },
   "meters": {
@@ -718,23 +663,11 @@ GET http://localhost:8080/metrics/counters
 
 ```json
 {
-  "favicon.ico/GET/FAILED_COUNTER": {
-    "count": 1
-  },
-  "favicon.ico/GET/TOTAL_COUNTER": {
-    "count": 1
-  },
-  "metrics//GET/SUCCESS_COUNTER": {
+  "metrics/GET/SUCCESS_COUNTER": {
     "count": 2
   },
-  "metrics//GET/TOTAL_COUNTER": {
+  "metrics/GET/TOTAL_COUNTER": {
     "count": 2
-  },
-  "metrics/POST/FAILED_COUNTER": {
-    "count": 1
-  },
-  "metrics/POST/TOTAL_COUNTER": {
-    "count": 1
   },
   "metrics/backend/GET/SUCCESS_COUNTER": {
     "count": 2
@@ -765,12 +698,6 @@ GET http://localhost:8080/metrics/counters
   },
   "metrics/timers/GET/TOTAL_COUNTER": {
     "count": 1
-  },
-  "system/GET/FAILED_COUNTER": {
-    "count": 1
-  },
-  "system/GET/TOTAL_COUNTER": {
-    "count": 1
   }
 }
 ```
@@ -780,7 +707,7 @@ GET http://localhost:8080/metrics/counters
 ##### Method & Url
 
 ```text
-GET http://localhost:8080/metrics/gauges
+GET http://localhost:8080/metrics/histograms
 
 ```
 
@@ -794,20 +721,7 @@ GET http://localhost:8080/metrics/gauges
 
 ```json
 {
-  "favicon.ico/GET/RESPONSE_TIME_HISTOGRAM": {
-    "count": 1,
-    "min": 1,
-    "mean": 1.0,
-    "max": 1,
-    "stddev": 0.0,
-    "p50": 1.0,
-    "p75": 1.0,
-    "p95": 1.0,
-    "p98": 1.0,
-    "p99": 1.0,
-    "p999": 1.0
-  },
-  "metrics//GET/RESPONSE_TIME_HISTOGRAM": {
+  "metrics/GET/RESPONSE_TIME_HISTOGRAM": {
     "count": 2,
     "min": 10,
     "mean": 10.0,
@@ -819,19 +733,6 @@ GET http://localhost:8080/metrics/gauges
     "p98": 10.0,
     "p99": 10.0,
     "p999": 10.0
-  },
-  "metrics/POST/RESPONSE_TIME_HISTOGRAM": {
-    "count": 1,
-    "min": 21,
-    "mean": 21.0,
-    "max": 21,
-    "stddev": 0.0,
-    "p50": 21.0,
-    "p75": 21.0,
-    "p95": 21.0,
-    "p98": 21.0,
-    "p99": 21.0,
-    "p999": 21.0
   },
   "metrics/backend/GET/RESPONSE_TIME_HISTOGRAM": {
     "count": 2,
@@ -897,19 +798,6 @@ GET http://localhost:8080/metrics/gauges
     "p98": 3.0,
     "p99": 3.0,
     "p999": 3.0
-  },
-  "system/GET/RESPONSE_TIME_HISTOGRAM": {
-    "count": 1,
-    "min": 2,
-    "mean": 2.0,
-    "max": 2,
-    "stddev": 0.0,
-    "p50": 2.0,
-    "p75": 2.0,
-    "p95": 2.0,
-    "p98": 2.0,
-    "p99": 2.0,
-    "p999": 2.0
   }
 }
 ```
@@ -1039,6 +927,27 @@ GET http://localhost:8080/metrics/timers
 
 ## 2.统计指标
 
+服务端每 60 秒收集一次指标键。启动服务或首次访问某条路由后，相应的统计项可能要等到下一次采集才会出现。
+
+### 各服务端版本的指标名称 {#metric-names-by-server-version}
+
+Apache HugeGraph 1.7.0 和未包含[路由指标修复](https://github.com/hugegraph/hugegraph/pull/401)的构建根据请求路径生成指标键。
+`GET /metrics` 在 JSON 统计中使用 `metrics/GET`，在 Prometheus 中使用 `metrics_GET`。
+带尾斜杠的 `GET /metrics/` 则使用 `metrics//GET` 和 `metrics__GET`。未匹配的路径也各有自己的键，例如 `favicon.ico/GET`。
+
+包含此修复的构建使用 `<路由>/<方法>/<指标后缀>` 表示 REST 请求的计数器和直方图，并按 `<路由>/<方法>` 汇总 JSON 统计。
+`GET /metrics` 和 `GET /metrics/` 归入同一个键，即 JSON 中的 `metrics/GET` 和 Prometheus 中的 `metrics_GET`。
+路由取自匹配到的模板，以参数名代替请求中的值。例如，查询一个顶点的请求总数使用 `graphspaces/graphspace/graphs/graph/graph/vertices/id/GET/TOTAL_COUNTER`。
+
+未匹配到资源方法的请求统一使用 `_unmatched` 路由。`GET`、`HEAD`、`POST`、`PUT`、`PATCH`、`DELETE` 和 `OPTIONS` 保留方法名，其他方法归入 `_other`。
+匹配到资源方法的请求保留原 HTTP 方法，包括资源声明的扩展方法。
+例如，`POST /metrics` 使用 `_unmatched/POST/TOTAL_COUNTER`。
+
+升级到使用路由指标键的构建后，请更新仪表盘和告警规则。JSON 中的 `metrics//GET` 改为 `metrics/GET`，Prometheus 中的 `metrics__GET` 改为 `metrics_GET`。
+如要监控未匹配的 GET 请求总量，请读取 `/metrics?type=json` 中的 `_unmatched/GET/TOTAL_COUNTER`。
+该计数器排除 HTTP 415 和 500 响应。`/metrics/statistics` 只列出已记录响应时间直方图的统计项。
+响应节选使用路由指标键，数值沿用历史样例。
+
 ##### Params
 
 - type：如果传值为 json，则以 json 格式返回，否则以 Promethaus 格式返回。
@@ -1056,18 +965,6 @@ GET http://localhost:8080/metrics/statistics
 # TYPE hugegraph_info untyped
 hugegraph_info{version="0.69",
 } 1.0
-# HELP metrics_POST
-# TYPE metrics_POST gauge
-metrics_POST{name=FAILED_REQUEST,} 1
-metrics_POST{name=MEAN_RESPONSE_TIME,} 21.0
-metrics_POST{
-name=MAX_RESPONSE_TIME,
-} 21
-metrics_POST{name=SUCCESS_REQUEST,
-} 0
-metrics_POST{
-name=TOTAL_REQUEST,
-} 1
 # HELP metrics_backend_GET
 # TYPE metrics_backend_GET gauge
 metrics_backend_GET{name=FAILED_REQUEST,
@@ -1082,16 +979,6 @@ metrics_backend_GET{
 name=SUCCESS_REQUEST,
 } 2
 metrics_backend_GET{name=TOTAL_REQUEST,} 2
-# HELP system_GET
-# TYPE system_GET gauge
-system_GET{name=FAILED_REQUEST,} 1
-system_GET{name=MEAN_RESPONSE_TIME,} 2.0
-system_GET{name=MAX_RESPONSE_TIME,} 2
-system_GET{
-name=SUCCESS_REQUEST,
-} 0
-system_GET{name=TOTAL_REQUEST,
-} 1
 # HELP metrics_gauges_GET
 # TYPE metrics_gauges_GET gauge
 metrics_gauges_GET{name=FAILED_REQUEST,} 0
@@ -1106,28 +993,16 @@ name=SUCCESS_REQUEST,
 metrics_gauges_GET{
 name=TOTAL_REQUEST,
 } 1
-# HELP favicon.ico_GET
-# TYPE favicon.ico_GET gauge
-favicon.ico_GET{name=FAILED_REQUEST,
-} 1
-favicon.ico_GET{
-name=MEAN_RESPONSE_TIME,
-} 1.0
-favicon.ico_GET{name=MAX_RESPONSE_TIME,} 1
-favicon.ico_GET{name=SUCCESS_REQUEST,} 0
-favicon.ico_GET{
-name=TOTAL_REQUEST,
-} 1
-# HELP metrics__GET
-# TYPE metrics__GET gauge
-metrics__GET{name=FAILED_REQUEST,} 0
-metrics__GET{name=MEAN_RESPONSE_TIME,} 10.0
-metrics__GET{name=MAX_RESPONSE_TIME,
+# HELP metrics_GET
+# TYPE metrics_GET gauge
+metrics_GET{name=FAILED_REQUEST,} 0
+metrics_GET{name=MEAN_RESPONSE_TIME,} 10.0
+metrics_GET{name=MAX_RESPONSE_TIME,
 } 10
-metrics__GET{
+metrics_GET{
 name=SUCCESS_REQUEST,
 } 2
-metrics__GET{
+metrics_GET{
 name=TOTAL_REQUEST,
 } 2
 # HELP metrics_system_GET
@@ -1166,26 +1041,12 @@ GET http://localhost:8080/metrics/statistics?type=json
 
 ```json
 {
-  "metrics/POST": {
-    "FAILED_REQUEST": 1,
-    "MEAN_RESPONSE_TIME": 21,
-    "MAX_RESPONSE_TIME": 21,
-    "SUCCESS_REQUEST": 0,
-    "TOTAL_REQUEST": 1
-  },
   "metrics/backend/GET": {
     "FAILED_REQUEST": 0,
     "MEAN_RESPONSE_TIME": 12.6852124529148,
     "MAX_RESPONSE_TIME": 20,
     "SUCCESS_REQUEST": 2,
     "TOTAL_REQUEST": 2
-  },
-  "system/GET": {
-    "FAILED_REQUEST": 1,
-    "MEAN_RESPONSE_TIME": 2,
-    "MAX_RESPONSE_TIME": 2,
-    "SUCCESS_REQUEST": 0,
-    "TOTAL_REQUEST": 1
   },
   "metrics/gauges/GET": {
     "FAILED_REQUEST": 0,
@@ -1194,14 +1055,7 @@ GET http://localhost:8080/metrics/statistics?type=json
     "SUCCESS_REQUEST": 1,
     "TOTAL_REQUEST": 1
   },
-  "favicon.ico/GET": {
-    "FAILED_REQUEST": 1,
-    "MEAN_RESPONSE_TIME": 1,
-    "MAX_RESPONSE_TIME": 1,
-    "SUCCESS_REQUEST": 0,
-    "TOTAL_REQUEST": 1
-  },
-  "metrics//GET": {
+  "metrics/GET": {
     "FAILED_REQUEST": 0,
     "MEAN_RESPONSE_TIME": 10,
     "MAX_RESPONSE_TIME": 10,

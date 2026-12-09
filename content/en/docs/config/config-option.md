@@ -113,19 +113,21 @@ Write these options in the properties file for the graph specified by `auth.grap
 
 | config option | default value | description |
 |---------------|---------------|-------------|
-| auth.audit_log_rate | 1000.0 | Per-user authentication-proxy audit rate. See [Audit log rate](#audit-log-rate). |
 | auth.cache_capacity | 10240 | Maximum entries per authentication cache; a non-negative integer. |
 | auth.cache_expire | 600 | Authentication client and Server cache expiration in seconds; a non-negative integer. |
 | auth.token_expire | 86400 | JWT lifetime in seconds; a non-negative integer. |
 | auth.token_secret | 32 random bytes encoded as Base64 | Authentication graph setting; the default is not written back to the file. Explicitly set the same strong random value on every node to validate tokens across restarts or nodes. HS256 requires at least 32 UTF-8 bytes. |
 {.td-table--wide}
 
-#### Audit log rate {#audit-log-rate}
+### Audit log rate {#audit-log-rate}
 
-At `0`, the authentication proxy emits no audit records. Authentication and authorization continue to run.
+Set `auth.audit_log_rate` (default `1000.0`) in the graph's properties file, such as `conf/graphs/<graph-name>.properties`.
+The rate applies to permission-check records per user and per graph, including when multiple graphs share an authentication graph.
+
+At `0`, the proxy stops recording permission-check decisions. Authentication and authorization continue to run, and login records can still appear.
 
 Apache HugeGraph 1.7.0 and builds without the [fractional audit rate fix](https://github.com/hugegraph/hugegraph/pull/397) truncate a positive rate
-below `1` to zero. For example, `0.5` suppresses audit records.
+below `1` to zero. For example, `0.5` suppresses permission-check records.
 
 For values of `1` or above, the record limit is the integer part of the rate, capped at `Integer.MAX_VALUE`. For example, `1.9` sets a limit of one record.
 Once the count reaches the limit, recording can resume at the next one-second boundary. A partial count carries forward.

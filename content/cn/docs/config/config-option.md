@@ -112,19 +112,21 @@ HStore 后端还会从图配置文件 `{graph-name}.properties` 中读取以下�
 
 | config option | default value | description |
 |---------------|---------------|-------------|
-| auth.audit_log_rate | 1000.0 | 限制每个用户的鉴权代理审计日志输出频率，详见[审计日志速率](#audit-log-rate)。 |
 | auth.cache_capacity                    | 10240                                            | 每个认证缓存的容量上限，取非负整数。                                                                                                                                                               |
 | auth.cache_expire                      | 600                                              | 认证客户端和服务端缓存的过期时间，单位为秒，取非负整数。                                                                                                                                  |
 | auth.token_expire                      | 86400                                            | JWT token 的有效期，单位为秒，取非负整数。                                                                                                                                                            |
 | auth.token_secret                      | 32 个随机字节经 Base64 编码                         | 认证数据图的配置项；默认密钥不写回文件。若需跨重启或跨节点验证 token，应在每个节点的认证图配置中设置同一个强随机值。HS256 密钥按 UTF-8 字节计至少 32 字节。                                                                                                                                 |
 {.td-table--wide}
 
-#### 审计日志速率 {#audit-log-rate}
+### 审计日志速率 {#audit-log-rate}
 
-设为 `0` 时，鉴权代理不输出审计日志，认证和授权照常执行。
+将 `auth.audit_log_rate`（默认 `1000.0`）写入图的配置文件，例如 `conf/graphs/<graph-name>.properties`。
+此配置限制每个图、每个用户的权限检查日志。多个图共用认证数据图时，也各自限速。
+
+设为 `0` 时，鉴权代理停止记录权限检查结果。认证和授权照常执行，登录日志仍可能输出。
 
 Apache HugeGraph 1.7.0 和未包含[小数审计速率修复](https://github.com/hugegraph/hugegraph/pull/397)的构建会将大于 `0` 且小于 `1` 的速率截断为零。
-例如，设为 `0.5` 时不会输出审计日志。
+例如，设为 `0.5` 时不会输出权限检查日志。
 
 设为 `1` 或更高时，上限取配置值的整数部分，最高为 `Integer.MAX_VALUE` 条。例如，`1.9` 的上限是 `1` 条。
 计数达到上限后，从下一个一秒窗口开始可以恢复记录。未达上限的计数会延续到后续窗口。

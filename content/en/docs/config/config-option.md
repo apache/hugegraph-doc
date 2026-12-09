@@ -130,7 +130,7 @@ Apache HugeGraph 1.7.0 and builds without the [fractional audit rate fix](https:
 below `1` to zero. For example, `0.5` suppresses permission-check records.
 
 For values of `1` or above, the record limit is the integer part of the rate, capped at `Integer.MAX_VALUE`. For example, `1.9` sets a limit of one record.
-Once the count reaches the limit, recording can resume at the next one-second boundary. A partial count carries forward.
+The timer checks once a second and resets the count when it reaches the limit. A partial count carries forward.
 
 In builds that include the fix, a positive rate below `1` can log the first record immediately. At `0.5`, subsequent records are at least two seconds apart
 while the user's limiter remains cached. The in-memory state resets when the cache entry is removed or the server restarts.

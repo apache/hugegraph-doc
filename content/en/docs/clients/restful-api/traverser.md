@@ -1246,7 +1246,8 @@ Finds the shortest paths between pairs of specified vertices.
 
 The graph lookup must return 2 to 10 starting vertices. With `ids`, only vertices found in the graph count.
 Apache HugeGraph 1.7.0 checks the limit after reading all matching vertices. Builds that include the
-[bounded traversal change](https://github.com/hugegraph/hugegraph/pull/396) stop reading and reject the request at the eleventh vertex.
+[bounded traversal change](https://github.com/hugegraph/hugegraph/pull/396) stop reading at the eleventh vertex.
+They return HTTP 400 when the number of vertices found is outside the allowed range.
 
 ###### Params
 

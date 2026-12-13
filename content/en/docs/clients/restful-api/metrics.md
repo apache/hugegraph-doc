@@ -935,7 +935,7 @@ its statistical entry may appear only after the next report.
 
 ### Metric names by server version {#metric-names-by-server-version}
 
-Apache HugeGraph 1.7.0 and builds without the [route-based metrics change](https://github.com/hugegraph/hugegraph/pull/401) derive metric keys from request
+Apache HugeGraph 1.7.0 and builds without the [route-based metrics change](https://github.com/apache/hugegraph/pull/3532) derive metric keys from request
 paths. `GET /metrics` appears as `metrics/GET` in JSON statistics and `metrics_GET` in Prometheus. With a trailing slash, `GET /metrics/` appears as
 `metrics//GET` and `metrics__GET`, respectively. Unmatched paths use individual keys such as `favicon.ico/GET`.
 

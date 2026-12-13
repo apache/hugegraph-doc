@@ -931,7 +931,7 @@ GET http://localhost:8080/metrics/timers
 
 ### 各服务端版本的指标名称 {#metric-names-by-server-version}
 
-Apache HugeGraph 1.7.0 和未包含[路由指标修复](https://github.com/hugegraph/hugegraph/pull/401)的构建根据请求路径生成指标键。
+Apache HugeGraph 1.7.0 和未包含[路由指标修复](https://github.com/apache/hugegraph/pull/3532)的构建根据请求路径生成指标键。
 `GET /metrics` 在 JSON 统计中使用 `metrics/GET`，在 Prometheus 中使用 `metrics_GET`。
 带尾斜杠的 `GET /metrics/` 则使用 `metrics//GET` 和 `metrics__GET`。未匹配的路径也各有自己的键，例如 `favicon.ico/GET`。
 

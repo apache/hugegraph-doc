@@ -417,16 +417,21 @@ For a PD-backed Server, the Helm chart exposes `server.serviceId` and `server.gr
 Both default to `DEFAULT`, which preserves the existing `server.service_id` and `server.graphspace`
 values in `conf/rest-server.properties`. A non-default chart value injects `HG_SERVER_SERVICE_ID`
 or `HG_SERVER_GRAPHSPACE` into the Server container.
+
 These service identity chart settings (`server.serviceId`, `server.graphSpace`, and `server.testGraphAlias`)
 apply to development 1.8.0+ builds and charts; older versions such as 1.7.0 do not support these options.
 Do not use this example with older chart or image versions lacking these features.
+
 Non-empty service IDs supplied through `HG_SERVER_SERVICE_ID`, `SERVICE_ID`, or `server.serviceId`
 must use printable ASCII; spaces and backslashes are supported, while deployment checks reject
 non-ASCII and control characters. This entrypoint restriction does not change Core Service naming
 or existing manually supplied properties. Helm preserves dollar signs in `server.serviceId` literally,
 including `$(POD_IP)`; this field does not expand Kubernetes environment references.
+
 The full service ID, including `/` and `-`, is retained when service metadata is reloaded or its graph space is cleared.
+
 Set the identity through these chart values; Server `extraEnv` reserves both the new and legacy identity variable names.
+
 `HG_SERVER_GRAPHSPACE`, the effective `GRAPH_SPACE` fallback,
 and `server.graphSpace` accept `DEFAULT` or an existing space name of up to 48 lowercase letters, digits,
 and underscores, starting with a letter:
@@ -898,23 +903,41 @@ This indicates the successful creation of the sample graph.
 
 `bin/stop-hugegraph.sh` accepts `-m true|false` (default `true`), which controls whether the cron monitor task is removed along with the service.
 
-`bin/hugegraph-server.sh` puts `-XX:+HeapDumpOnOutOfMemoryError`, `-XX:HeapDumpPath` and `-XX:ErrorFile` first in `JAVA_TOOL_OPTIONS`, so, whether or not
-`JAVA_OPTIONS` is set and with the exceptions below, an out-of-memory heap dump (`heapdump_<host>_<launch time>/java_pid<pid>.hprof`) and a JVM crash log
-(`hs_err_pid<pid>_<host>_<launch time>.log`) land in `logs/`, where `<launch time>` is the local time as `YYYYMMDD-HHMMSS`. Each start gets its own `heapdump_*`
-directory, so the server and the JVMs it starts, such as computer jobs, write separate dumps (HotSpot names each dump and crash log after the JVM's PID, so a
-JVM that reuses an earlier PID from the same start cannot write its dump, and its crash log replaces the earlier one's). The host name keeps servers that share
-one log directory from picking the same name, and a counter (`<launch time>-1`, `-2`, ...) is added when the same host already used that second. If the
-directory cannot be created, for example on a full disk, the server still starts and dumps go to `logs/` itself, as a best effort: a full disk may have no room
-for the dump either. A heap dump can be as large as the heap. The launcher never deletes dumps or `heapdump_*` directories: each start that reaches Java leaves
-one, empty unless something ran out of memory, and the launcher keeps it because a computer-job JVM can go on using it after the server exits. Move or delete
-old ones once no HugeGraph JVM from that launch is running, but never the newest one of a running server; without it, the next dump is written as a file with
-that name. The JVM reads your own `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` (including `@argfiles`), the command line (`JAVA_OPTIONS`, or `-j` when `JAVA_OPTIONS`
-is unset or empty) and `_JAVA_OPTIONS` after these defaults, so a value for one of these flags in any of them overrides the default. Only the environment
-variables reach the JVMs the server starts: to turn dumps off for all of them, set `JAVA_TOOL_OPTIONS=-XX:-HeapDumpOnOutOfMemoryError`, while `-j` or
-`JAVA_OPTIONS` turns them off for the server JVM only. Either way each start that reaches Java still creates its empty `heapdump_*` directory, unless creating
-it failed and dumps fell back to `logs/`. If the logs path contains a double quote or `%`, the launcher warns and heap dumps go to `logs/` itself, with no
-per-launch directory and no crash log default; the `JAVA_TOOL_OPTIONS` opt-out still applies. A path with both quote characters gets no heap dump default at
-all. Because of the defaults, the JVM prints `Picked up JAVA_TOOL_OPTIONS: ...` on stderr at startup.
+`bin/hugegraph-server.sh` enables out-of-memory heap dumps and JVM crash logs by default in current source builds.
+It prepends `-XX:+HeapDumpOnOutOfMemoryError`, `-XX:HeapDumpPath` and `-XX:ErrorFile` to `JAVA_TOOL_OPTIONS`.
+
+| Diagnostic | Default location below `logs/` |
+| --- | --- |
+| Heap dump | `heapdump_<host>_<launch time>/java_pid<pid>.hprof` |
+| JVM crash log | `hs_err_pid<pid>_<host>_<launch time>.log` |
+{.wide .expand}
+
+**Plan storage and cleanup.** A dump can be as large as the JVM heap. Each start that reaches Java creates its own `heapdump_*` directory,
+which stays empty unless a JVM runs out of memory. The launcher never removes these directories because child JVMs, including Computer jobs,
+may still use them after Server exits. Move or delete an old directory only after every HugeGraph JVM from that launch has exited.
+Keep the newest directory of a running Server: removing it can make a later dump become a file with that directory's name.
+
+**Override the defaults at the right scope.** Your `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` (including `@argfiles`),
+`_JAVA_OPTIONS` and Server command-line flags can override these defaults.
+The command line uses `JAVA_OPTIONS`, or `-j` when `JAVA_OPTIONS` is unset or empty.
+
+- To disable dumps for Server and its child JVMs, set `JAVA_TOOL_OPTIONS=-XX:-HeapDumpOnOutOfMemoryError` in the process environment.
+- To change only Server, use `JAVA_OPTIONS` or `-j`. These command-line options do not reach child JVMs.
+
+Disabling dumps still leaves the empty per-launch directory when it can be created.
+The normal `Picked up JAVA_TOOL_OPTIONS: ...` message on stderr reports that the JVM received these options.
+
+> [!DETAILS]- File naming and unusual log paths
+>
+> Launch times use local `YYYYMMDD-HHMMSS`; a counter is added if the same host starts again within that second.
+> Host names distinguish Servers sharing a log directory. HotSpot uses JVM PIDs for individual files;
+> reusing a PID within one launch can prevent a new dump and overwrite its earlier crash log.
+>
+> If creating the launch directory fails, Server still starts and tries to write dumps directly in `logs/`.
+> A full disk may also prevent that fallback from succeeding.
+>
+> A log path containing a double quote or `%` causes a warning, uses `logs/` directly for dumps and omits the crash-log default.
+> A path containing both quote characters omits both diagnostic defaults. Explicit operator settings still take precedence.
 
 > **Version scope**: this applies to current development/master builds. In 1.7.0 the heap dump flags are
 > added only when `JAVA_OPTIONS` is unset, heap dumps go directly to `logs/java_pid<pid>.hprof`, and JVM crash logs go to the install directory.
@@ -1123,6 +1146,7 @@ Backlinks:
 - [Architecture Overview](/docs/guides/architectural/)
 - [Toolchain Local Testing](/docs/guides/dev-test/toolchain-local-test/)
 - [FAQ](/docs/guides/faq/)
+- [Docker Cluster](/docs/guides/hugegraph-docker-cluster/)
 - [Security](/docs/guides/security/)
 - [System Introduction](/docs/introduction/)
 - [HugeGraph (OLTP)](/docs/quickstart/hugegraph/)
@@ -1548,6 +1572,7 @@ The following tables describe current master entrypoints and Compose files, not 
 
 RocksDB caches use off-heap memory. When `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE` is unset, the system sizes the cache automatically from the container memory limit (cgroup), or falls back to the host memory if no container limit is configured.
 Because the default Docker Compose file does not set a memory limit, each Store sizes its budget using the host's full capacity. When deploying multiple Stores on a single host, specify a container memory limit or set this variable directly to an explicit byte value.
+
 Additionally, the Store startup script sizes the JVM heap and direct memory based on host free memory by default (up to 2 GiB each). Constrain JVM memory explicitly via `JAVA_OPTS` to match your container budget (for example, `JAVA_OPTS="-Xmx1g -XX:MaxDirectMemorySize=512m"` for a 4 GiB container). See the [HStore configuration reference](/docs/quickstart/hugegraph/hugegraph-hstore/#rocksdb-memory-budget) for the detailed calculation rules.
 
 
@@ -1682,30 +1707,48 @@ Standalone publishes only `8080` and `8088`; minimal HStore publishes `8620` (PD
    the pod security context needs `fsGroup: 10001`, which the Helm chart sets for PD and Store; see [Helm upgrade and
    verification](/docs/quickstart/hugegraph/hugegraph-helm/#5-upgrade-and-verification).
 
-**Runtime logs**: `docker logs <container-name>` (for example, `docker logs hg-pd0`) shows logs without entering containers. In images built from current
-master, the PD, Store and both Server images (`hugegraph/hugegraph` and the HStore `hugegraph/server`) set `STDOUT_MODE=true` and send service logs to stdout.
-For the Server, WARN and above from Hadoop, ZooKeeper, SOFA, Netty and Commons also reaches stdout; INFO from Hadoop, Netty and Commons and the audit and
-slow-query logs stay in files, and ZooKeeper and SOFA log nothing below WARN. `/hugegraph-server/logs` holds `hugegraph-server.log`, JVM crash logs
-(`hs_err_pid*.log`) and out-of-memory heap dumps (`heapdump_*/java_pid*.hprof`, one directory per start, so the Server and the JVMs it starts get separate files
-unless a JVM reuses an earlier PID from that start; if the directory cannot be created, dumps go to `/hugegraph-server/logs` itself). Both images declare
-`VOLUME /hugegraph-server`, so `docker restart` and a Compose recreate keep them; `docker compose down` leaves that anonymous volume behind unattached, and a
-later `down -v` does not remove it (note the volume name from `docker inspect` before `down` and delete it with `docker volume rm <name>`; `docker volume prune`
-would also delete every other unused anonymous volume on the Docker host), so use a named volume or bind mount to keep them reachable. Kubernetes starts a new
-container on every restart, so mount an `emptyDir` or a PersistentVolumeClaim at `/hugegraph-server/logs`. Give each pod its own volume, or a per-pod directory
-on a shared PVC (`subPathExpr: $(POD_NAME)`, with `POD_NAME` passed in from `metadata.name` through the Downward API; the Helm chart sets neither): crash files
-get distinct names, but the log files themselves have fixed names. Pods on different nodes can share one PVC only if its storage supports read-write mounts from
-several nodes (typically `ReadWriteMany`); a `ReadWriteOnce` claim is writable from one node only, so otherwise give each pod its own PVC. The Helm chart does
-not mount a logs volume yet. A heap dump can be as large as the JVM heap, and every start uses a new directory, so a Server that keeps running out of memory
-fills the volume; size it for the dumps you want to keep, keep it within any `ephemeral-storage` limit or `emptyDir` `sizeLimit` (eviction deletes the
-`emptyDir` with the dump), and do not use `medium: Memory`. A failing liveness probe can restart the container as soon as about
-`(failureThreshold - 1) × periodSeconds + timeoutSeconds` after a dump starts, and the kubelet kills it at most `terminationGracePeriodSeconds` after that; make
-that time longer than writing a heap dump takes, or a restart in the middle of a dump leaves a truncated file. The launcher never deletes dumps or `heapdump_*`
-directories, because a computer-job JVM can go on using one after its Server exits; each start that reaches Java leaves one, empty unless something ran out of
-memory. Delete old ones once no HugeGraph JVM from that launch is running, never the newest one of a running Server. To turn dumps off for every JVM, set
-`JAVA_TOOL_OPTIONS=-XX:-HeapDumpOnOutOfMemoryError` in the container's environment (`docker run -e`, an `environment:` entry on the Server service in Compose,
-which the shipped Compose files do not set, or `env` in Kubernetes; exporting it in the host shell has no effect), which keeps the image's default `JAVA_OPTS`;
-putting the flag in `JAVA_OPTS` affects the Server JVM only and replaces that default (`-XX:+UseContainerSupport -XX:MaxRAMPercentage=50 ...`), so repeat those
-flags.
+**Find logs without entering the container.** Use `docker logs <container-name>`, for example `docker logs hg-pd0`.
+Current source-built PD, Store and both Server images set `STDOUT_MODE=true` for service logs.
+Some Server diagnostics remain in files:
+
+| Output | Where to look |
+| --- | --- |
+| Service logs; Hadoop, ZooKeeper, SOFA, Netty and Commons WARN or above | Container stdout |
+| Hadoop, Netty and Commons INFO; audit and slow-query logs | Server log files |
+| Server file log, JVM crash logs and heap dumps | `/hugegraph-server/logs` |
+{.wide .expand}
+
+ZooKeeper and SOFA do not emit logs below WARN. For dump names, override options and safe cleanup, see
+[Server startup diagnostics](/docs/quickstart/hugegraph/hugegraph-server/#515-startup-script-options).
+
+**Keep Docker diagnostics attached.** Both Server images declare `VOLUME /hugegraph-server`.
+A restart or Compose recreate retains its volume, but `docker compose down` leaves an anonymous volume unattached to a later `up`.
+Prefer a named volume or bind mount. If removing an old anonymous volume, record its name with `docker inspect` before `down`,
+then remove that specific volume with `docker volume rm <name>`; a later `down -v` cannot identify the detached volume.
+
+**Give each Kubernetes Pod a log location.** Mount an `emptyDir` or PVC at `/hugegraph-server/logs`; the current Helm chart does not add one.
+Use a separate volume per Pod, or separate directories on a shared volume, because log file names are fixed.
+For shared directories, `subPathExpr: $(POD_NAME)` requires `POD_NAME` from the Downward API's `metadata.name`;
+the chart supplies neither setting. Sharing across nodes also requires a storage access mode that supports it, typically `ReadWriteMany`.
+A `ReadWriteOnce` claim permits read-write mounts from one node, so otherwise use one PVC per Pod.
+
+**Budget for dumps and restarts.** A dump can be as large as the JVM heap, and repeated failures leave multiple launch directories.
+Size storage for the dumps you retain; respect `ephemeral-storage` and `emptyDir.sizeLimit`, and avoid memory-backed `emptyDir`.
+Eviction removes `emptyDir` and its diagnostics. Allow enough liveness-probe and termination time for a dump to finish, or it may be truncated.
+
+To disable dumps for Server and child JVMs, set `JAVA_TOOL_OPTIONS=-XX:-HeapDumpOnOutOfMemoryError` inside the container environment:
+use `docker run -e`, Compose `environment:` or Kubernetes `env`. Exporting it only in the host shell is insufficient;
+the shipped Compose files do not forward it automatically. This preserves the image's default `JAVA_OPTS`.
+Setting the flag in `JAVA_OPTS` changes only Server and replaces its defaults, so retain the required container-memory options.
+
+> [!DETAILS]- Probe timing and cleanup
+>
+> A failing liveness probe can restart a container after approximately
+> `(failureThreshold - 1) × periodSeconds + timeoutSeconds`, followed by up to `terminationGracePeriodSeconds` before termination.
+> Allow more time than writing a dump needs.
+>
+> The launcher does not delete `heapdump_*` directories: a child JVM may still use one after Server exits.
+> Remove an old directory only after all JVMs from that launch have exited; keep the newest one of a running Server.
 
 > **Version scope**: the paragraph above describes current master images. No 1.7.0 or older image sets
 > `STDOUT_MODE`, including the standalone `hugegraph/hugegraph:1.7.0` used above: `docker logs` shows only entrypoint output, and service logs stay in `logs/`
@@ -1767,6 +1810,7 @@ Compose defines additional health checks, so `--wait` and `depends_on: condition
 
 Backlinks:
 
+- [Server Startup Guide](/docs/config/config-guide/)
 - [Install/Build HugeGraph Server](/docs/quickstart/hugegraph/hugegraph-server/)
 
 
@@ -1996,12 +2040,25 @@ This file contains only `rocksdb` and Actuator exposure settings.
 | `raft.rpc-timeout` | not set | `10000` | Raft RPC timeout in milliseconds. |
 | `raft.metrics` | not set | `true` | Collect JRaft node metrics, readable at `/metrics/raft`. |
 | `raft.useRocksDBSegmentLogStorage` | not set | `true` | Store Raft logs in the RocksDB segment log storage. |
-| `raft.maxSegmentFileSize` | not set | `67108864` | Segment log file size in bytes (64 MB). |
+| `raft.maxSegmentFileSize` | `1073741824` | `1073741824` | Maximum bytes per newly allocated segment log file (1 GiB). |
 | `raft.maxReplicatorInflightMsgs` | not set | `256` | Maximum in-flight replication requests per follower. |
 | `raft.maxEntriesSize` | not set | `256` | Maximum number of entries in one `AppendEntries` request. |
 | `raft.maxBodySize` | not set | `524288` | Maximum byte size of one `AppendEntries` request. |
 | `ave-logEntry-size-ratio` | not set | `0.95` | Smoothing ratio used to estimate the average log entry size. Note that this key sits at the top level, not under `raft`. |
 {.fields}
+
+With segment log storage enabled, `raft.maxSegmentFileSize` controls newly allocated files, not total Raft log or database disk usage.
+Keep it larger than the largest encoded Raft entry, including entries received during replica catch-up.
+An explicit Store setting takes priority over `-Djraft.log_storage.segment.max.size.bytes`; otherwise the default is 1 GiB.
+
+> [!DETAILS]- Changing segment size on an existing Store
+>
+> Nonempty segments keep their original size and remain readable. On restart, incompatible blank preallocated segments are renamed to
+> `<sequence>.s.blank-<old-size>-<unique-id>` before new blanks are allocated. The renamed files remain for diagnosis; renaming does not free their
+> allocated blocks. Unknown or incomplete headers are retained and can fail startup rather than being treated as empty files.
+>
+> Compare allocated blocks with apparent file sizes when investigating sparse segments. Retain room for WAL, snapshots and compaction;
+> reading an existing large segment does not make a smaller new segment large enough for subsequent writes or replica catch-up.
 
 **Storage and labels**
 
@@ -2030,7 +2087,9 @@ This file contains only `rocksdb` and Actuator exposure settings.
 > When `rocksdb.total_memory_size` is set to `auto` (or absent / `0`), the node sizes the off-heap RocksDB budget automatically:
 > - **Calculation Formula**: Takes physical memory (using the visible cgroup limit in containers) minus JVM maximum heap (`-Xmx`), direct memory (`MaxDirectMemorySize`), and a 1.5 GiB system reserve, then allocates half the remainder, clamped between 256 MiB and 32 GB (`32000000000` bytes).
 > - **Write Cache & Block Cache**: Budget is divided according to `rocksdb.write_buffer_ratio` (default 0.66). This is a soft capacity target; under heavy concurrent write loads, set `rocksdb.write_buffer_allow_stall` to `true` to hold the write cache to its share at the cost of write latency. The block cache is not a strict limit, so native memory can still exceed the budget and a container can still be OOM-killed.
-> - **Upgrading Existing Deployments**: Deployments carrying legacy `32000000000` can enable auto-sizing by setting environment variable `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE=auto` or JVM property `-Drocksdb.total_memory_size=auto`.
+> - **Upgrading Existing Deployments**: Override a legacy `32000000000` budget with Docker's `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE=auto`,
+>   JVM property `-Drocksdb.total_memory_size=auto`, or Store jar argument `--rocksdb.total_memory_size=auto`. These overrides take priority over
+>   local and PD-supplied files. A plain `ROCKSDB_TOTAL_MEMORY_SIZE` environment variable does not set this budget.
 
 Any other option defined in `org/apache/hugegraph/rocksdb/access/RocksDBOptions.java` can be added under the same `rocksdb:` block, for example `rocksdb.max_background_jobs`, `rocksdb.level0_file_num_compaction_trigger` or `rocksdb.bloom_filter_bits_per_key`.
 
@@ -2191,6 +2250,19 @@ It sources the stop script and then the start script, and forwards the flags fro
 3. **Server last.** Every Store should report `Up`; partitions must be ready before opening or initializing graphs.
 
 Master Compose uses `depends_on: condition: service_healthy` for local liveness, but PD and Store Docker checks only call `/v1/health`; they do not confirm Raft quorum or Store registration. Server waits for PD to report at least one `Up` Store. Operators should still check PD `/v1/ready` and `/v1/stores`.
+
+#### 5.5 Recovering a restarted Store {#store-recovery}
+
+Startup verifies persisted partitions and membership directly with PD before recovering their engines. An unavailable PD lookup, ambiguous result
+or invalid membership blocks Store startup while retaining local data. Restore PD access or correct the metadata before retrying; do not remove
+database/Raft files or reset peers to bypass the failure. Existing durable Raft configuration is not replaced by PD bootstrap metadata.
+
+Only an explicit PD `NOT_FOUND` for a persisted graph partition skips that partition's recovery, for example when it was deleted while Store was offline.
+Its local data and Raft files remain intact, while other graphs can recover. Confirm ownership and retained data before any cleanup.
+
+During replica migration, a membership-change retry resumes existing learners and promotes them after catch-up. Each catch-up check waits up to
+600 seconds before returning `TASK_CONTINUE`; this is not an overall migration deadline. Check actual voter/learner lists and replication progress,
+as well as fresh heartbeats, before the next node operation. See the [PD Store retirement procedure](/docs/quickstart/hugegraph/hugegraph-pd/).
 
 ### 6 Multi-Node Deployment Example
 
@@ -2611,11 +2683,19 @@ install-snapshot timeout, and id allocation runs no ReadIndex wait.
 |-----|---------------|------------------|-------------|
 | `pd.data-path` | `./pd_data` | none, required | Metadata directory. Holds the RocksDB store in `rocksdb/` and the Raft log, metadata and snapshots in `pd_raft/`. |
 | `pd.patrol-interval` | `1800` | `300` | Seconds between patrol runs, which check partition health across stores and rebalance partition counts. |
-| `pd.initial-store-count` | `1` | `3` | Minimum number of active Store nodes. Below this the cluster state becomes `Cluster_Not_Ready` and the cluster is treated as unavailable. Set it to the number of stores you deploy. |
-| `pd.min-store-count` | not set | `0` | Minimum active Store count required during Store drain/retirement checks. If remaining active stores fall below this value, the transition to `Exiting` is rejected. |
+| `pd.initial-store-count` | `1` | `1` | Required eligible Store count before any shard group exists. Set for the initial topology; it is not a runtime replica count. |
+| `pd.min-store-count` | not set | `0` | First-bootstrap seed for the persisted placement/drain floor. Existing PD configuration takes precedence; `0` adds no floor beyond the desired replica count. |
 | `pd.initial-store-list` | `127.0.0.1:8500` | empty | Comma separated Store gRPC addresses (`ip:port`) that are activated automatically when they register. An entry may also carry a group id as `store_address/group_id`. |
 | `pd.cluster_id` | not set | `1` | Cluster id, used to keep separate PD clusters apart. |
 {.fields}
+
+Before any shard group exists, bootstrap requires enough eligible `Up` Stores for the initial count, desired replica count and persisted placement
+floor. Set the initial Store count and shard replica count independently; changing one does not change the other.
+
+For existing groups, PD checks whether a strict majority of each group's known `Leader`/`Follower` voters have fresh Store leases. `Learner` and
+pending `None` targets do not count as voters. A serving `Exiting` source can still contribute a live vote, but cannot receive new replicas.
+This metadata health hint does not prove committed Raft membership, successful writes or completed migration; JRaft enforces the actual quorum.
+New placement and drain destinations must still satisfy the configured replica count and persisted floor, rather than silently reducing replicas.
 
 **Store management**
 
@@ -2773,6 +2853,11 @@ The script requires Java 17 or later on `PATH` or in `JAVA_HOME` (Java ≥ 11 on
 It exits without doing anything if it finds a Java process already using this installation's `conf` directory.
 
 The lifecycle details below describe current master builds. The downloaded 1.7.0 launcher does not include those repairs.
+
+Current PD startup waits up to 30 seconds when another process holds the metadata RocksDB `LOCK` under `<pd.data-path>/rocksdb`.
+It fails startup if the lock remains held; other open failures are not retried. Check that the previous JVM has exited instead of deleting `LOCK`
+files to bypass the conflict. This wait applies to metadata startup, not snapshot loading.
+
 Supported flags, with GC version limits noted below:
 
 | Flag | Values | Default | Description |
@@ -3019,10 +3104,11 @@ In versions after 1.7.0, PD also exports, for each registered store, `hg_store_s
 
 #### 7.6 Store Decommissioning and Drain Lifecycle
 
-Decommissioning a Store node follows a state machine to safely drain partition replicas without service interruption:
+Retire a Store through `Exiting` while it keeps serving the replicas being migrated. Migration can still cause request errors or timeouts;
+keep the source running until the retirement checks below are complete.
 
 1. **State Machine Overview**:
-   - `Up`: The Store is online, healthy, and accepting new shard allocations and leader roles.
+   - `Up`: The Store is active and can receive shard allocations when placement checks pass; the status alone does not prove replica recovery.
    - `Exiting`: The Store is actively draining. While in `Exiting`, the Store continues renewing its heartbeat lease, but PD excludes it from new
      replica allocation and partition migration targets.
    - Partition Migration: PD schedules background tasks to migrate all shard replicas off the draining store to other eligible active Stores.
@@ -3038,14 +3124,20 @@ Decommissioning a Store node follows a state machine to safely drain partition r
    ```
 
 3. **Capacity Constraints & Retirement Checks**:
-   - **Capacity Check**: Draining checks that remaining eligible active stores satisfy `minStoreCount` (`pd.min-store-count`). If remaining
-     capacity is insufficient, PD blocks the transition and rejects the request before state changes. In this case, add eligible Store capacity and resubmit the request.
+   - **Capacity Check**: Starting a drain requires current voting quorum with the serving source included, plus enough eligible destinations
+     excluding that source for the desired replica count and persisted Store floor.
+   - **Retry After Failure**: Recheck the current Store state after a rejected request: an earlier planning attempt may already have persisted
+     `Exiting`. Restore eligible capacity and repeat the same `Exiting` request to resume remaining groups; do not toggle the source to `Up`.
+     Accepted migration groups are reused within one management request, without durable deduplication across independent requests.
    - **Retirement Criteria**: PD keeps the Store in `Exiting` until its latest heartbeat reports 0 local partition engines AND PD has no remaining
      shard groups referencing that Store ID.
    - **Pre-Deletion Verification**: Before deleting the Store Pod or persistent volume, operators must verify remaining shard groups have full Raft
      membership, complete replicas, and fresh heartbeats.
    - **Re-registration Intent Preservation**: Re-registering an `Exiting` Store (e.g. after process restart) preserves the `Exiting` intent even if
      its address is in `pd.initial-store-list`.
+
+A successful state-update response does not prove migration is complete. For restart recovery and learner catch-up checks, see
+[Store recovery](/docs/quickstart/hugegraph/hugegraph-hstore/#store-recovery).
 
 ---
 
@@ -3054,6 +3146,7 @@ Backlinks:
 - [Config HStore Backend](/docs/config/config-backend-hstore/)
 - [System Introduction](/docs/introduction/)
 - [HugeGraph (OLTP)](/docs/quickstart/hugegraph/)
+- [Install/Build HugeGraph-Store](/docs/quickstart/hugegraph/hugegraph-hstore/)
 - [Install/Build HugeGraph Server](/docs/quickstart/hugegraph/hugegraph-server/)
 - [Hubble with HStore](/docs/quickstart/toolchain/visualization/hugegraph-hubble-hstore/)
 
@@ -7682,8 +7775,12 @@ The following example migrates `person` vertices and `knows` edges from a source
 These two jobs migrate only the selected labels and properties. They do not copy every source schema setting, such as indexes and TTLs. Pause writes to the source graph during the migration so both jobs read a consistent point in time. Afterward, compare vertex and edge counts and sample properties.
 
 To retain schema IDs and index definitions for ordinary edge labels, see the Chart's
-[schema copy and per-label examples](https://github.com/apache/hugegraph/tree/96ce802a25672f8b7b0d08c49e68db694231f5e4/helm/hugegraph/examples/seatunnel/clone).
+[schema copy and per-label examples](https://github.com/apache/hugegraph/tree/0fd0313bd45252dc3175a48a9b4a56266c377ba5/helm/hugegraph/examples/seatunnel/clone).
 The helper rejects inherited `PARENT/SUB` edge labels before accessing the target; it does not migrate inheritance automatically.
+
+Use the final URLs, including graph names, for both graphs. Avoid HTTP redirects. If the copy stops partway through, inspect the target first.
+If it contains a partial schema or is still in `RESTORING` mode, retry with a new empty target graph in `NONE` mode.
+If the target graph name changes, update the schema copy target URL and the HugeGraph Sink `graph_name` in every migration job.
 
 ```filetree {wrap=true title="Graph Migration Sample Layout"}
 helm/hugegraph/examples/seatunnel/clone/
@@ -16901,7 +16998,7 @@ Property key-value pairs consist of the property name and value in JSON format. 
 | P.gte(number)                      | Vertices with property value greater than or equal to `number`   |
 | P.between(number1,number2)         | Vertices with property value greater than or equal to `number1` and less than `number2`  |
 | P.inside(number1,number2)          | Vertices with property value greater than `number1` and less than `number2`    |
-| P.outside(number1,number2)         | Vertices with property value less than `number1` and greater than `number2`    |
+| P.outside(number1,number2)         | Vertices with a property value strictly below `number1` or strictly above `number2` |
 | P.within(value1,value2,value3,...) | Vertices with property value equal to any of the given `values`     |
 
 **Query all vertices with age 29 and label person**
@@ -17586,7 +17683,7 @@ Key-value pairs of properties consist of the property name and value in JSON for
 | P.gte(number)                      | Edges with property value greater than or equal to number                        |
 | P.between(number1,number2)         | Edges with property value greater than or equal to number1 and less than number2 |
 | P.inside(number1,number2)          | Edges with property value greater than number1 and less than number2             |
-| P.outside(number1,number2)         | Edges with property value less than number1 and greater than number2             |
+| P.outside(number1,number2)         | Edges with a property value strictly below `number1` or strictly above `number2` |
 | P.within(value1,value2,value3,...) | Edges with property value equal to any of the given values                       |
 | P.textcontains(value)              | Edges with property value containing the given value (string type)               |
 | P.contains(value)                  | Edges with property value containing the given value (collection type)           |
@@ -21624,19 +21721,21 @@ Check whether two vertices are directly connected, and get the properties of the
 
 ##### 3.2.27.1 Function Introduction
 
-Count the vertices reached from a starting vertex after a series of traversal steps, without returning the vertices themselves.
+Count targets from a starting vertex after a series of traversal steps. The final step counts matching edges. For example, two intermediate
+vertices with matching edges to the same destination contribute two to the count, even with `dedup_size: -1`.
 
 ###### Params
 
 - source: ID of the starting vertex, required.
-- steps: Steps of the traversal, required. Each step accepts the following fields:
+- steps: A nonempty array of traversal steps. Each step supports the following fields:
     - direction: Direction in which the vertex expands outward (OUT, IN, BOTH). Optional, default is BOTH.
     - labels: List of edge labels of the step. Optional, default represents all edge labels.
     - properties: Property filter of the edges of the step. Optional.
     - max_degree: Maximum number of adjacent edges to traverse for each vertex in this step. Optional, default is 10000.
     - skip_degree: Threshold above which a super vertex is skipped in this step. Optional, default is 100000.
 - contains_traversed: Whether to also count the vertices reached by the intermediate steps. Optional, default is false.
-- dedup_size: Maximum number of vertices kept for deduplication, `-1` means no limit. Optional, default is 1000000.
+- dedup_size: Maximum number of vertices tracked for deduplication before the final step. The default is 1000000.
+  Use `0` to disable deduplication and `-1` to deduplicate without a limit while expanding the traversal.
 
 ##### 3.2.27.2 Usage Method
 
@@ -28444,7 +28543,7 @@ The main files are `gremlin-server.yaml`, `rest-server.properties`, and `hugegra
 
 `HugeGraphServer` integrates GremlinServer and RestServer, configured by `gremlin-server.yaml` and `rest-server.properties` respectively.
 
-- [GremlinServer](https://tinkerpop.apache.org/docs/3.5.1/reference/#gremlin-server): Accepts Gremlin requests and invokes the graph engine.
+- [GremlinServer](https://tinkerpop.apache.org/docs/3.8.1/reference/#gremlin-server): Accepts Gremlin requests and invokes the graph engine.
 - RestServer: Provides REST APIs that invoke Core APIs. A Gremlin request body is forwarded to GremlinServer to operate on graph data.
 
 The following sections describe these files.
@@ -28455,7 +28554,7 @@ The following sections describe these files.
 > The authentication settings on this page apply to HugeGraph Server. In production, enable [authentication and authorization](/docs/config/config-authentication/), maintain an IP allowlist, grant minimum permissions, and retain and protect Server `audit-*.log` files. Commented authentication settings in the examples indicate that authentication is disabled by default.
 
 The distribution copies default files from the Server repository into the installation directory's `conf/` folder. Options absent from these files use source-code defaults; explicit file settings override those defaults.
-The file-loading behavior on this page was checked against Server master commit `2f827d6`. Use the configuration files and entry scripts that correspond to your installed release.
+This page describes the current Server source. For a released package, use its matching configuration files and entry scripts.
 
 | File | Source and purpose | Loading behavior |
 |------|------------|----------|
@@ -28466,7 +28565,12 @@ The file-loading behavior on this page was checked against Server master commit 
 
 Complete defaults are in Server master: [gremlin-server.yaml](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/src/assembly/static/conf/gremlin-server.yaml), [rest-server.properties](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/src/assembly/static/conf/rest-server.properties), [hugegraph.properties](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/src/assembly/static/conf/graphs/hugegraph.properties), and [hstore.properties.template](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/src/assembly/static/conf/graphs/hstore.properties.template).
 
-The following Docker environment-variable behavior applies only to images built from `master`; arbitrary variable names are not converted into configuration options. Before initialization and startup, this entrypoint processes `HG_SERVER_BACKEND`, `HG_SERVER_PD_PEERS`, `HG_SERVER_USE_PD`, `HG_SERVER_CLUSTER`, `HG_SERVER_REST_URL`, `HG_SERVER_URLS_TO_PD`, `HG_SERVER_DEPLOY_IN_K8S`, `HG_SERVER_MIN_FREE_MEMORY`, `HG_SERVER_AUTH_TOKEN_SECRET`, `HG_SERVER_INIT_STORE_ENABLED`, and `PASSWORD`. Check the tagged entrypoint for historical release images. See [Docker entrypoint](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/docker/docker-entrypoint.sh).
+Docker images built from `master` support a defined set of environment variables; arbitrary variable names do not become configuration options.
+The entrypoint applies supported settings before initialization and startup.
+
+Use the [Docker variable reference](/docs/guides/hugegraph-docker-cluster/#server-variables) for backend, PD, listener, memory and authentication settings.
+For a released image, check its tagged entrypoint rather than assuming every current variable is supported.
+The current [Docker entrypoint](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/docker/docker-entrypoint.sh) is the source of this mapping.
 
 ### 2 gremlin-server.yaml
 

@@ -398,7 +398,9 @@ HUGEGRAPH_VERSION=1.7.0 docker compose -f docker-compose.yml up -d --wait
 
 单机拓扑将 Server 暴露在 `8080` 端口，Hubble 暴露在 `127.0.0.1:8088`。`HUGEGRAPH_VERSION` 决定 Server、PD 和 Store 的镜像 tag，Hubble 由 `HUBBLE_IMAGE` 单独选择。
 
-单机 `docker-compose.yml` 示例使用 HugeGraph 1.7.0 版本镜像 `hugegraph/hugegraph:1.7.0`；该文件引用的 `docker/conf/hubble/standalone.properties` 已随源码提供。Compose 文件从 `HUGEGRAPH_ADMIN_PASSWORD` 读取管理员密码，从 `HUGEGRAPH_AUTH_TOKEN_SECRET` 读取 JWT 密钥，通常放在 `docker/.env` 文件中。`HUGEGRAPH_ADMIN_PASSWORD` 非空即开启鉴权，Hubble 会自动识别该模式。若直接使用 `docker run`，则改为传入 `-e PASSWORD=xxx`。HStore Compose 文件属于当前主线，不能与 1.7.0 的 PD/Store/Server 发布镜像混用，见下文。
+单机 `docker-compose.yml` 示例使用 HugeGraph 1.7.0 版本镜像 `hugegraph/hugegraph:1.7.0`；该文件引用的 `docker/conf/hubble/standalone.properties` 已随源码提供。Compose 文件从 `HUGEGRAPH_ADMIN_PASSWORD` 读取管理员密码，从 `HUGEGRAPH_AUTH_TOKEN_SECRET` 读取 JWT 密钥，通常放在 `docker/.env` 文件中。`HUGEGRAPH_ADMIN_PASSWORD` 非空即开启鉴权，Hubble 会自动识别该模式。若直接使用 `docker run`，则改为传入 `-e PASSWORD=xxx`。
+
+HStore Compose 文件属于当前主线，不能与 1.7.0 的 PD/Store/Server 发布镜像混用，见下文。
 
 **JWT 密钥的版本差异**：当前主线构建的 Server 镜像会把 `HUGEGRAPH_AUTH_TOKEN_SECRET` 映射到 `HG_SERVER_AUTH_TOKEN_SECRET`，并写入 Server 启动配置；跨重建时应在 `.env` 中保留同一密钥。1.7.0 镜像的 [Docker 入口脚本](https://github.com/apache/hugegraph/blob/1.7.0/hugegraph-server/hugegraph-dist/docker/docker-entrypoint.sh)只处理 `PASSWORD` 等旧变量，不会读取 `HG_SERVER_AUTH_TOKEN_SECRET`。如需在 1.7.0 中固定 JWT 密钥，须将 [`auth.token_secret`](https://github.com/apache/hugegraph/blob/1.7.0/hugegraph-server/hugegraph-core/src/main/java/org/apache/hugegraph/config/AuthOptions.java) 持久写入该版本的 `conf/graphs/hugegraph.properties`；若保留默认随机密钥，不应假定已有 JWT 在 Server 重启后仍有效。
 
@@ -409,13 +411,18 @@ HUGEGRAPH_VERSION=1.7.0 docker compose -f docker-compose.yml up -d --wait
 对于使用 PD 的 Server，Helm chart 提供 `server.serviceId` 和 `server.graphSpace` 配置项。
 二者默认为 `DEFAULT`，此时保留 `conf/rest-server.properties` 中已有的 `server.service_id` 和 `server.graphspace`。
 非默认值会向 Server 容器注入 `HG_SERVER_SERVICE_ID` 或 `HG_SERVER_GRAPHSPACE`。
+
 注意：这些服务身份相关的 Chart 配置项（`server.serviceId`、`server.graphSpace` 和 `server.testGraphAlias`）适用于开发中的 1.8.0+ 版本镜像与 Chart；
 目前尚无已发布的 Chart 或镜像支持这些选项。不要将本示例与未支持该特性的旧版本搭配使用。
+
 通过 `HG_SERVER_SERVICE_ID`、`SERVICE_ID` 或 `server.serviceId` 传入的非空服务 ID 仅支持可打印 ASCII，包含空格和反斜杠；
 部署校验会拒绝非 ASCII 和控制字符。此限制仅针对这些配置入口，不改变 Core Service 名称协议和已有的手工 properties 配置。
 Helm 会将 `server.serviceId` 中的美元符号（包括 `$(POD_IP)`）按字面量保留，不展开 Kubernetes 环境变量引用。
+
 重读服务元数据或清理图空间时，会保留完整的服务 ID，包括其中的 `/` 和 `-`。
+
 使用上述 chart values 设置身份；Server 的 `extraEnv` 会保留对应的新旧身份变量名，禁止重复覆盖。
+
 `HG_SERVER_GRAPHSPACE`、生效的旧变量 `GRAPH_SPACE` 和 `server.graphSpace` 遵循同一规则：
 接受 `DEFAULT`，或以小写字母开头、最多 48 位的小写字母、数字和下划线组成的已有空间名称：
 
@@ -879,15 +886,41 @@ Connecting to HugeGraphServer (http://127.0.0.1:8080/graphs)......OK
 
 `bin/stop-hugegraph.sh` 支持 `-m true|false`（默认 `true`），用于控制停止服务时是否同时移除 crontab 监控任务。
 
-`bin/hugegraph-server.sh` 会把 `-XX:+HeapDumpOnOutOfMemoryError`、`-XX:HeapDumpPath` 和 `-XX:ErrorFile` 放在 `JAVA_TOOL_OPTIONS` 的最前面。因此无论是否设置了
-`JAVA_OPTIONS`（下文所述的例外情况除外），内存溢出时的堆转储（`heapdump_<主机名>_<启动时间>/java_pid<pid>.hprof`）和 JVM 崩溃日志（`hs_err_pid<pid>_<主机名>_<启动时间>.log`）都会写入 `logs/`，其中 `<启动时间>`
-为本地时间，格式是 `YYYYMMDD-HHMMSS`。每次启动都有自己的 `heapdump_*` 目录，因此服务及其启动的 JVM（例如 computer 任务）会分别写入各自的转储（HotSpot 按 JVM 的 PID 命名转储文件和崩溃日志，因此同一次启动中复用了先前 PID 的 JVM
-无法写入它的转储，它的崩溃日志也会覆盖先前那个 JVM 的）。主机名可避免共用同一日志目录的多个服务选到相同的名字；如果同一主机在同一秒内已经用过该名字，会再加上计数（`<启动时间>-1`、`-2`……）。如果无法创建该目录（例如磁盘已满），服务仍会启动，堆转储改为尽力写入 `logs/`
-本身；磁盘已满时可能也没有空间写入转储。堆转储可能和堆一样大。启动脚本从不删除转储或 `heapdump_*` 目录：每次启动到 Java 阶段都会留下一个目录，除非发生内存溢出否则为空；启动脚本保留它，是因为 computer 任务的 JVM 可能在服务退出后仍在使用它。在该次启动的 HugeGraph JVM
-都已退出后，可以移走或删除旧目录，但不要动正在运行的服务最新的那个目录；没有它，下一次转储会被写成一个同名文件。JVM 会在这些默认值之后读取你自己的 `JAVA_TOOL_OPTIONS`、`JDK_JAVA_OPTIONS`（包括 `@argfile`）、命令行（`JAVA_OPTIONS`；未设置或为空时为
-`-j`）和 `_JAVA_OPTIONS`，因此在其中任意一处为上述参数指定的值都会覆盖默认值。只有环境变量会传给服务启动的 JVM：要对所有 JVM 关闭堆转储，请设置 `JAVA_TOOL_OPTIONS=-XX:-HeapDumpOnOutOfMemoryError`；通过 `-j` 或
-`JAVA_OPTIONS` 关闭只对服务自身的 JVM 生效。无论哪种方式，每次启动到 Java 阶段仍会创建空的 `heapdump_*` 目录，除非创建失败而改为写入 `logs/`。如果日志路径中包含双引号或 `%`，启动脚本会给出警告，堆转储直接写入
-`logs/`，不使用每次启动的目录，也不设置崩溃日志的默认值；通过 `JAVA_TOOL_OPTIONS` 关闭堆转储的方式仍然有效。同时包含两种引号的路径则完全不设置堆转储默认值。由于设置了这些默认值，JVM 启动时会在 stderr 输出 `Picked up JAVA_TOOL_OPTIONS: ...`。
+当前源码构建的 `bin/hugegraph-server.sh` 默认启用内存溢出堆转储和 JVM 崩溃日志。
+脚本会把 `-XX:+HeapDumpOnOutOfMemoryError`、`-XX:HeapDumpPath` 和 `-XX:ErrorFile` 放在 `JAVA_TOOL_OPTIONS` 最前面。
+
+| 诊断文件 | `logs/` 下的默认位置 |
+| --- | --- |
+| 堆转储 | `heapdump_<主机名>_<启动时间>/java_pid<pid>.hprof` |
+| JVM 崩溃日志 | `hs_err_pid<pid>_<主机名>_<启动时间>.log` |
+{.wide .expand}
+
+**先规划空间，再清理旧文件。** 一份堆转储可能和 JVM 堆一样大。
+每次启动到 Java 阶段都会创建独立的 `heapdump_*` 目录，没有发生内存溢出时目录为空。
+启动脚本不会删除它们，因为 Computer 任务等子 JVM 可能在 Server 退出后继续使用该目录。
+
+只有该次启动的所有 HugeGraph JVM 都退出后，才能移走或删除旧目录。
+不要删除运行中 Server 最新的转储目录，否则后续转储可能变成一个与目录同名的文件。
+
+**按需要选择覆盖范围。** 你设置的 `JAVA_TOOL_OPTIONS`、`JDK_JAVA_OPTIONS`（含 `@argfile`）、
+`_JAVA_OPTIONS` 和 Server 命令行参数都可以覆盖默认值。
+命令行使用 `JAVA_OPTIONS`；该变量未设置或为空时才使用 `-j`。
+
+- 对 Server 及其子 JVM 一起关闭堆转储：在进程环境中设置 `JAVA_TOOL_OPTIONS=-XX:-HeapDumpOnOutOfMemoryError`。
+- 仅修改 Server 自身：使用 `JAVA_OPTIONS` 或 `-j`。这些命令行参数不会传给子 JVM。
+
+关闭堆转储后，只要目录能够创建，仍会留下空的启动目录。
+启动时 stderr 输出的 `Picked up JAVA_TOOL_OPTIONS: ...` 表示 JVM 已读取这些参数，本身不是错误。
+
+> [!DETAILS]- 文件命名与特殊日志路径
+>
+> 启动时间使用本地 `YYYYMMDD-HHMMSS`；同一主机在同一秒再次启动时会追加计数。
+> 主机名用于区分共享日志目录的 Server。HotSpot 按 JVM PID 命名文件；同一次启动中复用 PID，可能无法写入新的转储并覆盖旧崩溃日志。
+>
+> 无法创建启动目录时，Server 仍会启动，并尝试把堆转储直接写入 `logs/`；磁盘已满时，这个回退也可能失败。
+>
+> 日志路径含双引号或 `%` 时，脚本会告警，转储直接写入 `logs/`，且不设置崩溃日志默认值。
+> 路径同时含两种引号时，不设置这两类诊断默认值。显式传入的运维配置仍可覆盖默认值。
 
 > **版本范围**：以上行为适用于当前开发分支/master 分支。1.7.0 只在未设置 `JAVA_OPTIONS` 时添加堆转储参数，堆转储直接写入
 > `logs/java_pid<pid>.hprof`，JVM 崩溃日志写入安装目录。
@@ -1096,6 +1129,7 @@ bin/stop-hugegraph.sh
 - [架构概览](/cn/docs/guides/architectural/)
 - [Toolchain 本地测试](/cn/docs/guides/dev-test/toolchain-local-test/)
 - [FAQ](/cn/docs/guides/faq/)
+- [Docker 集群](/cn/docs/guides/hugegraph-docker-cluster/)
 - [安全公告](/cn/docs/guides/security/)
 - [系统介绍](/cn/docs/introduction/)
 - [HugeGraph (OLTP)](/cn/docs/quickstart/hugegraph/)
@@ -1365,7 +1399,9 @@ HG_PD_AUTH_SECRET_KEY='<24 字节随机值，例如 openssl rand -hex 24>'
 
 `HUGEGRAPH_ADMIN_PASSWORD` 非空时会以 `PASSWORD` 启用 Server 鉴权，Hubble 通过 Server API 自动识别该模式；该密码只在首次初始化内置 `admin` 账号。不设置或设为空值则关闭鉴权，这只适用于可信的本地环境。
 
-当前主线 Compose 会把 `HUGEGRAPH_AUTH_TOKEN_SECRET` 传给 `HG_SERVER_AUTH_TOKEN_SECRET`。同一密钥可让主线多 Server 副本验证相同 token，并在容器重建后继续验证已签发 token；HA Compose 还要求显式提供该密钥。`hugegraph/hugegraph:1.7.0` 单机镜像的 Docker 入口脚本只根据 `PASSWORD` 开启鉴权，不读取 `HG_SERVER_AUTH_TOKEN_SECRET`，因此不要把 `.env` 中该变量视为该镜像的固定 JWT 配置。若在 1.7.0 中需要固定 JWT secret，请在其认证图配置 `conf/graphs/hugegraph.properties` 中显式设置 `auth.token_secret`，并确保该配置随容器替换保留；认证图路径及密钥生成说明见[鉴权配置指南](/cn/docs/config/config-authentication/)。
+当前主线 Compose 会把 `HUGEGRAPH_AUTH_TOKEN_SECRET` 传给 `HG_SERVER_AUTH_TOKEN_SECRET`。同一密钥可让主线多 Server 副本验证相同 token，并在容器重建后继续验证已签发 token；HA Compose 还要求显式提供该密钥。
+
+`hugegraph/hugegraph:1.7.0` 单机镜像的 Docker 入口脚本只根据 `PASSWORD` 开启鉴权，不读取 `HG_SERVER_AUTH_TOKEN_SECRET`，因此不要把 `.env` 中该变量视为该镜像的固定 JWT 配置。若在 1.7.0 中需要固定 JWT secret，请在其认证图配置 `conf/graphs/hugegraph.properties` 中显式设置 `auth.token_secret`，并确保该配置随容器替换保留；认证图路径及密钥生成说明见[鉴权配置指南](/cn/docs/config/config-authentication/)。
 
 之后修改 `HUGEGRAPH_ADMIN_PASSWORD` 不会轮换已有密码，请使用用户 API 修改。
 
@@ -1521,6 +1557,7 @@ curl -o /dev/null -w '%{http_code}\n' -u "admin:${HUGEGRAPH_ADMIN_PASSWORD}" \
 
 RocksDB 缓存使用堆外内存。未设置 `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE` 时，系统将优先根据容器内存限制（cgroup）自动计算；未配置容器限制时则按宿主机内存推导。
 由于默认 Docker Compose 未限制容器内存，各 Store 均会以宿主机整机容量估算；若单机部署多个 Store，建议显式配置容器内存限制，或直接为该变量指定字节数。
+
 此外，Store 启动脚本默认会根据系统空闲内存分配 JVM 堆与直接内存（上限各 2 GiB）。建议结合容器规格，通过 `JAVA_OPTS` 显式约束 JVM 内存（例如容器为 4 GiB 时配置 `JAVA_OPTS="-Xmx1g -XX:MaxDirectMemorySize=512m"`）。详细推导公式见 [HStore 配置参考](/cn/docs/quickstart/hugegraph/hugegraph-hstore/#rocksdb-memory-budget)。
 
 ### Server 变量
@@ -1646,21 +1683,50 @@ RocksDB 缓存使用堆外内存。未设置 `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE
    作为 bind mount 的宿主机目录必须对 UID `10001` 可写；旧镜像写入过的目录需要执行 `sudo chown -R 10001:10001 <dir>`，因为其中的文件仍归 root 所有。在 Kubernetes 上，Pod 安全上下文需要 `fsGroup: 10001`，Helm Chart 已为 PD 和 Store 设置，参见
    [Helm 升级和验证](/cn/docs/quickstart/hugegraph/hugegraph-helm/#5-升级和验证)。
 
-**查看运行时日志**：使用 `docker logs <container-name>`（如 `docker logs hg-pd0`）可直接查看日志，无需进入容器。基于当前 master 构建的 PD、Store 以及两个 Server 镜像（`hugegraph/hugegraph` 和 HStore 的
-`hugegraph/server`）都设置了 `STDOUT_MODE=true`，服务日志会输出到容器 stdout。对 Server 而言，Hadoop、ZooKeeper、SOFA、Netty 和 Commons 的 WARN 及以上日志也会输出到 stdout；Hadoop、Netty 和 Commons 的
-INFO 日志以及审计日志、慢查询日志仍只写入文件，ZooKeeper 和 SOFA 不输出 WARN 以下的日志。`/hugegraph-server/logs` 中包含 `hugegraph-server.log`、JVM
-崩溃日志（`hs_err_pid*.log`）和内存溢出时的堆转储（`heapdump_*/java_pid*.hprof`，每次启动一个目录，Server 及其启动的 JVM 分别写入各自的文件，除非某个 JVM 复用了同一次启动中先前的 PID；如果无法创建该目录，转储会直接写入
-`/hugegraph-server/logs`）。两个镜像都声明了 `VOLUME /hugegraph-server`，因此 `docker restart` 和 Compose 重新创建容器都会保留这些文件；`docker compose down` 会留下这个匿名卷，下一次 `up` 不会再挂载它，之后执行
-`down -v` 也不会删除它（请在 `down` 之前用 `docker inspect` 记下卷名，再用 `docker volume rm <name>` 删除；`docker volume prune` 会同时删除 Docker
-主机上所有其他未使用的匿名卷），所以请使用具名卷或绑定挂载来保留这些文件。Kubernetes 每次重启都会新建容器，因此需要在 `/hugegraph-server/logs` 挂载 `emptyDir` 或 PersistentVolumeClaim。请为每个 Pod 使用单独的卷，或在共享 PVC 上为每个
-Pod 使用单独的目录（`subPathExpr: $(POD_NAME)`，并通过 Downward API 从 `metadata.name` 传入 `POD_NAME`；Helm Chart 两者都没有设置）：崩溃文件的名字各不相同，但日志文件本身的名字是固定的。只有当存储支持多个节点同时读写挂载（通常是
-`ReadWriteMany`）时，不同节点上的 Pod 才能共享同一个 PVC；`ReadWriteOnce` 的 PVC 只能被一个节点读写挂载，否则请为每个 Pod 使用单独的 PVC。Helm Chart 目前还不会挂载日志卷。堆转储可能和 JVM 堆一样大，而且每次启动都会使用新目录，因此反复内存溢出的
-Server 会把卷写满；请按需要保留的转储数量规划卷大小，并确保不超过 `ephemeral-storage` 限制或 `emptyDir` 的 `sizeLimit`（被驱逐时 `emptyDir` 会连同转储一起删除），也不要使用 `medium: Memory`。存活探针失败后，容器最早可能在转储开始后约
-`(failureThreshold - 1) × periodSeconds + timeoutSeconds` 被重启，kubelet 最多再等待 `terminationGracePeriodSeconds`
-就会终止它；请让这段时间长于写入一次堆转储所需的时间，否则在写转储的过程中重启会留下不完整的文件。启动脚本从不删除转储或 `heapdump_*` 目录，因为 computer 任务的 JVM 可能在 Server 退出后仍在使用它；每次启动到 Java 阶段都会留下一个目录，除非发生内存溢出否则为空。在该次启动的
-HugeGraph JVM 都已退出后可以删除旧目录，但不要动正在运行的 Server 最新的那个目录。要对所有 JVM 关闭堆转储，请在容器的环境变量中设置 `JAVA_TOOL_OPTIONS=-XX:-HeapDumpOnOutOfMemoryError`（可以使用 `docker run -e`，或在
-Compose 中 Server 服务的 `environment:` 里添加，自带的 Compose 文件没有设置它，或在 Kubernetes 中使用 `env`；只在宿主机 shell 中导出不会生效），这样会保留镜像默认的 `JAVA_OPTS`；把该参数加到 `JAVA_OPTS` 中只对 Server
-自身的 JVM 生效，而且会替换镜像默认值（`-XX:+UseContainerSupport -XX:MaxRAMPercentage=50 ...`），需要把这些参数一并写上。
+**先从容器外查看日志。** 使用 `docker logs <container-name>`，例如 `docker logs hg-pd0`。
+当前源码构建的 PD、Store 和两个 Server 镜像均设置 `STDOUT_MODE=true`，服务日志输出到 stdout。
+部分 Server 诊断仍需查文件：
+
+| 输出 | 查看位置 |
+| --- | --- |
+| 服务日志；Hadoop、ZooKeeper、SOFA、Netty、Commons 的 WARN 及以上日志 | 容器 stdout |
+| Hadoop、Netty、Commons 的 INFO；审计日志、慢查询日志 | Server 日志文件 |
+| Server 文件日志、JVM 崩溃日志和堆转储 | `/hugegraph-server/logs` |
+{.wide .expand}
+
+ZooKeeper 和 SOFA 不输出 WARN 以下的日志。转储命名、覆盖参数和安全清理方法见
+[Server 启动诊断](/cn/docs/quickstart/hugegraph/hugegraph-server/#515-启动脚本的参数)。
+
+**Docker 中优先使用具名卷。** 两个 Server 镜像都声明 `VOLUME /hugegraph-server`。
+重启或 Compose 重建会保留对应卷；但 `docker compose down` 会留下匿名卷，后续 `up` 不会重新挂载它。
+使用具名卷或绑定挂载，避免诊断文件留在难以找到的卷中。
+
+要删除旧匿名卷，先在 `down` 前用 `docker inspect` 记下卷名，再用 `docker volume rm <name>` 删除该卷。
+后续执行的 `down -v` 无法识别已经脱离容器的旧卷。
+
+**为每个 Kubernetes Pod 准备日志位置。** 在 `/hugegraph-server/logs` 挂载 `emptyDir` 或 PVC；当前 Helm Chart 不会自动添加日志卷。
+日志文件名固定，因此每个 Pod 应使用独立卷，或在共享卷中使用各自的目录。
+
+共享目录可用 `subPathExpr: $(POD_NAME)`，同时通过 Downward API 的 `metadata.name` 传入 `POD_NAME`；Chart 没有自动配置这两项。
+跨节点共享还要求存储支持多节点读写，通常为 `ReadWriteMany`。
+`ReadWriteOnce` 只允许一个节点读写挂载，否则应给每个 Pod 单独的 PVC。
+
+**为转储预留空间和写入时间。** 一份堆转储可能和 JVM 堆一样大，反复失败还会留下多个启动目录。
+卷容量应覆盖需要保留的转储，并满足 `ephemeral-storage` 和 `emptyDir.sizeLimit` 限制，不要使用内存型 `emptyDir`。
+Pod 被驱逐时，`emptyDir` 中的诊断文件也会丢失。存活探针和终止宽限时间应足够写完转储，否则可能只留下不完整文件。
+
+要对 Server 及其子 JVM 关闭转储，在容器内设置 `JAVA_TOOL_OPTIONS=-XX:-HeapDumpOnOutOfMemoryError`：
+可使用 `docker run -e`、Compose `environment:` 或 Kubernetes `env`。
+仅在宿主机 shell 导出不会生效，自带 Compose 也不会自动转发它；这种方式会保留镜像默认的 `JAVA_OPTS`。
+把开关放进 `JAVA_OPTS` 则只影响 Server，并替换其默认值，因此必须保留需要的容器内存参数。
+
+> [!DETAILS]- 探针时限与清理
+>
+> 存活探针失败后，约经过 `(failureThreshold - 1) × periodSeconds + timeoutSeconds` 即可能触发重启，
+> kubelet 最多再等待 `terminationGracePeriodSeconds` 就会终止进程。请让这些时间足够写完转储。
+>
+> 启动脚本不会删除 `heapdump_*` 目录，因为子 JVM 可能在 Server 退出后继续使用它。
+> 只有该次启动的所有 JVM 退出后才能清理旧目录，不要删除运行中 Server 最新的目录。
 
 > **版本范围**：上文描述的是基于当前 master 构建的镜像。1.7.0 及更早的镜像都没有设置 `STDOUT_MODE`，包括上文使用的单机镜像 `hugegraph/hugegraph:1.7.0`：`docker logs`
 > 只能看到入口脚本的输出，服务日志仍在容器内的 `logs/` 中（Server 为 `logs/hugegraph-server.log`）。
@@ -1717,6 +1783,7 @@ Compose 文件在此之上还定义了自己的健康检查，因此 `--wait` �
 
 反链：
 
+- [Server 启动指南](/cn/docs/config/config-guide/)
 - [安装/构建 HugeGraph Server](/cn/docs/quickstart/hugegraph/hugegraph-server/)
 
 
@@ -1774,7 +1841,7 @@ HugeGraph-Store 是 HugeGraph 分布式版本的存储节点组件，负责实�
 - Maven 版本：≥ 3.6.3（从源码编译时）
 - 如需进行多节点部署，请先部署 HugeGraph-PD
 
-### 3 部署
+<span id="3-部署-1"></span>
 
 ### 3 部署
 
@@ -1946,12 +2013,23 @@ Store 从 `conf/` 读取两个配置文件。1.7.0 发布标签的源文件见 [
 | `raft.rpc-timeout` | 未设置 | `10000` | Raft RPC 超时时间，单位毫秒。 |
 | `raft.metrics` | 未设置 | `true` | 采集 JRaft 节点指标，可通过 `/metrics/raft` 读取。 |
 | `raft.useRocksDBSegmentLogStorage` | 未设置 | `true` | 使用 RocksDB 分段日志存储保存 Raft 日志。 |
-| `raft.maxSegmentFileSize` | 未设置 | `67108864` | 分段日志文件大小，单位字节（64 MB）。 |
+| `raft.maxSegmentFileSize` | `1073741824` | `1073741824` | 新分配的单个分段日志文件的最大字节数（1 GiB）。 |
 | `raft.maxReplicatorInflightMsgs` | 未设置 | `256` | 每个 follower 的最大在途复制请求数。 |
 | `raft.maxEntriesSize` | 未设置 | `256` | 单次 `AppendEntries` 请求包含的最大条目数。 |
 | `raft.maxBodySize` | 未设置 | `524288` | 单次 `AppendEntries` 请求的最大字节数。 |
 | `ave-logEntry-size-ratio` | 未设置 | `0.95` | 估算日志条目平均大小时的平滑系数。注意该配置项位于顶层，不在 `raft` 下。 |
 {.fields}
+
+启用分段日志存储时，`raft.maxSegmentFileSize` 控制新分配文件的大小，不是 Raft 日志总量或数据库磁盘占用的上限。
+配置值必须大于最大的编码后 Raft 条目，包括副本追赶时接收的条目。
+显式 Store 配置优先于 `-Djraft.log_storage.segment.max.size.bytes`；两者均未指定时默认为 1 GiB。
+
+> [!DETAILS]- 调整已有 Store 的分段大小
+>
+> 非空分段保留原大小并继续可读。重启时，不兼容的空白预分配分段会先重命名为 `<sequence>.s.blank-<old-size>-<unique-id>`，再按新配置分配空白分段。
+> 重命名文件保留用于诊断，不会因此释放已分配的磁盘块；无法识别或不完整的头部也会保留，并可能导致启动失败，不能将其直接当作空文件。
+>
+> 排查稀疏分段时应同时检查已分配块和表观大小，并为 WAL、快照与压缩预留空间。能够读取旧的大分段，不代表新的较小分段足以承接后续写入或副本追赶。
 
 **存储与标签**
 
@@ -1980,7 +2058,9 @@ Store 从 `conf/` 读取两个配置文件。1.7.0 发布标签的源文件见 [
 > 当 `rocksdb.total_memory_size` 设置为 `auto`（或未设置、为 `0`）时，系统自动计算堆外 RocksDB 缓存预算：
 > - **推导公式**：以物理内存（容器环境下优先取可见的 cgroup 限制）减去 JVM 最大堆（`-Xmx`）、直接内存（`MaxDirectMemorySize`）和 1.5 GiB 系统预留后，取剩余量的一半，范围钳制在 256 MiB 至 32 GB（`32000000000` 字节）之间。
 > - **写缓存与 Block Cache**：根据 `rocksdb.write_buffer_ratio`（默认 0.66）切分。该预算为软目标容量；大量并发写入时可将 `rocksdb.write_buffer_allow_stall` 设为 `true`，以增加写入延迟为代价把写缓存限制在其份额内。Block cache 并非严格上限，本地内存仍可能超出预算，容器仍可能被 OOM 终止。
-> - **升级与覆盖**：历史配置若保留了旧固定值 `32000000000`，可通过设置环境变量 `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE=auto` 或启动参数 `-Drocksdb.total_memory_size=auto` 启用自动推导。
+> - **升级与覆盖**：历史配置若保留旧固定值 `32000000000`，可用 Docker 环境变量 `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE=auto`、
+>   JVM 参数 `-Drocksdb.total_memory_size=auto` 或 Store jar 参数 `--rocksdb.total_memory_size=auto` 覆盖，优先于本地和 PD 下发的配置文件。
+>   普通环境变量 `ROCKSDB_TOTAL_MEMORY_SIZE` 不会设置这项预算。
 
 `org/apache/hugegraph/rocksdb/access/RocksDBOptions.java` 中定义的其他选项都可以加在同一个 `rocksdb:` 块下，例如 `rocksdb.max_background_jobs`、`rocksdb.level0_file_num_compaction_trigger` 或 `rocksdb.bloom_filter_bits_per_key`。
 
@@ -2136,6 +2216,17 @@ YYYY-mm-dd xx:xx:xx [main] [INFO] o.a.h.s.n.StoreNodeApplication - Started Store
 3. **最后启动 HugeGraph-Server**，此时所有 Store 节点都应上报 `state: "Up"`。Server 需要分区就绪之后才能初始化或打开图。
 
 主线 Compose 用 `depends_on: condition: service_healthy` 等待本地健康检查，但 PD 和 Store 的 Docker 健康检查都只访问 `/v1/health`，不能证明 Raft 多数派或 Store 注册已就绪。Server entrypoint 会等待 PD 至少报告一个 `Up` 的 Store；运维时仍应检查 PD `/v1/ready` 和 `/v1/stores`。
+
+#### 5.5 Store 重启后的恢复 {#store-recovery}
+
+启动时，Store 先直接向 PD 核验持久化分区及成员信息，再恢复其引擎。PD 查询不可用、结果不明确或成员无效时，会保留本地数据并阻止 Store 启动。
+先恢复 PD 连通性或修正元数据，再重试启动；不要删除数据库、Raft 文件或重置 peer 来绕过失败。已有持久化 Raft 配置不会被 PD 的初始成员信息替换。
+
+只有 PD 对持久化图分区明确返回 `NOT_FOUND` 时，才跳过该图分区的恢复，例如图在 Store 离线期间已被删除。
+其本地数据和 Raft 文件仍保留，其他图可继续恢复；清理前先确认所有权及需要保留的数据。
+
+副本迁移中重试同一成员变更时，会继续追赶已有 learner，并在追赶后提升为投票成员。每次追赶检查最多等待 600 秒，再返回 `TASK_CONTINUE`；
+这不是整个迁移的截止时间。继续下一项节点操作前，应同时核对实际 voter/learner 列表、复制进度和最新心跳，参见 [PD 的 Store 退役流程](/cn/docs/quickstart/hugegraph/hugegraph-pd/)。
 
 ### 6 多节点部署示例
 
@@ -2549,11 +2640,18 @@ PD 启动脚本读取安装目录中的 `conf/application.yml`。请使用与安
 |--------|--------------|------------|------|
 | `pd.data-path` | `./pd_data` | 无，必填 | 元数据目录。`rocksdb/` 子目录存放 RocksDB 数据，`pd_raft/` 子目录存放 Raft 日志、元信息和快照。 |
 | `pd.patrol-interval` | `1800` | `300` | 巡检周期（秒）。巡检会检查各 Store 上的分区健康状况并平衡分区数量。 |
-| `pd.initial-store-count` | `1` | `3` | 活跃 Store 节点的最小数量。低于该值时集群状态变为 `Cluster_Not_Ready`，整个集群视为不可用。建议设为实际部署的 Store 数量。 |
-| `pd.min-store-count` | 未设置 | `0` | Store 排空/下线容量校验所需的最小活跃 Store 数量。若下线后剩余活跃 Store 低于该值，拒绝转入 `Exiting` 状态。 |
+| `pd.initial-store-count` | `1` | `1` | 尚无分片组时所需的合格 Store 数量。按初始拓扑配置，不是运行期的副本数量。 |
+| `pd.min-store-count` | 未设置 | `0` | 首次初始化时写入持久化配置的放置/排空数量下限；已有 PD 配置优先。`0` 表示不增加目标副本数之外的额外下限。 |
 | `pd.initial-store-list` | `127.0.0.1:8500` | 空 | 逗号分隔的 Store gRPC 地址（`ip:port`），列表中的 Store 注册后自动激活。条目也可以带分组 id，写作 `store_address/group_id`。 |
 | `pd.cluster_id` | 未设置 | `1` | 集群 id，用于区分不同的 PD 集群。 |
 {.fields}
+
+尚无分片组时，首次启动必须有足够的合格 `Up` Store，满足初始 Store 数量、目标副本数和持久化放置下限。
+初始 Store 数量与分片副本数需要分别配置，修改其中一项不会改变另一项。
+
+已有分片组时，PD 检查每组已知 `Leader`/`Follower` 投票成员中，是否有严格多数持有新鲜 Store 心跳租约；`Learner` 与待加入的 `None` 目标不计为投票成员。
+仍在服务的 `Exiting` 源节点可以贡献存活票，但不能承接新副本。这只是元数据健康提示，不能证明实际已提交的 Raft 成员、写入成功或迁移完成，实际多数派由 JRaft 校验。
+新副本放置和排空目标仍须满足目标副本数与持久化下限，不会静默降为更少副本。
 
 **Store 管理**
 
@@ -2710,6 +2808,10 @@ HG_PD_RAFT_PEERS_LIST: pd0:8610,pd1:8610,pd2:8610
 脚本要求 `PATH` 或 `JAVA_HOME` 中有 17 及以上版本的 JDK（1.7.0 要求 11 及以上）；如果发现已有 Java 进程在使用本安装目录的 `conf` 目录，脚本会直接退出，不做任何事。
 
 下文的生命周期说明适用于当前主线构建；上文下载的 1.7.0 启动脚本不包含这些修复。
+
+当前 PD 启动时，如果其他进程仍持有 `<pd.data-path>/rocksdb` 下的元数据 RocksDB `LOCK`，会最多等待 30 秒。
+锁仍被持有则启动失败；其他打开失败不会重试。应确认旧 JVM 已退出，不要删除 `LOCK` 文件绕过冲突。此等待仅适用于元数据启动，不适用于快照加载。
+
 支持的参数如下，GC 的版本限制见下文：
 
 | 参数 | 取值 | 默认值 | 描述 |
@@ -2797,7 +2899,11 @@ curl -u "store:${HG_PD_AUTH_SECRET_KEY:?请先设置 PD 部署密钥}" \
 > [!WARNING]
 > **生产环境分别保护 Server 与 PD 端口**
 >
-> 生产环境的 Server 图 API 必须按 [Server 认证与授权配置](/cn/docs/config/config-authentication/)启用 Auth、IP 白名单和最小权限授权，并保留、保护 Server `audit-*.log`。这些设置不保护 PD：当前主线 PD REST 使用 `auth.secret-key`；1.7.0 的认证实现仅检查用户名是否属于内部服务名，不比较密码。Raft 端口应保持 `raft.ip-whitelist.enabled` 并只允许配置的 peer，PD REST 与 gRPC 端口也必须限制在受信网络内。PD 的 `/v1/health`、`/v1/ready` 和 Actuator 探针无需 Basic 认证，须由网络策略限制可达范围；主线默认日志配置生成的 `logs/audit-hugegraph-pd.log` 也须纳入日志保护。
+> 生产环境的 Server 图 API 必须按 [Server 认证与授权配置](/cn/docs/config/config-authentication/)启用 Auth、IP 白名单和最小权限授权，并保留、保护 Server `audit-*.log`。
+>
+> 这些设置不保护 PD：当前主线 PD REST 使用 `auth.secret-key`；1.7.0 的认证实现仅检查用户名是否属于内部服务名，不比较密码。
+>
+> Raft 端口应保持 `raft.ip-whitelist.enabled` 并只允许配置的 peer，PD REST 与 gRPC 端口也必须限制在受信网络内。PD 的 `/v1/health`、`/v1/ready` 和 Actuator 探针无需 Basic 认证，须由网络策略限制可达范围；主线默认日志配置生成的 `logs/audit-hugegraph-pd.log` 也须纳入日志保护。
 
 #### 7.2 健康检查
 
@@ -2954,10 +3060,10 @@ PD 以 `hg` 前缀注册自己的指标，因此 `/actuator/prometheus` 除标�
 
 #### 7.6 Store 下线与排空生命周期
 
-下线或下架 Store 节点遵循严谨的状态机流转，以确保在不中断业务的前提下安全排空分片副本：
+通过 `Exiting` 排空 Store 时，源节点继续服务正在迁移的副本。迁移仍可能造成请求失败或超时；完成下述退出核验之前，应保持源节点运行。
 
 1. **状态机流转过程**：
-   - `Up`：Store 在线且健康，正常参与副本分配和 leader 选举。
+   - `Up`：Store 处于活跃状态，放置检查通过后可承接副本；此状态本身不能证明副本已恢复。
    - `Exiting`：Store 处于排空状态。处于 `Exiting` 时，该节点继续正常续租心跳，但 PD 会将其排除在新的副本分配和迁移目标之外。
    - 分区迁移：PD 自动调度后台迁移任务，将该节点上的所有分片副本逐步迁至其他健康的活跃 Store 上。
    - `Tombstone`：Store 永久下线退出。一旦标记为 `Tombstone`，管理接口不再允许将其恢复为活跃状态。
@@ -2972,11 +3078,15 @@ PD 以 `hg` 前缀注册自己的指标，因此 `/actuator/prometheus` 除标�
    ```
 
 3. **容量约束与下线检查**：
-   - **容量校验**：排空会校验集群剩余可用 Store 节点数是否满足 `minStoreCount`（`pd.min-store-count`）。若剩余容量不足，
-     PD 将直接拦截并在状态持久化前拒绝请求；此时需扩容足够的活跃 Store 后重新发起下线请求。
+   - **容量校验**：开始排空时，包含仍在服务的源节点在内必须具有当前投票多数派；排除源节点后的合格目标还必须满足目标副本数和持久化 Store 数量下限。
+   - **失败后重试**：请求被拒绝后，应重新查询 Store 状态：前一次规划可能已持久化 `Exiting`。
+     恢复合格容量后，重复同一个 `Exiting` 请求以继续处理剩余分片组，不要将源节点切回 `Up`。
+     单次管理请求会复用已接受的迁移分片组，但不提供跨独立请求的持久化去重。
    - **退出完成判定**：PD 会持续保持 `Exiting` 状态，直到 Store 最新心跳上报本地分区引擎数为 0 且 PD 元数据中无任何分片组引用该 Store ID。
    - **销毁前核验**：在删除 Store Pod 或持久化存储卷前，运维人员必须确认其余分片组已具备完整的 Raft 成员、全额副本以及最新的健康心跳。
    - **重新注册意图保留**：处于 `Exiting` 状态的 Store 重启重新注册时，即使其地址在 `pd.initial-store-list` 中，PD 仍会保留其 `Exiting` 排空意图。
+
+状态更新请求成功不代表迁移已完成。重启恢复与 Learner 追赶检查见 [Store 恢复](/cn/docs/quickstart/hugegraph/hugegraph-hstore/#store-recovery)。
 
 ---
 
@@ -2985,6 +3095,7 @@ PD 以 `hg` 前缀注册自己的指标，因此 `/actuator/prometheus` 除标�
 - [配置 HStore 后端](/cn/docs/config/config-backend-hstore/)
 - [系统介绍](/cn/docs/introduction/)
 - [HugeGraph (OLTP)](/cn/docs/quickstart/hugegraph/)
+- [安装/构建 HugeGraph-Store](/cn/docs/quickstart/hugegraph/hugegraph-hstore/)
 - [安装/构建 HugeGraph Server](/cn/docs/quickstart/hugegraph/hugegraph-server/)
 - [Hubble 分布式补充](/cn/docs/quickstart/toolchain/visualization/hugegraph-hubble-hstore/)
 
@@ -7507,8 +7618,12 @@ SeaTunnel 3.0+ 提供 HugeGraph Source，支持图模型自动发现和多标签
 这两个任务只迁移指定标签和属性，不会完整复制源图的索引、TTL 等全部 Schema 配置。运行期间应暂停源图写入，避免两个任务读到不同时间的数据；完成后核对顶点、边数量及抽样属性。
 
 需要保留普通边标签的 Schema ID 和索引定义时，可参考 Helm Chart 中的
-[Schema 复制及分标签示例](https://github.com/apache/hugegraph/tree/96ce802a25672f8b7b0d08c49e68db694231f5e4/helm/hugegraph/examples/seatunnel/clone)。
+[Schema 复制及分标签示例](https://github.com/apache/hugegraph/tree/0fd0313bd45252dc3175a48a9b4a56266c377ba5/helm/hugegraph/examples/seatunnel/clone)。
 其中的脚本遇到继承边 `PARENT/SUB` 会在访问目标图前退出，不会自动迁移继承关系。
+
+源图和目标图都应填写带图名的最终 URL，避免经过 HTTP 重定向。复制中断后先检查目标图。
+如果目标图已写入部分 Schema，或仍处于 `RESTORING` 模式，请使用一个空的、处于 `NONE` 模式的新目标图重新复制。
+如果更换了目标图名，请更新复制脚本的目标 URL 和所有迁移任务中 HugeGraph Sink 的 `graph_name`。
 
 ```filetree {wrap=true title="跨图迁移示例目录结构"}
 helm/hugegraph/examples/seatunnel/clone/
@@ -16721,7 +16836,7 @@ PUT http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/vertices/"1
 | P.gte(number)                      | 属性值大于等于 number 的顶点              |
 | P.between(number1,number2)         | 属性值大于等于 number1 且小于 number2 的顶点 |
 | P.inside(number1,number2)          | 属性值大于 number1 且小于 number2 的顶点   |
-| P.outside(number1,number2)         | 属性值小于 number1 且大于 number2 的顶点   |
+| P.outside(number1,number2)         | 属性值严格小于 `number1` 或严格大于 `number2` 的顶点 |
 | P.within(value1,value2,value3,...) | 属性值等于任何一个给定 value 的顶点           |
 
 **查询所有 age 为 29 且 label 为 person 的顶点**
@@ -17426,7 +17541,7 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:ma
 | P.gte(number)                      | 属性值大于等于 number 的边                |
 | P.between(number1,number2)         | 属性值大于等于 number1 且小于 number2 的边   |
 | P.inside(number1,number2)          | 属性值大于 number1 且小于 number2 的边     |
-| P.outside(number1,number2)         | 属性值小于 number1 且大于 number2 的边     |
+| P.outside(number1,number2)         | 属性值严格小于 `number1` 或严格大于 `number2` 的边 |
 | P.within(value1,value2,value3,...) | 属性值等于任何一个给定 value 的边             |
 | P.textcontains(value)              | 属性值包含给定 value 的边 (string 类型)     |
 | P.contains(value)                  | 属性值包含给定 value 的边 (collection 类型) |
@@ -21456,19 +21571,19 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/edgeexis
 
 ##### 3.2.27.1 功能介绍
 
-统计从起始顶点出发，经过若干步遍历后可达的顶点数量，不返回顶点本身。
+统计从起始顶点出发，经过若干步遍历后到达的目标数量。最后一步按匹配的边计数。即使设置 `dedup_size: -1`，两个中间顶点各沿一条匹配的边到达同一目标时，也会计入两次。
 
 ###### Params
 
 - source：起始顶点 id，必填项
-- steps：遍历的步骤，必填项，每个 step 支持以下字段：
+- steps：非空的遍历步骤数组。每个步骤支持以下字段：
     - direction：顶点向外发散的方向（OUT,IN,BOTH），选填项，默认是 BOTH
     - labels：当前 step 的边类型列表，选填项，默认代表所有 edge label
     - properties：当前 step 的边属性过滤条件，选填项
     - max_degree：当前 step 中单个顶点遍历的最大邻接边数目，选填项，默认为 10000
     - skip_degree：当前 step 中跳过超级点的阈值，选填项，默认为 100000
 - contains_traversed：是否把中间各步到达的顶点也计入结果，选填项，默认为 false
-- dedup_size：用于去重的顶点数上限，`-1` 表示不限制，选填项，默认为 1000000
+- dedup_size：最后一步之前用于去重的顶点数上限，默认为 1000000。设为 `0` 关闭去重，设为 `-1` 则去重且不限制数量。
 
 ##### 3.2.27.2 使用方法
 
@@ -28174,7 +28289,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 
 HugeGraphServer 内部集成了 GremlinServer 和 RestServer，而 gremlin-server.yaml 和 rest-server.properties 就是用来配置这两个 Server 的。
 
-- [GremlinServer](https://tinkerpop.apache.org/docs/3.5.1/reference/#gremlin-server)：GremlinServer 接收 Gremlin 请求并调用图引擎。
+- [GremlinServer](https://tinkerpop.apache.org/docs/3.8.1/reference/#gremlin-server)：GremlinServer 接收 Gremlin 请求并调用图引擎。
 - RestServer：提供 RESTful API，根据不同的 HTTP 请求，调用对应的 Core API，如果用户请求体是 gremlin 语句，则会转发给 GremlinServer，实现对图数据的操作。
 
 下面对这三个配置文件逐一介绍。
@@ -28185,7 +28300,7 @@ HugeGraphServer 内部集成了 GremlinServer 和 RestServer，而 gremlin-serve
 > 本页的认证配置属于 HugeGraph Server。生产环境必须按 [Server 认证与授权配置](/cn/docs/config/config-authentication/)启用 Auth、配置 IP 白名单和最小权限，并保留、保护 Server `audit-*.log`。示例中注释掉的认证配置表示默认未启用。
 
 发行包把默认配置放在安装目录的 `conf/` 下；这些文件来自 Server 仓库的静态发行素材，构建时随包复制。未在配置文件中出现的选项采用代码定义的默认值；配置文件显式写入的值会覆盖该默认值。
-本页的默认文件行为按固定 Server 主线 `2f827d6` 核对；实际使用的发布包应以其自身版本对应的配置文件和入口脚本为准。
+本页介绍当前 Server 主线源码的配置行为；使用发布包时，请以对应版本的配置文件和入口脚本为准。
 
 | 文件 | 来源和用途 | 装载行为 |
 |------|------------|----------|
@@ -28196,7 +28311,12 @@ HugeGraphServer 内部集成了 GremlinServer 和 RestServer，而 gremlin-serve
 
 完整的默认文件见Server 主线源码：[gremlin-server.yaml](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/src/assembly/static/conf/gremlin-server.yaml)、[rest-server.properties](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/src/assembly/static/conf/rest-server.properties)、[hugegraph.properties](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/src/assembly/static/conf/graphs/hugegraph.properties) 和 [hstore.properties.template](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/src/assembly/static/conf/graphs/hstore.properties.template)。
 
-以下 Docker 环境变量行为仅适用于从 `master` 主线构建的镜像，不会把任意环境变量名转换为配置项。该版本的入口脚本在初始化和启动前处理 `HG_SERVER_BACKEND`、`HG_SERVER_PD_PEERS`、`HG_SERVER_USE_PD`、`HG_SERVER_CLUSTER`、`HG_SERVER_REST_URL`、`HG_SERVER_URLS_TO_PD`、`HG_SERVER_DEPLOY_IN_K8S`、`HG_SERVER_MIN_FREE_MEMORY`、`HG_SERVER_AUTH_TOKEN_SECRET`、`HG_SERVER_INIT_STORE_ENABLED` 和 `PASSWORD`；历史发布镜像需按各自 tag 对应的 entrypoint 核实支持项。见 [Docker entrypoint](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/docker/docker-entrypoint.sh)。
+从 `master` 构建的 Docker 镜像只识别受支持的环境变量，不会把任意变量名转换成配置项。
+入口脚本会在初始化和启动前应用这些设置。
+
+后端、PD 地址、监听地址、内存和鉴权设置见 [Docker 变量参考](/cn/docs/guides/hugegraph-docker-cluster/#server-变量)。
+使用历史发布镜像时，请核对对应 tag 的入口脚本，不要假定它支持当前全部变量。
+完整映射见当前 [Docker entrypoint](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/docker/docker-entrypoint.sh)。
 
 ### 2 gremlin-server.yaml
 

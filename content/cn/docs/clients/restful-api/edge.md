@@ -457,7 +457,7 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:ma
 | P.gte(number)                      | 属性值大于等于 number 的边                |
 | P.between(number1,number2)         | 属性值大于等于 number1 且小于 number2 的边   |
 | P.inside(number1,number2)          | 属性值大于 number1 且小于 number2 的边     |
-| P.outside(number1,number2)         | 属性值小于 number1 且大于 number2 的边     |
+| P.outside(number1,number2)         | 属性值严格小于 `number1` 或严格大于 `number2` 的边 |
 | P.within(value1,value2,value3,...) | 属性值等于任何一个给定 value 的边             |
 | P.textcontains(value)              | 属性值包含给定 value 的边 (string 类型)     |
 | P.contains(value)                  | 属性值包含给定 value 的边 (collection 类型) |

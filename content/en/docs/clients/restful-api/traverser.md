@@ -3200,19 +3200,21 @@ Check whether two vertices are directly connected, and get the properties of the
 
 ##### 3.2.27.1 Function Introduction
 
-Count the vertices reached from a starting vertex after a series of traversal steps, without returning the vertices themselves.
+Count targets from a starting vertex after a series of traversal steps. The final step counts matching edges. For example, two intermediate
+vertices with matching edges to the same destination contribute two to the count, even with `dedup_size: -1`.
 
 ###### Params
 
 - source: ID of the starting vertex, required.
-- steps: Steps of the traversal, required. Each step accepts the following fields:
+- steps: A nonempty array of traversal steps. Each step supports the following fields:
     - direction: Direction in which the vertex expands outward (OUT, IN, BOTH). Optional, default is BOTH.
     - labels: List of edge labels of the step. Optional, default represents all edge labels.
     - properties: Property filter of the edges of the step. Optional.
     - max_degree: Maximum number of adjacent edges to traverse for each vertex in this step. Optional, default is 10000.
     - skip_degree: Threshold above which a super vertex is skipped in this step. Optional, default is 100000.
 - contains_traversed: Whether to also count the vertices reached by the intermediate steps. Optional, default is false.
-- dedup_size: Maximum number of vertices kept for deduplication, `-1` means no limit. Optional, default is 1000000.
+- dedup_size: Maximum number of vertices tracked for deduplication before the final step. The default is 1000000.
+  Use `0` to disable deduplication and `-1` to deduplicate without a limit while expanding the traversal.
 
 ##### 3.2.27.2 Usage Method
 

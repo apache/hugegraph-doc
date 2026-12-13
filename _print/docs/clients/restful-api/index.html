@@ -4268,8 +4268,8 @@ The authorization API includes: creating, deleting, modifying, and querying perm
 </span></span><span class=line><span class=ln>14</span><span class=cl>    <span class=p>]</span>
 </span></span><span class=line><span class=ln>15</span><span class=cl><span class=p>}</span></span></span></code></pre></div></div></div><h4 id=pg-a3b125f257052209fcb98300d5c066a7--1095-query-a-specific-project>10.9.5 Query a Specific Project</h4><h5 id=pg-a3b125f257052209fcb98300d5c066a7--params-38>Params</h5><ul><li>id: Project ID</li></ul><h5 id=pg-a3b125f257052209fcb98300d5c066a7--method--url-39>Method & Url</h5><div class="td-code td-code--untitled" id=td-code-7c7cbb29-fence-123 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=1><div class=td-code__viewport id=td-code-7c7cbb29-fence-123-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln>1</span><span class=cl>GET http://localhost:8080/graphspaces/DEFAULT/auth/projects/test_project</span></span></code></pre></div></div></div><h5 id=pg-a3b125f257052209fcb98300d5c066a7--response-status-39>Response Status</h5><div class="td-code td-code--untitled" id=td-code-7c7cbb29-fence-124 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=1><div class=td-code__viewport id=td-code-7c7cbb29-fence-124-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln>1</span><span class=cl><span class=mi>200</span></span></span></code></pre></div></div></div><h4 id=pg-a3b125f257052209fcb98300d5c066a7--1096-delete-project>10.9.6 Delete Project</h4><h5 id=pg-a3b125f257052209fcb98300d5c066a7--params-39>Params</h5><ul><li>id: Project ID</li></ul><p>Remove all graphs from the project before deleting it.</p><h5 id=pg-a3b125f257052209fcb98300d5c066a7--method--url-40>Method & Url</h5><div class="td-code td-code--untitled" id=td-code-7c7cbb29-fence-125 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=1><div class=td-code__viewport id=td-code-7c7cbb29-fence-125-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln>1</span><span class=cl>DELETE http://localhost:8080/graphspaces/DEFAULT/auth/projects/test_project</span></span></code></pre></div></div></div><h5 id=pg-a3b125f257052209fcb98300d5c066a7--response-status-40>Response Status</h5><div class="td-code td-code--untitled" id=td-code-7c7cbb29-fence-126 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=1><div class=td-code__viewport id=td-code-7c7cbb29-fence-126-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln>1</span><span class=cl><span class=mi>204</span></span></span></code></pre></div></div></div><template data-hg-authored-content=end></template></div><div class=td-content style=page-break-before:always><h1 id=pg-db6682f721f1c345d19274e452d1d3d3>18 - Metrics API</h1><div class=lead>Metrics REST API: Retrieve runtime performance metrics, statistics, and health status data of the system.</div><template data-hg-authored-content=start></template><p>HugeGraph provides a metrics interface for obtaining monitoring information, such as statistics on
 each Gremlin execution time, cache size, etc. The metrics interface includes the following
-categories: basic metrics, statistical metrics, system metrics, and backend storage metrics.</p><h2 id=pg-db6682f721f1c345d19274e452d1d3d3--1-basic-metrics>1. Basic Metrics</h2><h3 id=pg-db6682f721f1c345d19274e452d1d3d3--11-get-all-basic-metrics>1.1 Get All Basic Metrics</h3><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--params>Params</h5><ul><li>type: If the passed value is <code>json</code>, it is returned in json format, otherwise it is returned in
-Promethaus format.</li></ul><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--111-method--url>1.1.1 Method & Url</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-0 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-0-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln>1</span><span class=cl>http://localhost:8080/metrics/?type=json</span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-status>Response Status</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-1 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-1-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln>1</span><span class=cl><span class=mi>200</span></span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-body>Response Body</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-2 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=408><div class=td-code__viewport id=td-code-aa5fa779-fence-2-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln>  1</span><span class=cl><span class=p>{</span>
+categories: basic metrics, statistical metrics, system metrics, and backend storage metrics.</p><h2 id=pg-db6682f721f1c345d19274e452d1d3d3--1-basic-metrics>1. Basic Metrics</h2><p>The response examples for counters and histograms use the route-based keys described in <a href=#pg-db6682f721f1c345d19274e452d1d3d3--metric-names-by-server-version>Metric names by server version</a>.</p><h3 id=pg-db6682f721f1c345d19274e452d1d3d3--11-get-all-basic-metrics>1.1 Get All Basic Metrics</h3><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--params>Params</h5><ul><li>type: If the passed value is <code>json</code>, it is returned in json format, otherwise it is returned in
+Promethaus format.</li></ul><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--111-method--url>1.1.1 Method & Url</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-0 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-0-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln>1</span><span class=cl>http://localhost:8080/metrics/?type=json</span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-status>Response Status</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-1 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-1-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln>1</span><span class=cl><span class=mi>200</span></span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-body>Response Body</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-2 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=351><div class=td-code__viewport id=td-code-aa5fa779-fence-2-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln>  1</span><span class=cl><span class=p>{</span>
 </span></span><span class=line><span class=ln>  2</span><span class=cl>  <span class=nt>&#34;gauges&#34;</span><span class=p>:</span> <span class=p>{</span>
 </span></span><span class=line><span class=ln>  3</span><span class=cl>    <span class=nt>&#34;org.apache.hugegraph.backend.cache.Cache.edge-hugegraph.capacity&#34;</span><span class=p>:</span> <span class=p>{</span>
 </span></span><span class=line><span class=ln>  4</span><span class=cl>      <span class=nt>&#34;value&#34;</span><span class=p>:</span> <span class=mi>1000000</span>
@@ -4438,167 +4438,167 @@ Promethaus format.</li></ul><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--111-meth
 </span></span><span class=line><span class=ln>167</span><span class=cl>    <span class=p>}</span>
 </span></span><span class=line><span class=ln>168</span><span class=cl>  <span class=p>},</span>
 </span></span><span class=line><span class=ln>169</span><span class=cl>  <span class=nt>&#34;counters&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>170</span><span class=cl>    <span class=nt>&#34;favicon.ico/GET/FAILED_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>171</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span>
+</span></span><span class=line><span class=ln>170</span><span class=cl>    <span class=nt>&#34;metrics/backend/GET/SUCCESS_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>171</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span>
 </span></span><span class=line><span class=ln>172</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>173</span><span class=cl>    <span class=nt>&#34;favicon.ico/GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>174</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span>
+</span></span><span class=line><span class=ln>173</span><span class=cl>    <span class=nt>&#34;metrics/backend/GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>174</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span>
 </span></span><span class=line><span class=ln>175</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>176</span><span class=cl>    <span class=nt>&#34;metrics/POST/FAILED_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>176</span><span class=cl>    <span class=nt>&#34;metrics/gauges/GET/SUCCESS_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
 </span></span><span class=line><span class=ln>177</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span>
 </span></span><span class=line><span class=ln>178</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>179</span><span class=cl>    <span class=nt>&#34;metrics/POST/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>179</span><span class=cl>    <span class=nt>&#34;metrics/gauges/GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
 </span></span><span class=line><span class=ln>180</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span>
 </span></span><span class=line><span class=ln>181</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>182</span><span class=cl>    <span class=nt>&#34;metrics/backend/GET/SUCCESS_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>182</span><span class=cl>    <span class=nt>&#34;metrics/system/GET/SUCCESS_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
 </span></span><span class=line><span class=ln>183</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span>
 </span></span><span class=line><span class=ln>184</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>185</span><span class=cl>    <span class=nt>&#34;metrics/backend/GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>185</span><span class=cl>    <span class=nt>&#34;metrics/system/GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
 </span></span><span class=line><span class=ln>186</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span>
-</span></span><span class=line><span class=ln>187</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>188</span><span class=cl>    <span class=nt>&#34;metrics/gauges/GET/SUCCESS_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>189</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span>
-</span></span><span class=line><span class=ln>190</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>191</span><span class=cl>    <span class=nt>&#34;metrics/gauges/GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>192</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span>
-</span></span><span class=line><span class=ln>193</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>194</span><span class=cl>    <span class=nt>&#34;metrics/system/GET/SUCCESS_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>195</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span>
-</span></span><span class=line><span class=ln>196</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>197</span><span class=cl>    <span class=nt>&#34;metrics/system/GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>198</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span>
-</span></span><span class=line><span class=ln>199</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>200</span><span class=cl>    <span class=nt>&#34;system/GET/FAILED_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>201</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span>
+</span></span><span class=line><span class=ln>187</span><span class=cl>    <span class=p>}</span>
+</span></span><span class=line><span class=ln>188</span><span class=cl>  <span class=p>},</span>
+</span></span><span class=line><span class=ln>189</span><span class=cl>  <span class=nt>&#34;histograms&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>190</span><span class=cl>    <span class=nt>&#34;metrics/backend/GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>191</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>192</span><span class=cl>      <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>6</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>193</span><span class=cl>      <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mf>12.6852124529148</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>194</span><span class=cl>      <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>20</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>195</span><span class=cl>      <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mf>6.992918475157571</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>196</span><span class=cl>      <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mi>6</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>197</span><span class=cl>      <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mi>20</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>198</span><span class=cl>      <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mi>20</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>199</span><span class=cl>      <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mi>20</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>200</span><span class=cl>      <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mi>20</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>201</span><span class=cl>      <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mi>20</span>
 </span></span><span class=line><span class=ln>202</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>203</span><span class=cl>    <span class=nt>&#34;system/GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>204</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span>
-</span></span><span class=line><span class=ln>205</span><span class=cl>    <span class=p>}</span>
-</span></span><span class=line><span class=ln>206</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>207</span><span class=cl>  <span class=nt>&#34;histograms&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>208</span><span class=cl>    <span class=nt>&#34;favicon.ico/GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>209</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>210</span><span class=cl>      <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>211</span><span class=cl>      <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>212</span><span class=cl>      <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>213</span><span class=cl>      <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>214</span><span class=cl>      <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>215</span><span class=cl>      <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>216</span><span class=cl>      <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>217</span><span class=cl>      <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>218</span><span class=cl>      <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>219</span><span class=cl>      <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mi>1</span>
-</span></span><span class=line><span class=ln>220</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>221</span><span class=cl>    <span class=nt>&#34;metrics/POST/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>222</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>223</span><span class=cl>      <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>21</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>224</span><span class=cl>      <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mi>21</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>225</span><span class=cl>      <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>21</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>226</span><span class=cl>      <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>227</span><span class=cl>      <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mi>21</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>228</span><span class=cl>      <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mi>21</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>229</span><span class=cl>      <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mi>21</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>230</span><span class=cl>      <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mi>21</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>231</span><span class=cl>      <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mi>21</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>232</span><span class=cl>      <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mi>21</span>
-</span></span><span class=line><span class=ln>233</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>234</span><span class=cl>    <span class=nt>&#34;metrics/backend/GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>235</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>236</span><span class=cl>      <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>6</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>237</span><span class=cl>      <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mf>12.6852124529148</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>238</span><span class=cl>      <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>20</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>239</span><span class=cl>      <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mf>6.992918475157571</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>240</span><span class=cl>      <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mi>6</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>241</span><span class=cl>      <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mi>20</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>242</span><span class=cl>      <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mi>20</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>243</span><span class=cl>      <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mi>20</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>244</span><span class=cl>      <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mi>20</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>245</span><span class=cl>      <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mi>20</span>
+</span></span><span class=line><span class=ln>203</span><span class=cl>    <span class=nt>&#34;metrics/gauges/GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>204</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>205</span><span class=cl>      <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>206</span><span class=cl>      <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>207</span><span class=cl>      <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>208</span><span class=cl>      <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>209</span><span class=cl>      <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>210</span><span class=cl>      <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>211</span><span class=cl>      <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>212</span><span class=cl>      <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>213</span><span class=cl>      <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>214</span><span class=cl>      <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mi>7</span>
+</span></span><span class=line><span class=ln>215</span><span class=cl>    <span class=p>},</span>
+</span></span><span class=line><span class=ln>216</span><span class=cl>    <span class=nt>&#34;metrics/system/GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>217</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>218</span><span class=cl>      <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>219</span><span class=cl>      <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mf>8.942674506664073</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>220</span><span class=cl>      <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>40</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>221</span><span class=cl>      <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mf>16.665399873223066</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>222</span><span class=cl>      <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>223</span><span class=cl>      <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>224</span><span class=cl>      <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mi>40</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>225</span><span class=cl>      <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mi>40</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>226</span><span class=cl>      <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mi>40</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>227</span><span class=cl>      <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mi>40</span>
+</span></span><span class=line><span class=ln>228</span><span class=cl>    <span class=p>}</span>
+</span></span><span class=line><span class=ln>229</span><span class=cl>  <span class=p>},</span>
+</span></span><span class=line><span class=ln>230</span><span class=cl>  <span class=nt>&#34;meters&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>231</span><span class=cl>    <span class=nt>&#34;org.apache.hugegraph.api.API.commit-succeed&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>232</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>233</span><span class=cl>      <span class=nt>&#34;mean_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>234</span><span class=cl>      <span class=nt>&#34;m15_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>235</span><span class=cl>      <span class=nt>&#34;m5_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>236</span><span class=cl>      <span class=nt>&#34;m1_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>237</span><span class=cl>      <span class=nt>&#34;rate_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;events/second&#34;</span>
+</span></span><span class=line><span class=ln>238</span><span class=cl>    <span class=p>},</span>
+</span></span><span class=line><span class=ln>239</span><span class=cl>    <span class=nt>&#34;org.apache.hugegraph.api.API.expected-error&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>240</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>241</span><span class=cl>      <span class=nt>&#34;mean_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>242</span><span class=cl>      <span class=nt>&#34;m15_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>243</span><span class=cl>      <span class=nt>&#34;m5_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>244</span><span class=cl>      <span class=nt>&#34;m1_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>245</span><span class=cl>      <span class=nt>&#34;rate_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;events/second&#34;</span>
 </span></span><span class=line><span class=ln>246</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>247</span><span class=cl>    <span class=nt>&#34;metrics/gauges/GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>248</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>249</span><span class=cl>      <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>250</span><span class=cl>      <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>251</span><span class=cl>      <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>252</span><span class=cl>      <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>253</span><span class=cl>      <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>254</span><span class=cl>      <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>255</span><span class=cl>      <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>256</span><span class=cl>      <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>257</span><span class=cl>      <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>258</span><span class=cl>      <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mi>7</span>
-</span></span><span class=line><span class=ln>259</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>260</span><span class=cl>    <span class=nt>&#34;metrics/system/GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>261</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>262</span><span class=cl>      <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>263</span><span class=cl>      <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mf>8.942674506664073</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>264</span><span class=cl>      <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>40</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>265</span><span class=cl>      <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mf>16.665399873223066</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>266</span><span class=cl>      <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>267</span><span class=cl>      <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>268</span><span class=cl>      <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mi>40</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>269</span><span class=cl>      <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mi>40</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>270</span><span class=cl>      <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mi>40</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>271</span><span class=cl>      <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mi>40</span>
-</span></span><span class=line><span class=ln>272</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>273</span><span class=cl>    <span class=nt>&#34;system/GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>274</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>275</span><span class=cl>      <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>276</span><span class=cl>      <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>277</span><span class=cl>      <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>247</span><span class=cl>    <span class=nt>&#34;org.apache.hugegraph.api.API.illegal-arg&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>248</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>249</span><span class=cl>      <span class=nt>&#34;mean_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>250</span><span class=cl>      <span class=nt>&#34;m15_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>251</span><span class=cl>      <span class=nt>&#34;m5_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>252</span><span class=cl>      <span class=nt>&#34;m1_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>253</span><span class=cl>      <span class=nt>&#34;rate_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;events/second&#34;</span>
+</span></span><span class=line><span class=ln>254</span><span class=cl>    <span class=p>},</span>
+</span></span><span class=line><span class=ln>255</span><span class=cl>    <span class=nt>&#34;org.apache.hugegraph.api.API.unknown-error&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>256</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>257</span><span class=cl>      <span class=nt>&#34;mean_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>258</span><span class=cl>      <span class=nt>&#34;m15_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>259</span><span class=cl>      <span class=nt>&#34;m5_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>260</span><span class=cl>      <span class=nt>&#34;m1_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>261</span><span class=cl>      <span class=nt>&#34;rate_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;events/second&#34;</span>
+</span></span><span class=line><span class=ln>262</span><span class=cl>    <span class=p>},</span>
+</span></span><span class=line><span class=ln>263</span><span class=cl>    <span class=nt>&#34;org.apache.tinkerpop.gremlin.server.GremlinServer.errors&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>264</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>265</span><span class=cl>      <span class=nt>&#34;mean_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>266</span><span class=cl>      <span class=nt>&#34;m15_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>267</span><span class=cl>      <span class=nt>&#34;m5_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>268</span><span class=cl>      <span class=nt>&#34;m1_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>269</span><span class=cl>      <span class=nt>&#34;rate_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;events/second&#34;</span>
+</span></span><span class=line><span class=ln>270</span><span class=cl>    <span class=p>}</span>
+</span></span><span class=line><span class=ln>271</span><span class=cl>  <span class=p>},</span>
+</span></span><span class=line><span class=ln>272</span><span class=cl>  <span class=nt>&#34;timers&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>273</span><span class=cl>    <span class=nt>&#34;org.apache.hugegraph.api.auth.AccessAPI.create&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>274</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>275</span><span class=cl>      <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>276</span><span class=cl>      <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>277</span><span class=cl>      <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
 </span></span><span class=line><span class=ln>278</span><span class=cl>      <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>279</span><span class=cl>      <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>280</span><span class=cl>      <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>281</span><span class=cl>      <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>282</span><span class=cl>      <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>283</span><span class=cl>      <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>284</span><span class=cl>      <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mi>2</span>
-</span></span><span class=line><span class=ln>285</span><span class=cl>    <span class=p>}</span>
-</span></span><span class=line><span class=ln>286</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>287</span><span class=cl>  <span class=nt>&#34;meters&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>288</span><span class=cl>    <span class=nt>&#34;org.apache.hugegraph.api.API.commit-succeed&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>289</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>290</span><span class=cl>      <span class=nt>&#34;mean_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>291</span><span class=cl>      <span class=nt>&#34;m15_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>292</span><span class=cl>      <span class=nt>&#34;m5_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>293</span><span class=cl>      <span class=nt>&#34;m1_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>294</span><span class=cl>      <span class=nt>&#34;rate_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;events/second&#34;</span>
-</span></span><span class=line><span class=ln>295</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>296</span><span class=cl>    <span class=nt>&#34;org.apache.hugegraph.api.API.expected-error&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>297</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>298</span><span class=cl>      <span class=nt>&#34;mean_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>299</span><span class=cl>      <span class=nt>&#34;m15_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>300</span><span class=cl>      <span class=nt>&#34;m5_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>301</span><span class=cl>      <span class=nt>&#34;m1_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>302</span><span class=cl>      <span class=nt>&#34;rate_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;events/second&#34;</span>
-</span></span><span class=line><span class=ln>303</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>304</span><span class=cl>    <span class=nt>&#34;org.apache.hugegraph.api.API.illegal-arg&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>305</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>306</span><span class=cl>      <span class=nt>&#34;mean_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>307</span><span class=cl>      <span class=nt>&#34;m15_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>308</span><span class=cl>      <span class=nt>&#34;m5_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>309</span><span class=cl>      <span class=nt>&#34;m1_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>310</span><span class=cl>      <span class=nt>&#34;rate_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;events/second&#34;</span>
-</span></span><span class=line><span class=ln>311</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>312</span><span class=cl>    <span class=nt>&#34;org.apache.hugegraph.api.API.unknown-error&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>313</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>314</span><span class=cl>      <span class=nt>&#34;mean_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>315</span><span class=cl>      <span class=nt>&#34;m15_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>316</span><span class=cl>      <span class=nt>&#34;m5_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>317</span><span class=cl>      <span class=nt>&#34;m1_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>318</span><span class=cl>      <span class=nt>&#34;rate_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;events/second&#34;</span>
-</span></span><span class=line><span class=ln>319</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>320</span><span class=cl>    <span class=nt>&#34;org.apache.tinkerpop.gremlin.server.GremlinServer.errors&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>321</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>322</span><span class=cl>      <span class=nt>&#34;mean_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>323</span><span class=cl>      <span class=nt>&#34;m15_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>324</span><span class=cl>      <span class=nt>&#34;m5_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>325</span><span class=cl>      <span class=nt>&#34;m1_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>326</span><span class=cl>      <span class=nt>&#34;rate_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;events/second&#34;</span>
-</span></span><span class=line><span class=ln>327</span><span class=cl>    <span class=p>}</span>
-</span></span><span class=line><span class=ln>328</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>329</span><span class=cl>  <span class=nt>&#34;timers&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>330</span><span class=cl>    <span class=nt>&#34;org.apache.hugegraph.api.auth.AccessAPI.create&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>279</span><span class=cl>      <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>280</span><span class=cl>      <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>281</span><span class=cl>      <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>282</span><span class=cl>      <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>283</span><span class=cl>      <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>284</span><span class=cl>      <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>285</span><span class=cl>      <span class=nt>&#34;duration_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;milliseconds&#34;</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>286</span><span class=cl>      <span class=nt>&#34;mean_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>287</span><span class=cl>      <span class=nt>&#34;m15_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>288</span><span class=cl>      <span class=nt>&#34;m5_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>289</span><span class=cl>      <span class=nt>&#34;m1_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>290</span><span class=cl>      <span class=nt>&#34;rate_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;calls/second&#34;</span>
+</span></span><span class=line><span class=ln>291</span><span class=cl>    <span class=p>},</span>
+</span></span><span class=line><span class=ln>292</span><span class=cl>    <span class=nt>&#34;org.apache.hugegraph.api.auth.AccessAPI.delete&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>293</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>294</span><span class=cl>      <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>295</span><span class=cl>      <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>296</span><span class=cl>      <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>297</span><span class=cl>      <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>298</span><span class=cl>      <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>299</span><span class=cl>      <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>300</span><span class=cl>      <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>301</span><span class=cl>      <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>302</span><span class=cl>      <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>303</span><span class=cl>      <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>304</span><span class=cl>      <span class=nt>&#34;duration_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;milliseconds&#34;</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>305</span><span class=cl>      <span class=nt>&#34;mean_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>306</span><span class=cl>      <span class=nt>&#34;m15_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>307</span><span class=cl>      <span class=nt>&#34;m5_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>308</span><span class=cl>      <span class=nt>&#34;m1_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>309</span><span class=cl>      <span class=nt>&#34;rate_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;calls/second&#34;</span>
+</span></span><span class=line><span class=ln>310</span><span class=cl>    <span class=p>},</span>
+</span></span><span class=line><span class=ln>311</span><span class=cl>    <span class=nt>&#34;org.apache.hugegraph.api.auth.AccessAPI.get&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>312</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>313</span><span class=cl>      <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>314</span><span class=cl>      <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>315</span><span class=cl>      <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>316</span><span class=cl>      <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>317</span><span class=cl>      <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>318</span><span class=cl>      <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>319</span><span class=cl>      <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>320</span><span class=cl>      <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>321</span><span class=cl>      <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>322</span><span class=cl>      <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>323</span><span class=cl>      <span class=nt>&#34;duration_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;milliseconds&#34;</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>324</span><span class=cl>      <span class=nt>&#34;mean_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>325</span><span class=cl>      <span class=nt>&#34;m15_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>326</span><span class=cl>      <span class=nt>&#34;m5_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>327</span><span class=cl>      <span class=nt>&#34;m1_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>328</span><span class=cl>      <span class=nt>&#34;rate_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;calls/second&#34;</span>
+</span></span><span class=line><span class=ln>329</span><span class=cl>    <span class=p>},</span>
+</span></span><span class=line><span class=ln>330</span><span class=cl>    <span class=nt>&#34;org.apache.hugegraph.api.auth.AccessAPI.list&#34;</span><span class=p>:</span> <span class=p>{</span>
 </span></span><span class=line><span class=ln>331</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
 </span></span><span class=line><span class=ln>332</span><span class=cl>      <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
 </span></span><span class=line><span class=ln>333</span><span class=cl>      <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
@@ -4617,66 +4617,9 @@ Promethaus format.</li></ul><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--111-meth
 </span></span><span class=line><span class=ln>346</span><span class=cl>      <span class=nt>&#34;m1_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
 </span></span><span class=line><span class=ln>347</span><span class=cl>      <span class=nt>&#34;rate_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;calls/second&#34;</span>
 </span></span><span class=line><span class=ln>348</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>349</span><span class=cl>    <span class=nt>&#34;org.apache.hugegraph.api.auth.AccessAPI.delete&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>350</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>351</span><span class=cl>      <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>352</span><span class=cl>      <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>353</span><span class=cl>      <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>354</span><span class=cl>      <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>355</span><span class=cl>      <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>356</span><span class=cl>      <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>357</span><span class=cl>      <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>358</span><span class=cl>      <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>359</span><span class=cl>      <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>360</span><span class=cl>      <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>361</span><span class=cl>      <span class=nt>&#34;duration_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;milliseconds&#34;</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>362</span><span class=cl>      <span class=nt>&#34;mean_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>363</span><span class=cl>      <span class=nt>&#34;m15_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>364</span><span class=cl>      <span class=nt>&#34;m5_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>365</span><span class=cl>      <span class=nt>&#34;m1_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>366</span><span class=cl>      <span class=nt>&#34;rate_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;calls/second&#34;</span>
-</span></span><span class=line><span class=ln>367</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>368</span><span class=cl>    <span class=nt>&#34;org.apache.hugegraph.api.auth.AccessAPI.get&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>369</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>370</span><span class=cl>      <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>371</span><span class=cl>      <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>372</span><span class=cl>      <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>373</span><span class=cl>      <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>374</span><span class=cl>      <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>375</span><span class=cl>      <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>376</span><span class=cl>      <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>377</span><span class=cl>      <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>378</span><span class=cl>      <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>379</span><span class=cl>      <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>380</span><span class=cl>      <span class=nt>&#34;duration_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;milliseconds&#34;</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>381</span><span class=cl>      <span class=nt>&#34;mean_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>382</span><span class=cl>      <span class=nt>&#34;m15_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>383</span><span class=cl>      <span class=nt>&#34;m5_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>384</span><span class=cl>      <span class=nt>&#34;m1_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>385</span><span class=cl>      <span class=nt>&#34;rate_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;calls/second&#34;</span>
-</span></span><span class=line><span class=ln>386</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>387</span><span class=cl>    <span class=nt>&#34;org.apache.hugegraph.api.auth.AccessAPI.list&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>388</span><span class=cl>      <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>389</span><span class=cl>      <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>390</span><span class=cl>      <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>391</span><span class=cl>      <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>392</span><span class=cl>      <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>393</span><span class=cl>      <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>394</span><span class=cl>      <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>395</span><span class=cl>      <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>396</span><span class=cl>      <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>397</span><span class=cl>      <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>398</span><span class=cl>      <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>399</span><span class=cl>      <span class=nt>&#34;duration_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;milliseconds&#34;</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>400</span><span class=cl>      <span class=nt>&#34;mean_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>401</span><span class=cl>      <span class=nt>&#34;m15_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>402</span><span class=cl>      <span class=nt>&#34;m5_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>403</span><span class=cl>      <span class=nt>&#34;m1_rate&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>404</span><span class=cl>      <span class=nt>&#34;rate_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;calls/second&#34;</span>
-</span></span><span class=line><span class=ln>405</span><span class=cl>    <span class=p>},</span>
-</span></span><span class=line><span class=ln>406</span><span class=cl>    <span class=err>...</span>
-</span></span><span class=line><span class=ln>407</span><span class=cl>  <span class=p>}</span>
-</span></span><span class=line><span class=ln>408</span><span class=cl><span class=p>}</span></span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--112-method--url>1.1.2 Method & Url</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-3 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-3-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln>1</span><span class=cl>http://localhost:8080/metrics/</span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-status-1>Response Status</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-4 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-4-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln>1</span><span class=cl><span class=mi>200</span></span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-body-1>Response Body</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-5 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=53><div class=td-code__viewport id=td-code-aa5fa779-fence-5-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln> 1</span><span class=cl># HELP hugegraph_info
+</span></span><span class=line><span class=ln>349</span><span class=cl>    <span class=err>...</span>
+</span></span><span class=line><span class=ln>350</span><span class=cl>  <span class=p>}</span>
+</span></span><span class=line><span class=ln>351</span><span class=cl><span class=p>}</span></span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--112-method--url>1.1.2 Method & Url</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-3 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-3-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln>1</span><span class=cl>http://localhost:8080/metrics/</span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-status-1>Response Status</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-4 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-4-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln>1</span><span class=cl><span class=mi>200</span></span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-body-1>Response Body</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-5 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=53><div class=td-code__viewport id=td-code-aa5fa779-fence-5-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln> 1</span><span class=cl># HELP hugegraph_info
 </span></span><span class=line><span class=ln> 2</span><span class=cl># TYPE hugegraph_info untyped
 </span></span><span class=line><span class=ln> 3</span><span class=cl>hugegraph_info{version=&#34;0.69&#34;,
 </span></span><span class=line><span class=ln> 4</span><span class=cl>} 1.0
@@ -4894,180 +4837,123 @@ Promethaus format.</li></ul><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--111-meth
 </span></span><span class=line><span class=ln>164</span><span class=cl>  <span class=nt>&#34;org.apache.tinkerpop.gremlin.server.GremlinServer.sessions&#34;</span><span class=p>:</span> <span class=p>{</span>
 </span></span><span class=line><span class=ln>165</span><span class=cl>    <span class=nt>&#34;value&#34;</span><span class=p>:</span> <span class=mi>0</span>
 </span></span><span class=line><span class=ln>166</span><span class=cl>  <span class=p>}</span>
-</span></span><span class=line><span class=ln>167</span><span class=cl><span class=p>}</span></span></span></code></pre></div></div></div><h3 id=pg-db6682f721f1c345d19274e452d1d3d3--13-get-counters-metrics>1.3 Get Counters Metrics</h3><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--method--url-1>Method & Url</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-9 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-9-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln>1</span><span class=cl>GET http://localhost:8080/metrics/counters</span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-status-3>Response Status</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-10 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-10-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln>1</span><span class=cl><span class=mi>200</span></span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-body-3>Response Body</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-11 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=56><div class=td-code__viewport id=td-code-aa5fa779-fence-11-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln> 1</span><span class=cl><span class=p>{</span>
-</span></span><span class=line><span class=ln> 2</span><span class=cl>  <span class=nt>&#34;favicon.ico/GET/FAILED_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln> 3</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span>
+</span></span><span class=line><span class=ln>167</span><span class=cl><span class=p>}</span></span></span></code></pre></div></div></div><h3 id=pg-db6682f721f1c345d19274e452d1d3d3--13-get-counters-metrics>1.3 Get Counters Metrics</h3><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--method--url-1>Method & Url</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-9 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-9-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln>1</span><span class=cl>GET http://localhost:8080/metrics/counters</span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-status-3>Response Status</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-10 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-10-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln>1</span><span class=cl><span class=mi>200</span></span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-body-3>Response Body</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-11 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=38><div class=td-code__viewport id=td-code-aa5fa779-fence-11-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln> 1</span><span class=cl><span class=p>{</span>
+</span></span><span class=line><span class=ln> 2</span><span class=cl>  <span class=nt>&#34;metrics/GET/SUCCESS_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln> 3</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span>
 </span></span><span class=line><span class=ln> 4</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln> 5</span><span class=cl>  <span class=nt>&#34;favicon.ico/GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln> 6</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span>
+</span></span><span class=line><span class=ln> 5</span><span class=cl>  <span class=nt>&#34;metrics/GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln> 6</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span>
 </span></span><span class=line><span class=ln> 7</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln> 8</span><span class=cl>  <span class=nt>&#34;metrics//GET/SUCCESS_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln> 8</span><span class=cl>  <span class=nt>&#34;metrics/backend/GET/SUCCESS_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
 </span></span><span class=line><span class=ln> 9</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span>
 </span></span><span class=line><span class=ln>10</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>11</span><span class=cl>  <span class=nt>&#34;metrics//GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>11</span><span class=cl>  <span class=nt>&#34;metrics/backend/GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
 </span></span><span class=line><span class=ln>12</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span>
 </span></span><span class=line><span class=ln>13</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>14</span><span class=cl>  <span class=nt>&#34;metrics/POST/FAILED_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>14</span><span class=cl>  <span class=nt>&#34;metrics/gauges/GET/SUCCESS_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
 </span></span><span class=line><span class=ln>15</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span>
 </span></span><span class=line><span class=ln>16</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>17</span><span class=cl>  <span class=nt>&#34;metrics/POST/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>17</span><span class=cl>  <span class=nt>&#34;metrics/gauges/GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
 </span></span><span class=line><span class=ln>18</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span>
 </span></span><span class=line><span class=ln>19</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>20</span><span class=cl>  <span class=nt>&#34;metrics/backend/GET/SUCCESS_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>20</span><span class=cl>  <span class=nt>&#34;metrics/statistics/GET/SUCCESS_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
 </span></span><span class=line><span class=ln>21</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span>
 </span></span><span class=line><span class=ln>22</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>23</span><span class=cl>  <span class=nt>&#34;metrics/backend/GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>23</span><span class=cl>  <span class=nt>&#34;metrics/statistics/GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
 </span></span><span class=line><span class=ln>24</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span>
 </span></span><span class=line><span class=ln>25</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>26</span><span class=cl>  <span class=nt>&#34;metrics/gauges/GET/SUCCESS_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>27</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span>
+</span></span><span class=line><span class=ln>26</span><span class=cl>  <span class=nt>&#34;metrics/system/GET/SUCCESS_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>27</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span>
 </span></span><span class=line><span class=ln>28</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>29</span><span class=cl>  <span class=nt>&#34;metrics/gauges/GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>30</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span>
+</span></span><span class=line><span class=ln>29</span><span class=cl>  <span class=nt>&#34;metrics/system/GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>30</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span>
 </span></span><span class=line><span class=ln>31</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>32</span><span class=cl>  <span class=nt>&#34;metrics/statistics/GET/SUCCESS_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>33</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span>
+</span></span><span class=line><span class=ln>32</span><span class=cl>  <span class=nt>&#34;metrics/timers/GET/SUCCESS_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>33</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span>
 </span></span><span class=line><span class=ln>34</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>35</span><span class=cl>  <span class=nt>&#34;metrics/statistics/GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>36</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span>
-</span></span><span class=line><span class=ln>37</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>38</span><span class=cl>  <span class=nt>&#34;metrics/system/GET/SUCCESS_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>39</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span>
+</span></span><span class=line><span class=ln>35</span><span class=cl>  <span class=nt>&#34;metrics/timers/GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>36</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span>
+</span></span><span class=line><span class=ln>37</span><span class=cl>  <span class=p>}</span>
+</span></span><span class=line><span class=ln>38</span><span class=cl><span class=p>}</span></span></span></code></pre></div></div></div><h3 id=pg-db6682f721f1c345d19274e452d1d3d3--14-get-histograms-metrics>1.4 Get Histograms Metrics</h3><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--method--url-2>Method & Url</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-12 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-12-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln>1</span><span class=cl>GET http://localhost:8080/metrics/histograms</span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-status-4>Response Status</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-13 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-13-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln>1</span><span class=cl><span class=mi>200</span></span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-body-4>Response Body</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-14 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=80><div class=td-code__viewport id=td-code-aa5fa779-fence-14-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln> 1</span><span class=cl><span class=p>{</span>
+</span></span><span class=line><span class=ln> 2</span><span class=cl>  <span class=nt>&#34;metrics/GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln> 3</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
+</span></span><span class=line><span class=ln> 4</span><span class=cl>    <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>10</span><span class=p>,</span>
+</span></span><span class=line><span class=ln> 5</span><span class=cl>    <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mf>10.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln> 6</span><span class=cl>    <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>10</span><span class=p>,</span>
+</span></span><span class=line><span class=ln> 7</span><span class=cl>    <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mf>0.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln> 8</span><span class=cl>    <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mf>10.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln> 9</span><span class=cl>    <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mf>10.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>10</span><span class=cl>    <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mf>10.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>11</span><span class=cl>    <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mf>10.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>12</span><span class=cl>    <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mf>10.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>13</span><span class=cl>    <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mf>10.0</span>
+</span></span><span class=line><span class=ln>14</span><span class=cl>  <span class=p>},</span>
+</span></span><span class=line><span class=ln>15</span><span class=cl>  <span class=nt>&#34;metrics/backend/GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>16</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>17</span><span class=cl>    <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>6</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>18</span><span class=cl>    <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mf>12.6852124529148</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>19</span><span class=cl>    <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>20</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>20</span><span class=cl>    <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mf>6.992918475157571</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>21</span><span class=cl>    <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mf>6.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>22</span><span class=cl>    <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mf>20.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>23</span><span class=cl>    <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mf>20.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>24</span><span class=cl>    <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mf>20.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>25</span><span class=cl>    <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mf>20.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>26</span><span class=cl>    <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mf>20.0</span>
+</span></span><span class=line><span class=ln>27</span><span class=cl>  <span class=p>},</span>
+</span></span><span class=line><span class=ln>28</span><span class=cl>  <span class=nt>&#34;metrics/gauges/GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>29</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>30</span><span class=cl>    <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>31</span><span class=cl>    <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mf>7.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>32</span><span class=cl>    <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>33</span><span class=cl>    <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mf>0.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>34</span><span class=cl>    <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mf>7.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>35</span><span class=cl>    <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mf>7.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>36</span><span class=cl>    <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mf>7.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>37</span><span class=cl>    <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mf>7.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>38</span><span class=cl>    <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mf>7.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>39</span><span class=cl>    <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mf>7.0</span>
 </span></span><span class=line><span class=ln>40</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>41</span><span class=cl>  <span class=nt>&#34;metrics/system/GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>42</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span>
-</span></span><span class=line><span class=ln>43</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>44</span><span class=cl>  <span class=nt>&#34;metrics/timers/GET/SUCCESS_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>45</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span>
-</span></span><span class=line><span class=ln>46</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>47</span><span class=cl>  <span class=nt>&#34;metrics/timers/GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>48</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span>
-</span></span><span class=line><span class=ln>49</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>50</span><span class=cl>  <span class=nt>&#34;system/GET/FAILED_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>51</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span>
-</span></span><span class=line><span class=ln>52</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>53</span><span class=cl>  <span class=nt>&#34;system/GET/TOTAL_COUNTER&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>54</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span>
-</span></span><span class=line><span class=ln>55</span><span class=cl>  <span class=p>}</span>
-</span></span><span class=line><span class=ln>56</span><span class=cl><span class=p>}</span></span></span></code></pre></div></div></div><h3 id=pg-db6682f721f1c345d19274e452d1d3d3--14-get-histograms-metrics>1.4 Get Histograms Metrics</h3><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--method--url-2>Method & Url</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-12 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-12-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln>1</span><span class=cl>GET http://localhost:8080/metrics/gauges</span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-status-4>Response Status</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-13 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-13-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln>1</span><span class=cl><span class=mi>200</span></span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-body-4>Response Body</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-14 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=119><div class=td-code__viewport id=td-code-aa5fa779-fence-14-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln>  1</span><span class=cl><span class=p>{</span>
-</span></span><span class=line><span class=ln>  2</span><span class=cl>  <span class=nt>&#34;favicon.ico/GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>  3</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>  4</span><span class=cl>    <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>  5</span><span class=cl>    <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mf>1.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>  6</span><span class=cl>    <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>  7</span><span class=cl>    <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mf>0.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>  8</span><span class=cl>    <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mf>1.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>  9</span><span class=cl>    <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mf>1.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 10</span><span class=cl>    <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mf>1.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 11</span><span class=cl>    <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mf>1.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 12</span><span class=cl>    <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mf>1.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 13</span><span class=cl>    <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mf>1.0</span>
-</span></span><span class=line><span class=ln> 14</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln> 15</span><span class=cl>  <span class=nt>&#34;metrics//GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln> 16</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 17</span><span class=cl>    <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>10</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 18</span><span class=cl>    <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mf>10.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 19</span><span class=cl>    <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>10</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 20</span><span class=cl>    <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mf>0.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 21</span><span class=cl>    <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mf>10.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 22</span><span class=cl>    <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mf>10.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 23</span><span class=cl>    <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mf>10.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 24</span><span class=cl>    <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mf>10.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 25</span><span class=cl>    <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mf>10.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 26</span><span class=cl>    <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mf>10.0</span>
-</span></span><span class=line><span class=ln> 27</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln> 28</span><span class=cl>  <span class=nt>&#34;metrics/POST/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln> 29</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 30</span><span class=cl>    <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>21</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 31</span><span class=cl>    <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mf>21.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 32</span><span class=cl>    <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>21</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 33</span><span class=cl>    <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mf>0.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 34</span><span class=cl>    <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mf>21.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 35</span><span class=cl>    <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mf>21.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 36</span><span class=cl>    <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mf>21.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 37</span><span class=cl>    <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mf>21.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 38</span><span class=cl>    <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mf>21.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 39</span><span class=cl>    <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mf>21.0</span>
-</span></span><span class=line><span class=ln> 40</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln> 41</span><span class=cl>  <span class=nt>&#34;metrics/backend/GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln> 42</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 43</span><span class=cl>    <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>6</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 44</span><span class=cl>    <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mf>12.6852124529148</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 45</span><span class=cl>    <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>20</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 46</span><span class=cl>    <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mf>6.992918475157571</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 47</span><span class=cl>    <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mf>6.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 48</span><span class=cl>    <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mf>20.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 49</span><span class=cl>    <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mf>20.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 50</span><span class=cl>    <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mf>20.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 51</span><span class=cl>    <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mf>20.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 52</span><span class=cl>    <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mf>20.0</span>
-</span></span><span class=line><span class=ln> 53</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln> 54</span><span class=cl>  <span class=nt>&#34;metrics/gauges/GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln> 55</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 56</span><span class=cl>    <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 57</span><span class=cl>    <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mf>7.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 58</span><span class=cl>    <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 59</span><span class=cl>    <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mf>0.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 60</span><span class=cl>    <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mf>7.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 61</span><span class=cl>    <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mf>7.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 62</span><span class=cl>    <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mf>7.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 63</span><span class=cl>    <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mf>7.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 64</span><span class=cl>    <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mf>7.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 65</span><span class=cl>    <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mf>7.0</span>
-</span></span><span class=line><span class=ln> 66</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln> 67</span><span class=cl>  <span class=nt>&#34;metrics/statistics/GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln> 68</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 69</span><span class=cl>    <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 70</span><span class=cl>    <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mf>1.4551211076264199</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 71</span><span class=cl>    <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 72</span><span class=cl>    <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mf>0.49798181193626</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 73</span><span class=cl>    <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mf>1.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 74</span><span class=cl>    <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mf>2.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 75</span><span class=cl>    <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mf>2.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 76</span><span class=cl>    <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mf>2.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 77</span><span class=cl>    <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mf>2.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 78</span><span class=cl>    <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mf>2.0</span>
-</span></span><span class=line><span class=ln> 79</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln> 80</span><span class=cl>  <span class=nt>&#34;metrics/system/GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln> 81</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 82</span><span class=cl>    <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 83</span><span class=cl>    <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mf>8.942674506664073</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 84</span><span class=cl>    <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>40</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 85</span><span class=cl>    <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mf>16.665399873223066</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 86</span><span class=cl>    <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mf>0.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 87</span><span class=cl>    <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mf>0.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 88</span><span class=cl>    <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mf>40.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 89</span><span class=cl>    <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mf>40.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 90</span><span class=cl>    <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mf>40.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 91</span><span class=cl>    <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mf>40.0</span>
-</span></span><span class=line><span class=ln> 92</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln> 93</span><span class=cl>  <span class=nt>&#34;metrics/timers/GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln> 94</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 95</span><span class=cl>    <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>3</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 96</span><span class=cl>    <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mf>3.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 97</span><span class=cl>    <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>3</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 98</span><span class=cl>    <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mf>0.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 99</span><span class=cl>    <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mf>3.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>100</span><span class=cl>    <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mf>3.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>101</span><span class=cl>    <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mf>3.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>102</span><span class=cl>    <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mf>3.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>103</span><span class=cl>    <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mf>3.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>104</span><span class=cl>    <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mf>3.0</span>
-</span></span><span class=line><span class=ln>105</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>106</span><span class=cl>  <span class=nt>&#34;system/GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>107</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>108</span><span class=cl>    <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>109</span><span class=cl>    <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mf>2.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>110</span><span class=cl>    <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>111</span><span class=cl>    <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mf>0.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>112</span><span class=cl>    <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mf>2.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>113</span><span class=cl>    <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mf>2.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>114</span><span class=cl>    <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mf>2.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>115</span><span class=cl>    <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mf>2.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>116</span><span class=cl>    <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mf>2.0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>117</span><span class=cl>    <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mf>2.0</span>
-</span></span><span class=line><span class=ln>118</span><span class=cl>  <span class=p>}</span>
-</span></span><span class=line><span class=ln>119</span><span class=cl><span class=p>}</span></span></span></code></pre></div></div></div><h3 id=pg-db6682f721f1c345d19274e452d1d3d3--15-get-meters-metrics>1.5 Get Meters Metrics</h3><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--method--url-3>Method & Url</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-15 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-15-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln>1</span><span class=cl>GET http://localhost:8080/metrics/meters</span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-status-5>Response Status</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-16 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-16-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln>1</span><span class=cl><span class=mi>200</span></span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-body-5>Response Body</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-17 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=42><div class=td-code__viewport id=td-code-aa5fa779-fence-17-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln> 1</span><span class=cl><span class=p>{</span>
+</span></span><span class=line><span class=ln>41</span><span class=cl>  <span class=nt>&#34;metrics/statistics/GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>42</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>43</span><span class=cl>    <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>44</span><span class=cl>    <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mf>1.4551211076264199</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>45</span><span class=cl>    <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>46</span><span class=cl>    <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mf>0.49798181193626</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>47</span><span class=cl>    <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mf>1.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>48</span><span class=cl>    <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mf>2.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>49</span><span class=cl>    <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mf>2.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>50</span><span class=cl>    <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mf>2.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>51</span><span class=cl>    <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mf>2.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>52</span><span class=cl>    <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mf>2.0</span>
+</span></span><span class=line><span class=ln>53</span><span class=cl>  <span class=p>},</span>
+</span></span><span class=line><span class=ln>54</span><span class=cl>  <span class=nt>&#34;metrics/system/GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>55</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>56</span><span class=cl>    <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>57</span><span class=cl>    <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mf>8.942674506664073</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>58</span><span class=cl>    <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>40</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>59</span><span class=cl>    <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mf>16.665399873223066</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>60</span><span class=cl>    <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mf>0.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>61</span><span class=cl>    <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mf>0.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>62</span><span class=cl>    <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mf>40.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>63</span><span class=cl>    <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mf>40.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>64</span><span class=cl>    <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mf>40.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>65</span><span class=cl>    <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mf>40.0</span>
+</span></span><span class=line><span class=ln>66</span><span class=cl>  <span class=p>},</span>
+</span></span><span class=line><span class=ln>67</span><span class=cl>  <span class=nt>&#34;metrics/timers/GET/RESPONSE_TIME_HISTOGRAM&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>68</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>69</span><span class=cl>    <span class=nt>&#34;min&#34;</span><span class=p>:</span> <span class=mi>3</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>70</span><span class=cl>    <span class=nt>&#34;mean&#34;</span><span class=p>:</span> <span class=mf>3.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>71</span><span class=cl>    <span class=nt>&#34;max&#34;</span><span class=p>:</span> <span class=mi>3</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>72</span><span class=cl>    <span class=nt>&#34;stddev&#34;</span><span class=p>:</span> <span class=mf>0.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>73</span><span class=cl>    <span class=nt>&#34;p50&#34;</span><span class=p>:</span> <span class=mf>3.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>74</span><span class=cl>    <span class=nt>&#34;p75&#34;</span><span class=p>:</span> <span class=mf>3.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>75</span><span class=cl>    <span class=nt>&#34;p95&#34;</span><span class=p>:</span> <span class=mf>3.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>76</span><span class=cl>    <span class=nt>&#34;p98&#34;</span><span class=p>:</span> <span class=mf>3.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>77</span><span class=cl>    <span class=nt>&#34;p99&#34;</span><span class=p>:</span> <span class=mf>3.0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>78</span><span class=cl>    <span class=nt>&#34;p999&#34;</span><span class=p>:</span> <span class=mf>3.0</span>
+</span></span><span class=line><span class=ln>79</span><span class=cl>  <span class=p>}</span>
+</span></span><span class=line><span class=ln>80</span><span class=cl><span class=p>}</span></span></span></code></pre></div></div></div><h3 id=pg-db6682f721f1c345d19274e452d1d3d3--15-get-meters-metrics>1.5 Get Meters Metrics</h3><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--method--url-3>Method & Url</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-15 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-15-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln>1</span><span class=cl>GET http://localhost:8080/metrics/meters</span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-status-5>Response Status</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-16 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-16-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln>1</span><span class=cl><span class=mi>200</span></span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-body-5>Response Body</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-17 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=42><div class=td-code__viewport id=td-code-aa5fa779-fence-17-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln> 1</span><span class=cl><span class=p>{</span>
 </span></span><span class=line><span class=ln> 2</span><span class=cl>  <span class=nt>&#34;org.apache.hugegraph.api.API.commit-succeed&#34;</span><span class=p>:</span> <span class=p>{</span>
 </span></span><span class=line><span class=ln> 3</span><span class=cl>    <span class=nt>&#34;count&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
 </span></span><span class=line><span class=ln> 4</span><span class=cl>    <span class=nt>&#34;mean_rate&#34;</span><span class=p>:</span> <span class=mf>0.0</span><span class=p>,</span>
@@ -5148,146 +5034,103 @@ Promethaus format.</li></ul><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--111-meth
 </span></span><span class=line><span class=ln>38</span><span class=cl>    <span class=nt>&#34;rate_unit&#34;</span><span class=p>:</span> <span class=s2>&#34;calls/second&#34;</span>
 </span></span><span class=line><span class=ln>39</span><span class=cl>  <span class=p>},</span>
 </span></span><span class=line><span class=ln>40</span><span class=cl>  <span class=err>...</span>
-</span></span><span class=line><span class=ln>41</span><span class=cl><span class=p>}</span></span></span></code></pre></div></div></div><h2 id=pg-db6682f721f1c345d19274e452d1d3d3--2statistical-metrics>2.Statistical Metrics</h2><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--params-1>Params</h5><ul><li>type: If the passed value is JSON, it is returned in JSON format, otherwise it is returned in
-Promethaus format.</li></ul><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--21-method--url>2.1 Method & Url</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-21 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-21-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln>1</span><span class=cl>GET http://localhost:8080/metrics/statistics</span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-status-7>Response Status</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-22 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=89><div class=td-code__viewport id=td-code-aa5fa779-fence-22-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln> 1</span><span class=cl># HELP hugegraph_info
+</span></span><span class=line><span class=ln>41</span><span class=cl><span class=p>}</span></span></span></code></pre></div></div></div><h2 id=pg-db6682f721f1c345d19274e452d1d3d3--2statistical-metrics>2.Statistical Metrics</h2><p>The Server reporter collects metric keys every 60 seconds. After startup or the first request to a route,
+its statistical entry may appear only after the next report.</p><h3 id=pg-db6682f721f1c345d19274e452d1d3d3--metric-names-by-server-version>Metric names by server version</h3><p>Apache HugeGraph 1.7.0 and builds without the <a href=https://github.com/apache/hugegraph/pull/3532>route-based metrics change</a> derive metric keys from request
+paths. <code>GET /metrics</code> appears as <code>metrics/GET</code> in JSON statistics and <code>metrics_GET</code> in Prometheus. With a trailing slash, <code>GET /metrics/</code> appears as
+<code>metrics//GET</code> and <code>metrics__GET</code>, respectively. Unmatched paths use individual keys such as <code>favicon.ico/GET</code>.</p><p>Builds that include the change use <code>&lt;route>/&lt;method>/&lt;metric suffix></code> for REST counters and histograms, and <code>&lt;route>/&lt;method></code> for JSON statistics.
+Both <code>GET /metrics</code> and <code>GET /metrics/</code> use the same key, <code>metrics/GET</code> in JSON and <code>metrics_GET</code> in Prometheus.
+The route template supplies parameter names in place of request values. For example, a vertex lookup uses
+<code>graphspaces/graphspace/graphs/graph/graph/vertices/id/GET/TOTAL_COUNTER</code>.</p><p>Requests without a matched resource method share the <code>_unmatched</code> route. <code>GET</code>, <code>HEAD</code>, <code>POST</code>, <code>PUT</code>, <code>PATCH</code>, <code>DELETE</code>, and <code>OPTIONS</code>
+retain their method names, and other methods use <code>_other</code>. Requests matched to a resource method keep the request method, including
+resource-defined extensions.
+For example, <code>POST /metrics</code> uses <code>_unmatched/POST/TOTAL_COUNTER</code>.</p><p>When upgrading to a build with route-based keys, update dashboards and alert rules from <code>metrics//GET</code> to <code>metrics/GET</code> in JSON and from <code>metrics__GET</code>
+to <code>metrics_GET</code> in Prometheus. For unmatched GET totals, use the <code>_unmatched/GET/TOTAL_COUNTER</code> counter at <code>/metrics?type=json</code>.
+The counter excludes HTTP 415 and 500. The <code>/metrics/statistics</code> endpoint reports only keys with a response-time histogram.
+The response excerpts use route-based keys with historical sample values.</p><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--params-1>Params</h5><ul><li>type: If the passed value is JSON, it is returned in JSON format, otherwise it is returned in
+Promethaus format.</li></ul><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--21-method--url>2.1 Method & Url</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-21 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-21-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln>1</span><span class=cl>GET http://localhost:8080/metrics/statistics</span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-status-7>Response Status</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-22 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=55><div class=td-code__viewport id=td-code-aa5fa779-fence-22-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln> 1</span><span class=cl># HELP hugegraph_info
 </span></span><span class=line><span class=ln> 2</span><span class=cl># TYPE hugegraph_info untyped
 </span></span><span class=line><span class=ln> 3</span><span class=cl>hugegraph_info{version=&#34;0.69&#34;,
 </span></span><span class=line><span class=ln> 4</span><span class=cl>} 1.0
-</span></span><span class=line><span class=ln> 5</span><span class=cl># HELP metrics_POST
-</span></span><span class=line><span class=ln> 6</span><span class=cl># TYPE metrics_POST gauge
-</span></span><span class=line><span class=ln> 7</span><span class=cl>metrics_POST{name=FAILED_REQUEST,} 1
-</span></span><span class=line><span class=ln> 8</span><span class=cl>metrics_POST{name=MEAN_RESPONSE_TIME,} 21.0
-</span></span><span class=line><span class=ln> 9</span><span class=cl>metrics_POST{
-</span></span><span class=line><span class=ln>10</span><span class=cl>name=MAX_RESPONSE_TIME,
-</span></span><span class=line><span class=ln>11</span><span class=cl>} 21
-</span></span><span class=line><span class=ln>12</span><span class=cl>metrics_POST{name=SUCCESS_REQUEST,
-</span></span><span class=line><span class=ln>13</span><span class=cl>} 0
-</span></span><span class=line><span class=ln>14</span><span class=cl>metrics_POST{
-</span></span><span class=line><span class=ln>15</span><span class=cl>name=TOTAL_REQUEST,
-</span></span><span class=line><span class=ln>16</span><span class=cl>} 1
-</span></span><span class=line><span class=ln>17</span><span class=cl># HELP metrics_backend_GET
-</span></span><span class=line><span class=ln>18</span><span class=cl># TYPE metrics_backend_GET gauge
-</span></span><span class=line><span class=ln>19</span><span class=cl>metrics_backend_GET{name=FAILED_REQUEST,
-</span></span><span class=line><span class=ln>20</span><span class=cl>} 0
-</span></span><span class=line><span class=ln>21</span><span class=cl>metrics_backend_GET{
-</span></span><span class=line><span class=ln>22</span><span class=cl>name=MEAN_RESPONSE_TIME,
-</span></span><span class=line><span class=ln>23</span><span class=cl>} 12.6852124529148
-</span></span><span class=line><span class=ln>24</span><span class=cl>metrics_backend_GET{
+</span></span><span class=line><span class=ln> 5</span><span class=cl># HELP metrics_backend_GET
+</span></span><span class=line><span class=ln> 6</span><span class=cl># TYPE metrics_backend_GET gauge
+</span></span><span class=line><span class=ln> 7</span><span class=cl>metrics_backend_GET{name=FAILED_REQUEST,
+</span></span><span class=line><span class=ln> 8</span><span class=cl>} 0
+</span></span><span class=line><span class=ln> 9</span><span class=cl>metrics_backend_GET{
+</span></span><span class=line><span class=ln>10</span><span class=cl>name=MEAN_RESPONSE_TIME,
+</span></span><span class=line><span class=ln>11</span><span class=cl>} 12.6852124529148
+</span></span><span class=line><span class=ln>12</span><span class=cl>metrics_backend_GET{
+</span></span><span class=line><span class=ln>13</span><span class=cl>name=MAX_RESPONSE_TIME,
+</span></span><span class=line><span class=ln>14</span><span class=cl>} 20
+</span></span><span class=line><span class=ln>15</span><span class=cl>metrics_backend_GET{
+</span></span><span class=line><span class=ln>16</span><span class=cl>name=SUCCESS_REQUEST,
+</span></span><span class=line><span class=ln>17</span><span class=cl>} 2
+</span></span><span class=line><span class=ln>18</span><span class=cl>metrics_backend_GET{name=TOTAL_REQUEST,} 2
+</span></span><span class=line><span class=ln>19</span><span class=cl># HELP metrics_gauges_GET
+</span></span><span class=line><span class=ln>20</span><span class=cl># TYPE metrics_gauges_GET gauge
+</span></span><span class=line><span class=ln>21</span><span class=cl>metrics_gauges_GET{name=FAILED_REQUEST,} 0
+</span></span><span class=line><span class=ln>22</span><span class=cl>metrics_gauges_GET{name=MEAN_RESPONSE_TIME,
+</span></span><span class=line><span class=ln>23</span><span class=cl>} 7.0
+</span></span><span class=line><span class=ln>24</span><span class=cl>metrics_gauges_GET{
 </span></span><span class=line><span class=ln>25</span><span class=cl>name=MAX_RESPONSE_TIME,
-</span></span><span class=line><span class=ln>26</span><span class=cl>} 20
-</span></span><span class=line><span class=ln>27</span><span class=cl>metrics_backend_GET{
+</span></span><span class=line><span class=ln>26</span><span class=cl>} 7
+</span></span><span class=line><span class=ln>27</span><span class=cl>metrics_gauges_GET{
 </span></span><span class=line><span class=ln>28</span><span class=cl>name=SUCCESS_REQUEST,
-</span></span><span class=line><span class=ln>29</span><span class=cl>} 2
-</span></span><span class=line><span class=ln>30</span><span class=cl>metrics_backend_GET{name=TOTAL_REQUEST,} 2
-</span></span><span class=line><span class=ln>31</span><span class=cl># HELP system_GET
-</span></span><span class=line><span class=ln>32</span><span class=cl># TYPE system_GET gauge
-</span></span><span class=line><span class=ln>33</span><span class=cl>system_GET{name=FAILED_REQUEST,} 1
-</span></span><span class=line><span class=ln>34</span><span class=cl>system_GET{name=MEAN_RESPONSE_TIME,} 2.0
-</span></span><span class=line><span class=ln>35</span><span class=cl>system_GET{name=MAX_RESPONSE_TIME,} 2
-</span></span><span class=line><span class=ln>36</span><span class=cl>system_GET{
-</span></span><span class=line><span class=ln>37</span><span class=cl>name=SUCCESS_REQUEST,
-</span></span><span class=line><span class=ln>38</span><span class=cl>} 0
-</span></span><span class=line><span class=ln>39</span><span class=cl>system_GET{name=TOTAL_REQUEST,
-</span></span><span class=line><span class=ln>40</span><span class=cl>} 1
-</span></span><span class=line><span class=ln>41</span><span class=cl># HELP metrics_gauges_GET
-</span></span><span class=line><span class=ln>42</span><span class=cl># TYPE metrics_gauges_GET gauge
-</span></span><span class=line><span class=ln>43</span><span class=cl>metrics_gauges_GET{name=FAILED_REQUEST,} 0
-</span></span><span class=line><span class=ln>44</span><span class=cl>metrics_gauges_GET{name=MEAN_RESPONSE_TIME,
-</span></span><span class=line><span class=ln>45</span><span class=cl>} 7.0
-</span></span><span class=line><span class=ln>46</span><span class=cl>metrics_gauges_GET{
-</span></span><span class=line><span class=ln>47</span><span class=cl>name=MAX_RESPONSE_TIME,
-</span></span><span class=line><span class=ln>48</span><span class=cl>} 7
-</span></span><span class=line><span class=ln>49</span><span class=cl>metrics_gauges_GET{
-</span></span><span class=line><span class=ln>50</span><span class=cl>name=SUCCESS_REQUEST,
-</span></span><span class=line><span class=ln>51</span><span class=cl>} 1
-</span></span><span class=line><span class=ln>52</span><span class=cl>metrics_gauges_GET{
-</span></span><span class=line><span class=ln>53</span><span class=cl>name=TOTAL_REQUEST,
-</span></span><span class=line><span class=ln>54</span><span class=cl>} 1
-</span></span><span class=line><span class=ln>55</span><span class=cl># HELP favicon.ico_GET
-</span></span><span class=line><span class=ln>56</span><span class=cl># TYPE favicon.ico_GET gauge
-</span></span><span class=line><span class=ln>57</span><span class=cl>favicon.ico_GET{name=FAILED_REQUEST,
-</span></span><span class=line><span class=ln>58</span><span class=cl>} 1
-</span></span><span class=line><span class=ln>59</span><span class=cl>favicon.ico_GET{
-</span></span><span class=line><span class=ln>60</span><span class=cl>name=MEAN_RESPONSE_TIME,
-</span></span><span class=line><span class=ln>61</span><span class=cl>} 1.0
-</span></span><span class=line><span class=ln>62</span><span class=cl>favicon.ico_GET{name=MAX_RESPONSE_TIME,} 1
-</span></span><span class=line><span class=ln>63</span><span class=cl>favicon.ico_GET{name=SUCCESS_REQUEST,} 0
-</span></span><span class=line><span class=ln>64</span><span class=cl>favicon.ico_GET{
-</span></span><span class=line><span class=ln>65</span><span class=cl>name=TOTAL_REQUEST,
-</span></span><span class=line><span class=ln>66</span><span class=cl>} 1
-</span></span><span class=line><span class=ln>67</span><span class=cl># HELP metrics__GET
-</span></span><span class=line><span class=ln>68</span><span class=cl># TYPE metrics__GET gauge
-</span></span><span class=line><span class=ln>69</span><span class=cl>metrics__GET{name=FAILED_REQUEST,} 0
-</span></span><span class=line><span class=ln>70</span><span class=cl>metrics__GET{name=MEAN_RESPONSE_TIME,} 10.0
-</span></span><span class=line><span class=ln>71</span><span class=cl>metrics__GET{name=MAX_RESPONSE_TIME,
-</span></span><span class=line><span class=ln>72</span><span class=cl>} 10
-</span></span><span class=line><span class=ln>73</span><span class=cl>metrics__GET{
-</span></span><span class=line><span class=ln>74</span><span class=cl>name=SUCCESS_REQUEST,
-</span></span><span class=line><span class=ln>75</span><span class=cl>} 2
-</span></span><span class=line><span class=ln>76</span><span class=cl>metrics__GET{
-</span></span><span class=line><span class=ln>77</span><span class=cl>name=TOTAL_REQUEST,
-</span></span><span class=line><span class=ln>78</span><span class=cl>} 2
-</span></span><span class=line><span class=ln>79</span><span class=cl># HELP metrics_system_GET
-</span></span><span class=line><span class=ln>80</span><span class=cl># TYPE metrics_system_GET gauge
-</span></span><span class=line><span class=ln>81</span><span class=cl>metrics_system_GET{name=FAILED_REQUEST,} 0
-</span></span><span class=line><span class=ln>82</span><span class=cl>metrics_system_GET{name=MEAN_RESPONSE_TIME,
-</span></span><span class=line><span class=ln>83</span><span class=cl>} 8.942674506664073
-</span></span><span class=line><span class=ln>84</span><span class=cl>metrics_system_GET{
-</span></span><span class=line><span class=ln>85</span><span class=cl>name=MAX_RESPONSE_TIME,
-</span></span><span class=line><span class=ln>86</span><span class=cl>} 40
-</span></span><span class=line><span class=ln>87</span><span class=cl>metrics_system_GET{name=SUCCESS_REQUEST,} 2
-</span></span><span class=line><span class=ln>88</span><span class=cl>metrics_system_GET{name=TOTAL_REQUEST,
-</span></span><span class=line><span class=ln>89</span><span class=cl>} 2</span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-body-7>Response Body</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-23 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-23-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln>1</span><span class=cl><span class=mi>200</span></span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--22-method--url>2.2 Method & Url</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-24 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-24-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln>1</span><span class=cl>GET http://localhost:8080/metrics/statistics?type=json</span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-status-8>Response Status</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-25 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-25-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln>1</span><span class=cl><span class=mi>200</span></span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-body-8>Response Body</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-26 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=51><div class=td-code__viewport id=td-code-aa5fa779-fence-26-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln> 1</span><span class=cl><span class=p>{</span>
-</span></span><span class=line><span class=ln> 2</span><span class=cl>  <span class=nt>&#34;metrics/POST&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln> 3</span><span class=cl>    <span class=nt>&#34;FAILED_REQUEST&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 4</span><span class=cl>    <span class=nt>&#34;MEAN_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mi>21</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 5</span><span class=cl>    <span class=nt>&#34;MAX_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mi>21</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 6</span><span class=cl>    <span class=nt>&#34;SUCCESS_REQUEST&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln> 7</span><span class=cl>    <span class=nt>&#34;TOTAL_REQUEST&#34;</span><span class=p>:</span> <span class=mi>1</span>
+</span></span><span class=line><span class=ln>29</span><span class=cl>} 1
+</span></span><span class=line><span class=ln>30</span><span class=cl>metrics_gauges_GET{
+</span></span><span class=line><span class=ln>31</span><span class=cl>name=TOTAL_REQUEST,
+</span></span><span class=line><span class=ln>32</span><span class=cl>} 1
+</span></span><span class=line><span class=ln>33</span><span class=cl># HELP metrics_GET
+</span></span><span class=line><span class=ln>34</span><span class=cl># TYPE metrics_GET gauge
+</span></span><span class=line><span class=ln>35</span><span class=cl>metrics_GET{name=FAILED_REQUEST,} 0
+</span></span><span class=line><span class=ln>36</span><span class=cl>metrics_GET{name=MEAN_RESPONSE_TIME,} 10.0
+</span></span><span class=line><span class=ln>37</span><span class=cl>metrics_GET{name=MAX_RESPONSE_TIME,
+</span></span><span class=line><span class=ln>38</span><span class=cl>} 10
+</span></span><span class=line><span class=ln>39</span><span class=cl>metrics_GET{
+</span></span><span class=line><span class=ln>40</span><span class=cl>name=SUCCESS_REQUEST,
+</span></span><span class=line><span class=ln>41</span><span class=cl>} 2
+</span></span><span class=line><span class=ln>42</span><span class=cl>metrics_GET{
+</span></span><span class=line><span class=ln>43</span><span class=cl>name=TOTAL_REQUEST,
+</span></span><span class=line><span class=ln>44</span><span class=cl>} 2
+</span></span><span class=line><span class=ln>45</span><span class=cl># HELP metrics_system_GET
+</span></span><span class=line><span class=ln>46</span><span class=cl># TYPE metrics_system_GET gauge
+</span></span><span class=line><span class=ln>47</span><span class=cl>metrics_system_GET{name=FAILED_REQUEST,} 0
+</span></span><span class=line><span class=ln>48</span><span class=cl>metrics_system_GET{name=MEAN_RESPONSE_TIME,
+</span></span><span class=line><span class=ln>49</span><span class=cl>} 8.942674506664073
+</span></span><span class=line><span class=ln>50</span><span class=cl>metrics_system_GET{
+</span></span><span class=line><span class=ln>51</span><span class=cl>name=MAX_RESPONSE_TIME,
+</span></span><span class=line><span class=ln>52</span><span class=cl>} 40
+</span></span><span class=line><span class=ln>53</span><span class=cl>metrics_system_GET{name=SUCCESS_REQUEST,} 2
+</span></span><span class=line><span class=ln>54</span><span class=cl>metrics_system_GET{name=TOTAL_REQUEST,
+</span></span><span class=line><span class=ln>55</span><span class=cl>} 2</span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-body-7>Response Body</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-23 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-23-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln>1</span><span class=cl><span class=mi>200</span></span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--22-method--url>2.2 Method & Url</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-24 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-24-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln>1</span><span class=cl>GET http://localhost:8080/metrics/statistics?type=json</span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-status-8>Response Status</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-25 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-25-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln>1</span><span class=cl><span class=mi>200</span></span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-body-8>Response Body</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-26 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=30><div class=td-code__viewport id=td-code-aa5fa779-fence-26-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln> 1</span><span class=cl><span class=p>{</span>
+</span></span><span class=line><span class=ln> 2</span><span class=cl>  <span class=nt>&#34;metrics/backend/GET&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln> 3</span><span class=cl>    <span class=nt>&#34;FAILED_REQUEST&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln> 4</span><span class=cl>    <span class=nt>&#34;MEAN_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mf>12.6852124529148</span><span class=p>,</span>
+</span></span><span class=line><span class=ln> 5</span><span class=cl>    <span class=nt>&#34;MAX_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mi>20</span><span class=p>,</span>
+</span></span><span class=line><span class=ln> 6</span><span class=cl>    <span class=nt>&#34;SUCCESS_REQUEST&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
+</span></span><span class=line><span class=ln> 7</span><span class=cl>    <span class=nt>&#34;TOTAL_REQUEST&#34;</span><span class=p>:</span> <span class=mi>2</span>
 </span></span><span class=line><span class=ln> 8</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln> 9</span><span class=cl>  <span class=nt>&#34;metrics/backend/GET&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln> 9</span><span class=cl>  <span class=nt>&#34;metrics/gauges/GET&#34;</span><span class=p>:</span> <span class=p>{</span>
 </span></span><span class=line><span class=ln>10</span><span class=cl>    <span class=nt>&#34;FAILED_REQUEST&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>11</span><span class=cl>    <span class=nt>&#34;MEAN_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mf>12.6852124529148</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>12</span><span class=cl>    <span class=nt>&#34;MAX_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mi>20</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>13</span><span class=cl>    <span class=nt>&#34;SUCCESS_REQUEST&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>14</span><span class=cl>    <span class=nt>&#34;TOTAL_REQUEST&#34;</span><span class=p>:</span> <span class=mi>2</span>
+</span></span><span class=line><span class=ln>11</span><span class=cl>    <span class=nt>&#34;MEAN_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>12</span><span class=cl>    <span class=nt>&#34;MAX_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>13</span><span class=cl>    <span class=nt>&#34;SUCCESS_REQUEST&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>14</span><span class=cl>    <span class=nt>&#34;TOTAL_REQUEST&#34;</span><span class=p>:</span> <span class=mi>1</span>
 </span></span><span class=line><span class=ln>15</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>16</span><span class=cl>  <span class=nt>&#34;system/GET&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>17</span><span class=cl>    <span class=nt>&#34;FAILED_REQUEST&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>18</span><span class=cl>    <span class=nt>&#34;MEAN_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>19</span><span class=cl>    <span class=nt>&#34;MAX_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>20</span><span class=cl>    <span class=nt>&#34;SUCCESS_REQUEST&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>21</span><span class=cl>    <span class=nt>&#34;TOTAL_REQUEST&#34;</span><span class=p>:</span> <span class=mi>1</span>
+</span></span><span class=line><span class=ln>16</span><span class=cl>  <span class=nt>&#34;metrics/GET&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>17</span><span class=cl>    <span class=nt>&#34;FAILED_REQUEST&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>18</span><span class=cl>    <span class=nt>&#34;MEAN_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mi>10</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>19</span><span class=cl>    <span class=nt>&#34;MAX_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mi>10</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>20</span><span class=cl>    <span class=nt>&#34;SUCCESS_REQUEST&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>21</span><span class=cl>    <span class=nt>&#34;TOTAL_REQUEST&#34;</span><span class=p>:</span> <span class=mi>2</span>
 </span></span><span class=line><span class=ln>22</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>23</span><span class=cl>  <span class=nt>&#34;metrics/gauges/GET&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=ln>23</span><span class=cl>  <span class=nt>&#34;metrics/system/GET&#34;</span><span class=p>:</span> <span class=p>{</span>
 </span></span><span class=line><span class=ln>24</span><span class=cl>    <span class=nt>&#34;FAILED_REQUEST&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>25</span><span class=cl>    <span class=nt>&#34;MEAN_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>26</span><span class=cl>    <span class=nt>&#34;MAX_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mi>7</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>27</span><span class=cl>    <span class=nt>&#34;SUCCESS_REQUEST&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>28</span><span class=cl>    <span class=nt>&#34;TOTAL_REQUEST&#34;</span><span class=p>:</span> <span class=mi>1</span>
-</span></span><span class=line><span class=ln>29</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>30</span><span class=cl>  <span class=nt>&#34;favicon.ico/GET&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>31</span><span class=cl>    <span class=nt>&#34;FAILED_REQUEST&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>32</span><span class=cl>    <span class=nt>&#34;MEAN_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>33</span><span class=cl>    <span class=nt>&#34;MAX_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mi>1</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>34</span><span class=cl>    <span class=nt>&#34;SUCCESS_REQUEST&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>35</span><span class=cl>    <span class=nt>&#34;TOTAL_REQUEST&#34;</span><span class=p>:</span> <span class=mi>1</span>
-</span></span><span class=line><span class=ln>36</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>37</span><span class=cl>  <span class=nt>&#34;metrics//GET&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>38</span><span class=cl>    <span class=nt>&#34;FAILED_REQUEST&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>39</span><span class=cl>    <span class=nt>&#34;MEAN_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mi>10</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>40</span><span class=cl>    <span class=nt>&#34;MAX_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mi>10</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>41</span><span class=cl>    <span class=nt>&#34;SUCCESS_REQUEST&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>42</span><span class=cl>    <span class=nt>&#34;TOTAL_REQUEST&#34;</span><span class=p>:</span> <span class=mi>2</span>
-</span></span><span class=line><span class=ln>43</span><span class=cl>  <span class=p>},</span>
-</span></span><span class=line><span class=ln>44</span><span class=cl>  <span class=nt>&#34;metrics/system/GET&#34;</span><span class=p>:</span> <span class=p>{</span>
-</span></span><span class=line><span class=ln>45</span><span class=cl>    <span class=nt>&#34;FAILED_REQUEST&#34;</span><span class=p>:</span> <span class=mi>0</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>46</span><span class=cl>    <span class=nt>&#34;MEAN_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mf>8.942674506664073</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>47</span><span class=cl>    <span class=nt>&#34;MAX_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mi>40</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>48</span><span class=cl>    <span class=nt>&#34;SUCCESS_REQUEST&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
-</span></span><span class=line><span class=ln>49</span><span class=cl>    <span class=nt>&#34;TOTAL_REQUEST&#34;</span><span class=p>:</span> <span class=mi>2</span>
-</span></span><span class=line><span class=ln>50</span><span class=cl>  <span class=p>}</span>
-</span></span><span class=line><span class=ln>51</span><span class=cl><span class=p>}</span></span></span></code></pre></div></div></div><h2 id=pg-db6682f721f1c345d19274e452d1d3d3--3system-metrics>3.System Metrics</h2><p>System metrics mainly return the machine metrics, such as memory, threads, and other information.</p><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--method--url-5>Method & Url</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-27 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-27-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln>1</span><span class=cl>GET http://localhost:8080/metrics/system</span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-status-9>Response Status</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-28 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-28-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln>1</span><span class=cl><span class=mi>200</span></span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-body-9>Response Body</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-29 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=42><div class=td-code__viewport id=td-code-aa5fa779-fence-29-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln> 1</span><span class=cl><span class=p>{</span>
+</span></span><span class=line><span class=ln>25</span><span class=cl>    <span class=nt>&#34;MEAN_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mf>8.942674506664073</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>26</span><span class=cl>    <span class=nt>&#34;MAX_RESPONSE_TIME&#34;</span><span class=p>:</span> <span class=mi>40</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>27</span><span class=cl>    <span class=nt>&#34;SUCCESS_REQUEST&#34;</span><span class=p>:</span> <span class=mi>2</span><span class=p>,</span>
+</span></span><span class=line><span class=ln>28</span><span class=cl>    <span class=nt>&#34;TOTAL_REQUEST&#34;</span><span class=p>:</span> <span class=mi>2</span>
+</span></span><span class=line><span class=ln>29</span><span class=cl>  <span class=p>}</span>
+</span></span><span class=line><span class=ln>30</span><span class=cl><span class=p>}</span></span></span></code></pre></div></div></div><h2 id=pg-db6682f721f1c345d19274e452d1d3d3--3system-metrics>3.System Metrics</h2><p>System metrics mainly return the machine metrics, such as memory, threads, and other information.</p><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--method--url-5>Method & Url</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-27 data-td-code data-td-code-auto-id data-td-language=text data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-27-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=ln>1</span><span class=cl>GET http://localhost:8080/metrics/system</span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-status-9>Response Status</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-28 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=1><div class=td-code__viewport id=td-code-aa5fa779-fence-28-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln>1</span><span class=cl><span class=mi>200</span></span></span></code></pre></div></div></div><h5 id=pg-db6682f721f1c345d19274e452d1d3d3--response-body-9>Response Body</h5><div class="td-code td-code--untitled" id=td-code-aa5fa779-fence-29 data-td-code data-td-code-auto-id data-td-language=json data-td-line-count=42><div class=td-code__viewport id=td-code-aa5fa779-fence-29-viewport data-td-code-viewport><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=ln> 1</span><span class=cl><span class=p>{</span>
 </span></span><span class=line><span class=ln> 2</span><span class=cl>  <span class=nt>&#34;basic&#34;</span><span class=p>:</span> <span class=p>{</span>
 </span></span><span class=line><span class=ln> 3</span><span class=cl>    <span class=nt>&#34;mem&#34;</span><span class=p>:</span> <span class=mi>1010</span><span class=p>,</span>
 </span></span><span class=line><span class=ln> 4</span><span class=cl>    <span class=nt>&#34;mem_total&#34;</span><span class=p>:</span> <span class=mi>911</span><span class=p>,</span>

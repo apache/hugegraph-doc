@@ -164,7 +164,9 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2?action=ca
 
 在服务内部以异步任务的方式调度一个 OLAP 算法，返回的 task id 可以用上面的 Task API 跟踪。
 
-### Params
+### 7.2.1 运行算法作业
+
+#### Params
 
 **路径参数说明：**
 
@@ -172,13 +174,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2?action=ca
 - graph: 图名称
 - name: 算法名称，已注册的算法有 `count_vertex`、`count_edge`、`degree_centrality`、`stress_centrality`、`betweenness_centrality`、`closeness_centrality`、`eigenvector_centrality`、`triangle_count`、`cluster_coefficient`、`lpa`、`louvain`、`weak_connected_component`、`fusiform_similarity`、`rings`、`k_core`、`page_rank` 和 `subgraph_stat`。名称不存在时返回 `404`。
 
-### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/algorithm/page_rank
 ```
 
-### Request Body
+#### Request Body
 
 请求体是算法的参数集合，每个算法各自校验自己的参数。传 `{}` 表示全部使用默认值。
 
@@ -189,13 +191,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/algorithm/p
 }
 ```
 
-### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-### Response Body
+#### Response Body
 
 ```json
 {
@@ -207,7 +209,9 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/algorithm/p
 
 以异步任务的方式调度一个 HugeGraph-Computer 作业。该作业在服务外部执行，参见 [HugeGraph-Computer](/cn/docs/quickstart/computing/hugegraph-computer)。
 
-### Params
+### 7.3.1 运行 HugeGraph-Computer 作业
+
+#### Params
 
 **路径参数说明：**
 
@@ -215,13 +219,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/algorithm/p
 - graph: 图名称
 - name: 算法名称，已注册的有 `page_rank`、`weak_connected_component`、`lpa`、`triangle_count` 和 `louvain`。名称不存在时返回 `404`。
 
-### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/computer/page_rank
 ```
 
-### Request Body
+#### Request Body
 
 请求体是作业的参数集合，传 `{}` 表示全部使用默认值。
 
@@ -229,13 +233,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/computer/pa
 {}
 ```
 
-### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-### Response Body
+#### Response Body
 
 ```json
 {

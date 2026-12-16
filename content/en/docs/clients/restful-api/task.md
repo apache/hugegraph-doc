@@ -164,7 +164,9 @@ At this point, the number of vertices whose label is man must be less than 10.
 
 Schedules an OLAP algorithm as an asynchronous task inside the server. The task id in the response can be followed with the Task API above.
 
-### Params
+### 7.2.1 Run an algorithm job
+
+#### Params
 
 **Path parameters**
 
@@ -172,13 +174,13 @@ Schedules an OLAP algorithm as an asynchronous task inside the server. The task 
 - graph: Graph name
 - name: Algorithm name. The registered algorithms are `count_vertex`, `count_edge`, `degree_centrality`, `stress_centrality`, `betweenness_centrality`, `closeness_centrality`, `eigenvector_centrality`, `triangle_count`, `cluster_coefficient`, `lpa`, `louvain`, `weak_connected_component`, `fusiform_similarity`, `rings`, `k_core`, `page_rank` and `subgraph_stat`. An unknown name returns `404`.
 
-### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/algorithm/page_rank
 ```
 
-### Request Body
+#### Request Body
 
 The body is the parameter map of the algorithm, and each algorithm validates its own parameters. Pass `{}` to run with the defaults.
 
@@ -189,13 +191,13 @@ The body is the parameter map of the algorithm, and each algorithm validates its
 }
 ```
 
-### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-### Response Body
+#### Response Body
 
 ```json
 {
@@ -207,7 +209,9 @@ The body is the parameter map of the algorithm, and each algorithm validates its
 
 Schedules a HugeGraph-Computer job as an asynchronous task. The computer job runs outside the server, see [HugeGraph-Computer](/docs/quickstart/computing/hugegraph-computer).
 
-### Params
+### 7.3.1 Run a computer job
+
+#### Params
 
 **Path parameters**
 
@@ -215,13 +219,13 @@ Schedules a HugeGraph-Computer job as an asynchronous task. The computer job run
 - graph: Graph name
 - name: Computer name. The registered computers are `page_rank`, `weak_connected_component`, `lpa`, `triangle_count` and `louvain`. An unknown name returns `404`.
 
-### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/computer/page_rank
 ```
 
-### Request Body
+#### Request Body
 
 The body is the parameter map of the computer job. Pass `{}` to run with the defaults.
 
@@ -229,13 +233,13 @@ The body is the parameter map of the computer job. Pass `{}` to run with the def
 {}
 ```
 
-### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-### Response Body
+#### Response Body
 
 ```json
 {

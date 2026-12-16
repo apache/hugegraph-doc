@@ -162,6 +162,7 @@ value-compared `EQ` / `NEQ` relations (`ConditionQueryFlatten` / `NumericUtil.co
   queries that specify the label and all its primary keys (where `GraphTransaction.optimizeQuery`
   converts them to an id query). Without an applicable index or primary-key lookup, HugeGraph throws
   `NoIndexException` regardless of literal suffix.
+
 Using explicit Groovy numeric suffixes or casts (`d`/`D` for `DOUBLE`, `f`/`F` for `FLOAT`,
 `L` for `LONG`, `(byte)` for `BYTE`) passes the target Java numeric class directly without
 intermediate string conversion:

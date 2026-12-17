@@ -5,7 +5,7 @@ weight: 12
 description: "Graphs REST API: Manage graph instance lifecycle including creating, querying, cloning, clearing, and deleting graph databases."
 ---
 
-### 6.1 Graphs
+## 6.1 Graphs
 
 > [!WARNING]
 > In production, enable [Server authentication and authorization](/docs/config/config-authentication/), restrict graph management with an IP allowlist and minimum permissions, and retain `audit-*.log` audit records. Unauthenticated settings below are only for isolated local tests.
@@ -19,27 +19,27 @@ With authentication enabled, creation, cloning, deletion, clearing, display-name
 - `GET /graphspaces` requires PD mode. In standalone mode, skip that step and use `GET /graphs` to list configured graphs.
 - Dynamic graph creation uses `POST /graphspaces/{space}/graphs/{graph}` and the backend's graph configuration. `POST /graphs` is not the graph-creation endpoint. The legacy `/graphs` listing does not mean GraphSpace APIs are unavailable. For the SeaTunnel demo, create `graph_a` before running the supplied sink job, as required by the [SeaTunnel guide](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/seatunnel.md).
 
-#### 6.1.1 List all graphs in the graphspace
+### 6.1.1 List all graphs in the graphspace
 
-##### Params
+#### Params
 
 **Path parameters**
 
 - graphspace: Graphspace name
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -50,28 +50,28 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs
 }
 ```
 
-#### 6.1.2 Get details of the graph
+### 6.1.2 Get details of the graph
 
-##### Params
+#### Params
 
 **Path parameters**
 
 - graphspace: Graphspace name
 - graph: Graph name
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -80,9 +80,9 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph
 }
 ```
 
-#### 6.1.3 Clear all data of a graph, include: schema, vertex, edge and index
+### 6.1.3 Clear all data of a graph, include: schema, vertex, edge and index
 
-##### Params
+#### Params
 
 **Path parameters**
 
@@ -95,26 +95,26 @@ Since emptying the graph is a dangerous operation, we have added parameters for 
 
 - confirm_message: default by `I'm sure to delete all data`
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/clear?confirm_message=I%27m+sure+to+delete+all+data
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 204
 ```
 
-#### 6.1.4 Clone graph
+### 6.1.4 Clone graph
 
 HugeGraph supports two graph cloning modes:
 1. **Mode 1: Configuration clone**: Copies only the source graph configuration, without copying schema, vertices, or edges.
 2. **Mode 2: Schema clone (Server API 0.73+)**: Copies the configuration as well as PropertyKeys, VertexLabels, and IndexLabels within the same graph space,
    without copying graph vertices or edges.
 
-##### Mode 1: Configuration clone
+#### Mode 1: Configuration clone
 
 This endpoint clones graph configuration using the `clone_graph_name` query parameter.
 
@@ -122,7 +122,7 @@ This endpoint clones graph configuration using the `clone_graph_name` query para
 > In PD mode, if the source graph is configured with `schema.init_template`, the cloned graph inherits that template setting and initializes its schema
 > accordingly.
 
-###### Params
+##### Params
 
 **Path parameters:**
 
@@ -133,13 +133,13 @@ This endpoint clones graph configuration using the `clone_graph_name` query para
 
 - `clone_graph_name`: Name of the source graph. Note that this must be passed as a query parameter, not inside the JSON body.
 
-###### Method & Url
+##### Method & Url
 
 ```http
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/cloneGraph?clone_graph_name=hugegraph
 ```
 
-###### Request Body [Optional]
+##### Request Body [Optional]
 
 Optionally pass configuration overrides in JSON format:
 
@@ -158,13 +158,13 @@ Optionally pass configuration overrides in JSON format:
 > 1. RocksDB data/wal paths cannot conflict with existing graphs; use separate directories.
 > 2. Set `"gremlin.graph": "org.apache.hugegraph.auth.HugeFactoryAuthProxy"` to enable auth mode on the new graph.
 
-###### Response Status
+##### Response Status
 
 ```text
 201
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -175,7 +175,7 @@ Optionally pass configuration overrides in JSON format:
 }
 ```
 
-##### Mode 2: Schema clone (Server API 0.73+)
+#### Mode 2: Schema clone (Server API 0.73+)
 
 Starting from HugeGraph 1.8.0 (Server REST API 0.73+), a dedicated synchronous schema cloning API is provided. It creates a new graph in the same graph space
 and copies all property keys, vertex labels, and their index labels, without copying vertex or edge data. During cloning, `schema.init_template` is
@@ -192,7 +192,7 @@ Keep the source schema unchanged during copying. When authentication is enabled,
 > created, the graph may remain visible with partial schema. The server does not automatically roll back or drop the target graph. Inspect and delete the
 > incomplete target graph before retrying.
 
-###### Params
+##### Params
 
 **Path parameters:**
 
@@ -203,13 +203,13 @@ Keep the source schema unchanged during copying. When authentication is enabled,
 
 - `source`: Name of the source graph in the same graphspace (required)
 
-###### Method & Url
+##### Method & Url
 
 ```http
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/schema_copy/schema-clone?source=vertices_only
 ```
 
-###### Request Body [Optional]
+##### Request Body [Optional]
 
 Optionally specify a `nickname` in JSON:
 
@@ -219,13 +219,13 @@ Optionally specify a `nickname` in JSON:
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```text
 201
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -235,22 +235,22 @@ Optionally specify a `nickname` in JSON:
 }
 ```
 
-#### 6.1.5 Create graph
+### 6.1.5 Create graph
 
-##### Params
+#### Params
 
 **Path parameters**
 
 - graphspace: Graphspace name
 - graph: Graph name
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph-xx
 ```
 
-##### Request Body
+#### Request Body
 
 Create a graph (set `Content-Type: application/json`)
 
@@ -271,13 +271,13 @@ Create a graph (set `Content-Type: application/json`)
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 201
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -288,7 +288,7 @@ Create a graph (set `Content-Type: application/json`)
 }
 ```
 
-#### 6.1.6 Delete graph and its data
+### 6.1.6 Delete graph and its data
 
 Graph-space management permission (`space`) is required when authentication is enabled.
 
@@ -307,7 +307,7 @@ needs manual inspection; do not force-remove the scheduler or resume writes just
 In PD deployments with `graph.load_from_local_config=true`, if deletion is refused because the graph uses local configuration,
 removing its configuration file and restarting Server stops Server from loading the graph, but leaves its backend data in place.
 
-##### Params
+#### Params
 
 **Path parameters**
 
@@ -320,24 +320,24 @@ Since deleting a graph is a dangerous operation, we have added parameters for co
 
 - confirm_message: default by `I'm sure to drop the graph`
 
-##### Method & Url
+#### Method & Url
 
 ```javascript
 DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/graphA?confirm_message=I%27m%20sure%20to%20drop%20the%20graph
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 204
 ```
 
 
-#### 6.1.7 List the graphs of the graphspace with their configuration
+### 6.1.7 List the graphs of the graphspace with their configuration
 
 Returns one entry per graph the current user can read, each carrying the graph configuration (keys that look like passwords, secrets, tokens, credentials or private keys are left out) plus the fields below. Graphs marked as default for the current user come first.
 
-##### Params
+#### Params
 
 **Path parameters**
 
@@ -347,19 +347,19 @@ Returns one entry per graph the current user can read, each carrying the graph c
 
 - prefix: Return only the graphs whose name or nickname starts with this prefix
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/profile
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 `default_update_time` is only present when the graph is a default graph of the current user, and `create_time` only when the graph records one.
 
@@ -379,9 +379,9 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/profile
 ]
 ```
 
-#### 6.1.8 Update the nickname of a graph
+### 6.1.8 Update the nickname of a graph
 
-##### Params
+#### Params
 
 **Path parameters**
 
@@ -393,13 +393,13 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/profile
 - action: Must be `update`
 - update: Container for the fields to update. `name` is required and must match the graph name in the path, `nickname` is the new display name and must be unique inside the graphspace.
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph
 ```
 
-##### Request Body
+#### Request Body
 
 ```javascript
 {
@@ -411,13 +411,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -425,25 +425,25 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph
 }
 ```
 
-#### 6.1.9 Manage the default graphs of the current user
+### 6.1.9 Manage the default graphs of the current user
 
 A default graph is recorded per user, so the endpoints below act on behalf of the calling user. They need the authentication system, a server started in standalone mode without it answers `400` with `GraphSpace management is not supported in standalone mode`.
 
-##### Set a graph as default
+#### Set a graph as default
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/default
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -453,21 +453,21 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/default
 }
 ```
 
-##### Unset a default graph
+#### Unset a default graph
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/default
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -475,21 +475,21 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/default
 }
 ```
 
-##### Get the default graphs
+#### Get the default graphs
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/default
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -499,13 +499,13 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/default
 }
 ```
 
-#### 6.1.10 Reload the graphs of the graphspace
+### 6.1.10 Reload the graphs of the graphspace
 
 Apply graph configuration changes by restarting Server. Hot-reload recovery is deferred; do not use this endpoint for configuration maintenance.
 In the current non-PD path, reload invokes graph deletion and can clear backend data. Keep writes and tasks stopped until Server has restarted and the
 intended graphs have been verified. The request and response below document the API shape, not a maintenance or recovery guarantee.
 
-##### Params
+#### Params
 
 **Path parameters**
 
@@ -515,13 +515,13 @@ intended graphs have been verified. The request and response below document the 
 
 - action: Must be `reload`
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/manage
 ```
 
-##### Request Body
+#### Request Body
 
 ```javascript
 {
@@ -529,13 +529,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/manage
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -543,7 +543,7 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/manage
 }
 ```
 
-#### 6.1.11 Clone graph schema
+### 6.1.11 Clone graph schema
 
 With Server API version 0.73 or newer, clone the schema of an existing graph into a new target graph within the same graph space.
 This synchronously copies all property keys, vertex labels, and index labels from the source graph to the target graph.
@@ -554,7 +554,7 @@ This synchronously copies all property keys, vertex labels, and index labels fro
 > for the duration of the operation. If schema copying fails after the target graph is created, inspect and remove the partial target graph
 > explicitly before retrying.
 
-##### Params
+#### Params
 
 **Path parameters**
 
@@ -565,13 +565,13 @@ This synchronously copies all property keys, vertex labels, and index labels fro
 
 - source: Name of the existing source graph to copy schema from (required)
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/cloned_target_graph/schema-clone?source=hugegraph
 ```
 
-##### Request Body [Optional]
+#### Request Body [Optional]
 
 Optional JSON body supporting an updated `nickname` for the target graph (set `Content-Type: application/json`):
 
@@ -581,13 +581,13 @@ Optional JSON body supporting an updated `nickname` for the target graph (set `C
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 201
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -597,31 +597,31 @@ Optional JSON body supporting an updated `nickname` for the target graph (set `C
 }
 ```
 
-### 6.2 Conf
+## 6.2 Conf
 
-#### 6.2.1 Get configuration for a graph
+### 6.2.1 Get configuration for a graph
 
-##### Params
+#### Params
 
 **Path parameters**
 
 - graphspace: Graphspace name
 - graph: Graph name
 
-##### Method & Url
+#### Method & Url
 
 ```javascript
 GET
 http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/conf
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```properties
 # gremlin entrence to create graph
@@ -643,7 +643,7 @@ store=hugegraph
 ...=
 ```
 
-### 6.3 Mode
+## 6.3 Mode
 
 Allowed graph mode values are: NONE, RESTORING, MERGING, LOADING
 
@@ -666,30 +666,30 @@ Under normal circumstances, the graph mode is None. When you need to restore the
 you need to temporarily modify the graph mode to Restoring or Merging as needed.
 When you complete the restore, change the graph mode to None.
 
-#### 6.3.1 Get graph mode
+### 6.3.1 Get graph mode
 
 Graph read permission (`space_member` or the graph owner) is required when authentication is enabled.
 
-##### Params
+#### Params
 
 **Path parameters**
 
 - graphspace: Graphspace name
 - graph: Graph name
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/mode
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -699,24 +699,24 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/mode
 
 > Allowed graph mode values are: NONE, RESTORING, MERGING, LOADING
 
-#### 6.3.2 Modify graph mode.
+### 6.3.2 Modify graph mode.
 
 Graph-space management permission (`space`) or graph ownership is required when authentication is enabled; administrators can satisfy it through permission inheritance.
 
-##### Params
+#### Params
 
 **Path parameters**
 
 - graphspace: Graphspace name
 - graph: Graph name
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/mode
 ```
 
-##### Request Body
+#### Request Body
 
 ```text
 "RESTORING"
@@ -726,13 +726,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/mode
 
 While loading owners are active, this enum PUT rejects all mode changes, including `"LOADING"`. Release the owners after their import workers stop.
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -740,30 +740,30 @@ While loading owners are active, this enum PUT rejects all mode changes, includi
 }
 ```
 
-#### 6.3.3 Get graph's read mode
+### 6.3.3 Get graph's read mode
 
 Graph read permission (`space_member` or the graph owner) is required when authentication is enabled.
 
-##### Params
+#### Params
 
 **Path parameters**
 
 - graphspace: Graphspace name
 - graph: Graph name
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph_read_mode
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -771,24 +771,24 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph_read_mode
 }
 ```
 
-#### 6.3.4 Modify graph's read mode.
+### 6.3.4 Modify graph's read mode.
 
 Graph-space management permission (`space`) is required when authentication is enabled; administrators can satisfy it through permission inheritance.
 
-##### Params
+#### Params
 
 **Path parameters**
 
 - graphspace: Graphspace name
 - graph: Graph name
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph_read_mode
 ```
 
-##### Request Body
+#### Request Body
 
 ```text
 "OLTP_ONLY"
@@ -796,13 +796,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph_read_mode
 
 > Allowed read mode values are: ALL, OLTP_ONLY. The API rejects OLAP_ONLY with `Graph-read-mode could be ALL or OLTP_ONLY`.
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -810,7 +810,7 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph_read_mode
 }
 ```
 
-#### 6.3.5 LOADING ownership {#loading-ownership}
+### 6.3.5 LOADING ownership {#loading-ownership}
 
 Starting with HugeGraph 1.8.0, the Server provides the protocol 1 endpoints for LOADING ownership
 (requires a Server whose `GET .../mode/owners` returns `protocol: 1` and a matching Loader; current `master` does not include it yet);
@@ -888,32 +888,32 @@ The upgraded Loader falls back to old behavior only for an unsupported-route `40
 Graph-source and restore imports retain their original enum-mode behavior. See
 [Loader compatibility and recovery](/docs/quickstart/toolchain/hugegraph-loader/#loading-ownership).
 
-### 6.4 Snapshot
+## 6.4 Snapshot
 
-#### 6.4.1 Create a snapshot
+### 6.4.1 Create a snapshot
 
 Graph-space management permission (`space`) or graph ownership is required when authentication is enabled; administrators can satisfy it through permission inheritance.
 
-##### Params
+#### Params
 
 **Path parameters**
 
 - graphspace: Graphspace name
 - graph: Graph name
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/snapshot_create
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -921,30 +921,30 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/snapshot_create
 }
 ```
 
-#### 6.4.2 Resume a snapshot
+### 6.4.2 Resume a snapshot
 
 Graph-space management permission (`space`) or graph ownership is required when authentication is enabled; administrators can satisfy it through permission inheritance.
 
-##### Params
+#### Params
 
 **Path parameters**
 
 - graphspace: Graphspace name
 - graph: Graph name
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/snapshot_resume
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -952,32 +952,32 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/snapshot_resume
 }
 ```
 
-### 6.5 Compact
+## 6.5 Compact
 
-#### 6.5.1 Manually compact graph
+### 6.5.1 Manually compact graph
 
 Graph-space management permission (`space`) is required when authentication is enabled; administrators can satisfy it through permission inheritance.
 
-##### Params
+#### Params
 
 **Path parameters**
 
 - graphspace: Graphspace name
 - graph: Graph name
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/compact
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -989,11 +989,11 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/compact
 }
 ```
 
-### 6.6 Raft
+## 6.6 Raft
 
 These endpoints only work when the graph runs in raft mode, see the `raft.mode` option in [Config Options](/docs/config/config-option/). On a graph that does not, they answer `400` with `Allowed <operation> operation only when working on raft mode`.
 
-##### Params
+### Params
 
 **Path parameters**
 
@@ -1005,23 +1005,23 @@ These endpoints only work when the graph runs in raft mode, see the `raft.mode` 
 - group: Raft group name, default is `default`
 - endpoint: Address of the peer, in the `host:port` form. Required by `transfer_leader`, `set_leader`, `add_peer` and `remove_peer`.
 
-#### 6.6.1 List the peers of a raft group
+### 6.6.1 List the peers of a raft group
 
 Graph-space membership (`space_member`) is required when authentication is enabled; administrators can satisfy it through permission inheritance.
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/list_peers
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 The key of the returned object is the raft group name.
 
@@ -1035,21 +1035,21 @@ The key of the returned object is the raft group name.
 }
 ```
 
-#### 6.6.2 Get the leader of a raft group
+### 6.6.2 Get the leader of a raft group
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/get_leader
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -1057,21 +1057,21 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/get_leader
 }
 ```
 
-#### 6.6.3 Transfer the leadership of a raft group
+### 6.6.3 Transfer the leadership of a raft group
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/transfer_leader?endpoint=127.0.0.1:8282
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -1079,21 +1079,21 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/transfer_le
 }
 ```
 
-#### 6.6.4 Set the leader of a raft group
+### 6.6.4 Set the leader of a raft group
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/set_leader?endpoint=127.0.0.1:8282
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -1101,23 +1101,23 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/set_leader?
 }
 ```
 
-#### 6.6.5 Add a peer to a raft group
+### 6.6.5 Add a peer to a raft group
 
 This schedules an asynchronous task, see [Task API](./task).
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/add_peer?endpoint=127.0.0.1:8284
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -1125,23 +1125,23 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/add_peer?en
 }
 ```
 
-#### 6.6.6 Remove a peer from a raft group
+### 6.6.6 Remove a peer from a raft group
 
 This schedules an asynchronous task, see [Task API](./task).
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/remove_peer?endpoint=127.0.0.1:8284
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {

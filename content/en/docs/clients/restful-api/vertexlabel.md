@@ -5,7 +5,7 @@ weight: 3
 description: "VertexLabel REST API: Define vertex types, ID strategies, and associated properties that determine vertex structure and constraints."
 ---
 
-### 1.3 VertexLabel
+## 1.3 VertexLabel
 
 Assuming that the PropertyKeys listed in 1.1.3 have already been created.
 
@@ -21,15 +21,15 @@ Params Description:
 - nullable_keys: Nullable properties.
 - user_data: Setting the common information of the vertex type, similar to the property type.
 
-#### 1.3.1 Create a VertexLabel
+### 1.3.1 Create a VertexLabel
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/vertexlabels
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -47,13 +47,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/vertexlab
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -116,19 +116,19 @@ Additionally, if the vertex has a property called "createdTime" and you want to 
 }
 ```
 
-#### 1.3.2 Add properties or userdata to an existing VertexLabel, or remove userdata (removing properties is currently not supported)
+### 1.3.2 Add properties or userdata to an existing VertexLabel, or remove userdata (removing properties is currently not supported)
 
-##### Params
+#### Params
 
 - action: Indicates whether the current action is to add or remove. Possible values are `append` (add) and `eliminate` (remove).
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/vertexlabels/person?action=append
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -143,13 +143,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/vertexlabe
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -176,21 +176,21 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/vertexlabe
 }
 ```
 
-#### 1.3.3 Get all VertexLabels
+### 1.3.3 Get all VertexLabels
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/vertexlabels
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -241,21 +241,21 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/vertexlabe
 }
 ```
 
-#### 1.3.4 Get VertexLabel by name
+### 1.3.4 Get VertexLabel by name
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/vertexlabels/person
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -282,23 +282,23 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/vertexlabe
 }
 ```
 
-#### 1.3.5 Delete VertexLabel by name
+### 1.3.5 Delete VertexLabel by name
 
 Deleting a VertexLabel will result in the removal of corresponding vertices and related index data. This operation will generate an asynchronous task.
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/vertexlabels/person
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 202
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {

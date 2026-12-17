@@ -5,7 +5,7 @@ weight: 8
 description: "Edge REST API: Create, query, update, and delete relationship data between vertices with support for batch operations and directional queries."
 ---
 
-### 2.2 Edge
+## 2.2 Edge
 
 The modification of the vertex ID format also affects the ID of the edge, as well as the formats of the source vertex and target vertex IDs.
 
@@ -61,9 +61,9 @@ graph.tx().commit()
 g = graph.traversal()
 ```
 
-#### 2.2.1 Creating an Edge
+### 2.2.1 Creating an Edge
 
-##### Params
+#### Params
 
 **Path Parameter Description:**
 
@@ -80,13 +80,13 @@ g = graph.traversal()
   1. name: The property name
   2. value: The property value
 
-##### Method & Url
+#### Method & Url
 
 ```http
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -102,13 +102,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -126,9 +126,9 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges
 }
 ```
 
-#### 2.2.2 Creating Multiple Edges
+### 2.2.2 Creating Multiple Edges
 
-##### Params
+#### Params
 
 **Path Parameter Description:**
 
@@ -142,13 +142,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges
 
 - List of edge information
 
-##### Method & Url
+#### Method & Url
 
 ```http
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/batch
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 [
@@ -177,13 +177,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/batc
 ]
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 [
@@ -192,9 +192,9 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/batc
 ]
 ```
 
-#### 2.2.3 Updating Edge Properties
+### 2.2.3 Updating Edge Properties
 
-##### Params
+#### Params
 
 **Path Parameter Description:**
 
@@ -209,13 +209,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/batc
 
 - Edge information
 
-##### Method & Url
+#### Method & Url
 
 ```http
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:marko>2>>S2:lop?action=append
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -227,13 +227,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:ma
 
 > NOTE: There are three categories of property values: single, set, and list. If it is single, it means adding or updating the property value. If it is set or list, it means appending the property value.
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -251,9 +251,9 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:ma
 }
 ```
 
-#### 2.2.4 Batch Updating Edge Properties
+### 2.2.4 Batch Updating Edge Properties
 
-##### Params
+#### Params
 
 **Path Parameter Description:**
 
@@ -271,13 +271,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:ma
 - check_vertex: Whether to check the existence of vertices (true | false). When set to true, an error will be thrown if the source or target vertices of the edge to be inserted do not exist. Default is true.
 - create_if_not_exist: Currently only supports setting to true
 
-##### Method & Url
+#### Method & Url
 
 ```http
 PUT http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/batch
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -314,13 +314,13 @@ PUT http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/batch
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -355,9 +355,9 @@ PUT http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/batch
 }
 ```
 
-#### 2.2.5 Deleting Edge Properties
+### 2.2.5 Deleting Edge Properties
 
-##### Params
+#### Params
 
 **Path Parameter Description:**
 
@@ -372,13 +372,13 @@ PUT http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/batch
 
 - Edge information
 
-##### Method & Url
+#### Method & Url
 
 ```http
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:marko>2>>S2:lop?action=eliminate
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -390,13 +390,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:ma
 
 > NOTE: This will directly delete the properties (removing the key and all values), regardless of whether the property values are single, set, or list.
 
-##### Response Status
+#### Response Status
 
 ```json
 400
 ```
 
-##### Response Body
+#### Response Body
 
 It is not possible to delete an attribute that is not set as nullable.
 
@@ -408,9 +408,9 @@ It is not possible to delete an attribute that is not set as nullable.
 }
 ```
 
-#### 2.2.6 Fetching Edges that Match the Criteria
+### 2.2.6 Fetching Edges that Match the Criteria
 
-##### Params
+#### Params
 
 **Path Parameter:**
 
@@ -460,19 +460,19 @@ Key-value pairs of properties consist of the property name and value in JSON for
 
 **Edges connected to the vertex person:marko(vertex_id="1:marko") with label knows and date property equal to "20160111"**
 
-##### Method & Url
+#### Method & Url
 
 ```http
 GET http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges?vertex_id="1:marko"&label=knows&properties={"date":"P.within(\"20160111\")"}
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -496,19 +496,19 @@ GET http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges?verte
 
 **Paginate and retrieve all edges, get the first page (page without parameter value), limit to 2 entries**
 
-##### Method & Url
+#### Method & Url
 
 ```http
 GET http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges?page&limit=2
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -548,19 +548,19 @@ The returned body contains the page number information for the next page, `"page
 
 **Paginate and retrieve all edges, get the next page (include the page value returned from the previous page), limit to 2 entries**
 
-##### Method & Url
+#### Method & Url
 
 ```http
 GET http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges?page=EoYxOm1hcmtvgggCAIQyOmxvcAAAAAAAAAAC&limit=2
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -587,28 +587,28 @@ When `"page": null` is returned, it indicates that there are no more pages avail
 
 > NOTE: When the backend is Cassandra, for performance considerations, if the returned page happens to be the last page, the `page` value may not be empty. When requesting the next page data using that `page` value, it will return `empty data` and `page = null`. Similar situations apply for other cases.
 
-#### 2.2.7 Fetching Edge by ID
+### 2.2.7 Fetching Edge by ID
 
-##### Params
+#### Params
 
 **Path parameter description:**
 
 - graph: The graph to be operated on.
 - id: The ID of the edge to be operated on.
 
-##### Method & Url
+#### Method & Url
 
 ```http
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:marko>2>>S2:lop
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -626,9 +626,9 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:ma
 }
 ```
 
-#### 2.2.8 Deleting Edge by ID
+### 2.2.8 Deleting Edge by ID
 
-##### Params
+#### Params
 
 **Path parameter description:**
 
@@ -641,13 +641,13 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:ma
 
 **Deleting Edge by ID only**
 
-##### Method & Url
+#### Method & Url
 
 ```http
 DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:marko>2>>S2:lop
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204
@@ -657,13 +657,13 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1
 
 In general, specifying the Label parameter along with the ID to delete an edge will provide better performance compared to deleting by ID only.
 
-##### Method & Url
+#### Method & Url
 
 ```http
 DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:marko>1>>S1:vadas?label=knows
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204

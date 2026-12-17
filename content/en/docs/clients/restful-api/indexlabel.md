@@ -5,19 +5,19 @@ weight: 5
 description: "IndexLabel REST API: Create indexes on vertex and edge properties to accelerate property-based queries and filtering operations."
 ---
 
-### 1.5 IndexLabel
+## 1.5 IndexLabel
 
 Assuming PropertyKeys from version 1.1.3, VertexLabels from version 1.2.3, and EdgeLabels from version 1.3.3 have already been created.
 
-#### 1.5.1 Create an IndexLabel
+### 1.5.1 Create an IndexLabel
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexlabels
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -31,13 +31,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexlabe
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 202
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -55,21 +55,21 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexlabe
 }
 ```
 
-#### 1.5.2 Get all IndexLabels
+### 1.5.2 Get all IndexLabels
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexlabels
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -119,21 +119,21 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexlabel
 }
 ```
 
-#### 1.5.3 Get IndexLabel by name
+### 1.5.3 Get IndexLabel by name
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexlabels/personByCity
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -148,24 +148,24 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexlabel
 }
 ```
 
-#### 1.5.4 Delete IndexLabel by name
+### 1.5.4 Delete IndexLabel by name
 
 Deleting an IndexLabel will result in the deletion of related index data.
 The response is a task ID for the asynchronous task. The current Server endpoint has no `delete_all` query parameter.
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexlabels/personByCity
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 202
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -177,21 +177,21 @@ Note:
 
 > You can query the execution status of an asynchronous task by using `GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1` (where "1" is the task_id). For more information, refer to the [Asynchronous Task RESTful API](./task).
 
-#### 1.5.5 Add or remove userdata for an existing IndexLabel
+### 1.5.5 Add or remove userdata for an existing IndexLabel
 
 Only `user_data` can be changed this way, `base_type`, `base_value` and `index_type` must be left out of the request body.
 
-##### Params
+#### Params
 
 - action: Indicates whether the current action is to add or remove userdata. Possible values are `append` (add) and `eliminate` (remove).
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexlabels/personByCity?action=append
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -202,13 +202,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexlabel
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {

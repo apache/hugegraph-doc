@@ -5,7 +5,7 @@ weight: 12
 description: "Graphs（图管理）REST 接口:管理图实例的生命周期,包括创建、查询、克隆、清空和删除图数据库。"
 ---
 
-### 6.1 Graphs
+## 6.1 Graphs
 
 > [!WARNING]
 > 生产环境必须启用 [Server 认证与授权](/cn/docs/config/config-authentication/)，通过 IP 白名单及最小权限控制图管理接口的访问，并保留 `audit-*.log` 审计记录。下文非鉴权配置仅用于隔离的本地测试。
@@ -19,27 +19,27 @@ description: "Graphs（图管理）REST 接口:管理图实例的生命周期,�
 - `GET /graphspaces` 仅支持 PD 模式；独立部署模式请使用 `GET /graphs` 列出已配置的图。
 - 动态建图使用 `POST /graphspaces/{space}/graphs/{graph}`，并提供后端要求的图配置。`POST /graphs` 不是建图接口。旧形态 `/graphs` 能列出图，并不表示 GraphSpace API 不存在。运行 SeaTunnel 自带 sink 示例前，请按 [SeaTunnel 指南](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/seatunnel.md) 先创建目标图。
 
-#### 6.1.1 列出图空间中全部的图
+### 6.1.1 列出图空间中全部的图
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
 - graphspace: 图空间名称
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -50,28 +50,28 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs
 }
 ```
 
-#### 6.1.2 查看某个图的信息
+### 6.1.2 查看某个图的信息
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
 - graphspace: 图空间名称
 - graph: 图名称
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -80,9 +80,9 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph
 }
 ```
 
-#### 6.1.3 清空某个图的全部数据，包括 schema、vertex、edge 和 index 等
+### 6.1.3 清空某个图的全部数据，包括 schema、vertex、edge 和 index 等
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
@@ -95,32 +95,32 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph
 
 - confirm_message: 默认为`I'm sure to delete all data`
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/clear?confirm_message=I%27m+sure+to+delete+all+data
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 204
 ```
 
-#### 6.1.4 克隆一个图
+### 6.1.4 克隆一个图
 
 HugeGraph 提供两种图克隆方式：
 1. **模式一：仅配置克隆（Configuration Clone）**：仅复制源图的配置信息，不复制 Schema、顶点或边数据。
 2. **模式二：Schema 克隆（Schema Clone，Server API 0.73+）**：在同一图空间内复制源图配置及属性键、顶点标签和索引标签，不复制顶点与边数据。
 
-##### 模式一：仅配置克隆
+#### 模式一：仅配置克隆
 
 通过图创建端点配合查询参数 `clone_graph_name` 复制源图配置。
 
 > [!NOTE]
 > 在 PD 模式下，若源图配置了 `schema.init_template`，克隆出的新图也会继承该配置并基于模板初始化 Schema。
 
-###### Params
+##### Params
 
 **路径参数：**
 
@@ -131,13 +131,13 @@ HugeGraph 提供两种图克隆方式：
 
 - `clone_graph_name`: 源图名称。注意必须作为 Query 参数传入，不能放在请求体 JSON 中。
 
-###### Method & Url
+##### Method & Url
 
 ```http
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/cloneGraph?clone_graph_name=hugegraph
 ```
 
-###### Request Body (可选)
+##### Request Body (可选)
 
 可选择传入 JSON 配置覆盖源图配置（例如自定义存储目录等）：
 
@@ -156,13 +156,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/cloneGraph?clone_graph_nam
 > 1. RocksDB 存储路径不能与现有图冲突，需指定不同目录。
 > 2. 如需开启权限认证，需设置 `"gremlin.graph": "org.apache.hugegraph.auth.HugeFactoryAuthProxy"`。
 
-###### Response Status
+##### Response Status
 
 ```text
 201
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -173,7 +173,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/cloneGraph?clone_graph_nam
 }
 ```
 
-##### 模式二：Schema 克隆（Server API 0.73+）
+#### 模式二：Schema 克隆（Server API 0.73+）
 
 自 HugeGraph 1.8.0（Server REST API 0.73+）起提供同步的 Schema 克隆接口。该接口在同一图空间内创建新图，并复制源图的所有属性键、顶点标签及相关索引，但不复制顶点与边数据。复制时会自动清空 `schema.init_template`，以准确复制源图当时的实际 Schema。
 
@@ -185,7 +185,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/cloneGraph?clone_graph_nam
 > [!WARNING]
 > **非原子操作与残留清理**：Schema 复制不是原子事务。若在创建目标图后复制 Schema 元素失败，新图可能处于部分初始化的状态且对外可见。服务端不会自动回滚或删除已建的图；遇到失败需排查并显式调用删除接口清理该目标图后再重试。
 
-###### Params
+##### Params
 
 **路径参数：**
 
@@ -196,13 +196,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/cloneGraph?clone_graph_nam
 
 - `source`: 同一图空间内的源图名称（必填）
 
-###### Method & Url
+##### Method & Url
 
 ```http
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/schema_copy/schema-clone?source=vertices_only
 ```
 
-###### Request Body (可选)
+##### Request Body (可选)
 
 仅支持通过 JSON 指定 `nickname`（可选）：
 
@@ -212,13 +212,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/schema_copy/schema-clone?s
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```text
 201
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -228,22 +228,22 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/schema_copy/schema-clone?s
 }
 ```
 
-#### 6.1.5 创建一个图
+### 6.1.5 创建一个图
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
 - graphspace: 图空间名称
 - graph: 图名称
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph-xx
 ```
 
-##### Request Body
+#### Request Body
 
 创建一个图（设置 `Content-Type: application/json`）
 
@@ -289,13 +289,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph-xx
 
 > Note: Rocksdb 存储路径不能与现有图相同（需使用不同的目录）
 
-##### Response Status
+#### Response Status
 
 ```javascript
 201
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -306,7 +306,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph-xx
 }
 ```
 
-#### 6.1.6 删除某个图及其全部数据
+### 6.1.6 删除某个图及其全部数据
 
 启用鉴权时需要图空间管理权限（`space`）。
 
@@ -324,7 +324,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph-xx
 在启用 PD 且 `graph.load_from_local_config=true` 的部署中，若因使用本地配置而拒绝删除，
 移除对应配置文件并重启 Server 仅会阻止 Server 继续加载该图，其后端存储数据仍会保留。
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
@@ -337,23 +337,23 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph-xx
 
 - confirm_message: 默认为`I'm sure to drop the graph`
 
-##### Method & Url
+#### Method & Url
 
 ```javascript
 DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/graphA?confirm_message=I%27m%20sure%20to%20drop%20the%20graph
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 204
 ```
 
-#### 6.1.7 列出图空间中全部的图及其配置
+### 6.1.7 列出图空间中全部的图及其配置
 
 对当前用户有读权限的每个图返回一条记录，其中包含该图的配置（形如密码、密钥、token、凭证、私钥的配置项会被过滤掉）以及下面这些字段。当前用户的默认图会排在前面。
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
@@ -363,19 +363,19 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/graphA?confirm_message=I
 
 - prefix: 只返回名称或显示名以该前缀开头的图
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/profile
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 `default_update_time` 只在该图是当前用户的默认图时返回，`create_time` 只在该图记录了创建时间时返回。
 
@@ -395,9 +395,9 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/profile
 ]
 ```
 
-#### 6.1.8 修改某个图的显示名
+### 6.1.8 修改某个图的显示名
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
@@ -409,13 +409,13 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/profile
 - action: 固定为 `update`
 - update: 需要修改的字段。`name` 必填且必须与路径中的图名一致，`nickname` 是新的显示名，在图空间内必须唯一。
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph
 ```
 
-##### Request Body
+#### Request Body
 
 ```javascript
 {
@@ -427,13 +427,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -441,25 +441,25 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph
 }
 ```
 
-#### 6.1.9 管理当前用户的默认图
+### 6.1.9 管理当前用户的默认图
 
 默认图是按用户记录的，因此下面的接口都以调用者的身份生效。它们依赖权限系统，未开启权限的单机模式下会返回 `400` 和 `GraphSpace management is not supported in standalone mode`。
 
-##### 设置默认图
+#### 设置默认图
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/default
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -469,21 +469,21 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/default
 }
 ```
 
-##### 取消默认图
+#### 取消默认图
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/default
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -491,21 +491,21 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/default
 }
 ```
 
-##### 查看默认图
+#### 查看默认图
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/default
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -515,13 +515,13 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/default
 }
 ```
 
-#### 6.1.10 重新加载图空间中的图
+### 6.1.10 重新加载图空间中的图
 
 图配置变化通过重启 Server 应用。热重载恢复尚未实现，不要使用此接口进行配置维护。
 当前未启用 PD 的执行路径中，reload 会调用删图流程，可能清空后端数据。重启完成并确认加载了预期图之前，持续停止写入和任务。
 下方请求及响应仅说明 API 格式，不代表维护或恢复保障。
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
@@ -531,13 +531,13 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/default
 
 - action: 固定为 `reload`
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/manage
 ```
 
-##### Request Body
+#### Request Body
 
 ```javascript
 {
@@ -545,13 +545,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/manage
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -559,7 +559,7 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/manage
 }
 ```
 
-#### 6.1.11 克隆图 Schema
+### 6.1.11 克隆图 Schema
 
 从 Server API 版本 0.73 起，支持将同一图空间内已有源图的 Schema 同步克隆到新建的目标图中。
 该接口会同步复制源图的全部属性类型（Property Key）、顶点类型（Vertex Label）和索引标签（Index Label）。
@@ -569,7 +569,7 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/manage
 > 因为部分后端存储无法安全保留边类型所需的层次元数据。克隆期间应停止对源图 Schema 进行修改。
 > 若目标图创建后克隆过程出错，目标图可能处于部分 Schema 状态，需人工排查并显式删除后重试。
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
@@ -580,13 +580,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/manage
 
 - source: 被克隆的源图名称（必填）
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/cloned_target_graph/schema-clone?source=hugegraph
 ```
 
-##### Request Body (可选)
+#### Request Body (可选)
 
 可选的 JSON 请求体，仅支持设置目标图的 `nickname`（设置 `Content-Type: application/json`）：
 
@@ -596,13 +596,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/cloned_target_graph/schema
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 201
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -612,24 +612,24 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/cloned_target_graph/schema
 }
 ```
 
-### 6.2 Conf
+## 6.2 Conf
 
-#### 6.2.1 查看某个图的配置
+### 6.2.1 查看某个图的配置
 
-##### Method & Url
+#### Method & Url
 
 ```javascript
 GET
 http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/conf
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```properties
 # gremlin entrence to create graph
@@ -651,7 +651,7 @@ store=hugegraph
 ...=
 ```
 
-### 6.3 Mode
+## 6.3 Mode
 
 合法的图模式包括：NONE，RESTORING，MERGING，LOADING
 
@@ -672,23 +672,23 @@ Restore 时存在两种不同的模式：Restoring 和 Merging
 
 正常情况下，图模式为 None，当需要 Restore 图时，需要根据需要临时修改图模式为 Restoring 模式或者 Merging 模式，并在完成 Restore 时，恢复图模式为 None。
 
-#### 6.3.1 查看某个图的模式
+### 6.3.1 查看某个图的模式
 
 启用鉴权时需要图读取权限（`space_member` 或该图的所有者）。
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/mode
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -698,17 +698,17 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/mode
 
 > 合法的图模式包括：NONE，RESTORING，MERGING，LOADING
 
-#### 6.3.2 设置某个图的模式
+### 6.3.2 设置某个图的模式
 
 启用鉴权时需要图空间管理权限（`space`）或该图所有者权限；管理员可按权限继承规则满足。
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/mode
 ```
 
-##### Request Body
+#### Request Body
 
 ```text
 "RESTORING"
@@ -718,13 +718,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/mode
 
 存在活跃的 loading owner 时，此枚举 PUT 会拒绝所有模式修改，包括 `"LOADING"`。请先停止导入 worker，再释放其 owner。
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -732,27 +732,27 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/mode
 }
 ```
 
-#### 6.3.3 查看某个图的读模式
+### 6.3.3 查看某个图的读模式
 
 启用鉴权时需要图读取权限（`space_member` 或该图的所有者）。
 
-##### Params
+#### Params
 
 - name: 图的名称
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph_read_mode
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -760,21 +760,21 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph_read_mode
 }
 ```
 
-#### 6.3.4 设置某个图的读模式
+### 6.3.4 设置某个图的读模式
 
 启用鉴权时需要图空间管理权限（`space`）；管理员可按权限继承规则满足。
 
-##### Params
+#### Params
 
 - name: 图的名称
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph_read_mode
 ```
 
-##### Request Body
+#### Request Body
 
 ```text
 "OLTP_ONLY"
@@ -782,13 +782,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph_read_mode
 
 > 合法的读模式包括：ALL，OLTP_ONLY。传入 OLAP_ONLY 时接口会报错 `Graph-read-mode could be ALL or OLTP_ONLY`。
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -796,7 +796,7 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph_read_mode
 }
 ```
 
-#### 6.3.5 LOADING owner 管理 {#loading-ownership}
+### 6.3.5 LOADING owner 管理 {#loading-ownership}
 
 自 HugeGraph 1.8.0 起提供 owner 协议 1 接口（需配合返回 `protocol: 1` 的新版 Server 与对应 Loader；当前 `master` 分支暂未包含该协议）；
 Loader 需使用配套的 1.8.0 及以上版本客户端。旧版本发行包、早期 1.8 构建以及当前 `master` 分支均不包含该协议；仅支持 `LOADING` 枚举不能说明支持这些接口。
@@ -867,29 +867,29 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/mode/owners
 升级后的 Loader 仅在 owner 探测返回接口路由不受支持的 `404` 时回退到旧行为；其他错误仍失败。
 图数据源和恢复导入保留原有枚举模式行为，参见 [Loader 兼容与恢复说明](/cn/docs/quickstart/toolchain/hugegraph-loader/#loading-ownership)。
 
-### 6.4 Snapshot
+## 6.4 Snapshot
 
-#### 6.4.1 创建快照
+### 6.4.1 创建快照
 
 启用鉴权时需要图空间管理权限（`space`）或该图所有者权限；管理员可按权限继承规则满足。
 
-##### Params
+#### Params
 
 - name: 图的名称
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/snapshot_create
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -897,27 +897,27 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/snapshot_create
 }
 ```
 
-#### 6.4.2 快照恢复
+### 6.4.2 快照恢复
 
 启用鉴权时需要图空间管理权限（`space`）或该图所有者权限；管理员可按权限继承规则满足。
 
-##### Params
+#### Params
 
 - name: 图的名称
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/snapshot_resume
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -925,29 +925,29 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/snapshot_resume
 }
 ```
 
-### 6.5 Compact
+## 6.5 Compact
 
-#### 6.5.1 手动压缩图
+### 6.5.1 手动压缩图
 
 启用鉴权时需要图空间管理权限（`space`）；管理员可按权限继承规则满足。
 
-##### Params
+#### Params
 
 - name: 图的名称
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/compact
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -959,13 +959,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/compact
 }
 ```
 
-### 6.6 Raft
+## 6.6 Raft
 
 以下接口只在图运行于 raft 模式时可用，参见 [配置项](/cn/docs/config/config-option/) 中的 `raft.mode`。未开启 raft 模式的图会返回 `400` 和 `Allowed <operation> operation only when working on raft mode`。
 
 启用鉴权时需要图空间成员权限（`space_member`）；管理员可按权限继承规则满足。
 
-##### Params
+### Params
 
 **路径参数说明：**
 
@@ -977,21 +977,21 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/compact
 - group: raft 组名称，默认为 `default`
 - endpoint: 节点地址，形如 `host:port`。`transfer_leader`、`set_leader`、`add_peer` 和 `remove_peer` 必填。
 
-#### 6.6.1 查看 raft 组的成员列表
+### 6.6.1 查看 raft 组的成员列表
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/list_peers
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 返回对象的 key 是 raft 组名称。
 
@@ -1005,21 +1005,21 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/list_peers
 }
 ```
 
-#### 6.6.2 查看 raft 组的 leader
+### 6.6.2 查看 raft 组的 leader
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/get_leader
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -1027,21 +1027,21 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/get_leader
 }
 ```
 
-#### 6.6.3 转移 raft 组的 leader
+### 6.6.3 转移 raft 组的 leader
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/transfer_leader?endpoint=127.0.0.1:8282
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -1049,21 +1049,21 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/transfer_le
 }
 ```
 
-#### 6.6.4 指定 raft 组的 leader
+### 6.6.4 指定 raft 组的 leader
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/set_leader?endpoint=127.0.0.1:8282
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -1071,23 +1071,23 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/set_leader?
 }
 ```
 
-#### 6.6.5 向 raft 组添加成员
+### 6.6.5 向 raft 组添加成员
 
 该操作会创建一个异步任务，参见 [Task API](./task)。
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/add_peer?endpoint=127.0.0.1:8284
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -1095,23 +1095,23 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/add_peer?en
 }
 ```
 
-#### 6.6.6 从 raft 组移除成员
+### 6.6.6 从 raft 组移除成员
 
 该操作会创建一个异步任务，参见 [Task API](./task)。
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/remove_peer?endpoint=127.0.0.1:8284
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {

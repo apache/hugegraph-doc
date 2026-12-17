@@ -186,4 +186,23 @@ g.E().has('weight', P.within(1.0)).count()
 g.E().has('weight', P.lt(1.5d)).count()
 ```
 
+### Index Requirement for Global has() Queries
+
+The index rule depends on where the traversal starts. A global `g.V()` or `g.E()` scan needs an
+index on every user property used by `has()` (for example, a `.range()` index on numeric
+properties). A traversal that starts from a known vertex and expands through its edges, such as
+`g.V(vertexId).outE('DocEdge').has('tag', 'x')`, resolves the candidate edges through that vertex
+and does not need an index on `tag`. Without an applicable index, primary-key lookup, or known
+starting vertex, HugeGraph throws `NoIndexException` even when only one element matches.
+
+The following example assumes `DocEdge` has an unindexed `tag` property:
+
+```groovy
+// Global scan: the `tag` predicate needs an index on `tag`
+g.E().hasLabel('DocEdge').has('tag', 'x').count()
+
+// Known vertex: the same predicate is evaluated on that vertex's edges
+g.V('doc-a').outE('DocEdge').has('tag', 'x').count()
+```
+
 See also the [Cypher & Gremlin Comparison Matrix](/docs/language/cypher-compatibility/) and [PropertyKey REST API](/docs/clients/restful-api/propertykey/).

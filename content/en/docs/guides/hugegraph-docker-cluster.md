@@ -33,6 +33,22 @@ Standalone uses `hugegraph/hugegraph:${HUGEGRAPH_VERSION:-latest}`; HStore uses 
 
 HStore and HA instructions use current master Compose files and require PD, Store, and Server images built from the same master source. Do not combine these files with HStore component images tagged `1.7.0`. The standalone example separately pins `hugegraph/hugegraph:1.7.0`.
 
+## Container Networking
+
+Compose creates a project network and attaches every service to it. Inside that network, a container reaches another by its service or container name, not by `localhost` or `127.0.0.1`, which always mean the container itself. The same rule applies to the `HG_SERVER_*`, `HG_PD_*`, and Hubble host settings.
+
+For a plain `docker run` deployment, create a user-defined bridge network and attach every container to it:
+
+```bash
+docker network create hugegraph
+
+docker run -d --name hg-pd --network hugegraph ...
+docker run -d --name hg-store --network hugegraph -e HG_PD_PEERS=hg-pd:8686 ...
+docker run -d --name hg-server --network hugegraph -e HG_SERVER_PD_PEERS=hg-pd:8686 ...
+```
+
+Use `hg-pd`, `hg-store`, and `hg-server` as hostnames from the other containers. The default `bridge` network does not provide name resolution, so attach every container to the same user-defined network instead.
+
 ## Authentication Environment
 
 This `.env` template applies to current master Compose. Angle-bracket values and `replace-with-your-password` are placeholders: replace them before loading the file or starting services. Follow the [master authentication environment instructions](https://github.com/apache/hugegraph/blob/master/docker/README.md#create-the-authentication-environment) to generate `.env`, then replace the administrator password placeholder:

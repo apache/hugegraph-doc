@@ -1241,6 +1241,9 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/singleso
 
 查找指定顶点集两两之间的最短路径
 
+图查询必须找到 2 到 10 个起始顶点。指定 `ids` 时，只统计实际查到的顶点。Apache HugeGraph 1.7.0 在读完所有匹配顶点后检查上限。
+包含[遍历限制改动](https://github.com/hugegraph/hugegraph/pull/396)的构建会在读到第 11 个顶点时停止读取。实际找到的顶点数不在 2 到 10 之间时，返回 HTTP 400。
+
 ###### Params
 
 - vertices：定义起始顶点，必填项，指定方式包括：
@@ -1252,11 +1255,11 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/singleso
 - step：表示从起始顶点到终止顶点走过的路径，必填项，Step 的结构如下：
     - direction：表示边的方向（OUT,IN,BOTH），默认是 BOTH
 	- labels：边的类型列表
-	- properties：通过属性的值过滤边
+    - `properties`：此接口接受该字段，但搜索时忽略它。可以用 `labels` 限制边类型。
     - max_degree：查询过程中，单个顶点遍历的最大邻接边数目，默认为 10000；当前也兼容参数名 `degree`。
     - skip_degree：用于设置查询过程中舍弃超级顶点的最小边数，即当某个顶点的邻接边数目大于 skip_degree 时，完全舍弃该顶点。选填项，如果开启时，需满足 `skip_degree >= max_degree` 约束，默认为 0 (不启用)，表示不跳过任何点 (注意：开启此配置后，遍历时会尝试访问一个顶点的 skip_degree 条边，而不仅仅是 max_degree 条边，这样有额外的遍历开销，对查询性能影响可能有较大影响，请确认理解后再开启)
 - max_depth：步数，必填项
-- capacity：遍历过程中最大的访问的顶点数目，选填项，默认为 10000000
+- `capacity`：每对起始顶点的搜索单独使用此容量，默认 `10000000`。
 - with_vertex：true 表示返回结果包含完整的顶点信息（路径中的全部顶点），false 时表示只返回顶点 id，选填项，默认为 false
 
 ##### 3.2.12.2 使用方法
@@ -1275,9 +1278,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/multino
         "ids": ["382:marko", "382:josh", "382:vadas", "382:peter", "383:lop", "383:ripple"]
     },
     "step": {
-        "direction": "BOTH",
-        "properties": {
-        }
+        "direction": "BOTH"
     },
     "max_depth": 10,
     "capacity": 100000000,

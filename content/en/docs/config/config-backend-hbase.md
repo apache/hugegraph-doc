@@ -91,16 +91,15 @@ hbase.kerberos_keytab=/etc/security/keytabs/hugegraph.keytab
 
 | Option                  | Default | Description                                                                        |
 |-------------------------|---------|------------------------------------------------------------------------------------|
-| hbase.enable_partition  | true    | Is pre-split partitions enabled for HBase. Also decides whether the backend reports support for key-prefix and key-range scans. |
-| hbase.vertex_partitions | 10      | The number of partitions of the HBase vertex table. Must not be negative.          |
-| hbase.edge_partitions   | 30      | The number of partitions of the HBase edge table. Must not be negative.            |
+| hbase.enable_partition  | true    | Whether to prefix row keys with the partition number. Prefix and range scans are available when this is off. |
+| hbase.vertex_partitions | 10      | Partition count for the vertex table. |
+| hbase.edge_partitions   | 30      | Partition count for each edge table. |
 {.td-table--wide}
 
-With pre-split enabled, the vertex table is created with `hbase.vertex_partitions` regions and each of the two edge tables with `hbase.edge_partitions` regions, and the serializer prefixes row keys with the partition the id hashes to.
+On table creation, `hbase.vertex_partitions` sets the region count of the vertex table, and `hbase.edge_partitions` sets the count of each edge table.
+Use counts from `1` through `32767` when creating tables. In HugeGraph 1.7.0, a count of `0` fails during table creation.
 
-> Note: set the partition counts to match the actual data volume and the number of region servers before the store is initialized. They change the load speed considerably, and they are only applied at table creation time.
-
-Turning `hbase.enable_partition` off restores plain, unprefixed row keys. In exchange the backend then reports support for key-prefix scans and key-range scans, which pre-split row keys cannot serve.
+When `hbase.enable_partition` is on, the serializer uses each ID and the corresponding partition count to prefix row keys. Graphs with row-key partitioning off use plain keys and support key-prefix and key-range scans. Keep the original prefix setting and the counts used to compute prefixes for existing graphs. Switching the prefix mode or changing how prefixes are computed can make vertices and edges unreachable by ID. Migrate the data to new tables before using a different prefix configuration.
 
 ### Namespace and Table Layout
 
@@ -129,15 +128,19 @@ Start HBase for a HugeGraph server running on the host:
 ```bash
 docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml build --no-cache hbase
 HBASE_MASTER_HOSTNAME=localhost HBASE_REGIONSERVER_HOSTNAME=localhost \
-docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml up -d
-until docker exec hg-hbase-test nc -z localhost 2181 >/dev/null 2>&1; do sleep 2; done
+docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml up -d --wait --wait-timeout 900
 ```
 
 Start HBase for a HugeGraph server running in a container on the same Docker network:
 
 ```bash
-HBASE_HOSTNAME=hbase docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml up -d
+HBASE_HOSTNAME=hbase docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml up -d --wait --wait-timeout 900
 ```
+
+The wait is capped at 900 seconds. When the Server checkout includes the Master
+initialization check, `--wait` checks ZooKeeper, a live RegionServer, and that the
+Master can answer a read-only namespace request. With older checkouts, wait for
+`HBase is ready. Master + RegionServer online.` in the container logs before starting HugeGraph.
 
 The advertised hostnames matter: the container writes `HBASE_MASTER_HOSTNAME` and `HBASE_REGIONSERVER_HOSTNAME` into its `hbase-site.xml` on startup, falling back to `HBASE_HOSTNAME` (default `hbase`). A client that cannot resolve the advertised name fails with `UnknownHostException: hbase:16000` even though ZooKeeper answers.
 
@@ -163,7 +166,7 @@ Stop it and remove its volumes:
 docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml down -v
 ```
 
-The image starts ZooKeeper, the master and the region server as separate daemons and waits for the master to report a live server before it starts tailing the logs, so the first startup can take a while. Give Docker at least 4 GB of memory. The compose health check has a 90 second start period for the same reason.
+The image starts ZooKeeper, Master and RegionServer as separate daemons. Give Docker at least 4 GB of memory. The updated Compose file gives HBase a 12-minute startup grace period.
 
 ### Limitations
 

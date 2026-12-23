@@ -5,7 +5,7 @@ weight: 2
 description: "PropertyKey（属性键）REST 接口:定义图中所有属性的数据类型和基数约束,是构建图模式的基础元素。"
 ---
 
-### 1.2 PropertyKey
+## 1.2 PropertyKey
 
 Params 说明：
 
@@ -22,15 +22,15 @@ Params 说明：
 - user_data：设置属性类型的通用信息，比如可设置 age 属性的取值范围，最小为 0，最大为 100；目前此项不做任何校验，只为后期拓展提供预留入口
 
 
-#### 1.2.1 创建一个 PropertyKey
+### 1.2.1 创建一个 PropertyKey
 
-##### Method & Url
+#### Method & Url
 
 ```http request
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertykeys
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -40,13 +40,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyk
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 202
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -67,19 +67,19 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyk
 }
 ```
 
-#### 1.2.2 为已存在的 PropertyKey 添加或移除 userdata
+### 1.2.2 为已存在的 PropertyKey 添加或移除 userdata
 
-##### Params
+#### Params
 
 - action: 表示当前行为是添加还是移除，取值为`append`（添加）和`eliminate`（移除）
 
-##### Method & Url
+#### Method & Url
 
 ```http request
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertykeys/age?action=append
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -91,13 +91,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyke
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 202
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -120,21 +120,21 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyke
 }
 ```
 
-#### 1.2.3 获取所有的 PropertyKey
+### 1.2.3 获取所有的 PropertyKey
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertykeys
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -199,9 +199,9 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyke
 }
 ```
 
-#### 1.2.4 根据 name 获取 PropertyKey
+### 1.2.4 根据 name 获取 PropertyKey
 
-##### Method & Url
+#### Method & Url
 
 ```http request
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertykeys/age
@@ -209,13 +209,13 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyke
 
 其中，`age`为要获取的 PropertyKey 的名称
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -235,9 +235,9 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyke
 }
 ```
 
-#### 1.2.5 根据 name 删除 PropertyKey
+### 1.2.5 根据 name 删除 PropertyKey
 
-##### Method & Url
+#### Method & Url
 
 ```http request
 DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertykeys/age
@@ -245,13 +245,13 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propert
 
 其中，`age`为要删除的 PropertyKey 的名称
 
-##### Response Status
+#### Response Status
 
 ```json
 202
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {

@@ -5,7 +5,7 @@ weight: 14
 description: "Gremlin REST API: Execute Gremlin graph traversal language scripts via HTTP interface."
 ---
 
-### 8.1 Gremlin
+## 8.1 Gremlin
 
 > [!NOTE]
 > For Gremlin traversal syntax, feature support, and upgrade notes, see the [Gremlin Query Language](/docs/language/hugegraph-gremlin/) guide.
@@ -16,9 +16,9 @@ description: "Gremlin REST API: Execute Gremlin graph traversal language scripts
 > The flexibility of graph query languages such as Gremlin and Cypher can introduce security risks. **Do not expose native query endpoints directly to the public network.**
 > In production, enable **[authentication and authorization](/docs/config/config-authentication/)**, maintain an **IP allowlist**, and grant minimum permissions. Standard Server configuration writes authentication-proxy authorization records to `audit-*.log`; retain these files and restrict read access. `auth.audit_log_rate` limits per-user output rather than serving as a dedicated audit-log on/off switch.
 
-#### 8.1.1 Send a Gremlin statement to HugeGraphServer (GET), synchronously
+### 8.1.1 Send a Gremlin statement to HugeGraphServer (GET), synchronously
 
-##### Params
+#### Params
 
 - gremlin: The Gremlin statement to execute on HugeGraphServer.
 - bindings: Parameter bindings with string keys and string or numeric values, similar to MySQL prepared statements, to speed up execution.
@@ -27,7 +27,7 @@ description: "Gremlin REST API: Execute Gremlin graph traversal language scripts
 
 This REST proxy cannot reliably carry a JSON-braced `aliases` parameter in GET queries. Current graph binding names contain hyphens and cannot be used directly as Groovy variables. This GET example uses a simple expression; use the POST example with aliases below to select a graph for traversal.
 
-##### Method & Url
+#### Method & Url
 
 ```text
 curl --compressed --get \
@@ -35,13 +35,13 @@ curl --compressed --get \
   http://127.0.0.1:8080/gremlin
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -51,11 +51,11 @@ curl --compressed --get \
 }
 ```
 
-#### 8.1.2 Send a Gremlin statement to HugeGraphServer (POST), synchronously
+### 8.1.2 Send a Gremlin statement to HugeGraphServer (POST), synchronously
 
 **Count vertices**
 
-##### Runnable request
+#### Runnable request
 
 ```bash
 curl --compressed -sS -X POST http://127.0.0.1:8080/gremlin \
@@ -77,13 +77,13 @@ Submit queries that may exceed the synchronous limit as Server asynchronous task
 Poll until `task_status` is terminal and inspect `task_result`; a task still marked `running` does not yet provide a completed count.
 A Hubble transport timeout is separate from the Server evaluation timeout; increasing only one does not remove the other.
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -99,7 +99,7 @@ Vertex count depends on current graph data; `6` above is an example result.
 
 **Query edges**
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -112,13 +112,13 @@ Vertex count depends on current graph data; `6` above is an example result.
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -149,9 +149,9 @@ Vertex count depends on current graph data; `6` above is an example result.
 
 Edge IDs, endpoints, and properties depend on current graph data.
 
-#### 8.1.3 Send a Gremlin statement to HugeGraphServer (POST), asynchronously
+### 8.1.3 Send a Gremlin statement to HugeGraphServer (POST), asynchronously
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/gremlin
@@ -159,7 +159,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/gremlin
 
 **Query vertices**
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -174,13 +174,13 @@ Note:
 
 > Asynchronous requests cannot supply `aliases`. Server automatically binds `graph` to the current graph and `g` to its traversal source, and adds the URL graph name as an alias for `graph`. Scripts can use `graph`, `g`, or that graph name.
 
-##### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -194,7 +194,7 @@ Note:
 
 **Query edges**
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -205,13 +205,13 @@ Note:
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {

@@ -5,7 +5,7 @@ weight: 2
 description: "PropertyKey REST API: Define data types and cardinality constraints for all properties in the graph, serving as fundamental schema elements."
 ---
 
-### 1.2 PropertyKey
+## 1.2 PropertyKey
 
 Params Description:
 
@@ -22,15 +22,15 @@ Request Body Field Description:
 - properties: The properties of the property type. For properties, this field is empty.
 - user_data: Setting the common information of the property type, such as setting the value range of the age property from 0 to 100. Currently, no validation is performed on this field, and it is only a reserved entry for future expansion.
 
-#### 1.2.1 Create a PropertyKey
+### 1.2.1 Create a PropertyKey
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertykeys
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -40,13 +40,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyk
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 202
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -67,19 +67,19 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyk
 }
 ```
 
-#### 1.2.2 Add or Remove userdata for an existing PropertyKey
+### 1.2.2 Add or Remove userdata for an existing PropertyKey
 
-##### Params
+#### Params
 
 - action: Indicates whether the current action is to add or remove userdata. Possible values are `append` (add) and `eliminate` (remove).
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertykeys/age?action=append
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -91,13 +91,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyke
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 202
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -120,21 +120,21 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyke
 }
 ```
 
-#### 1.2.3 Get all PropertyKeys
+### 1.2.3 Get all PropertyKeys
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertykeys
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -199,9 +199,9 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyke
 }
 ```
 
-#### 1.2.4 Get PropertyKey according to name
+### 1.2.4 Get PropertyKey according to name
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertykeys/age
@@ -209,13 +209,13 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyke
 
 Where `age` is the name of the PropertyKey to be retrieved.
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -235,9 +235,9 @@ Where `age` is the name of the PropertyKey to be retrieved.
 }
 ```
 
-#### 1.2.5 Delete PropertyKey according to name
+### 1.2.5 Delete PropertyKey according to name
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertykeys/age
@@ -245,13 +245,13 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propert
 
 Where `age` is the name of the PropertyKey to be deleted.
 
-##### Response Status
+#### Response Status
 
 ```json
 202
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {

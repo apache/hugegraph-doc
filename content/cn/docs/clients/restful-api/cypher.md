@@ -5,7 +5,7 @@ weight: 15
 description: "Cypher（图查询语言）REST 接口:通过 HTTP 接口执行 OpenCypher 声明式图查询语言。"
 ---
 
-### 9.1 Cypher
+## 9.1 Cypher
 
 > [!NOTE]
 > Cypher 语法、语句示例与转译限制请查阅 [图查询语言 - Cypher](/cn/docs/language/hugegraph-cypher/) 及 [Cypher 兼容性矩阵](/cn/docs/language/cypher-compatibility/)。
@@ -14,15 +14,15 @@ description: "Cypher（图查询语言）REST 接口:通过 HTTP 接口执行 Op
 > 开启鉴权后，支持 `Basic`（标准 RFC 4648 Base64 编码）或 `Bearer` Token（未携带认证信息的请求返回 401），并沿用已验证的调用者权限执行查询。
 > 在 1.2.0 至 1.7.0 版本中，未开启鉴权时也必须携带该头。
 
-#### 9.1.1 向 HugeGraphServer 发送 Cypher 语句（GET），同步执行
+### 9.1.1 向 HugeGraphServer 发送 Cypher 语句（GET），同步执行
 
-##### Method & Url
+#### Method & Url
 
 ```javascript
 GET /graphspaces/{graphspace}/graphs/{graph}/cypher?cypher={cypher}
 ```
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
@@ -34,19 +34,19 @@ GET /graphspaces/{graphspace}/graphs/{graph}/cypher?cypher={cypher}
 - cypher: cypher 语句
 
 
-##### 使用示例
+#### 使用示例
 
 ```javascript
 GET
 http://localhost:8080/graphspaces/DEFAULT/graphs/hugecypher1/cypher?cypher=match(n:person) return n.name as name order by n.name limit 1
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -69,23 +69,23 @@ http://localhost:8080/graphspaces/DEFAULT/graphs/hugecypher1/cypher?cypher=match
 }
 ```
 
-#### 9.1.2 向 HugeGraphServer 发送 Cypher 语句（POST 原始文本），同步执行
+### 9.1.2 向 HugeGraphServer 发送 Cypher 语句（POST 原始文本），同步执行
 
 
-##### Method & Url
+#### Method & Url
 
 ```javascript
 POST /graphspaces/{graphspace}/graphs/{graph}/cypher
 ```
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
 - graphspace: 图空间名称
 - graph: 图名称
 
-##### Body
+#### Body
 {cypher}
 
 - cypher: cypher 语句
@@ -94,7 +94,7 @@ POST /graphspaces/{graphspace}/graphs/{graph}/cypher
 
 > 请求体包含原始 Cypher 纯文本语句（也支持传入 JSON 对象体，详见 9.1.3）。但服务端接口使用 `@Consumes(APPLICATION_JSON)` 约束，POST 请求必须显式声明 `-H "Content-Type: application/json"` 请求头；若使用 `text/plain` 会被拒绝并返回 HTTP 415。
 
-##### 使用示例
+#### 使用示例
 
 ```bash
 curl -X POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugecypher1/cypher \
@@ -102,12 +102,12 @@ curl -X POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugecypher1/cypher
   -H "Content-Type: application/json" \
   -d 'match(n:person) return n.name as name order by n.name limit 1'
 ```
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -130,22 +130,22 @@ curl -X POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugecypher1/cypher
 }
 ```
 
-#### 9.1.3 向 HugeGraphServer 发送参数化 Cypher 语句（POST JSON，推荐），同步执行
+### 9.1.3 向 HugeGraphServer 发送参数化 Cypher 语句（POST JSON，推荐），同步执行
 
-##### Method & Url
+#### Method & Url
 
 ```javascript
 POST /graphspaces/{graphspace}/graphs/{graph}/cypher
 ```
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
 - graphspace: 图空间名称
 - graph: 图名称
 
-##### Body
+#### Body
 
 ```json
 {
@@ -159,7 +159,7 @@ POST /graphspaces/{graphspace}/graphs/{graph}/cypher
 - cypher: Cypher 查询语句（引用绑定参数使用 `$param` 形式）
 - parameters: 参数映射表（JSON 对象，顶层最多支持 16 个键；更多属性可放入嵌套 Map 中）
 
-##### 使用示例
+#### 使用示例
 
 ```bash
 curl -X POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugecypher1/cypher \
@@ -167,13 +167,13 @@ curl -X POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugecypher1/cypher
   -d '{"cypher":"match(n:person) where n.name = $name return n.name as name order by n.name limit 1","parameters":{"name":"hello"}}'
 ```
 
-##### Response Status
+#### Response Status
 
 ```javascript
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```javascript
 {
@@ -196,7 +196,7 @@ curl -X POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugecypher1/cypher
 }
 ```
 
-#### 9.1.4 Cypher 结构化错误响应与错误码
+### 9.1.4 Cypher 结构化错误响应与错误码
 
 当 Cypher 语句解析、转译或执行失败时，HugeGraphServer 返回兼容 Gremlin 规范的响应体，HTTP 状态码保持为 `200`，`status.code` 为 `400`。
 结构化的错误详情挂载在 `status.attributes.errors` 数组中。
@@ -205,7 +205,7 @@ curl -X POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugecypher1/cypher
 > HTTP 层错误（如鉴权失败 `401` 或不支持的媒体类型 `415`）属于独立处理路径，不使用此响应封套。
 > 客户端应检查响应体中的 `status.code`，而非单纯依赖 HTTP 状态码。响应中不包含顶层 `errors` 字段。
 
-##### 错误响应结构
+#### 错误响应结构
 
 `status.attributes.errors` 中的每个元素包含以下字段：
 - `code`: 稳定的错误代码字符串。
@@ -235,7 +235,7 @@ curl -X POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugecypher1/cypher
 }
 ```
 
-##### 错误码列表
+#### 错误码列表
 
 | 错误码 | 识别的失败类型 | 提示信息（Hint） |
 |---|---|---|

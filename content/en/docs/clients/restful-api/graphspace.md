@@ -5,7 +5,7 @@ weight: 1
 description: "Graphspace REST API: Multi-tenancy and resource isolation for creating, viewing, updating, and deleting graph spaces with prerequisites and constraints."
 ---
 
-### 2.0 Graphspace
+## 2.0 Graphspace
 
 HugeGraph implements multi-tenancy through graph spaces, which isolate compute/storage resources per tenant.
 
@@ -22,15 +22,15 @@ HugeGraph implements multi-tenancy through graph spaces, which isolate compute/s
 >
 > `GET /graphspaces` and `GET /graphspaces/{graphspace}` have no `@RolesAllowed` annotation. They are anonymous when Server authentication is disabled and lack method-level administrator checks when it is enabled. Detail responses contain `dp_username` and `dp_password`. In production, set `white_ip.status=enable` and maintain the [IP allowlist](/docs/clients/restful-api/other/). A gateway must restrict both paths by caller identity or role to administrators and trusted operators; restricting only source IPs still lets ordinary authenticated accounts on that network read DP credentials. Server network policy must allow only trusted gateway egress addresses to the API port, blocking direct client bypass. Record caller identity, source, and outcome at the gateway. Server `audit-*.log` files record authentication and authorization but do not replace gateway access auditing for these paths. Grant business accounts minimum permissions.
 
-#### 2.0.1 Create a graphspace
+### 2.0.1 Create a graphspace
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces
 ```
 
-##### Request Body
+#### Request Body
 
 Note: CPU/memory and Kubernetes-related capabilities are not publicly available yet.
 
@@ -69,13 +69,13 @@ Note: CPU/memory and Kubernetes-related capabilities are not publicly available 
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -108,21 +108,21 @@ Note: CPU/memory and Kubernetes-related capabilities are not publicly available 
 }
 ```
 
-#### 2.0.2 List all graphspaces
+### 2.0.2 List all graphspaces
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -133,27 +133,27 @@ GET http://localhost:8080/graphspaces
 }
 ```
 
-#### 2.0.3 Get graphspace details
+### 2.0.3 Get graphspace details
 
-##### Params
+#### Params
 
 **Path parameters**
 
 - graphspace: Graphspace name
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/gs1
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -190,7 +190,7 @@ GET http://localhost:8080/graphspaces/gs1
 
 > The `dp_username` and `dp_password` values above are documentation examples. Real detail responses contain the graph space's DP credentials and must be protected as sensitive credentials.
 
-#### 2.0.4 Update a graphspace
+### 2.0.4 Update a graphspace
 
 > `auth` cannot be changed once a graphspace is created.
 
@@ -207,7 +207,7 @@ GET http://localhost:8080/graphspaces/gs1
 > - **High-Precision Storage Metric**: In addition to the integer GB `storage_used` field, responses provide `storage_used_kb` for precise sub-GB
 >   tracking. `storage_percent` is calculated from this exact KB value.
 
-##### Params
+#### Params
 
 **Path parameter**
 
@@ -237,13 +237,13 @@ GET http://localhost:8080/graphspaces/gs1
 | max_role_number              | Yes      | Int    | > 0                                                     | Maximum number of roles                                                           |
 {.td-table--wide}
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/gs1
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -264,13 +264,13 @@ PUT http://localhost:8080/graphspaces/gs1
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -303,21 +303,21 @@ PUT http://localhost:8080/graphspaces/gs1
 }
 ```
 
-#### 2.0.5 Delete a graphspace
+### 2.0.5 Delete a graphspace
 
-##### Params
+#### Params
 
 **Path parameter**
 
 - graphspace: Graphspace name
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/gs1
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204
@@ -325,27 +325,27 @@ DELETE http://localhost:8080/graphspaces/gs1
 
 > Warning: deleting a graphspace releases all resources that belong to it.
 
-#### 2.0.6 List all graphspaces with their details
+### 2.0.6 List all graphspaces with their details
 
-##### Params
+#### Params
 
 **Query parameters**
 
 - prefix: Return only the graphspaces whose name or nickname starts with this prefix
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/profile
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 Each entry carries the same fields as `GET /graphspaces/{graphspace}` plus `authed`, `default`, `create_time` and `update_time`. `authed` says whether the current user may enter the graphspace: it is `false` when the graphspace has authentication on and the user is neither an administrator, nor a manager, nor a member of it. `default` is always `false` for now, the default-graphspace feature is not implemented yet.
 
@@ -393,9 +393,9 @@ Every graphspace carries four built-in roles, so that a user or a group can be g
 
 `user` accepts either a user name or a group name. Whether the current user holds a default role can also be checked with `GET /graphspaces/{graphspace}/auth/managers/default`, see [Authentication API](./auth).
 
-#### 2.0.7 Grant a default role
+### 2.0.7 Grant a default role
 
-##### Params
+#### Params
 
 **Path parameter**
 
@@ -407,13 +407,13 @@ Every graphspace carries four built-in roles, so that a user or a group can be g
 - role: One of `space`, `space_member`, `analyst`, `observer`, required
 - graph: Graph name, optional, only taken into account with `role=observer`
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/gs1/role
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -422,13 +422,13 @@ POST http://localhost:8080/graphspaces/gs1/role
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-##### Response Body
+#### Response Body
 
 `graph` is echoed back only when the role was granted on a single graph.
 
@@ -440,9 +440,9 @@ POST http://localhost:8080/graphspaces/gs1/role
 }
 ```
 
-#### 2.0.8 Check a default role
+### 2.0.8 Check a default role
 
-##### Params
+#### Params
 
 **Path parameter**
 
@@ -454,19 +454,19 @@ POST http://localhost:8080/graphspaces/gs1/role
 - role: Default role name, required
 - graph: Graph name, optional, only taken into account with `role=observer`
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/gs1/role?user=boss&role=analyst
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -474,9 +474,9 @@ GET http://localhost:8080/graphspaces/gs1/role?user=boss&role=analyst
 }
 ```
 
-#### 2.0.9 Revoke a default role
+### 2.0.9 Revoke a default role
 
-##### Params
+#### Params
 
 **Path parameter**
 
@@ -488,13 +488,13 @@ GET http://localhost:8080/graphspaces/gs1/role?user=boss&role=analyst
 - role: Default role name, required
 - graph: Graph name, optional, only taken into account with `role=observer`
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/gs1/role?user=boss&role=analyst
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204
@@ -504,9 +504,9 @@ DELETE http://localhost:8080/graphspaces/gs1/role?user=boss&role=analyst
 
 A schema template stores a Gremlin schema script under a name, so that a new graph can be initialized with it by passing `schema` when the graph is created, see [Graphs API](./graphs). A template can be updated or deleted by its creator, by a manager of the graphspace, or by an administrator.
 
-#### 2.0.10 Create a schema template
+### 2.0.10 Create a schema template
 
-##### Params
+#### Params
 
 **Path parameter**
 
@@ -517,13 +517,13 @@ A schema template stores a Gremlin schema script under a name, so that a new gra
 - name: Template name, required
 - schema: Gremlin schema script, required
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/gs1/schematemplates
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -532,13 +532,13 @@ POST http://localhost:8080/graphspaces/gs1/schematemplates
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -552,21 +552,21 @@ POST http://localhost:8080/graphspaces/gs1/schematemplates
 }
 ```
 
-#### 2.0.11 List the schema templates of a graphspace
+### 2.0.11 List the schema templates of a graphspace
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/gs1/schematemplates
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -576,31 +576,31 @@ GET http://localhost:8080/graphspaces/gs1/schematemplates
 }
 ```
 
-#### 2.0.12 Get a schema template
+### 2.0.12 Get a schema template
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/gs1/schematemplates/template1
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-#### 2.0.13 Update a schema template
+### 2.0.13 Update a schema template
 
 Only `schema` can be updated, the name of a template is fixed.
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/gs1/schematemplates/template1
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -608,21 +608,21 @@ PUT http://localhost:8080/graphspaces/gs1/schematemplates/template1
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-#### 2.0.14 Delete a schema template
+### 2.0.14 Delete a schema template
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/gs1/schematemplates/template1
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204

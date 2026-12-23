@@ -993,7 +993,7 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/compact
 
 These endpoints only work when the graph runs in raft mode, see the `raft.mode` option in [Config Options](/docs/config/config-option/). On a graph that does not, they answer `400` with `Allowed <operation> operation only when working on raft mode`.
 
-### Params
+#### Params
 
 **Path parameters**
 

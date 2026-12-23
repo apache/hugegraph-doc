@@ -965,7 +965,7 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/compact
 
 启用鉴权时需要图空间成员权限（`space_member`）；管理员可按权限继承规则满足。
 
-### Params
+#### Params
 
 **路径参数说明：**
 

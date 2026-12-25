@@ -140,17 +140,21 @@ HA Hubble bind-mount `conf/hubble/hstore-ha.local.properties`；必须在启动�
 
 验证集群正常：PD 的 `/v1/health` 和 `/v1/ready` 是无需认证的探针；查询 Store 注册和分区数据属于受保护的 PD REST 管理接口，需用用户名 `hg` 和 `.env` 中的 `HG_PD_AUTH_SECRET_KEY` 进行 Basic 认证。
 
+该拓扑中 PD 和 Store 只加入内部网络 `hg-backend`，不发布宿主机端口，因此需要在容器内检查 PD 和 Store：
+
 ```bash
 set -a; . ./.env; set +a
-curl -fsS http://localhost:8620/v1/health      # PD 健康检查
-curl -fsS http://localhost:8520/v1/health      # Store 健康检查
 curl -fsS http://localhost:8080/versions        # Server
-for port in 8620 8621 8622; do
-  curl -fsS "http://localhost:${port}/v1/ready" | grep -q '"ready":true' || exit 1
+ha() { docker compose -f docker-compose-3pd-3store-3server.yml "$@"; }
+for node in pd0 pd1 pd2; do
+  ha exec -T "$node" curl -fsS http://localhost:8620/v1/ready; echo      # PD 就绪检查
 done
-curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" \
+for node in store0 store1 store2; do
+  ha exec -T "$node" curl -fsS http://localhost:8520/v1/health           # Store 健康检查
+done
+ha exec -T pd0 curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" \
   http://localhost:8620/v1/stores          # 认证后查看已注册的 Store
-curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" \
+ha exec -T pd0 curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" \
   http://localhost:8620/v1/partitions      # 认证后查看分区分配
 curl -fsS http://localhost:8088/about           # Hubble
 ```
@@ -165,7 +169,11 @@ curl -o /dev/null -w '%{http_code}\n' -u "admin:${HUGEGRAPH_ADMIN_PASSWORD}" \
   http://localhost:8080/graphspaces/DEFAULT/graphs                      # 期望 200
 ```
 
-另外两个 Server 分别在 `8081` 和 `8082` 上提供服务，其余 PD 和 Store 节点分别在 `8621`/`8622` 和 `8521`/`8522`。
+另外两个 Server 分别在 `8081` 和 `8082` 上提供服务。
+
+新集群的每个分区保留 3 个副本。PD 在首次启动时保存副本数，因此用旧版文件创建的集群仍是每个分区 1 个副本。旧版文件还使用单个 `hg-net` 网络，并发布 PD 和 Store 端口。切换到当前文件的步骤见 [Update an existing HA deployment](https://github.com/apache/hugegraph/blob/master/docker/README.md#update-an-existing-ha-deployment)。
+
+该拓扑中的 Store 不能访问外网，启动时无法下载可选的 jemalloc 库，因此使用默认内存分配器。如需使用 jemalloc，请从 [`binary-1.5` 分支](https://github.com/apache/hugegraph-doc/tree/binary-1.5/dist/server)下载对应架构的文件，并挂载到每个 Store 的 `/hugegraph-store/bin/libjemalloc.so`（x86_64）或 `/hugegraph-store/bin/libjemalloc_aarch64.so`（ARM64）。启动脚本会校验 MD5，不会加载其他构建的库。
 
 ## 环境变量参考
 
@@ -279,25 +287,12 @@ RocksDB 缓存使用堆外内存。未设置 `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE
 
 | 服务 | 宿主机端口 | 容器端口 | 用途 |
 |------|-----------|----------|------|
-| pd0 | 8620 | 8620 | REST API |
-| pd0 | 8686 | 8686 | gRPC |
-| pd1 | 8621 | 8620 | REST API |
-| pd1 | 8687 | 8686 | gRPC |
-| pd2 | 8622 | 8620 | REST API |
-| pd2 | 8688 | 8686 | gRPC |
-| store0 | 8500 | 8500 | gRPC |
-| store0 | 8510 | 8510 | Raft |
-| store0 | 8520 | 8520 | REST API |
-| store1 | 8501 | 8500 | gRPC |
-| store1 | 8511 | 8510 | Raft |
-| store1 | 8521 | 8520 | REST API |
-| store2 | 8502 | 8500 | gRPC |
-| store2 | 8512 | 8510 | Raft |
-| store2 | 8522 | 8520 | REST API |
 | server0 | 8080 | 8080 | Graph API |
 | server1 | 8081 | 8080 | Graph API |
 | server2 | 8082 | 8080 | Graph API |
 | hubble | 8088 | 8088 | Hubble 界面，默认绑定 `127.0.0.1` |
+
+该拓扑中的 PD 和 Store 不发布宿主机端口。在内部网络 `hg-backend` 上，每个 PD 节点使用 `8620`（REST API）和 `8686`（gRPC），每个 Store 节点使用 `8500`（gRPC）、`8510`（Raft）和 `8520`（REST API）。
 
 单机拓扑只发布 `8080` 和 `8088`；最小 HStore 拓扑发布 `8620`（PD REST）、`8520`（Store REST）、`8080` 和 `8088`。PD Raft 使用网络内的 `8610`，所有拓扑都不对外发布。
 
@@ -311,7 +306,8 @@ RocksDB 缓存使用堆外内存。未设置 `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE
 
    ```bash
    set -a; . ./.env; set +a
-   curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" http://localhost:8620/v1/stores
+   docker compose -f docker-compose-3pd-3store-3server.yml exec -T pd0 \
+     curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" http://localhost:8620/v1/stores
    ```
 
    3 个 Store 都显示 `"state":"Up"` 后，PD 才能为集群完成分区分配。

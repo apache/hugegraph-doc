@@ -494,7 +494,7 @@ pd:
 The distributed Store cluster definition is included in `docker/docker-compose-3pd-3store-3server.yml`. Each Store node gets its own hostname and environment variables:
 
 ```yaml
-# store0, published as 8500 (gRPC), 8510 (Raft), 8520 (REST)
+# store0
 HG_STORE_PD_ADDRESS: pd0:8686,pd1:8686,pd2:8686
 HG_STORE_GRPC_HOST: store0
 HG_STORE_GRPC_PORT: "8500"
@@ -502,16 +502,22 @@ HG_STORE_REST_PORT: "8520"
 HG_STORE_RAFT_ADDRESS: store0:8510
 HG_STORE_DATA_PATH: /hugegraph-store/storage
 
-# store1, published as 8501, 8511, 8521
+# store1
 HG_STORE_GRPC_HOST: store1
 HG_STORE_RAFT_ADDRESS: store1:8510
 
-# store2, published as 8502, 8512, 8522
+# store2
 HG_STORE_GRPC_HOST: store2
 HG_STORE_RAFT_ADDRESS: store2:8510
 ```
 
-The container ports stay 8500/8510/8520 on every node, only the published host ports differ. The PD nodes set `HG_PD_INITIAL_STORE_LIST: store0:8500,store1:8500,store2:8500` to match.
+Every node uses the container ports 8500 (gRPC), 8510 (Raft) and 8520 (REST) on the internal `hg-backend` network. PD and Store publish no host port in this file, so run the checks from section 7 inside the containers: Store checks in `store0`, the PD query from section 7.2 in `pd0`. For example, from `docker/`:
+
+```bash
+docker compose -f docker-compose-3pd-3store-3server.yml exec -T store0 curl -fsS http://localhost:8520/v1/health && echo OK
+```
+
+The PD nodes set `HG_PD_INITIAL_STORE_LIST: store0:8500,store1:8500,store2:8500` to match.
 
 Store nodes start only after all PD nodes pass healthchecks (`/v1/health`), enforced via `depends_on: condition: service_healthy`.
 

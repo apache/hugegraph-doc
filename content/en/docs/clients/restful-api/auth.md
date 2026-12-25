@@ -17,7 +17,7 @@ description: "Authentication REST API: Manage users, roles, permissions, and acc
 > To enable authentication and related configurations, please refer to the [Authentication Configuration](/docs/config/config-authentication/) documentation.
 
 ##### Overview of User Authentication and Access Control:
-HugeGraph supports multi-user authentication and fine-grained access control. It adopts a 4-tier design based on "User-User Group-Operation-Resource" to flexibly control user roles and permissions. Resources describe data in the graph database, such as vertices that meet certain conditions. Each resource consists of three elements: type, label, and properties. There are a total of 18 types and combinations of any label and properties to form resources. The internal condition of a resource is an "AND" relationship, while the condition between multiple resources is an "OR" relationship. Users can belong to one or more user groups, and each user group can have permissions for any number of resources. The types of operations include read, write, delete, execute, etc. HugeGraph supports dynamically creating users, user groups, and resources, and supports dynamically assigning or revoking permissions. During the initialization of the database, a super administrator user is created, and subsequently, various role users can be created by the super administrator. If a newly created user is assigned sufficient permissions, they can create or manage more users.
+HugeGraph supports multi-user authentication and fine-grained access control. It adopts a 4-tier design based on "User-User Group-Operation-Resource" to flexibly control user roles and permissions. Resources describe data in the graph database, such as vertices that meet certain conditions. Each resource consists of three elements: type, label, and properties. There are a total of 18 types and combinations of any label and properties to form resources. The internal condition of a resource is an "AND" relationship, while the condition between multiple resources is an "OR" relationship. Users can belong to one or more user groups, and each user group can have permissions for any number of resources. The types of operations include read, write, delete, execute, etc. HugeGraph supports dynamically creating users, user groups, and resources, and supports dynamically assigning or revoking permissions. During the initialization of the database, a super administrator user is created, and subsequently, various role users can be created by the super administrator. Administrators and graphspace managers can also create users, see [User API](#102-user-user-api).
 
 ##### Example:
 user(name=boss) -belong-> group(name=all) -access(read)-> target(graph=graph1, resource={label: person, city: Beijing})  
@@ -35,6 +35,33 @@ The core of user authentication and access control consists of 5 primary categor
 {.cards}
 ### 10.2 User (User) API
 The user interface includes APIs for creating users, deleting users, modifying users, and querying user-related information.
+
+When authentication is enabled, the result depends on the caller:
+
+- Create a user: allowed for `admin`, for users with the `ADMIN` role, and for users with the `SPACE` role in the graphspace of the request path. Other
+  callers get `403`.
+- List users: the response contains only the users the caller can read. It can be an empty list, and it can leave out the caller.
+- Query a user by ID, or query the roles of a user: callers can query themselves and the users they can read. Querying any other user returns `403`.
+- Query a user by `name`: same as by ID. In addition, callers who can create users in the graphspace can find any user by name.
+
+`admin` and users with the `ADMIN` role can read all users. Nobody else can read `admin`, except by name as described above. To read other users, a caller
+needs one of the following in the graphspace of the request path:
+
+- The `READ` permission on a `USER_GROUP` resource. The caller can then read the users whose permissions the caller also holds, including users without any
+  permission. The `target_graph` of the resource must be the graph that stores the authentication data, `hugegraph` by default. A resource of type `ALL` does
+  not include users.
+- The `SPACE` role. In addition to the users above, the caller can then read the users who have no permissions outside that graphspace.
+
+The `ADMIN` and `SPACE` roles can be granted with the [Manager API](#107-graphspace-manager-manager-api), which needs PD mode. If the user already sent
+requests before the role was granted, listing users and querying by ID can use the old permissions until the authentication cache expires
+(`auth.cache_expire`, 600 seconds by default).
+
+In standalone mode only `admin` can create users. Other users need the `READ` permission on at least one resource of the graph that stores the authentication
+data. Without it, listing users, querying by ID and querying roles return `403`, even for their own ID.
+
+Users are shared by all graphspaces. In PD mode the user ID is the user name, as in the examples below. In standalone mode the ID has a generated prefix, such
+as `-27:boss`. Use the `id` from the response. Optional fields appear only when they have a value. The examples leave out the default values that PD mode sets
+for `admin`.
 
 #### 10.2.1 Create User
 
@@ -75,10 +102,9 @@ POST http://localhost:8080/graphspaces/DEFAULT/auth/users
 ```
 
 ##### Response Body
-In the response message, the password is encrypted as ciphertext.
+The response does not contain `user_password`. This applies to all user APIs.
 ```json
 {
-    "user_password": "******",
     "user_email": "123@xx.com",
     "user_update": "2020-11-17 14:31:07.833",
     "user_name": "boss",
@@ -141,7 +167,6 @@ Modify user_password and user_phone. `user_name` can not be changed, and when it
 The returned result is the entire user object including the modified content.
 ```json
 {
-    "user_password": "******",
     "user_update": "2020-11-12 10:29:30.455",
     "user_name": "test",
     "user_creator": "admin",
@@ -156,7 +181,8 @@ The returned result is the entire user object including the modified content.
 ##### Params
 
 - name: Return only the user with this name. When it is given, the response is a single user object instead of a list, and `404` is returned if no such user exists.
-- limit: Upper limit of the number of results returned, default is 100
+- limit: Upper limit of the number of results returned, default is 100. `-1` means no limit. The limit applies before the users that the caller cannot read are
+  removed, so the response can contain fewer users.
 
 
 ##### Method & Url
@@ -177,11 +203,10 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/users
 {
     "users": [
         {
-            "user_password": "******",
             "user_update": "2020-11-11 11:41:12.254",
             "user_name": "admin",
             "user_creator": "system",
-          "id": "admin",
+            "id": "admin",
             "user_create": "2020-11-11 11:41:12.254"
         }
     ]
@@ -210,7 +235,6 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/users/admin
 
 ```json
 {
-    "user_password": "******",
     "user_update": "2020-11-11 11:41:12.254",
     "user_name": "admin",
     "user_creator": "system",
@@ -238,14 +262,18 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/users/boss/role
 ```json
 {
     "roles": {
-        "hugegraph": {
-            "READ": [
-                {
-                    "type": "ALL",
-                    "label": "*",
-                    "properties": null
+        "DEFAULT": {
+            "hugegraph": {
+                "READ": {
+                    "ALL": [
+                        {
+                            "type": "ALL",
+                            "label": "*",
+                            "properties": null
+                        }
+                    ]
                 }
-            ]
+            }
         }
     }
 }

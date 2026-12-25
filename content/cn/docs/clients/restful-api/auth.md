@@ -19,7 +19,7 @@ description: "Authentication（认证鉴权）REST 接口:管理用户、角色�
 ##### 用户认证与权限控制概述：
 HugeGraph 支持多用户认证、以及细粒度的权限访问控制，采用基于“用户 - 用户组 - 操作 - 资源”的 4 层设计，灵活控制用户角色与权限。  资源描述了图数据库中的数据，比如符合某一类条件的顶点，每一个资源包括 type、label、properties 三个要素，共有 18 种 type、
 任意 label、任意 properties 的组合形成的资源，一个资源的内部条件是且关系，多个资源之间的条件是或关系。用户可以属于一个或多个用户组，每个用户组可以拥有对任意个资源的操作权限，操作类型包括：读、写、删除、执行等种类。HugeGraph 支持动态创建用户、用户组、资源，
-支持动态分配或取消权限。初始化数据库时超级管理员用户被创建，后续可通过超级管理员创建各类角色用户，新创建的用户如果被分配足够权限后，可以由其创建或管理更多的用户。
+支持动态分配或取消权限。初始化数据库时超级管理员用户被创建，后续可通过超级管理员创建各类角色用户。管理员和图空间管理员也可以创建用户，参见[用户 API](#102-用户userapi)。
 
 ##### 举例说明：
 user(name=boss) -belong-> group(name=all) -access(read)-> target(graph=graph1, resource={label: person,
@@ -38,6 +38,24 @@ city: Beijing})
 {.cards}
 ### 10.2 用户（User）API
 用户接口包括：创建用户，删除用户，修改用户，和查询用户相关信息接口。
+
+开启权限认证后，返回结果取决于调用者：
+
+- 创建用户：`admin`、拥有 `ADMIN` 角色的用户，以及在请求路径所指图空间中拥有 `SPACE` 角色的用户可以创建。其他调用者返回 `403`。
+- 查询用户列表：只返回调用者可以读取的用户。结果可能是空列表，也可能不包含调用者自己。
+- 按 ID 查询用户，或查询用户的角色：调用者可以查询自己，以及自己可以读取的用户。查询任何其他用户都返回 `403`。
+- 按 `name` 查询用户：规则与按 ID 查询相同。此外，可以在该图空间创建用户的调用者，可以按名称查询任意用户。
+
+`admin` 和拥有 `ADMIN` 角色的用户可以读取所有用户。除上述按名称查询的情况外，其他人都不能读取 `admin`。其他调用者要读取别的用户，需要在请求路径所指图空间中满足以下任一条件：
+
+- 拥有 `USER_GROUP` 类型资源的 `READ` 权限。如果某个用户拥有的每一项权限，调用者也都拥有，调用者就可以读取该用户，没有任何权限的用户也包括在内。该资源的 `target_graph` 必须是存储认证数据的图，默认为 `hugegraph`。`ALL` 类型的资源不包含用户。
+- 拥有 `SPACE` 角色。除上述用户外，调用者还可以读取在该图空间之外没有任何权限的用户。
+
+`ADMIN` 和 `SPACE` 角色可以通过[图空间管理员 API](#107-图空间管理员managerapi) 授予，该 API 需要 PD 模式。如果用户在授予角色之前已经发送过请求，查询用户列表和按 ID 查询可能仍使用旧的权限，直到认证缓存过期（`auth.cache_expire`，默认 600 秒）。
+
+单机模式下只有 `admin` 可以创建用户。其他用户需要对存储认证数据的图中至少一个资源拥有 `READ` 权限，否则查询用户列表、按 ID 查询和查询角色都返回 `403`，即使使用的是自己的 ID。
+
+用户由所有图空间共享。PD 模式下用户 ID 就是用户名，如下文示例所示。单机模式下 ID 带有自动生成的前缀，例如 `-27:boss`。请使用响应中的 `id`。可选字段只有在有值时才会返回，示例中省略了 PD 模式为 `admin` 设置的默认值。
 
 #### 10.2.1 创建用户
 
@@ -78,10 +96,9 @@ POST http://localhost:8080/graphspaces/DEFAULT/auth/users
 ```
 
 ##### Response Body
-返回报文中，密码为加密后的密文
+返回报文中不包含 `user_password`，所有用户接口均如此。
 ```json
 {
-    "user_password": "******",
     "user_email": "123@xx.com",
     "user_update": "2020-11-17 14:31:07.833",
     "user_name": "boss",
@@ -143,7 +160,6 @@ PUT http://localhost:8080/graphspaces/DEFAULT/auth/users/test
 返回结果是包含修改过的内容在内的整个用户对象
 ```json
 {
-    "user_password": "******",
     "user_update": "2020-11-12 10:29:30.455",
     "user_name": "test",
     "user_creator": "admin",
@@ -158,7 +174,7 @@ PUT http://localhost:8080/graphspaces/DEFAULT/auth/users/test
 ##### Params
 
 - name: 只返回该名称的用户，传该参数时返回的是单个用户对象而不是列表，用户不存在时返回 `404`
-- limit: 返回结果条数的上限，默认为 100
+- limit: 返回结果条数的上限，默认为 100，`-1` 表示不限制。该上限在过滤调用者无权读取的用户之前生效，因此返回的用户可能更少
 
 
 ##### Method & Url
@@ -179,11 +195,10 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/users
 {
     "users": [
         {
-            "user_password": "******",
             "user_update": "2020-11-11 11:41:12.254",
             "user_name": "admin",
             "user_creator": "system",
-          "id": "admin",
+            "id": "admin",
             "user_create": "2020-11-11 11:41:12.254"
         }
     ]
@@ -212,7 +227,6 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/users/admin
 
 ```json
 {
-    "user_password": "******",
     "user_update": "2020-11-11 11:41:12.254",
     "user_name": "admin",
     "user_creator": "system",
@@ -240,14 +254,18 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/users/boss/role
 ```json
 {
     "roles": {
-        "hugegraph": {
-            "READ": [
-                {
-                    "type": "ALL",
-                    "label": "*",
-                    "properties": null
+        "DEFAULT": {
+            "hugegraph": {
+                "READ": {
+                    "ALL": [
+                        {
+                            "type": "ALL",
+                            "label": "*",
+                            "properties": null
+                        }
+                    ]
                 }
-            ]
+            }
         }
     }
 }

@@ -485,7 +485,7 @@ pd:
 3 节点 Store 集群包含在 `docker/docker-compose-3pd-3store-3server.yml` 中。每个 Store 节点拥有独立的主机名和环境变量：
 
 ```yaml
-# store0，宿主机端口 8500（gRPC）、8510（Raft）、8520（REST）
+# store0
 HG_STORE_PD_ADDRESS: pd0:8686,pd1:8686,pd2:8686
 HG_STORE_GRPC_HOST: store0
 HG_STORE_GRPC_PORT: "8500"
@@ -493,16 +493,22 @@ HG_STORE_REST_PORT: "8520"
 HG_STORE_RAFT_ADDRESS: store0:8510
 HG_STORE_DATA_PATH: /hugegraph-store/storage
 
-# store1，宿主机端口 8501、8511、8521
+# store1
 HG_STORE_GRPC_HOST: store1
 HG_STORE_RAFT_ADDRESS: store1:8510
 
-# store2，宿主机端口 8502、8512、8522
+# store2
 HG_STORE_GRPC_HOST: store2
 HG_STORE_RAFT_ADDRESS: store2:8510
 ```
 
-每个节点的容器内端口都是 8500/8510/8520，只有映射到宿主机的端口不同。PD 节点相应地设置 `HG_PD_INITIAL_STORE_LIST: store0:8500,store1:8500,store2:8500`。
+每个节点在内部网络 `hg-backend` 上使用容器端口 8500（gRPC）、8510（Raft）和 8520（REST）。该文件不发布 PD 和 Store 的宿主机端口，因此第 7 节的检查需要在容器内执行：Store 检查在 `store0` 中执行，7.2 节的 PD 查询在 `pd0` 中执行。例如，在 `docker/` 目录下运行：
+
+```bash
+docker compose -f docker-compose-3pd-3store-3server.yml exec -T store0 curl -fsS http://localhost:8520/v1/health && echo OK
+```
+
+PD 节点相应地设置 `HG_PD_INITIAL_STORE_LIST: store0:8500,store1:8500,store2:8500`。
 
 Store 节点仅在所有 PD 节点通过健康检查后才会启动，其中 docker-compose 中的 healthcheck 实际访问的是 PD 的 REST 接口 `/v1/health`（也可以通过 Actuator 暴露的 `/actuator/health` 进行手动检查），并通过 `depends_on: condition: service_healthy` 强制执行依赖关系。
 

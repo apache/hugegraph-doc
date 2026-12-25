@@ -142,7 +142,7 @@ docker run -itd --name=server -p 8080:8080 -e PASSWORD="replace-with-your-passwo
 
 
 > [!NOTE]
-> Docker Compose 文件使用桥接网络（`hg-net`），适用于 Linux 和 Mac（Docker Desktop）。如需运行 3 节点分布式集群，请为 Docker Desktop 分配至少 **12 GB** 内存（设置 → 资源 → 内存）。Linux 上 Docker 直接使用宿主机内存。
+> Docker Compose 文件使用桥接网络，适用于 Linux 和 Mac（Docker Desktop）。如需运行 3 节点分布式集群，请为 Docker Desktop 分配至少 **12 GB** 内存（设置 → 资源 → 内存）。Linux 上 Docker 直接使用宿主机内存。
 
 如果希望通过一个配置文件统一管理 HugeGraph 的多个服务实例，则可以使用 `docker compose`。 [`docker/`](https://github.com/apache/hugegraph/tree/master/docker) 目录下提供了四个 compose 文件：
 
@@ -512,13 +512,13 @@ HugeGraphServer 启动时会连接后端存储并检查其版本信息。如果�
 >   up -d --wait pd0 pd1 pd2 store0 store1 store2 server0 server1 server2 hubble
 > ```
 >
-> `HG_PD_AUTH_SECRET_KEY` 应只为新数据目录生成一次；重启或复用已有数据目录时，继续使用原值。不要提交 `.env` 或生成的 `conf/hubble/*.local.properties`。服务通过 `hg-net` 桥接网络上的容器主机名通信。Server 拓扑要求共享 JWT 密钥；不要只设置管理员密码而遗漏 `HUGEGRAPH_AUTH_TOKEN_SECRET`。完整的环境变量说明见 [Docker 集群指南](/cn/docs/guides/hugegraph-docker-cluster/) 和仓库 [docker/README.md](https://github.com/apache/hugegraph/blob/master/docker/README.md)。
+> `HG_PD_AUTH_SECRET_KEY` 应只为新数据目录生成一次；重启或复用已有数据目录时，继续使用原值。不要提交 `.env` 或生成的 `conf/hubble/*.local.properties`。服务通过容器主机名通信。PD 和 Store 只加入内部网络 `hg-backend`，不发布宿主机端口；Server 和 Hubble 还加入 `hg-frontend`，并通过它发布端口。Server 拓扑要求共享 JWT 密钥；不要只设置管理员密码而遗漏 `HUGEGRAPH_AUTH_TOKEN_SECRET`。完整的环境变量说明见 [Docker 集群指南](/cn/docs/guides/hugegraph-docker-cluster/) 和仓库 [docker/README.md](https://github.com/apache/hugegraph/blob/master/docker/README.md)。
 >
 > 验证集群：
 > ```bash
 > curl -fsS http://localhost:8080/versions
-> curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先加载 .env}" \
->   http://localhost:8620/v1/stores
+> docker compose -f docker-compose-3pd-3store-3server.yml exec -T pd0 \
+>   curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先加载 .env}" http://localhost:8620/v1/stores
 > ```
 >
 > 当前主线的 PD `/v1/stores` REST 接口需要 HTTP Basic 认证；此处用生成后已加载的 `HG_PD_AUTH_SECRET_KEY` 作为 `hg` 用户密码。

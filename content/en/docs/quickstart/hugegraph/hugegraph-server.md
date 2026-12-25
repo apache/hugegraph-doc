@@ -148,7 +148,7 @@ If you use Docker Desktop, you can set the options as follows:
 </div>
 
 > [!NOTE]
-> The Docker Compose files use bridge networking (`hg-net`) and work on Linux and Mac (Docker Desktop). For the 3-node distributed cluster on Mac (Docker Desktop), allocate at least **12 GB** of memory (Settings → Resources → Memory). On Linux, Docker uses host memory directly.
+> The Docker Compose files use bridge networking and work on Linux and Mac (Docker Desktop). For the 3-node distributed cluster on Mac (Docker Desktop), allocate at least **12 GB** of memory (Settings → Resources → Memory). On Linux, Docker uses host memory directly.
 
 Use `docker compose` to manage multiple HugeGraph services from one configuration. Four Compose files are available in the [`docker/`](https://github.com/apache/hugegraph/tree/master/docker) directory:
 
@@ -533,13 +533,13 @@ First deploy PD and Store; see the [PD Quick Start](/docs/quickstart/hugegraph/h
 >   up -d --wait pd0 pd1 pd2 store0 store1 store2 server0 server1 server2 hubble
 > ```
 >
-> Generate `HG_PD_AUTH_SECRET_KEY` once for new data directories and reuse it on restart or when retaining data. Do not commit `.env` or generated `conf/hubble/*.local.properties`. Services communicate through container hostnames on the `hg-net` bridge. Server replicas need the shared JWT secret as well as the administrator password; set `HUGEGRAPH_AUTH_TOKEN_SECRET`. See the [Docker cluster guide](/docs/guides/hugegraph-docker-cluster/) and [docker/README.md](https://github.com/apache/hugegraph/blob/master/docker/README.md) for all variables.
+> Generate `HG_PD_AUTH_SECRET_KEY` once for new data directories and reuse it on restart or when retaining data. Do not commit `.env` or generated `conf/hubble/*.local.properties`. Services communicate through container hostnames. PD and Store are only on the internal `hg-backend` network and publish no host port; Server and Hubble also join `hg-frontend` and publish their ports through it. Server replicas need the shared JWT secret as well as the administrator password; set `HUGEGRAPH_AUTH_TOKEN_SECRET`. See the [Docker cluster guide](/docs/guides/hugegraph-docker-cluster/) and [docker/README.md](https://github.com/apache/hugegraph/blob/master/docker/README.md) for all variables.
 >
 > Verify the cluster:
 > ```bash
 > curl -fsS http://localhost:8080/versions
-> curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?Load .env first}" \
->   http://localhost:8620/v1/stores
+> docker compose -f docker-compose-3pd-3store-3server.yml exec -T pd0 \
+>   curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?Load .env first}" http://localhost:8620/v1/stores
 > ```
 >
 > Master PD `/v1/stores` requires Basic authentication; this uses the generated, loaded `HG_PD_AUTH_SECRET_KEY` as the `hg` password.

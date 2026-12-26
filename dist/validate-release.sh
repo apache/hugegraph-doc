@@ -58,9 +58,11 @@ Usage: validate-release.sh [options] <version> <gpg-user> [local-path] [java-ver
   --work-dir PATH           Parent directory for a new validation run
   --non-interactive         Accepted for existing CI/local callers
   --help                    Show help
-Java 17 is required. For real RC checks all four Server/Toolchain source/binary
-packages, SHA512 files and signatures must exist. Logs and fresh Maven repositories
-are retained in the validation run directory, including on failure.
+Java 17 is required. A signed 1.8.0 candidate needs eight archives: Server and
+Toolchain sources and binaries, AI and Computer sources, and both Linux Vermeer
+binaries (amd64 and arm64). Each archive needs a SHA512 file and a signature.
+Unsigned prevalidation defaults to the four Server and Toolchain archives.
+Logs and fresh Maven repositories are retained even if validation fails.
 EOF
 }
 
@@ -642,7 +644,7 @@ validate_package() {
         check_binary_licenses "$name"
         if [[ "$kind" == vermeer ]]; then
             local arch=${name#apache-hugegraph-vermeer-linux-}
-            python3 "$SCRIPT_DIR/release-smoke.py" vermeer "$PWD" "${arch%-$RELEASE_VERSION.tar.gz}" ||
+            python3 "$SCRIPT_DIR/release-smoke.py" vermeer "$PWD" "${arch%-"$RELEASE_VERSION".tar.gz}" ||
                 collect_error "Package '$name': invalid Vermeer layout"
             collect_warning "Review Go module, supervisord and embedded UI licenses against the binary inventory"
         fi

@@ -784,21 +784,26 @@ class ReleaseValidationTest(unittest.TestCase):
         self.assertIn("Missing required package", result.stdout)
 
     def test_vermeer_svn_and_directory_share_the_same_candidate_check(self):
-        # Exercise the normal workflow arguments. Stop at package selection
-        # before any key download, signature verification or product build.
+        # Stop at the first key download. No network or product builds are needed.
         binaries = self.eight_packages()
-        missing = binaries[1]
-        missing.unlink()
         package_dir = shlex.quote(str(self.root))
-        setup = ("check_java() { :; }; curl() { return 1; }; "
+        setup = ('check_java() { :; }; curl() { echo "selected ${#PACKAGES[@]} archives"; return 1; }; '
                  'svn() { mkdir -p "$3"; cp "$FIXTURES"/*.tar.gz "$3/"; }; '
                  f"FIXTURES={package_dir}; ")
-        for args in ("--svn-path 1.8.0/RC1 1.8.0 unused", f"1.8.0 unused {package_dir}"):
-            with self.subTest(args=args):
+        inputs = ("--svn-path 1.8.0/RC1 1.8.0 unused", f"1.8.0 unused {package_dir}")
+        for args in inputs:
+            with self.subTest(args=args, complete=True):
+                result = self.shell(f"{setup}main --work-dir {package_dir} {args}")
+                self.assertIn("selected 8 archives", result.stdout)
+        missing = binaries[1]
+        missing.unlink()
+        for args in inputs:
+            with self.subTest(args=args, complete=False):
                 result = self.shell(f"{setup}main --work-dir {package_dir} {args}")
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("Missing required package", result.stdout)
                 self.assertIn(missing.name, result.stdout)
+                self.assertNotIn("selected 8 archives", result.stdout)
 
     def test_vermeer_source_screenshots_need_documentation_and_png_content(self):
         folder = self.root / "vermeer/docs/hubble-integration/2026-10-23"

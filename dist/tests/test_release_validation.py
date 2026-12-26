@@ -494,6 +494,44 @@ class ReleaseValidationTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Undocumented binary file: ./docs/images/compiled.jar", result.stdout)
 
+    def test_ai_source_accepts_empty_inline_typing_markers(self):
+        for location in ("hugegraph-llm-sdk/src/hugegraph_llm_sdk",
+                         "hugegraph-mcp/hugegraph_mcp",
+                         "hugegraph-python-client/src/pyhugegraph"):
+            module = self.root / location
+            module.mkdir(parents=True)
+            (module / "__init__.py").write_text("# Python package\n")
+            (module / "py.typed").touch()
+        package = "apache-hugegraph-ai-1.8.0-src.tar.gz"
+        checks = f"check_empty_files_and_dirs {package} && check_binary_files {package}"
+        result = self.shell(f"cd {shlex.quote(str(self.root))}; RELEASE_VERSION=1.8.0; {checks}")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_typing_marker_requires_expected_source_package_path_and_empty_file(self):
+        module = self.root / "hugegraph-mcp/hugegraph_mcp"
+        module.mkdir(parents=True)
+        marker = module / "py.typed"
+        marker.touch()
+        setup = f"cd {shlex.quote(str(self.root))}; RELEASE_VERSION=1.8.0; "
+        ai = "apache-hugegraph-ai-1.8.0-src.tar.gz"
+
+        def reject(check, package=ai, filename="py.typed"):
+            result = self.shell(f"{setup}{check} {package}")
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn(filename, result.stdout + result.stderr)
+
+        reject("check_empty_files_and_dirs")  # Missing Python package.
+        (module / "__init__.py").write_text("# Python package\n")
+        reject("check_empty_files_and_dirs", "apache-hugegraph-computer-1.8.0-src.tar.gz")
+        marker.write_bytes(b"\x00\x01\x02\x03")
+        reject("check_binary_files")
+        marker.write_bytes(b"")
+        (self.root / "py.typed").touch()
+        reject("check_empty_files_and_dirs", filename="./py.typed")
+        (self.root / "py.typed").unlink()
+        (module / "empty.txt").touch()
+        reject("check_empty_files_and_dirs", filename="empty.txt")
+
     def test_missing_required_packages_fail(self):
         result = self.shell(f"RELEASE_VERSION=1.8.0; DIST_DIR={shlex.quote(str(self.root))}; require_packages")
         self.assertNotEqual(result.returncode, 0)
@@ -503,7 +541,8 @@ class ReleaseValidationTest(unittest.TestCase):
         for name in ("apache-hugegraph-1.8.0-src", "apache-hugegraph-1.8.0",
                      "apache-hugegraph-toolchain-1.8.0-src", "apache-hugegraph-toolchain-1.8.0"):
             (self.root / f"{name}.tar.gz").write_bytes(b"package")
-        code = f"RELEASE_VERSION=1.8.0; DIST_DIR={shlex.quote(str(self.root))}; require_packages"
+        code = (f"RELEASE_VERSION=1.8.0; DIST_DIR={shlex.quote(str(self.root))}; "
+                "SOURCE_PREVALIDATION=1; require_packages")
         self.assertEqual(self.shell(code).returncode, 0)
         (self.root / "apache-hugegraph-other-1.8.0.tar.gz").write_bytes(b"extra")
         result = self.shell(code)
@@ -529,6 +568,253 @@ class ReleaseValidationTest(unittest.TestCase):
         result = self.shell(code)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Invalid SHA512", result.stdout + result.stderr)
+
+    def vermeer_fixture(self, arch="amd64"):
+        source = self.root / arch
+        source.mkdir()
+        # ELF64 little-endian executable headers for layout checks only.
+        elf = b"\x7fELF\x02\x01".ljust(16, b"\0") + b"\x02\x00"
+        elf += (62 if arch == "amd64" else 183).to_bytes(2, "little")
+        files = {
+            "vermeer": elf.ljust(64, b"\0"),
+            "supervisord": elf.ljust(64, b"\0"),
+            "vermeer.sh": b"# License\n#!/bin/bash\nexit 0\n",
+            "mem_supervisor.sh": b"exit 0\n",
+            "apps/version/version.go": b'const Version = "1.8.0"\n',
+            "config/afs_client.conf": b"excluded",
+            "release-docs/LICENSE": b"Apache License",
+            "release-docs/NOTICE": b"Apache HugeGraph",
+            "supervisord-license": b"MIT",
+        }
+        for name in ("default.ini", "master.ini", "worker.ini", "supervisor.conf"):
+            files["config/" + name] = b"configuration"
+        for name in ("bootstrap", "bootstrap4-glyphicons", "fontawesome", "glyphicons", "jquery"):
+            files[f"release-docs/licenses/LICENSE-{name}.txt"] = b"license"
+        for name, data in files.items():
+            path = source / name
+            path.parent.mkdir(exist_ok=True, parents=True)
+            path.write_bytes(data)
+        return source
+
+    def stage(self, source, arch="amd64"):
+        SMOKE.stage_vermeer(source, source / "supervisord", source / "supervisord-license", arch, self.root)
+        return self.root / f"apache-hugegraph-vermeer-linux-{arch}-1.8.0.tar.gz"
+
+    def eight_packages(self):
+        binaries = [self.stage(self.vermeer_fixture(arch), arch) for arch in ("amd64", "arm64")]
+        for component in ("", "-toolchain", "-ai", "-computer"):
+            for suffix in (("-src", "") if component in ("", "-toolchain") else ("-src",)):
+                name = f"apache-hugegraph{component}-1.8.0{suffix}"
+                with tarfile.open(self.root / f"{name}.tar.gz", "w:gz") as archive:
+                    for item, data in (("LICENSE", b"Apache License"), ("NOTICE", b"Apache HugeGraph"),
+                                       ("pom.xml", b"<revision>1.8.0</revision>")):
+                        member = tarfile.TarInfo(f"{name}/{item}")
+                        member.size = len(data)
+                        archive.addfile(member, io.BytesIO(data))
+        for path in self.root.glob("*.tar.gz"):
+            Path(str(path) + ".sha512").write_text(hashlib.sha512(path.read_bytes()).hexdigest())
+        return binaries
+
+    def vermeer_command(self, command):
+        return self.shell(f"RELEASE_VERSION=1.8.0; DIST_DIR={shlex.quote(str(self.root))}; "
+                          'RUN_DIR="$DIST_DIR/run"; mkdir -p "$RUN_DIR"; WITH_VERMEER=1; ' + command)
+
+    def test_vermeer_full_local_set_and_routing(self):
+        binaries = self.eight_packages()
+        result = self.vermeer_command("SOURCE_PREVALIDATION=1; require_packages; verify_integrity; "
+                                      "validate_extra_packages")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Packages selected: 8", result.stdout)
+        self.assertIn("Version consistency check passed", result.stdout)
+        self.assertIn("RC signatures/download NOT verified", result.stdout)
+        for binary in binaries:
+            self.assertIn("PASS: SHA512 " + binary.name, result.stdout)
+            root = self.root / "run/binary/vermeer" / binary.name.removesuffix(".tar.gz")
+            self.assertTrue((root / "vermeer.sh").read_bytes().startswith(b"#!/bin/bash\n# License"))
+            self.assertFalse((root / "config/afs_client.conf").exists())
+            self.assertEqual((root / "licenses/LICENSE-supervisord.txt").read_bytes(), b"MIT")
+        self.assertTrue((self.root / "run/source/extra/apache-hugegraph-ai-1.8.0-src").is_dir())
+
+    def test_vermeer_requires_exact_set(self):
+        binaries = self.eight_packages()
+        for path in sorted(self.root.glob("*.tar.gz")):
+            with self.subTest(missing=path.name):
+                saved = path.rename(self.root / "saved")
+                result = self.vermeer_command("require_packages")
+                saved.rename(path)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Missing required package", result.stdout)
+        for name in ("apache-hugegraph-computer-1.8.0", "vermeer-1.8.0-amd64",
+                     "apache-hugegraph-vermeer-linux-386-1.8.0", "apache-hugegraph-vermeer-linux-amd64-1.7.0"):
+            with self.subTest(extra=name):
+                extra = self.root / f"{name}.tar.gz"
+                extra.touch()
+                result = self.vermeer_command("require_packages")
+                extra.unlink()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Unexpected archive", result.stdout)
+        unsigned_core = "SOURCE_PREVALIDATION=1; WITH_VERMEER=0; require_packages"
+        self.assertNotEqual(self.vermeer_command(unsigned_core).returncode, 0)
+        for binary in binaries:
+            binary.unlink()
+        self.assertEqual(self.vermeer_command(unsigned_core).returncode, 0)
+        self.assertNotEqual(self.vermeer_command("WITH_VERMEER=0; require_packages").returncode, 0)
+
+    def test_renaming_flat_vermeer_archive_does_not_fix_its_root(self):
+        archive = self.root / "vermeer-1.8.0-amd64.tar.gz"
+        with tarfile.open(archive, "w:gz") as stream:
+            for name in ("vermeer", "supervisord", "release-docs/LICENSE", "release-docs/NOTICE"):
+                item = tarfile.TarInfo(name)
+                item.size = 4
+                stream.addfile(item, io.BytesIO(b"data"))
+        renamed = archive.rename(self.root / "apache-hugegraph-vermeer-linux-amd64-1.8.0.tar.gz")
+        with self.assertRaisesRegex(RuntimeError, "Unexpected archive root"):
+            SMOKE.extract(renamed, self.root / "extracted")
+
+    def test_vermeer_integrity_failures(self):
+        binaries = self.eight_packages()
+        for index, binary in enumerate(binaries, 6):
+            result = self.vermeer_command(f'require_packages; PACKAGES=("${{PACKAGES[{index}]}}"); verify_integrity')
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Missing signature: " + binary.name, result.stdout)
+            checksum = Path(str(binary) + ".sha512")
+            original = checksum.read_bytes()
+            checksum.write_text("0" * 128)
+            for message in ("Invalid SHA512", "Missing SHA512"):
+                result = self.vermeer_command("SOURCE_PREVALIDATION=1; require_packages; verify_integrity")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message + ": " + binary.name, result.stdout + result.stderr)
+                checksum.unlink(missing_ok=True)
+            checksum.write_bytes(original)
+
+    def test_vermeer_wrong_machine_rejected_even_with_matching_checksum(self):
+        amd, arm = self.eight_packages()
+        for program in ("vermeer", "supervisord"):
+            with self.subTest(program=program):
+                with tarfile.open(arm) as stream:
+                    files = [(item, stream.extractfile(item).read()) for item in stream if item.isfile()]
+                with tarfile.open(arm, "w:gz") as stream:
+                    for item, data in files:
+                        if item.name.split("/", 1)[1] == program:
+                            data = (self.root / "amd64" / program).read_bytes()
+                        stream.addfile(item, io.BytesIO(data))
+                Path(str(arm) + ".sha512").write_text(hashlib.sha512(arm.read_bytes()).hexdigest())
+                result = self.vermeer_command("SOURCE_PREVALIDATION=1; require_packages; verify_integrity; "
+                                              "validate_extra_packages")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("PASS: SHA512 " + amd.name, result.stdout)
+                self.assertIn("PASS: SHA512 " + arm.name, result.stdout)
+                self.assertIn("Expected Linux arm64 ELF: " + program, result.stderr)
+                arm.unlink()
+                self.stage(self.root / "arm64", "arm64")
+
+    def test_vermeer_layout_and_stage_failures(self):
+        source = self.vermeer_fixture()
+        with self.assertRaisesRegex(RuntimeError, "arm64 ELF"):
+            self.stage(source, "arm64")
+        self.assertFalse(list(self.root.glob("*.tar.gz")))
+        binary = self.stage(source)
+        with self.assertRaises(FileExistsError):
+            self.stage(source)
+        SMOKE.extract(binary, self.root)
+        root = self.root / binary.name.removesuffix(".tar.gz")
+        for name in ("vermeer", "supervisord", "vermeer.sh", "config/master.ini",
+                     "licenses/LICENSE-jquery.txt", "licenses/LICENSE-supervisord.txt"):
+            with self.subTest(name=name):
+                path = root / name
+                saved = path.rename(self.root / "saved")
+                with self.assertRaisesRegex(RuntimeError, "Missing"):
+                    SMOKE.vermeer(root, "amd64")
+                saved.rename(path)
+        (root / "vermeer.sh").chmod(0o644)
+        with self.assertRaisesRegex(RuntimeError, "non-executable"):
+            SMOKE.vermeer(root, "amd64")
+        (root / "vermeer.sh").chmod(0o755)
+        (root / "vermeer.sh").write_bytes(b"# Missing interpreter")
+        with self.assertRaisesRegex(RuntimeError, "interpreter"):
+            SMOKE.vermeer(root, "amd64")
+
+    def test_vermeer_staging_ignores_build_timestamps(self):
+        source = self.vermeer_fixture()
+        first = self.stage(source).rename(self.root / "first.tar.gz")
+        for path in source.rglob("*"):
+            os.utime(path, (1, 1))
+        self.assertEqual(first.read_bytes(), self.stage(source).read_bytes())
+
+    def test_vermeer_stage_rejects_bad_version_empty_license_and_links(self):
+        source = self.vermeer_fixture()
+        (source / "config/linked").symlink_to("master.ini")
+        with self.assertRaisesRegex(RuntimeError, "Unsupported link"):
+            self.stage(source)
+        (source / "config/linked").unlink()
+        (source / "supervisord-license").write_bytes(b"")
+        with self.assertRaisesRegex(RuntimeError, "Empty staging input"):
+            self.stage(source)
+        (source / "apps/version/version.go").write_text('const Version = "1.8.0-SNAPSHOT"')
+        with self.assertRaisesRegex(RuntimeError, "release version"):
+            self.stage(source)
+        self.assertFalse(list(self.root.glob("*.tar.gz")))
+
+    def test_vermeer_binary_keeps_common_content_checks(self):
+        binary = self.stage(self.vermeer_fixture())
+        with tarfile.open(binary) as stream:
+            files = [(item, stream.extractfile(item).read()) for item in stream if item.isfile()]
+        for missing in ("LICENSE", "NOTICE", "licenses/LICENSE-supervisord.txt"):
+            with self.subTest(missing=missing):
+                with tarfile.open(binary, "w:gz") as stream:
+                    for item, data in files:
+                        if item.name.split("/", 1)[1] != missing:
+                            stream.addfile(item, io.BytesIO(data))
+                result = self.vermeer_command(
+                    f'validate_package "$DIST_DIR/{binary.name}" vermeer "$(mktemp -d "$RUN_DIR/check.XXXXXX")"')
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(missing, result.stdout + result.stderr)
+
+    def test_signed_180_selects_all_eight_packages_without_flags(self):
+        binaries = self.eight_packages()
+        command = (f"RELEASE_VERSION=1.8.0; DIST_DIR={shlex.quote(str(self.root))}; "
+                   'require_packages; printf "%s\n" "${PACKAGES[@]}"')
+        result = self.shell(command)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(set(result.stdout.splitlines()), {str(path) for path in self.root.glob("*.tar.gz")})
+        for binary in binaries:
+            binary.unlink()
+        result = self.shell(command)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Missing required package", result.stdout)
+
+    def test_vermeer_svn_and_directory_share_the_same_candidate_check(self):
+        # Exercise the normal workflow arguments. Stop at package selection
+        # before any key download, signature verification or product build.
+        binaries = self.eight_packages()
+        missing = binaries[1]
+        missing.unlink()
+        package_dir = shlex.quote(str(self.root))
+        setup = ("check_java() { :; }; curl() { return 1; }; "
+                 'svn() { mkdir -p "$3"; cp "$FIXTURES"/*.tar.gz "$3/"; }; '
+                 f"FIXTURES={package_dir}; ")
+        for args in ("--svn-path 1.8.0/RC1 1.8.0 unused", f"1.8.0 unused {package_dir}"):
+            with self.subTest(args=args):
+                result = self.shell(f"{setup}main --work-dir {package_dir} {args}")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Missing required package", result.stdout)
+                self.assertIn(missing.name, result.stdout)
+
+    def test_vermeer_source_screenshots_need_documentation_and_png_content(self):
+        folder = self.root / "vermeer/docs/hubble-integration/2026-10-23"
+        folder.mkdir(parents=True)
+        (self.root / "LICENSE").write_text("Apache License")
+        image = folder / "result.png"
+        image.write_bytes(bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"))
+        code = (f"cd {shlex.quote(str(self.root))}; RELEASE_VERSION=1.8.0; "
+                "check_binary_files apache-hugegraph-computer-1.8.0-src.tar.gz")
+        self.assertNotEqual(self.shell(code).returncode, 0)
+        (folder / "README.md").write_text("[Result](result.png)")
+        result = self.shell(code)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Review provenance/licensing", result.stdout)
+        image.write_bytes(b"PK\x03\x04\x00\x00")
+        self.assertNotEqual(self.shell(code).returncode, 0)
 
     def test_summary_is_written_for_failed_phase(self):
         report = self.root / "github-summary.md"

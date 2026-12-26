@@ -12,10 +12,13 @@ weight: 3
 ## Automated release validation
 
 The workflow and `dist/validate-release.sh` use the same Java 17 checks. Specify the package version and SVN RC path separately,
-and use the Maven staging repository from the vote email. The four Server/Toolchain source and binary archives are required.
-The same directory may also contain AI and Computer source archives. Every archive must include SHA512 and GPG signatures;
-unknown packages and mismatched versions are rejected. All present archives receive integrity, contents and license checks;
-Computer sources are also rebuilt with Maven. AI and Computer product runtime validation remains a separate task.
+and use the Maven staging repository from the vote email. A signed 1.8.0 candidate requires eight archives in one directory.
+Include Server and Toolchain sources and binaries, AI and Computer sources, and Vermeer Linux amd64 and arm64 binaries.
+Each archive needs a SHA512 checksum and a GPG signature. Missing, additional or mismatched archives fail validation.
+
+The validator checks archive contents and licenses, rebuilds Computer with Maven and checks both Vermeer layouts and executable architectures.
+Review Go and UI attributions and test AI, Computer and both Vermeer binaries separately.
+Unsigned Server and Toolchain prevalidation still works with four packages. Add `--with-vermeer` to prevalidate the eight-package set.
 
 ```bash
 bash dist/validate-release.sh --svn-path 1.8.0/RC1 \

@@ -5,7 +5,7 @@
 
 ## 环境
 
-需要 Java 17（含 `javac`）、Maven、Python 3.9+、GPG、curl、tar、shasum、Perl 和标准 Unix 工具。
+需要 Java 17（含 `javac`）、Maven、Python 3.9+、GPG、curl、tar、shasum、Perl、file 和标准 Unix 工具。
 SVN 下载模式还需要 Subversion；源码预构建需要 Git 和 Linux 的 `libgomp1`。构建 Toolchain 源码时，Hubble 前端需要 Node 24（见 `hugegraph-hubble/hubble-fe/.node-version`），并先运行 `corepack enable`，由 Corepack 提供 `package.json` 固定的 pnpm。
 macOS 需要 coreutils，供发行项目的打包脚本使用。
 
@@ -25,16 +25,20 @@ bash dist/validate-release.sh --staging-repository https://repository.apache.org
   1.8.0 imbajin /path/to/rc 17
 ```
 
-以下四个包是必需项，每个包均须有 `.sha512` 和 `.asc`：
+1.8.0 正式候选目录应有以下八个包，每个包均须有 `.sha512` 和 `.asc`。
 
 - `apache-hugegraph-1.8.0-src.tar.gz`
 - `apache-hugegraph-1.8.0.tar.gz`
 - `apache-hugegraph-toolchain-1.8.0-src.tar.gz`
 - `apache-hugegraph-toolchain-1.8.0.tar.gz`
+- `apache-hugegraph-ai-1.8.0-src.tar.gz`
+- `apache-hugegraph-computer-1.8.0-src.tar.gz`
+- `apache-hugegraph-vermeer-linux-amd64-1.8.0.tar.gz`
+- `apache-hugegraph-vermeer-linux-arm64-1.8.0.tar.gz`
 
-同一目录可另含 `apache-hugegraph-computer-1.8.0-src.tar.gz`、`apache-hugegraph-ai-1.8.0-src.tar.gz`。
-所有归档均验证签名、SHA512、内容和许可证；Computer 源码另执行 Maven 构建。未知归档或版本不符均失败，不能跳过签名。
-AI、Computer 产品运行验证需另行完成；本脚本的完整业务链路仅覆盖 Server/Toolchain。
+从 SVN 下载和指定目录时均检查签名、SHA512、内容和许可证。缺包、多包、版本不符或包含 Java Computer 二进制包均会失败。
+校验脚本重建 Computer 源码，核对两份 Vermeer 的可执行文件架构、配置和许可文件。完整业务链路仅覆盖 Server 与 Toolchain。
+另行复核 Go 依赖和内嵌 UI 的许可，分别验证 AI、Computer 和两个平台的 Vermeer 运行结果。详见 [Vermeer 打包说明](vermeer-validation.md)。
 
 签名使用项目 KEYS 中由 `gpg-user` 选定的公钥验证，其他签名者的有效签名也会被拒绝；不修改用户的 GPG 信任设置。仍需按投票邮件核对签名者指纹。
 校验通过后才解压构建；Server 与 Toolchain 使用独立、全新的 Maven 仓库，严格 RC 模式不预装本地 Server SDK。
@@ -60,6 +64,8 @@ bash dist/prepare-release.sh 1.8.0 <server-commit-sha> <toolchain-commit-sha> /p
 bash dist/validate-release.sh --source-prevalidation --sdk-repository /path/to/prevalidation/m2 \
   1.8.0 unused /path/to/prevalidation/packages
 ```
+
+默认预检只要求主仓和工具链的四个包。备齐八包后，加上 `--with-vermeer` 预检完整清单。
 
 此模式实际构建 `git archive` 导出的源码，使用同源 Server 安装的 SDK，再生成二进制包和 SHA512。
 验证报告明确标注它没有验证真实 RC 下载、签名或远端 staging 依赖来源，不可将其作为正式 RC 验证结论。

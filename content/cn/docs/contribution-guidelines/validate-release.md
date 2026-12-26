@@ -12,9 +12,13 @@ weight: 3
 ## 自动化发版验证
 
 Workflow 与 `dist/validate-release.sh` 共用 Java 17 校验逻辑。发行版本与 SVN RC 路径分别指定，
-Maven staging repository 使用投票邮件中的地址。Server/Toolchain 四个源码和二进制包是必需项，
-同一候选目录也可包含 AI、Computer 源码包。每个包均须附带 SHA512 与 GPG 签名；未知包名和版本不符会阻断验证。
-所有包均检查完整性、内容和许可证，Computer 源码另执行 Maven 构建；AI、Computer 产品运行验证需另行完成。
+Maven staging repository 使用投票邮件中的地址。1.8.0 正式候选目录须包含八个包。
+Server 和 Toolchain 各提供源码和二进制包，AI 和 Computer 各提供源码包，Vermeer 提供 Linux amd64 和 arm64 二进制包。
+每个包均须附带 SHA512 与 GPG 签名。缺包、多包或版本不符会阻断验证。
+
+脚本检查各包的内容和许可证，用 Maven 重建 Computer，并核对两份 Vermeer 的目录结构与可执行文件架构。
+另行复核 Go 依赖和 UI 资源的许可，验证 AI、Computer 和两个平台的 Vermeer 运行结果。
+无签名预检仍支持仅用主仓和工具链的四个包，加上 `--with-vermeer` 可预检完整八包。
 
 ```bash
 bash dist/validate-release.sh --svn-path 1.8.0/RC1 \

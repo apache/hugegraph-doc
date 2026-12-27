@@ -24,9 +24,11 @@ UI assets, configuration, launch scripts and release documents. Supply the
 matching supervisor executable and its license text separately. Review the
 dependencies of both programs per architecture with `go version -m`. Include
 the reviewed attributions, license texts and notices in `release-docs` before
-staging. The helper copies these inputs and adds the supervisor license. It
-cannot infer license coverage from executable headers. Use one build
-directory per architecture. Stage both binaries in the same package directory.
+staging. The helper copies these inputs and adds the supervisor license. If
+`release-docs/licenses/LICENSE-supervisord.txt` already exists, it must be a
+regular file identical to the supplied text. The helper cannot infer license
+coverage from executable headers. Use one build directory per architecture.
+Stage both binaries in the same package directory.
 
 ```bash
 for arch in amd64 arm64; do

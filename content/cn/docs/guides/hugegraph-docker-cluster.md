@@ -186,6 +186,7 @@ curl -o /dev/null -w '%{http_code}\n' -u "admin:${HUGEGRAPH_ADMIN_PASSWORD}" \
 ```bash
 docker compose -f docker-compose-3pd-3store-3server.yml down
 # 更新源码，然后重新构建 hugegraph/pd:local、hugegraph/store:local 和 hugegraph/server:local
+cd "$(git rev-parse --show-toplevel)/docker"
 docker compose -f docker-compose-3pd-3store-3server.yml pull hubble
 # 如果数据卷由以 root 运行的旧镜像写入，请在此时修改其属主（见上面链接的章节）
 HG_SERVER_STARTUP_TIMEOUT_S=300 HUGEGRAPH_VERSION=local \

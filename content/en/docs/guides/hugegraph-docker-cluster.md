@@ -184,6 +184,7 @@ With images that you built yourself, build the PD, Store and Server images again
 ```bash
 docker compose -f docker-compose-3pd-3store-3server.yml down
 # update the source, then build hugegraph/pd:local, hugegraph/store:local and hugegraph/server:local again
+cd "$(git rev-parse --show-toplevel)/docker"
 docker compose -f docker-compose-3pd-3store-3server.yml pull hubble
 # if an image that ran as root wrote the volumes, change their owner now (see the linked section)
 HG_SERVER_STARTUP_TIMEOUT_S=300 HUGEGRAPH_VERSION=local \

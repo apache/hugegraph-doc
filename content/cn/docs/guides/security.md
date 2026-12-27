@@ -48,3 +48,39 @@ weight: 7
 ### [HugeGraph-Toolchain](https://github.com/apache/hugegraph-toolchain) 仓库 (Hubble/Loader/Client/Tools/..)
 
 - [CVE-2024-27347](https://www.cve.org/CVERecord?id=CVE-2024-27347): HugeGraph-Hubble - SSRF in Hubble connection page
+
+## 升级到 1.8.0 时如何调整 Gremlin 脚本 {#groovy-script-policies}
+
+Server 和 Store 默认对 Gremlin 查询与任务、Schema 模板及 Store 扫描过滤启用 Groovy 脚本策略（`policy`）。
+构建与运行统一使用 **Java 17**。请移除安装 SecurityManager 的 JVM 参数，否则服务会拒绝启动。
+
+先在测试环境验证现有查询、序列化器和插件，再升级生产环境。
+下面示例通过同步 `POST /gremlin` 统计 `DEFAULT-hugegraph` 中的顶点数，并将 `g` 绑定到它的遍历源：
+
+```json
+{"gremlin":"g.V().count()","aliases":{"g":"__g_DEFAULT-hugegraph"}}
+```
+
+| 常见写法 | 兼容 `policy` 的做法 |
+| --- | --- |
+| `graph.traversal().V()` | 改用 `g.V()`。 |
+| `graph.addVertex(...)` | 改用 `g.addV('person').property('name', 'alice').iterate()`（需匹配已有 Schema；若要求指定 ID 请显式传入）。 |
+| `graph.authManager()` | 改用 REST 管理接口，管理员同样适用。 |
+| 末尾 `tx().commit()` | 非 Session 下直接省略；需要显式提交或回滚时改用 Session。 |
+| 线程或自定义 Java 调用 | 在客户端代码中控制线程或调用自定义 Java 逻辑。 |
+
+- **权限与别名：** 开启鉴权后，执行脚本或字节码前需要目标图 `GREMLIN` 资源的 `EXECUTE` 权限，常量表达式也不例外；
+  缺少该权限会返回 HTTP 403 或 `FORBIDDEN`。图数据权限需单独授予。
+  同步查询省略 `aliases` 时，需对所有已注册图拥有 `EXECUTE`。
+- **Session：** 开启鉴权时，每次请求（含提交与回滚）都需重传 `aliases`。
+- **异步任务：** 向 `POST /graphspaces/{space}/graphs/{graph}/jobs/gremlin` 发送 `{"gremlin":"g.V().count()"}`，不要传 `aliases`。
+  URL 决定目标图，脚本中 `graph` 为图对象，`g` 为其遍历源。
+  请授予 `EXECUTE` 和任务提交权限，再轮询 `GET /graphspaces/{space}/graphs/{graph}/tasks/{task_id}`
+  查看 `task_status` 与 `task_result`。HTTP 201 仅表示已提交。
+
+**临时回退：** 保留原有 JVM 参数，在受影响的 Server 和 Store JVM 上添加
+`-Dhugegraph.script.security.mode=legacy` 并重启。注意：此举会移除新增的策略检查并恢复旧的鉴权行为。
+Server 端请保持 `-s true`，并限制网络访问。迁移完成后移除该参数并重启各个进程。
+
+各平台参数位置、超时、序列化器、Cypher 插件、Store 过滤和转发说明请参阅
+[Groovy 脚本策略指南](https://github.com/apache/hugegraph/blob/master/docs/security/groovy-script-policies.md)。

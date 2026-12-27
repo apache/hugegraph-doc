@@ -40,6 +40,8 @@ When authentication is enabled, the result depends on the caller:
 
 - Create a user: allowed for `admin`, for users with the `ADMIN` role, and for users with the `SPACE` role in the graphspace of the request path. Other
   callers get `403`.
+- Modify a user: the user can modify their own account. Only `admin` and users with the `ADMIN` role can modify another account.
+- Delete a user: only `admin` and users with the `ADMIN` role can delete users. The built-in `admin` account cannot be deleted.
 - List users: the response contains only the users the caller can read. It can be an empty list, and it can leave out the caller.
 - Query a user by ID, or query the roles of a user: callers can query themselves and the users they can read. Querying any other user returns `403`.
 - Query a user by `name`: same as by ID. In addition, callers who can create users in the graphspace can find any user by name.
@@ -53,7 +55,7 @@ needs one of the following in the graphspace of the request path:
 - The `SPACE` role. In addition to the users above, the caller can then read the users who have no permissions outside that graphspace.
 
 The `ADMIN` and `SPACE` roles can be granted with the [Manager API](#107-graphspace-manager-manager-api), which needs PD mode. If the user already sent
-requests before the role was granted, listing users and querying by ID can use the old permissions until the authentication cache expires
+requests before the role was granted, listing users, querying by ID or querying roles can use the old permissions until the authentication cache expires
 (`auth.cache_expire`, 600 seconds by default).
 
 In standalone mode only `admin` can create users. Other users need the `READ` permission on at least one resource of the graph that stores the authentication
@@ -1307,7 +1309,9 @@ Wrong credentials return `401`.
 
 The token to invalidate is taken from the request header, no request body is needed.
 
-A successful logout ends the current login across servers that share the same authentication data. Other logins for the same account stay active.
+Once all Servers are upgraded to a version that supports shared logout records and use the same authentication data and token configuration,
+a successful logout ends the current login for subsequent HTTP requests across those Servers. Other logins for the same account stay active.
+Already open WebSocket connections stay open.
 
 ##### Params
 

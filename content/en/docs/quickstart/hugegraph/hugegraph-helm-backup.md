@@ -63,11 +63,9 @@ graph Schema atomically to `schema.json`:
 export HG_URL=http://127.0.0.1:8082
 export HG_USERNAME=<user>
 export HG_PASSWORD=<password>
-export BACKUP_ID=$(date +%Y%m%d-%H%M%S)
-export BACKUP_DIR="./graph_a-backup-${BACKUP_ID}"
-export EXPORT_JOBS="./graph_a-export-${BACKUP_ID}"
-
-mkdir -p "$BACKUP_DIR" "$EXPORT_JOBS"
+BACKUP_DIR=$(mktemp -d ./graph_a-backup.XXXXXXXX) &&
+  EXPORT_JOBS=$(mktemp -d ./graph_a-export.XXXXXXXX) &&
+  EXPORT_STAGE="/tmp/${EXPORT_JOBS##*/}" &&
 curl -fsS -u "$HG_USERNAME:$HG_PASSWORD" \
   "$HG_URL/graphspaces/DEFAULT/graphs/graph_a/schema" > "$BACKUP_DIR/schema.json.tmp" && \
   mv "$BACKUP_DIR/schema.json.tmp" "$BACKUP_DIR/schema.json"
@@ -99,7 +97,7 @@ source {
 }
 sink {
   LocalFile {
-    path = "/tmp/graph_a/vertices/person"
+    path = "__STAGE__/vertices/person"
     file_format_type = "json"
     single_file_mode = true
     have_partition = false
@@ -126,7 +124,7 @@ source {
 }
 sink {
   LocalFile {
-    path = "/tmp/graph_a/edges/knows"
+    path = "__STAGE__/edges/knows"
     file_format_type = "json"
     single_file_mode = true
     have_partition = false
@@ -150,28 +148,36 @@ Note three points when authoring export jobs:
 Pause writes to the source graph while exporting. Every job paginates through the Server using `page_size` without a shared transaction across labels; concurrent
 writes can leave newly added vertices in the backup without their corresponding edges.
 
-1. **Clear stale directories and upload job configs**: Reset `/tmp/graph_a` on every SeaTunnel Pod and `/tmp/export-jobs` on the submitting Pod so stale data or removed-label jobs from earlier runs cannot execute.
+1. **Stage the export jobs**. Keep `__STAGE__` in each template. The commands below substitute a unique Pod path for this run.
+   Stop if any command fails. Keep the Pod list for collection in section 3.
 
    ```bash
-   for pod in $(kubectl -n hugegraph get pods -l app.kubernetes.io/component=seatunnel \
-     -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}'); do
-     kubectl -n hugegraph exec "$pod" -- sh -c 'rm -rf /tmp/graph_a && mkdir -p /tmp/graph_a'
-   done
-
-   POD=$(kubectl -n hugegraph get pod -l app.kubernetes.io/component=seatunnel \
-     -o jsonpath='{.items[0].metadata.name}')
-   kubectl -n hugegraph exec "$POD" -- sh -c 'rm -rf /tmp/export-jobs && mkdir -p /tmp/export-jobs'
-   kubectl -n hugegraph cp "$EXPORT_JOBS/." "$POD:/tmp/export-jobs"
+   (
+     set -euo pipefail
+     kubectl -n hugegraph get pods -l app.kubernetes.io/component=seatunnel \
+       -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' | sort > "$EXPORT_JOBS/pods"
+     [ -s "$EXPORT_JOBS/pods" ]
+     while read -r pod; do
+       kubectl -n hugegraph exec "$pod" -- mkdir "$EXPORT_STAGE"
+     done < "$EXPORT_JOBS/pods"
+     mkdir "$EXPORT_JOBS/ready"
+     for job in "$EXPORT_JOBS"/*.conf; do
+       sed "s|__STAGE__|$EXPORT_STAGE|g" "$job" > "$EXPORT_JOBS/ready/${job##*/}"
+     done
+     POD=$(head -n 1 "$EXPORT_JOBS/pods")
+     kubectl -n hugegraph cp "$EXPORT_JOBS/ready/." "$POD:$EXPORT_STAGE"
+   )
    ```
 
 1. **Run all vertex export jobs**:
 
    ```bash
+   POD=$(head -n 1 "$EXPORT_JOBS/pods")
    kubectl -n hugegraph exec "$POD" -- sh -c '
-     for job in /tmp/export-jobs/vertices_*.conf; do
+     for job in "$1"/vertices_*.conf; do
        [ -e "$job" ] || continue
        /opt/seatunnel/bin/seatunnel.sh --master cluster --config "$job" || exit 1
-     done'
+     done' sh "$EXPORT_STAGE"
    ```
 
    A successful job prints `Total Read Count`, `Total Write Count` and `Total Failed Count`, ending with `end with state FINISHED`.
@@ -187,19 +193,35 @@ In cluster mode, exported files are spread across whichever SeaTunnel Pods ran e
 this run's fresh `$BACKUP_DIR` so the freshly saved `schema.json` from section 2.1 cannot be overwritten:
 
 ```bash
-for pod in $(kubectl -n hugegraph get pods -l app.kubernetes.io/component=seatunnel \
-  -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}'); do
-  for kind in vertices edges; do
-    if kubectl -n hugegraph exec "$pod" -- test -d "/tmp/graph_a/$kind"; then
-      mkdir -p "$BACKUP_DIR/$kind"
-      kubectl -n hugegraph cp "$pod:/tmp/graph_a/$kind/." "$BACKUP_DIR/$kind/"
-    fi
-  done
-done
+(
+  set -euo pipefail
+  kubectl -n hugegraph get pods -l app.kubernetes.io/component=seatunnel \
+    -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' | sort | diff "$EXPORT_JOBS/pods" -
+  [ -s "$EXPORT_JOBS/pods" ]
+  while read -r pod; do
+    for kind in vertices edges; do
+      state=$(kubectl -n hugegraph exec "$pod" -- sh -c '
+        [ -d "$1" ] || exit 1
+        if [ -d "$1/$2" ]; then
+          echo present
+        elif [ ! -e "$1/$2" ]; then
+          echo absent
+        else
+          exit 1
+        fi' sh "$EXPORT_STAGE" "$kind")
+      case "$state" in
+        absent) continue ;;
+        present) mkdir -p "$BACKUP_DIR/$kind" ;;
+        *) exit 1 ;;
+      esac
+      kubectl -n hugegraph cp "$pod:$EXPORT_STAGE/$kind/." "$BACKUP_DIR/$kind/"
+    done
+  done < "$EXPORT_JOBS/pods"
+)
 ```
 
-When a SeaTunnel Pod runs as root and the local directory belongs to another UID, `kubectl cp` prints `Cannot change ownership` and exits non-zero. The files
-are still copied cleanly, so verify completeness by checking the local directory structure and line counts:
+Only an explicit `absent` skips a directory. If the Pod list changes or a probe or copy fails, stop and repeat the backup in a fresh directory.
+Check the files and line counts before archiving. Once verified, remove only `$EXPORT_STAGE` from each Pod.
 
 ```bash
 find "$BACKUP_DIR" -name '*.json' ! -name 'schema.json' | wc -l
@@ -283,9 +305,15 @@ On success, the script outputs `{"schema_equal": true, "ids_preserved": true, ..
 
 ### 4.2 Write per-label restore jobs {#4-2-write-restore-jobs}
 
-Create a fresh directory for this restore run (for example `export RESTORE_JOBS="./graph_b-restore-${BACKUP_ID}"`) and write one restore job per vertex label and
-edge label. `LocalFile` requires an explicit `schema { fields { ... } }` block for JSON files, and declared field types must match the SeaTunnel 3.0.0 HugeGraph
-connector mapping:
+Create a separate job directory and Pod path for each restore, even when reusing the same archive.
+
+```bash
+RESTORE_JOBS=$(mktemp -d ./graph_b-restore.XXXXXXXX) &&
+  RESTORE_STAGE="/tmp/${RESTORE_JOBS##*/}"
+```
+
+Write one restore job per vertex and edge label under `$RESTORE_JOBS`. `LocalFile` requires an explicit `schema { fields { ... } }` block for JSON files.
+Match the field types to the SeaTunnel 3.0.0 HugeGraph connector mapping below.
 
 | HugeGraph property type / reserved column | SeaTunnel `schema.fields` type | Notes |
 |---|---|---|
@@ -306,7 +334,7 @@ Below are templates for restoring a `PRIMARY_KEY` vertex label (`person`) and a 
 env { job.mode = BATCH, parallelism = 1 }
 source {
   LocalFile {
-    path = "/tmp/graph_a/vertices/person"
+    path = "__STAGE__/vertices/person"
     file_format_type = "json"
     schema { fields {
       "~id" = string
@@ -348,7 +376,7 @@ sink {
 env { job.mode = BATCH, parallelism = 1 }
 source {
   LocalFile {
-    path = "/tmp/graph_a/edges/knows"
+    path = "__STAGE__/edges/knows"
     file_format_type = "json"
     schema { fields {
       "~id" = string
@@ -400,35 +428,45 @@ Note five points when authoring restore configs:
 
 ### 4.3 Distribute backup files and run restore jobs {#4-3-run-restore-jobs}
 
-In cluster mode, a job can run on any SeaTunnel Pod, and `LocalFile` reads only the local filesystem of the executing Pod. Clear staging directories and copy this
-backup's `vertices` / `edges` data and restore configs to **every** SeaTunnel Pod first, then import vertices before edges:
+In cluster mode, `LocalFile` reads from the Pod running the job. Distribute the data and configs to every SeaTunnel Pod before importing vertices and edges.
+After verification, remove only `$RESTORE_STAGE` from each Pod.
 
-1. **Clear stale staging directories and distribute backup data and restore configs to all SeaTunnel Pods**:
+1. **Stage the restore jobs**. Keep `__STAGE__` in each template. The commands below substitute this restore's Pod path. Stop if any command fails.
 
    ```bash
-   for pod in $(kubectl -n hugegraph get pods -l app.kubernetes.io/component=seatunnel \
-     -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}'); do
-     kubectl -n hugegraph exec "$pod" -- sh -c \
-       'rm -rf /tmp/graph_a /tmp/restore-jobs && mkdir -p /tmp/graph_a/vertices /tmp/graph_a/edges /tmp/restore-jobs'
-     [ -d "$BACKUP_DIR/vertices" ] && kubectl -n hugegraph cp "$BACKUP_DIR/vertices/." "$pod:/tmp/graph_a/vertices"
-     [ -d "$BACKUP_DIR/edges" ] && kubectl -n hugegraph cp "$BACKUP_DIR/edges/." "$pod:/tmp/graph_a/edges"
-     kubectl -n hugegraph cp "$RESTORE_JOBS/." "$pod:/tmp/restore-jobs"
-   done
+   (
+     set -eu
+     kubectl -n hugegraph get pods -l app.kubernetes.io/component=seatunnel \
+       -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' > "$RESTORE_JOBS/pods"
+     [ -s "$RESTORE_JOBS/pods" ]
+     mkdir "$RESTORE_JOBS/ready"
+     for job in "$RESTORE_JOBS"/*.conf; do
+       sed "s|__STAGE__|$RESTORE_STAGE|g" "$job" > "$RESTORE_JOBS/ready/${job##*/}"
+     done
+     while read -r pod; do
+       kubectl -n hugegraph exec "$pod" -- mkdir "$RESTORE_STAGE"
+       for kind in vertices edges; do
+         if [ -d "$BACKUP_DIR/$kind" ]; then
+           kubectl -n hugegraph cp "$BACKUP_DIR/$kind" "$pod:$RESTORE_STAGE/"
+         fi
+       done
+       kubectl -n hugegraph cp "$RESTORE_JOBS/ready/." "$pod:$RESTORE_STAGE"
+     done < "$RESTORE_JOBS/pods"
+   )
    ```
 
 1. **Import all vertices**: Export `${HG_TARGET_*}` inside the same `sh -c` invocation and run every vertex restore job.
 
    ```bash
-   POD=$(kubectl -n hugegraph get pod -l app.kubernetes.io/component=seatunnel \
-     -o jsonpath='{.items[0].metadata.name}')
+   POD=$(head -n 1 "$RESTORE_JOBS/pods")
    kubectl -n hugegraph exec "$POD" -- sh -c '
      export HG_TARGET_HOST=$HG_HOST HG_TARGET_PORT=$HG_PORT \
             HG_TARGET_PROTOCOL=$HG_PROTOCOL HG_TARGET_USERNAME=$HG_USERNAME \
             HG_TARGET_PASSWORD=$HG_PASSWORD
-     for job in /tmp/restore-jobs/vertices_*.conf; do
+     for job in "$1"/vertices_*.conf; do
        [ -e "$job" ] || continue
        /opt/seatunnel/bin/seatunnel.sh --master cluster --config "$job" || exit 1
-     done'
+     done' sh "$RESTORE_STAGE"
    ```
 
    Keep `|| exit 1` rather than `|| break`: `break` causes `sh -c` to exit with status 0, making `kubectl exec` report success even when a job failed.
@@ -450,6 +488,8 @@ run all four checks below.
 
 ### 5.1 Compare Schema definitions and internal IDs {#5-1-verify-schema}
 
+For offline recovery, set `SCHEMA_SOURCE=archive` in the following block.
+
 Strip `status` and `user_data["~create_time"]`, which naturally differ on a newly created graph. Fetch and parse each side into a file first with `pipefail`
 enabled so failed requests never compare two empty streams and falsely report success:
 
@@ -470,10 +510,15 @@ fetch-schema() {
   curl -fsS -u "$HG_USERNAME:$HG_PASSWORD" \
     "$HG_URL/graphspaces/DEFAULT/graphs/$1/schema" | normalize-schema > "$2"
 }
-# For offline recovery, replace the first line with: normalize-schema < "$BACKUP_DIR/schema.json" > /tmp/schema_a.txt
-fetch-schema graph_a /tmp/schema_a.txt && \
-  fetch-schema graph_b /tmp/schema_b.txt && \
-  diff /tmp/schema_a.txt /tmp/schema_b.txt && echo "schema equal"
+SCHEMA_SOURCE=live
+schema_dir=$(mktemp -d) && \
+  if [ "$SCHEMA_SOURCE" = archive ]; then
+    normalize-schema < "$BACKUP_DIR/schema.json" > "$schema_dir/a"
+  else
+    fetch-schema graph_a "$schema_dir/a"
+  fi && \
+  fetch-schema graph_b "$schema_dir/b" && \
+  diff "$schema_dir/a" "$schema_dir/b" && echo "schema equal"
 ```
 
 ### 5.2 Compare vertex and edge counts per label {#5-2-verify-counts}

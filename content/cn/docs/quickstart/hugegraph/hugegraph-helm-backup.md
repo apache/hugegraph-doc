@@ -56,11 +56,9 @@ kubectl -n hugegraph port-forward "pod/$SERVER_POD" 8082:8080
 export HG_URL=http://127.0.0.1:8082
 export HG_USERNAME=<user>
 export HG_PASSWORD=<password>
-export BACKUP_ID=$(date +%Y%m%d-%H%M%S)
-export BACKUP_DIR="./graph_a-backup-${BACKUP_ID}"
-export EXPORT_JOBS="./graph_a-export-${BACKUP_ID}"
-
-mkdir -p "$BACKUP_DIR" "$EXPORT_JOBS"
+BACKUP_DIR=$(mktemp -d ./graph_a-backup.XXXXXXXX) &&
+  EXPORT_JOBS=$(mktemp -d ./graph_a-export.XXXXXXXX) &&
+  EXPORT_STAGE="/tmp/${EXPORT_JOBS##*/}" &&
 curl -fsS -u "$HG_USERNAME:$HG_PASSWORD" \
   "$HG_URL/graphspaces/DEFAULT/graphs/graph_a/schema" > "$BACKUP_DIR/schema.json.tmp" && \
   mv "$BACKUP_DIR/schema.json.tmp" "$BACKUP_DIR/schema.json"
@@ -91,7 +89,7 @@ source {
 }
 sink {
   LocalFile {
-    path = "/tmp/graph_a/vertices/person"
+    path = "__STAGE__/vertices/person"
     file_format_type = "json"
     single_file_mode = true
     have_partition = false
@@ -118,7 +116,7 @@ source {
 }
 sink {
   LocalFile {
-    path = "/tmp/graph_a/edges/knows"
+    path = "__STAGE__/edges/knows"
     file_format_type = "json"
     single_file_mode = true
     have_partition = false
@@ -140,28 +138,35 @@ sink {
 
 开始导出前，请暂停对源图的写入操作。每个导出作业均按 `page_size` 分页拉取数据，作业之间没有共享事务；如果导出期间持续写入，可能导致备份中出现新顶点，却缺失引用它的边。
 
-1. **清理旧目录并上传本次导出配置**：先清空各 SeaTunnel Pod 的临时输出目录与提交节点的作业目录，避免混入历史运行的旧文件或已删除标签的配置。
+1. **分发导出配置**。保留模板中的 `__STAGE__`，以下命令会将它替换为本次导出独用的 Pod 目录。任何命令失败都应停止。请保留 Pod 清单供第 3 节收集文件时使用。
 
    ```bash
-   for pod in $(kubectl -n hugegraph get pods -l app.kubernetes.io/component=seatunnel \
-     -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}'); do
-     kubectl -n hugegraph exec "$pod" -- sh -c 'rm -rf /tmp/graph_a && mkdir -p /tmp/graph_a'
-   done
-
-   POD=$(kubectl -n hugegraph get pod -l app.kubernetes.io/component=seatunnel \
-     -o jsonpath='{.items[0].metadata.name}')
-   kubectl -n hugegraph exec "$POD" -- sh -c 'rm -rf /tmp/export-jobs && mkdir -p /tmp/export-jobs'
-   kubectl -n hugegraph cp "$EXPORT_JOBS/." "$POD:/tmp/export-jobs"
+   (
+     set -euo pipefail
+     kubectl -n hugegraph get pods -l app.kubernetes.io/component=seatunnel \
+       -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' | sort > "$EXPORT_JOBS/pods"
+     [ -s "$EXPORT_JOBS/pods" ]
+     while read -r pod; do
+       kubectl -n hugegraph exec "$pod" -- mkdir "$EXPORT_STAGE"
+     done < "$EXPORT_JOBS/pods"
+     mkdir "$EXPORT_JOBS/ready"
+     for job in "$EXPORT_JOBS"/*.conf; do
+       sed "s|__STAGE__|$EXPORT_STAGE|g" "$job" > "$EXPORT_JOBS/ready/${job##*/}"
+     done
+     POD=$(head -n 1 "$EXPORT_JOBS/pods")
+     kubectl -n hugegraph cp "$EXPORT_JOBS/ready/." "$POD:$EXPORT_STAGE"
+   )
    ```
 
 1. **执行全部顶点导出作业**：
 
    ```bash
+   POD=$(head -n 1 "$EXPORT_JOBS/pods")
    kubectl -n hugegraph exec "$POD" -- sh -c '
-     for job in /tmp/export-jobs/vertices_*.conf; do
+     for job in "$1"/vertices_*.conf; do
        [ -e "$job" ] || continue
        /opt/seatunnel/bin/seatunnel.sh --master cluster --config "$job" || exit 1
-     done'
+     done' sh "$EXPORT_STAGE"
    ```
 
    作业正常结束时会打印 `Total Read Count`、`Total Write Count` 与 `Total Failed Count`，末尾显示 `end with state FINISHED`。
@@ -175,18 +180,34 @@ sink {
 在集群模式下，各标签的输出文件分散保存在实际执行该作业的节点容器中。请遍历所有 SeaTunnel Pod，仅拉取 `vertices` 与 `edges` 数据目录到本次独立的 `$BACKUP_DIR` 中（避免覆盖第 2.1 节保存的 `schema.json`）：
 
 ```bash
-for pod in $(kubectl -n hugegraph get pods -l app.kubernetes.io/component=seatunnel \
-  -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}'); do
-  for kind in vertices edges; do
-    if kubectl -n hugegraph exec "$pod" -- test -d "/tmp/graph_a/$kind"; then
-      mkdir -p "$BACKUP_DIR/$kind"
-      kubectl -n hugegraph cp "$pod:/tmp/graph_a/$kind/." "$BACKUP_DIR/$kind/"
-    fi
-  done
-done
+(
+  set -euo pipefail
+  kubectl -n hugegraph get pods -l app.kubernetes.io/component=seatunnel \
+    -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' | sort | diff "$EXPORT_JOBS/pods" -
+  [ -s "$EXPORT_JOBS/pods" ]
+  while read -r pod; do
+    for kind in vertices edges; do
+      state=$(kubectl -n hugegraph exec "$pod" -- sh -c '
+        [ -d "$1" ] || exit 1
+        if [ -d "$1/$2" ]; then
+          echo present
+        elif [ ! -e "$1/$2" ]; then
+          echo absent
+        else
+          exit 1
+        fi' sh "$EXPORT_STAGE" "$kind")
+      case "$state" in
+        absent) continue ;;
+        present) mkdir -p "$BACKUP_DIR/$kind" ;;
+        *) exit 1 ;;
+      esac
+      kubectl -n hugegraph cp "$pod:$EXPORT_STAGE/$kind/." "$BACKUP_DIR/$kind/"
+    done
+  done < "$EXPORT_JOBS/pods"
+)
 ```
 
-当 SeaTunnel Pod 以 root 身份运行且本地目录属于其他 UID 时，`kubectl cp` 会输出 `Cannot change ownership` 并返回非零退出码。不过，文件实际已经复制完成，请通过检查本地目录结构与记录行数来验证备份是否完整：
+仅在明确返回 `absent` 时跳过该目录。若 Pod 清单发生变化、探测或复制失败，请停止操作并使用新目录重新备份。归档前检查文件与记录行数。确认备份完整后，仅清理各 Pod 上的 `$EXPORT_STAGE`。
 
 ```bash
 find "$BACKUP_DIR" -name '*.json' ! -name 'schema.json' | wc -l
@@ -260,7 +281,14 @@ python3 helm/hugegraph/examples/seatunnel/clone/copy-schema.py \
 
 ### 4.2 编写分标签恢复作业 {#4-2-write-restore-jobs}
 
-为本次恢复创建独立配置目录（如 `export RESTORE_JOBS="./graph_b-restore-${BACKUP_ID}"`），在其中为每个顶点标签和边标签分别编写恢复配置。`LocalFile` 读取 JSON 文件时必须显式声明 `schema { fields { ... } }`，并且字段类型需符合 SeaTunnel 3.0.0 HugeGraph 连接器的类型映射规则：
+每次恢复都使用独立的配置目录与 Pod 路径，即使多次恢复同一份备份。
+
+```bash
+RESTORE_JOBS=$(mktemp -d ./graph_b-restore.XXXXXXXX) &&
+  RESTORE_STAGE="/tmp/${RESTORE_JOBS##*/}"
+```
+
+在 `$RESTORE_JOBS` 下为每个顶点标签和边标签分别编写恢复配置。`LocalFile` 读取 JSON 文件时必须显式声明 `schema { fields { ... } }`，字段类型需符合下表中的 SeaTunnel 3.0.0 HugeGraph 连接器类型映射规则。
 
 | HugeGraph 属性类型 / 保留列 | SeaTunnel `schema.fields` 类型 | 说明 |
 |---|---|---|
@@ -281,7 +309,7 @@ python3 helm/hugegraph/examples/seatunnel/clone/copy-schema.py \
 env { job.mode = BATCH, parallelism = 1 }
 source {
   LocalFile {
-    path = "/tmp/graph_a/vertices/person"
+    path = "__STAGE__/vertices/person"
     file_format_type = "json"
     schema { fields {
       "~id" = string
@@ -323,7 +351,7 @@ sink {
 env { job.mode = BATCH, parallelism = 1 }
 source {
   LocalFile {
-    path = "/tmp/graph_a/edges/knows"
+    path = "__STAGE__/edges/knows"
     file_format_type = "json"
     schema { fields {
       "~id" = string
@@ -375,34 +403,44 @@ sink {
 
 ### 4.3 分发备份文件并执行恢复 {#4-3-run-restore-jobs}
 
-集群模式下，作业可能被调度到任意一个 SeaTunnel 节点，而 `LocalFile` Source 只读取当前执行容器的本地文件系统。因此，必须先清空并向**每一个** SeaTunnel Pod 分发本次备份的 `vertices` / `edges` 数据和恢复作业配置，再严格按照“先顶点、后边”的顺序提交作业：
+集群模式下，`LocalFile` 仅读取执行作业的 Pod 上的文件。先将数据与配置分发到每个 SeaTunnel Pod，再按先顶点、后边的顺序导入。验证恢复结果后，仅清理各 Pod 上的 `$RESTORE_STAGE`。
 
-1. **清空旧暂存目录并分发本次备份数据与恢复配置到所有 SeaTunnel Pod**：
+1. **分发恢复配置与数据**。保留模板中的 `__STAGE__`，以下命令会将它替换为本次恢复独用的 Pod 目录。任何命令失败都应停止。
 
    ```bash
-   for pod in $(kubectl -n hugegraph get pods -l app.kubernetes.io/component=seatunnel \
-     -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}'); do
-     kubectl -n hugegraph exec "$pod" -- sh -c \
-       'rm -rf /tmp/graph_a /tmp/restore-jobs && mkdir -p /tmp/graph_a/vertices /tmp/graph_a/edges /tmp/restore-jobs'
-     [ -d "$BACKUP_DIR/vertices" ] && kubectl -n hugegraph cp "$BACKUP_DIR/vertices/." "$pod:/tmp/graph_a/vertices"
-     [ -d "$BACKUP_DIR/edges" ] && kubectl -n hugegraph cp "$BACKUP_DIR/edges/." "$pod:/tmp/graph_a/edges"
-     kubectl -n hugegraph cp "$RESTORE_JOBS/." "$pod:/tmp/restore-jobs"
-   done
+   (
+     set -eu
+     kubectl -n hugegraph get pods -l app.kubernetes.io/component=seatunnel \
+       -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' > "$RESTORE_JOBS/pods"
+     [ -s "$RESTORE_JOBS/pods" ]
+     mkdir "$RESTORE_JOBS/ready"
+     for job in "$RESTORE_JOBS"/*.conf; do
+       sed "s|__STAGE__|$RESTORE_STAGE|g" "$job" > "$RESTORE_JOBS/ready/${job##*/}"
+     done
+     while read -r pod; do
+       kubectl -n hugegraph exec "$pod" -- mkdir "$RESTORE_STAGE"
+       for kind in vertices edges; do
+         if [ -d "$BACKUP_DIR/$kind" ]; then
+           kubectl -n hugegraph cp "$BACKUP_DIR/$kind" "$pod:$RESTORE_STAGE/"
+         fi
+       done
+       kubectl -n hugegraph cp "$RESTORE_JOBS/ready/." "$pod:$RESTORE_STAGE"
+     done < "$RESTORE_JOBS/pods"
+   )
    ```
 
 1. **导入全部顶点数据**：在提交命令的同一个 `sh -c` 中导出 `${HG_TARGET_*}`，并逐个执行顶点恢复作业。
 
    ```bash
-   POD=$(kubectl -n hugegraph get pod -l app.kubernetes.io/component=seatunnel \
-     -o jsonpath='{.items[0].metadata.name}')
+   POD=$(head -n 1 "$RESTORE_JOBS/pods")
    kubectl -n hugegraph exec "$POD" -- sh -c '
      export HG_TARGET_HOST=$HG_HOST HG_TARGET_PORT=$HG_PORT \
             HG_TARGET_PROTOCOL=$HG_PROTOCOL HG_TARGET_USERNAME=$HG_USERNAME \
             HG_TARGET_PASSWORD=$HG_PASSWORD
-     for job in /tmp/restore-jobs/vertices_*.conf; do
+     for job in "$1"/vertices_*.conf; do
        [ -e "$job" ] || continue
        /opt/seatunnel/bin/seatunnel.sh --master cluster --config "$job" || exit 1
-     done'
+     done' sh "$RESTORE_STAGE"
    ```
 
    循环末尾必须保留 `|| exit 1`，不要改写成 `|| break`。`break` 仅跳出循环并使 `sh -c` 返回退出码 0，会导致作业失败时 `kubectl exec` 仍误报成功。
@@ -423,6 +461,8 @@ sink {
 
 ### 5.1 比对 Schema 定义与内部 ID {#5-1-verify-schema}
 
+离线恢复时，请将下列命令中的 `SCHEMA_SOURCE` 设为 `archive`。
+
 由于 `status` 与 `user_data["~create_time"]` 在新建图上本就会发生变化，比较前先将这两个字段移除。请先确认每次抓取和解析都成功，再执行 `diff`（避免直接 `diff <(...) <(...)` 在请求失败时比对两个空流而误报成功）：
 
 ```bash
@@ -442,10 +482,15 @@ fetch-schema() {
   curl -fsS -u "$HG_USERNAME:$HG_PASSWORD" \
     "$HG_URL/graphspaces/DEFAULT/graphs/$1/schema" | normalize-schema > "$2"
 }
-# 离线场景可将第一行替换为：normalize-schema < "$BACKUP_DIR/schema.json" > /tmp/schema_a.txt
-fetch-schema graph_a /tmp/schema_a.txt && \
-  fetch-schema graph_b /tmp/schema_b.txt && \
-  diff /tmp/schema_a.txt /tmp/schema_b.txt && echo "schema equal"
+SCHEMA_SOURCE=live
+schema_dir=$(mktemp -d) && \
+  if [ "$SCHEMA_SOURCE" = archive ]; then
+    normalize-schema < "$BACKUP_DIR/schema.json" > "$schema_dir/a"
+  else
+    fetch-schema graph_a "$schema_dir/a"
+  fi && \
+  fetch-schema graph_b "$schema_dir/b" && \
+  diff "$schema_dir/a" "$schema_dir/b" && echo "schema equal"
 ```
 
 ### 5.2 比对各标签顶点与边计数 {#5-2-verify-counts}

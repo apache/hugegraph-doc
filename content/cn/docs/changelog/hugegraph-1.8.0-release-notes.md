@@ -66,8 +66,9 @@ weight: 1
   达到读取上限或正常停机后，移除读取上限并设置 `--incremental-mode true`，保持映射、输入、目标图和进度目录不变
   （[#1021](https://github.com/apache/hugegraph-toolchain/pull/1021)）。
   如果进程被强制终止、停机超时或写入结果不确定，请先核对图中数据再续传。
-  分片文件、直写模式和恢复模式不适用这一
-  [续传流程](https://github.com/apache/hugegraph-toolchain/blob/9b920563b5/hugegraph-loader/README.md#resume-a-local-csv-import)。
+  该[续传流程](https://github.com/apache/hugegraph-toolchain/blob/9b920563b5/hugegraph-loader/README.md#resume-a-local-csv-import)
+  不适用于分片文件、压缩文件、直写模式或恢复模式。单独导入顶点、清空数据、
+  指定输入范围、过滤顶点、限制边数或生成短 ID 时也不适用。
 - 使用 `--failure-mode true` 重放失败行时，源文件的续传进度保持不变。完整重放后，已完成的输入会留下空的 `.error` 文件，下次重放会跳过它。
   每个目标图请使用独立的失败记录目录，不设置文件范围和读取上限。实际重放会拒绝 `--clear-all-data`
   （[#1022](https://github.com/apache/hugegraph-toolchain/pull/1022)）。

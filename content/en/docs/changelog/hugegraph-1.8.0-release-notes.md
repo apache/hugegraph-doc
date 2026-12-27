@@ -68,8 +68,9 @@ weight: 1
   Keep the mapping, input, target graph and progress directory unchanged
   ([#1021](https://github.com/apache/hugegraph-toolchain/pull/1021)).
   After a forced stop, shutdown timeout or uncertain write, check the graph before resuming.
-  Split files and direct or restore mode fall outside this
-  [resume procedure](https://github.com/apache/hugegraph-toolchain/blob/9b920563b5/hugegraph-loader/README.md#resume-a-local-csv-import).
+  Do not use this [resume procedure](https://github.com/apache/hugegraph-toolchain/blob/9b920563b5/hugegraph-loader/README.md#resume-a-local-csv-import)
+  with split or compressed files, direct or restore mode, a separate vertex pass, data clearing,
+  input ranges, vertex filtering, edge limits or generated short IDs.
 - `--failure-mode true` preserves the source checkpoint. A full replay leaves completed inputs with an empty `.error` file and skips them on the next run.
   Keep a separate failure directory per graph. Omit file ranges and read limits. Live replay rejects `--clear-all-data`
   ([#1022](https://github.com/apache/hugegraph-toolchain/pull/1022)).

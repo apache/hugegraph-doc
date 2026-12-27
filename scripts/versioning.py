@@ -161,7 +161,7 @@ DOCS_NAV_EXPECTED_STATS = {
         "pages": 101,
         "removed": 4,
         "scopedLinks": 0,
-        "treeSha256": "803ba90480040f6f475fc7cb280795fd78a39306b32ec884ed5e245755819bc8",
+        "treeSha256": "b7e46925ea2d52ab96262c887ba64f39719abae32c8711fd658a4900358f5a6c",
     },
     "1.7": {
         "groups": 5,

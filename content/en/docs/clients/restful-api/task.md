@@ -11,6 +11,8 @@ Poll until `task_status` is terminal before reading `task_result`; `running` doe
 A Hubble transport timeout is separate from the Server evaluation timeout; increasing only one does not remove the other.
 Do not pass Hubble-wrapped task IDs (which may be mapped to negative IDs) directly to Server native `/tasks/{id}`.
 
+> Sections 7.1.1 and 7.1.2 show responses for legacy tasks. For new Gremlin job requests, see the [Gremlin API](/docs/clients/restful-api/gremlin).
+
 #### 7.1.1 List all async tasks in graph
 
 ##### Params
@@ -111,26 +113,13 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2
 
 #### 7.1.4 Cancel an async task, **the task should be able to be canceled**
 
-If you already created an async task via [Gremlin API](/docs/clients/restful-api/gremlin) as follows:
-
-```groovy
-"for (int i = 0; i < 10; i++) {" +
-    "hugegraph.addVertex(T.label, 'man');" +
-    "hugegraph.tx().commit();" +
-    "try {" +
-        "sleep(1000);" +
-    "} catch (InterruptedException e) {" +
-        "break;" +
-    "}" +
-"}"
-```
+Use the ID of a still-running task (for example, one submitted through the [Gremlin API](/docs/clients/restful-api/gremlin)).
 
 ##### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2?action=cancel
 ```
-> cancel it in 10s. if more than 10s, the task may already be finished, then can't be cancelled.
 
 ##### Response Status
 
@@ -146,7 +135,7 @@ The whole task object is returned, with `task_status` set to `cancelling` or `ca
 
 ```json
 {
-	"task_name": "for (int i = 0; i < 10; i++) {...}",
+	"task_name": "<running_task>",
 	"task_progress": 0,
 	"task_create": 1532943976585,
 	"task_status": "cancelling",
@@ -157,8 +146,6 @@ The whole task object is returned, with `task_status` set to `cancelling` or `ca
 	"task_callable": "org.apache.hugegraph.api.job.GremlinAPI$GremlinJob"
 }
 ```
-
-At this point, the number of vertices whose label is man must be less than 10.
 
 ### 7.2 Algorithm Job
 

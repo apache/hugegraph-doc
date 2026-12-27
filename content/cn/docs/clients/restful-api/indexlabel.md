@@ -5,19 +5,19 @@ weight: 5
 description: "IndexLabel（索引标签）REST 接口:为顶点和边的属性创建索引,加速基于属性的查询和过滤操作。"
 ---
 
-### 1.5 IndexLabel
+## 1.5 IndexLabel
 
 假设已经创建好了 1.1.3 中的 PropertyKeys、1.2.3 中的 VertexLabels 以及 1.3.3 中的 EdgeLabels
 
-#### 1.5.1 创建一个 IndexLabel
+### 1.5.1 创建一个 IndexLabel
 
-##### Method & Url
+#### Method & Url
 
 ```bash
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexlabels
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -31,13 +31,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexlabe
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 202
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -55,21 +55,21 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexlabe
 }
 ```
 
-#### 1.5.2 获取所有的 IndexLabel
+### 1.5.2 获取所有的 IndexLabel
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexlabels
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -119,21 +119,21 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexlabel
 }
 ```
 
-#### 1.5.3 根据 name 获取 IndexLabel
+### 1.5.3 根据 name 获取 IndexLabel
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexlabels/personByCity
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -148,23 +148,23 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexlabel
 }
 ```
 
-#### 1.5.4 根据 name 删除 IndexLabel
+### 1.5.4 根据 name 删除 IndexLabel
 
 删除 IndexLabel 会导致删除相关的索引数据，响应为任务 ID，会产生一个异步任务。当前 Server 接口没有 `delete_all` 查询参数。
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexlabels/personByCity
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 202
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -176,21 +176,21 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexla
 
 > 可以通过`GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1`（其中"1"是 task_id）来查询异步任务的执行状态，更多[异步任务 RESTful API](./task)
 
-#### 1.5.5 为已存在的 IndexLabel 添加或移除 userdata
+### 1.5.5 为已存在的 IndexLabel 添加或移除 userdata
 
 该方式只能修改 `user_data`，请求体中不能带 `base_type`、`base_value` 和 `index_type`。
 
-##### Params
+#### Params
 
 - action: 表示当前行为是添加还是移除，取值为 `append`（添加）和 `eliminate`（移除）
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexlabels/personByCity?action=append
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -201,13 +201,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexlabel
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {

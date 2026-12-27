@@ -12,18 +12,18 @@ description: "Authentication REST API: Manage users, roles, permissions, and acc
 
 `{group_id}`, `{target_id}`, `{another_target_id}`, `{belong_id}`, and `{access_id}` are placeholders. Replace them with the corresponding response `id`, then encode IDs as URL path components before placing them in a path.
 
-### 10.1 User Authentication and Access Control
+## 10.1 User Authentication and Access Control
 
 > To enable authentication and related configurations, please refer to the [Authentication Configuration](/docs/config/config-authentication/) documentation.
 
-##### Overview of User Authentication and Access Control:
+### Overview of User Authentication and Access Control:
 HugeGraph supports multi-user authentication and fine-grained access control. It adopts a 4-tier design based on "User-User Group-Operation-Resource" to flexibly control user roles and permissions. Resources describe data in the graph database, such as vertices that meet certain conditions. Each resource consists of three elements: type, label, and properties. There are a total of 18 types and combinations of any label and properties to form resources. The internal condition of a resource is an "AND" relationship, while the condition between multiple resources is an "OR" relationship. Users can belong to one or more user groups, and each user group can have permissions for any number of resources. The types of operations include read, write, delete, execute, etc. HugeGraph supports dynamically creating users, user groups, and resources, and supports dynamically assigning or revoking permissions. During the initialization of the database, a super administrator user is created, and subsequently, various role users can be created by the super administrator. If a newly created user is assigned sufficient permissions, they can create or manage more users.
 
-##### Example:
+### Example:
 user(name=boss) -belong-> group(name=all) -access(read)-> target(graph=graph1, resource={label: person, city: Beijing})  
 Description: User 'boss' has read permission for people in the 'graph1' graph from Beijing.
 
-##### Interface Description:
+### Interface Description:
 The core of user authentication and access control consists of 5 primary categories and complementary management APIs:
 
 - [User API](#102-user-user-api) — Manage user accounts, credentials, and profile information.
@@ -33,12 +33,12 @@ The core of user authentication and access control consists of 5 primary categor
 - [Access API](#106-authorization-access-api) — Grant permissions on targets to groups.
 - [Manager & Token APIs](#108-login-login-api) — Manage graph-space manager roles and login tokens.
 {.cards}
-### 10.2 User (User) API
+## 10.2 User (User) API
 The user interface includes APIs for creating users, deleting users, modifying users, and querying user-related information.
 
-#### 10.2.1 Create User
+### 10.2.1 Create User
 
-##### Params
+#### Params
 
 - user_name: User name
 - user_password: User password
@@ -50,7 +50,7 @@ The user interface includes APIs for creating users, deleting users, modifying u
 
 Both user_name and user_password are required, the rest are optional.
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -62,19 +62,19 @@ Both user_name and user_password are required, the rest are optional.
 ```
 
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/auth/users
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201 
 ```
 
-##### Response Body
+#### Response Body
 In the response message, the password is encrypted as ciphertext.
 ```json
 {
@@ -89,38 +89,38 @@ In the response message, the password is encrypted as ciphertext.
 }
 ```
 
-#### 10.2.2 Delete User
+### 10.2.2 Delete User
 
-##### Params
+#### Params
 
 - id: User ID to be deleted
 
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/auth/users/test
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204
 ```
 
-#### 10.2.3 Modify User
+### 10.2.3 Modify User
 
-##### Params
+#### Params
 
 - id: User ID to be modified
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/auth/users/test
 ```
 
-##### Request Body
+#### Request Body
 Modify user_password and user_phone. `user_name` can not be changed, and when it is passed it must match the existing name.
 
 ```json
@@ -131,13 +131,13 @@ Modify user_password and user_phone. `user_name` can not be changed, and when it
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 The returned result is the entire user object including the modified content.
 ```json
 {
@@ -151,27 +151,27 @@ The returned result is the entire user object including the modified content.
 }
 ```
 
-#### 10.2.4 Query User List
+### 10.2.4 Query User List
 
-##### Params
+#### Params
 
 - name: Return only the user with this name. When it is given, the response is a single user object instead of a list, and `404` is returned if no such user exists.
 - limit: Upper limit of the number of results returned, default is 100
 
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/users
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -188,25 +188,25 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/users
 }
 ```
 
-#### 10.2.5 Query a User
+### 10.2.5 Query a User
 
-##### Params
+#### Params
 
 - id: User ID to be queried
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/users/admin
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -219,21 +219,21 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/users/admin
 }
 ```
 
-#### 10.2.6 Query Roles of a User
+### 10.2.6 Query Roles of a User
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/users/boss/role
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -251,7 +251,7 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/users/boss/role
 }
 ```
 
-### 10.3 Group (Group) API
+## 10.3 Group (Group) API
 Groups grant corresponding resource permissions, and users are assigned to different groups, thereby having different resource permissions.
 The group interface includes APIs for creating groups, deleting groups, modifying groups, and querying group-related information.
 
@@ -261,14 +261,14 @@ The group interface includes APIs for creating groups, deleting groups, modifyin
 > For `DEFAULT`, the name and ID look like `~hubble_role:v1:REVGQVVMVA:<32 hex>`; request `group_name` is only a client
 > label. Use the ID returned by the create response below.
 
-#### 10.3.1 Create Group
+### 10.3.1 Create Group
 
-##### Params
+#### Params
 
 - group_name: Required client label; the Server generates the persisted name
 - group_description: Group description
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -280,19 +280,19 @@ The group interface includes APIs for creating groups, deleting groups, modifyin
 
 `group_name` is required, but cannot customize the persisted graph-space group name generated by Server. Copy the response `id` for later membership, authorization, lookup, update, or deletion operations.
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/auth/groups
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201 
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -305,38 +305,38 @@ POST http://localhost:8080/graphspaces/DEFAULT/auth/groups
 }
 ```
 
-#### 10.3.2 Delete Group
+### 10.3.2 Delete Group
 
-##### Params
+#### Params
 
 - id: Group ID to be deleted
 
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/auth/groups/{group_id}
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204
 ```
 
-#### 10.3.3 Modify Group
+### 10.3.3 Modify Group
 
-##### Params
+#### Params
 
 - id: Group ID to be modified
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/auth/groups/{group_id}
 ```
 
-##### Request Body
+#### Request Body
 Modify group_description. On the GraphSpace form `group_name` is omitted here, or equal
 to the generated name: any other value is rejected with "The name of group can't be
 updated".
@@ -346,13 +346,13 @@ updated".
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 The returned result is the entire group object including the modified content.
 
 ```json
@@ -366,25 +366,25 @@ The returned result is the entire group object including the modified content.
 }
 ```
 
-#### 10.3.4 Query Group List
+### 10.3.4 Query Group List
 
-##### Params
+#### Params
 
 - limit: Upper limit of the number of results returned
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/groups
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -401,25 +401,25 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/groups
 }
 ```
 
-#### 10.3.5 Query a Specific Group
+### 10.3.5 Query a Specific Group
 
-##### Params
+#### Params
 
 - id: Group ID to be queried
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/groups/{group_id}
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -432,13 +432,13 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/groups/{group_id}
 }
 ```
 
-### 10.4 Resource (Target) API
+## 10.4 Resource (Target) API
 Resources describe data in the graph database, such as vertices that meet certain criteria. Each resource includes three elements: type, label, and properties. There are 18 types in total, and the combination of any label and any properties forms a resource. The internal conditions of a resource are based on the AND relationship, while the conditions between multiple resources are based on the OR relationship.  
 The resource API includes creating, deleting, modifying, and querying resources.
 
-#### 10.4.1 Create Resource
+### 10.4.1 Create Resource
 
-##### Params
+#### Params
 - target_name: Name of the resource
 - target_graph: Graph of the resource
 - target_url: URL of the resource
@@ -453,7 +453,7 @@ Each target_resource contains:
 For example, a specific resource: "target_resources": [{"type":"VERTEX","label":"person","properties":{"city":"Beijing","age":"P.gte(20)"}}]  
 The resource definition means: a vertex of type 'person' with the city property set to 'Beijing' and the age property greater than or equal to 20.
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -468,19 +468,19 @@ The resource definition means: a vertex of type 'person' with the city property 
 }
 ```
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/auth/targets
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201 
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -501,37 +501,37 @@ POST http://localhost:8080/graphspaces/DEFAULT/auth/targets
 }
 ```
 
-#### 10.4.2 Delete Resource
+### 10.4.2 Delete Resource
 
-##### Params
+#### Params
 
 - id: Resource Id to be deleted
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/auth/targets/{target_id}
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204
 ```
 
-#### 10.4.3 Modify Resource
+### 10.4.3 Modify Resource
 
-##### Params
+#### Params
 
 - id: Resource Id to be modified
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/auth/targets/{target_id}
 ```
 
-##### Request Body
+#### Request Body
 Modify the 'type' in the resource definition.
 
 ```json
@@ -544,13 +544,13 @@ Modify the 'type' in the resource definition.
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 The response contains the entire target group object, including the modified content.
 ```json
 {
@@ -571,25 +571,25 @@ The response contains the entire target group object, including the modified con
 }
 ```
 
-#### 10.4.4 Query Resource List
+### 10.4.4 Query Resource List
 
-##### Params
+#### Params
 
 - limit: Upper limit of the number of returned results.
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/targets
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -630,25 +630,25 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/targets
 }
 ```
 
-#### 10.4.5 Query a Specific Resource
+### 10.4.5 Query a Specific Resource
 
-##### Params
+#### Params
 
 - id: Id of the resource to query
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/targets/{target_id}
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -669,22 +669,22 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/targets/{target_id}
 }
 ```
 
-### 10.5 Association of Roles (Belong) API
+## 10.5 Association of Roles (Belong) API
 
 The association between users and user groups allows a user to be associated with one or more user groups. User groups have permissions for related resources, and the permissions for different user groups can be understood as different roles. In other words, users are associated with roles.  
 The API for associating roles includes creating, deleting, modifying, and querying the association of roles for users.
 
 > Use your actual group ID from 10.3. For later requests, use the Belong response `id` and URL-encode `>` as `%3E` in URLs.
 
-#### 10.5.1 Create an Association of Roles for a User
+### 10.5.1 Create an Association of Roles for a User
 
-##### Params
+#### Params
 
 - user: User ID
 - group: User group ID
 - belong_description: Description
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -694,19 +694,19 @@ The API for associating roles includes creating, deleting, modifying, and queryi
 ```
 
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/auth/belongs
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201 
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -719,39 +719,39 @@ POST http://localhost:8080/graphspaces/DEFAULT/auth/belongs
 }
 ```
 
-#### 10.5.2 Delete an Association of Roles
+### 10.5.2 Delete an Association of Roles
 
-##### Params
+#### Params
 
 - id: ID of the association of roles to delete
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/auth/belongs/{belong_id}
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204
 ```
 
-#### 10.5.3 Modify an Association of Roles
+### 10.5.3 Modify an Association of Roles
 
 An association of roles can only be modified for its description. The `user` and `group` properties cannot be modified. If you need to modify an association of roles, you need to delete the existing association and create a new one.
 
-##### Params
+#### Params
 
 - id: ID of the association of roles to modify
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/auth/belongs/{belong_id}
 ```
 
-##### Request Body
+#### Request Body
 Modify the `belong_description` field
 ```json
 {
@@ -759,13 +759,13 @@ Modify the `belong_description` field
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 The response includes the modified content as well as the entire association of roles object
 ```json
 {
@@ -779,9 +779,9 @@ The response includes the modified content as well as the entire association of 
 }
 ```
 
-#### 10.5.4 Query List of Associations of Roles
+### 10.5.4 Query List of Associations of Roles
 
-##### Params
+#### Params
 
 - user: Return only the associations of this user
 - group: Return only the associations of this group
@@ -790,19 +790,19 @@ The response includes the modified content as well as the entire association of 
 `user` and `group` can not be used together.
 
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/belongs
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -819,25 +819,25 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/belongs
 }
 ```
 
-#### 10.5.5 View a Specific Association of Roles
+### 10.5.5 View a Specific Association of Roles
 
-##### Params
+#### Params
 
 - id: The id of the association of roles to be queried
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/belongs/{belong_id}
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -850,15 +850,15 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/belongs/{belong_id}
 }
 ```
 
-### 10.6 Authorization (Access) API
+## 10.6 Authorization (Access) API
 Grant permissions to user groups for resources, including operations such as READ, WRITE, DELETE, EXECUTE, etc.
 The authorization API includes: creating, deleting, modifying, and querying permissions.
 
 > Use your actual group ID from 10.3 and target ID from 10.4. For later requests, use the Access response `id` and URL-encode `>` as `%3E` in URLs.
 
-#### 10.6.1 Create Authorization (Granting permissions to user groups for resources)
+### 10.6.1 Create Authorization (Granting permissions to user groups for resources)
 
-##### Params
+#### Params
 
 - group: Group ID
 - target: Resource ID
@@ -871,7 +871,7 @@ Access permissions:
 - DELETE: Delete operations, including deleting metadata, vertices, or edges.
 - EXECUTE: Execute operations, including executing Gremlin queries, executing tasks, and executing metadata functions.
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -881,19 +881,19 @@ Access permissions:
 }
 ```
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/auth/accesses
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201 
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -907,39 +907,39 @@ POST http://localhost:8080/graphspaces/DEFAULT/auth/accesses
 }
 ```
 
-#### 10.6.2 Delete Authorization
+### 10.6.2 Delete Authorization
 
-##### Params
+#### Params
 
 - id: The ID of the authorization to be deleted
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/auth/accesses/{access_id}
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204
 ```
 
-#### 10.6.3 Modify Authorization
+### 10.6.3 Modify Authorization
 
 Authorization can only be modified for its description. User group, resource, and permission cannot be modified. If you need to modify the authorization relationship, delete the original authorization and create a new one.
 
-##### Params
+#### Params
 
 - id: The ID of the authorization to be modified
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/auth/accesses/{access_id}
 ```
 
-##### Request Body
+#### Request Body
 
 Modify access_description
 
@@ -949,13 +949,13 @@ Modify access_description
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 The response includes the modified content as well as the entire authorization object.
 
@@ -972,9 +972,9 @@ The response includes the modified content as well as the entire authorization o
 }
 ```
 
-#### 10.6.4 Query Authorization List
+### 10.6.4 Query Authorization List
 
-##### Params
+#### Params
 
 - group: Return only the authorizations of this group
 - target: Return only the authorizations on this resource
@@ -982,19 +982,19 @@ The response includes the modified content as well as the entire authorization o
 
 `group` and `target` can not be used together.
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/accesses
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -1012,25 +1012,25 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/accesses
 }
 ```
 
-#### 10.6.5 Query a Specific Authorization
+### 10.6.5 Query a Specific Authorization
 
-##### Params
+#### Params
 
 - id: The ID of the authorization to be queried
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/accesses/{access_id}
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -1044,7 +1044,7 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/accesses/{access_id}
 }
 ```
 
-### 10.7 Graphspace Manager (Manager) API
+## 10.7 Graphspace Manager (Manager) API
 
 > **Note**: Before using the following APIs, you need to create a graphspace first. For example, create a graphspace named `gs1` via the [Graphspace API](./graphspace). The examples below assume that `gs1` already exists.
 
@@ -1052,25 +1052,25 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/accesses/{access_id}
 
 1. The graphspace manager API is used to grant/revoke manager roles for users at the graphspace level, and to query the roles of the current user or other users in a graphspace. Supported role types include `SPACE`, `SPACE_MEMBER`, and `ADMIN`.
 
-#### 10.7.1 Check whether the current login user has a specific role
+### 10.7.1 Check whether the current login user has a specific role
 
-##### Params
+#### Params
 
 - type: Role type to check, required, one of `SPACE`, `SPACE_MEMBER`, `ADMIN`
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/gs1/auth/managers/check?type=SPACE_MEMBER
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -1078,25 +1078,25 @@ GET http://localhost:8080/graphspaces/gs1/auth/managers/check?type=SPACE_MEMBER
 }
 ```
 
-#### 10.7.2 List graphspace managers
+### 10.7.2 List graphspace managers
 
-##### Params
+#### Params
 
 - type: Role type, required, one of `SPACE`, `SPACE_MEMBER`, `ADMIN`. `SPACE` lists the managers of the graphspace, `SPACE_MEMBER` lists its members, and `ADMIN` lists the administrators of the whole cluster.
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/gs1/auth/managers?type=SPACE
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -1106,18 +1106,18 @@ GET http://localhost:8080/graphspaces/gs1/auth/managers?type=SPACE
 }
 ```
 
-#### 10.7.3 Grant/create a graphspace manager
+### 10.7.3 Grant/create a graphspace manager
 
 - The following example grants user `boss` the `SPACE_MEMBER` role in graphspace `gs1`.
 
-##### Params
+#### Params
 
 - user: User or group name, required
 - type: Role type, required, one of `SPACE`, `SPACE_MEMBER`, `ADMIN`
 
 > Granting `SPACE` to a user that is already a space member revokes the member role first, and the other way round. Only an administrator can grant `ADMIN`.
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -1126,19 +1126,19 @@ GET http://localhost:8080/graphspaces/gs1/auth/managers?type=SPACE
 }
 ```
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/gs1/auth/managers
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -1148,46 +1148,46 @@ POST http://localhost:8080/graphspaces/gs1/auth/managers
 }
 ```
 
-#### 10.7.4 Revoke graphspace manager privileges
+### 10.7.4 Revoke graphspace manager privileges
 
 - The following example revokes the `SPACE_MEMBER` role of user `boss` in graphspace `gs1`.
 
-##### Params
+#### Params
 
 - user: User name to revoke. The built-in `admin` user can not be removed from `ADMIN`.
 - type: Role type to revoke, one of `SPACE`, `SPACE_MEMBER`, `ADMIN`
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/gs1/auth/managers?user=boss&type=SPACE_MEMBER
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204
 ```
 
-#### 10.7.5 Query roles of a specific user in a graphspace
+### 10.7.5 Query roles of a specific user in a graphspace
 
-##### Params
+#### Params
 
 - user: User name
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/gs1/auth/managers/role?user=boss
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 The returned roles are a subset of `ADMIN`, `SPACE` and `SPACE_MEMBER`; `NONE` is returned when the user holds none of them in this graphspace.
 
@@ -1201,28 +1201,28 @@ The returned roles are a subset of `ADMIN`, `SPACE` and `SPACE_MEMBER`; `NONE` i
 }
 ```
 
-#### 10.7.6 Check whether the current login user holds a default role
+### 10.7.6 Check whether the current login user holds a default role
 
 Default roles are the built-in roles of a graphspace, see [Graphspace API](./graphspace). Valid `role` values are `space`, `space_member`, `analyst` and `observer`; `graph` is only taken into account for the `observer` role.
 
-##### Params
+#### Params
 
 - role: Default role name, required
 - graph: Graph name, optional, only used with `role=observer`
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/gs1/auth/managers/default?role=analyst
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -1230,21 +1230,21 @@ GET http://localhost:8080/graphspaces/gs1/auth/managers/default?role=analyst
 }
 ```
 
-### 10.8 Login (Login) API
+## 10.8 Login (Login) API
 
 Besides HTTP Basic authentication, the server can hand out a JWT token that is then passed as `Authorization: Bearer <token>`. The login endpoints are not scoped to a graphspace.
 
 The token is signed with the `auth.token_secret` option and expires after `auth.token_expire` seconds (default 86400). The default secret is generated randomly at startup, so set it explicitly when tokens must stay valid across a restart or must be accepted by more than one server.
 
-#### 10.8.1 Log in and get a token
+### 10.8.1 Log in and get a token
 
-##### Params
+#### Params
 
 - user_name: User name, required
 - user_password: User password, required
 - token_expire: Token lifetime in seconds, optional
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -1253,13 +1253,13 @@ The token is signed with the `auth.token_secret` option and expires after `auth.
 }
 ```
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/auth/login
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
@@ -1267,7 +1267,7 @@ POST http://localhost:8080/auth/login
 
 Wrong credentials return `401`.
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -1275,23 +1275,23 @@ Wrong credentials return `401`.
 }
 ```
 
-#### 10.8.2 Log out and invalidate the token
+### 10.8.2 Log out and invalidate the token
 
 The token to invalidate is taken from the request header, no request body is needed.
 
-##### Params
+#### Params
 
 **Request header**
 
 - Authorization: `Bearer <token>`, required. Only the Bearer scheme is accepted, other schemes return `400`.
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/auth/logout
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204
@@ -1299,21 +1299,21 @@ DELETE http://localhost:8080/auth/logout
 
 An invalid or expired token returns `401`.
 
-#### 10.8.3 Verify a token
+### 10.8.3 Verify a token
 
-##### Params
+#### Params
 
 **Request header**
 
 - Authorization: `Bearer <token>`, required
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/auth/verify
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
@@ -1321,7 +1321,7 @@ GET http://localhost:8080/auth/verify
 
 An invalid or expired token returns `401`.
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -1330,20 +1330,20 @@ An invalid or expired token returns `401`.
 }
 ```
 
-### 10.9 Project (Project) API
+## 10.9 Project (Project) API
 
 A project groups a set of graphs together with an admin group and an op group, so that permissions can be granted for the whole set at once. Creating a project also creates its `project_target`, `project_admin_group` and `project_op_group`, which are returned in the response but can not be set by the client.
 
-#### 10.9.1 Create Project
+### 10.9.1 Create Project
 
-##### Params
+#### Params
 
 - project_name: Project name, required
 - project_description: Project description, optional
 
 `project_graphs` can not be passed on creation, use the `add_graph` action below.
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -1352,19 +1352,19 @@ A project groups a set of graphs together with an admin group and an op group, s
 }
 ```
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/auth/projects
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -1380,14 +1380,14 @@ POST http://localhost:8080/graphspaces/DEFAULT/auth/projects
 }
 ```
 
-#### 10.9.2 Add graphs to or remove graphs from a project
+### 10.9.2 Add graphs to or remove graphs from a project
 
-##### Params
+#### Params
 
 - id: Project ID
 - action: `add_graph` to add graphs, `remove_graph` to remove them
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -1397,31 +1397,31 @@ POST http://localhost:8080/graphspaces/DEFAULT/auth/projects
 }
 ```
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/auth/projects/test_project?action=add_graph
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 The whole project object is returned, including the updated graph list.
 
-#### 10.9.3 Modify the description of a project
+### 10.9.3 Modify the description of a project
 
-##### Params
+#### Params
 
 - id: Project ID
 
 Leave `action` out to update the description. `project_graphs` must not be present in this case.
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -1429,37 +1429,37 @@ Leave `action` out to update the description. `project_graphs` must not be prese
 }
 ```
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/auth/projects/test_project
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-#### 10.9.4 Query Project List
+### 10.9.4 Query Project List
 
-##### Params
+#### Params
 
 - limit: The maximum number of results to return, default is 100
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/projects
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -1479,39 +1479,39 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/projects
 }
 ```
 
-#### 10.9.5 Query a Specific Project
+### 10.9.5 Query a Specific Project
 
-##### Params
+#### Params
 
 - id: Project ID
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/projects/test_project
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-#### 10.9.6 Delete Project
+### 10.9.6 Delete Project
 
-##### Params
+#### Params
 
 - id: Project ID
 
 Remove all graphs from the project before deleting it.
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/auth/projects/test_project
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204

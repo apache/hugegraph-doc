@@ -5,7 +5,7 @@ weight: 8
 description: "Edge（边）REST 接口:创建、查询、更新和删除顶点之间的关系数据,支持批量操作和方向查询。"
 ---
 
-### 2.2 Edge
+## 2.2 Edge
 
 顶点 id 格式的修改也影响到了边的 id 以及源顶点和目标顶点 id 的格式
 
@@ -60,9 +60,9 @@ graph.tx().commit()
 g = graph.traversal()
 ```
 
-#### 2.2.1 创建一条边
+### 2.2.1 创建一条边
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
@@ -80,13 +80,13 @@ g = graph.traversal()
   1. name：属性名称
   2. value：属性值
 
-##### Method & Url
+#### Method & Url
 
 ```bash
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -102,13 +102,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -126,9 +126,9 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges
 }
 ```
 
-#### 2.2.2 创建多条边
+### 2.2.2 创建多条边
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
@@ -143,13 +143,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges
 
 - 边信息的列表
 
-##### Method & Url
+#### Method & Url
 
 ```bash
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/batch
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 [
@@ -178,13 +178,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/batc
 ]
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 [
@@ -193,9 +193,9 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/batc
 ]
 ```
 
-#### 2.2.3 更新边属性
+### 2.2.3 更新边属性
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
@@ -211,13 +211,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/batc
 
 - 边信息
 
-##### Method & Url
+#### Method & Url
 
 ```http
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:marko>2>>S2:lop?action=append
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -229,13 +229,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:ma
 
 > 注意：属性的取值是有三种类别的，分别是 single、set 和 list。如果是 single，表示增加或更新属性值；如果是 set 或 list，则表示追加属性值
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -253,9 +253,9 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:ma
 }
 ```
 
-#### 2.2.4 批量更新边属性
+### 2.2.4 批量更新边属性
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
@@ -274,13 +274,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:ma
 - check_vertex：是否检查顶点存在 (true | false)，当设置为 true 而待插入边的源顶点或目标顶点不存在时会报错，默认为 true
 - create_if_not_exist：目前只支持设定为 true
 
-##### Method & Url
+#### Method & Url
 
 ```http
 PUT http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/batch
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -317,13 +317,13 @@ PUT http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/batch
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -358,9 +358,9 @@ PUT http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/batch
 }
 ```
 
-#### 2.2.5 删除边属性
+### 2.2.5 删除边属性
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
@@ -376,13 +376,13 @@ PUT http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/batch
 
 - 边信息
 
-##### Method & Url
+#### Method & Url
 
 ```http
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:marko>2>>S2:lop?action=eliminate
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -394,13 +394,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:ma
 
 > 注意：这里会直接删除属性（删除 key 和所有 value），无论其属性的取值是 single、set 或 list
 
-##### Response Status
+#### Response Status
 
 ```json
 400
 ```
 
-##### Response Body
+#### Response Body
 
 无法删除未设置为 nullable 的属性
 
@@ -412,9 +412,9 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:ma
 }
 ```
 
-#### 2.2.6 获取符合条件的边
+### 2.2.6 获取符合条件的边
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
@@ -464,19 +464,19 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:ma
 
 **查询与顶点 person:marko(vertex_id="1:marko") 相连且 label 为 knows 的且 date 属性等于 "20160111" 的边**
 
-##### Method & Url
+#### Method & Url
 
 ```http
 GET http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges?vertex_id="1:marko"&label=knows&properties={"date":"P.within(\"20160111\")"}
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -500,19 +500,19 @@ GET http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges?verte
 
 **分页查询所有边，获取第一页（page 不带参数值），限定 2 条**
 
-##### Method & Url
+#### Method & Url
 
 ```http
 GET http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges?page&limit=2
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -552,19 +552,19 @@ GET http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges?page&
 
 **分页查询所有边，获取下一页（page 带上上一页返回的 page 值），限定 2 条**
 
-##### Method & Url
+#### Method & Url
 
 ```http
 GET http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges?page=EoYxOm1hcmtvgggCAIQyOmxvcAAAAAAAAAAC&limit=2
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -591,9 +591,9 @@ GET http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges?page=
 
 > 注：后端为 Cassandra 时，为了性能考虑，返回页恰好为最后一页时，返回 `page` 值可能非空，通过该 `page` 再请求下一页数据时则返回 `空数据` 及 `page = null`，其他情况类似
 
-#### 2.2.7 根据 id 获取边
+### 2.2.7 根据 id 获取边
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
@@ -601,19 +601,19 @@ GET http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges?page=
 - graph：待操作的图
 - id：待操作的边 id
 
-##### Method & Url
+#### Method & Url
 
 ```http
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:marko>2>>S2:lop
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -631,9 +631,9 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:ma
 }
 ```
 
-#### 2.2.8 根据 id 删除边
+### 2.2.8 根据 id 删除边
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
@@ -647,13 +647,13 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:ma
 
 **仅根据 id 删除边**
 
-##### Method & Url
+#### Method & Url
 
 ```http
 DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:marko>2>>S2:lop
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204
@@ -663,13 +663,13 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1
 
 通过指定 label 参数和 id 来删除边时，一般来说其性能比仅根据 id 删除会更好
 
-##### Method & Url
+#### Method & Url
 
 ```http
 DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/edges/S1:marko>1>>S1:vadas?label=knows
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204

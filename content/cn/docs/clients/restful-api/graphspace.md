@@ -5,7 +5,7 @@ weight: 1
 description: "Graphspace（图空间）REST 接口：多租户与资源隔离的创建、查看、更新与删除，以及使用前置条件与限制。"
 ---
 
-### 2.0 Graphspace
+## 2.0 Graphspace
 
 在 HugeGraph 中，多租户是通过图空间（graph space）来实现的，资源的分配和隔离可以通过图空间进行。
 
@@ -22,15 +22,15 @@ description: "Graphspace（图空间）REST 接口：多租户与资源隔离的
 >
 > `GET /graphspaces` 和 `GET /graphspaces/{graphspace}` 均未声明 `@RolesAllowed`；Server 未启用鉴权时这两个接口可匿名调用，启用鉴权后也没有方法级管理员角色限制。详情响应包含 `dp_username` 和 `dp_password`。生产环境必须将 `white_ip.status` 设为 `enable` 并通过 [IP 白名单 API](/cn/docs/clients/restful-api/other/) 启用、维护名单。网关必须按调用者身份或角色，仅允许管理员和可信运维调用方访问这两条路径；只限制来源 IP 范围仍会让同一网段的普通已认证业务账号读取 DP 凭据。Server 网络策略必须仅允许可信网关的出口地址访问 API 端口，阻断客户端绕过网关的直连路径。网关须记录这两条路径的调用身份、来源和结果；Server `audit-*.log` 用于鉴权授权记录，不能替代这两条路径的网关访问审计。业务账号须按最小权限授权。
 
-#### 2.0.1 创建一个图空间
+### 2.0.1 创建一个图空间
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces
 ```
 
-##### Request Body
+#### Request Body
 
 注意：目前 cpu，内存，以及 k8s 相关功能暂未开放
 
@@ -69,13 +69,13 @@ POST http://localhost:8080/graphspaces
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -108,21 +108,21 @@ POST http://localhost:8080/graphspaces
 }
 ```
 
-#### 2.0.2 列出系统所有图空间
+### 2.0.2 列出系统所有图空间
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -133,27 +133,27 @@ GET http://localhost:8080/graphspaces
 }
 ```
 
-#### 2.0.3 查看某个图空间
+### 2.0.3 查看某个图空间
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
 - graphspace: 图空间名称
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/gs1
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -190,7 +190,7 @@ GET http://localhost:8080/graphspaces/gs1
 
 > 上述 `dp_username` 和 `dp_password` 是文档示例值。实际详情响应会返回对应图空间的 DP 凭据，应按敏感凭据保护。
 
-#### 2.0.4 更新某个图空间
+### 2.0.4 更新某个图空间
 
 > 注意：auth 鉴权配置，在创建图空间的过程一旦确定下来，不允许更新
 
@@ -205,7 +205,7 @@ GET http://localhost:8080/graphspaces/gs1
 > - **高精度存储指标**：响应体在保留以 GB 为单位的整数 `storage_used` 字段外，新增了 `storage_used_kb` 字段以支持 1GB 以下的高精度用量展示，`storage_percent`
 >   比率直接基于该 KB 精度值计算得出。
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
@@ -235,13 +235,13 @@ GET http://localhost:8080/graphspaces/gs1
 | max_role_number              | 否       | Int    |        |                            | 图空间的角色数目的上限                                                                               |
 {.td-table--wide}
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/gs1
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -262,13 +262,13 @@ PUT http://localhost:8080/graphspaces/gs1
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -301,21 +301,21 @@ PUT http://localhost:8080/graphspaces/gs1
 }
 ```
 
-#### 2.0.5 删除某个图空间
+### 2.0.5 删除某个图空间
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
 - graphspace: 图空间名称
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/gs1
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204
@@ -323,27 +323,27 @@ DELETE http://localhost:8080/graphspaces/gs1
 
 > 注意：删除图空间，会导致图空间的全部资源被释放。
 
-#### 2.0.6 列出系统所有图空间及其详情
+### 2.0.6 列出系统所有图空间及其详情
 
-##### Params
+#### Params
 
 **请求参数说明：**
 
 - prefix: 只返回名称或显示名以该前缀开头的图空间
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/profile
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 每条记录包含与 `GET /graphspaces/{graphspace}` 相同的字段，并额外带上 `authed`、`default`、`create_time` 和 `update_time`。`authed` 表示当前用户是否可以进入该图空间：当图空间开启了鉴权，而当前用户既不是管理员、也不是该空间的管理员或成员时为 `false`。`default` 目前恒为 `false`，默认图空间功能尚未实现。
 
@@ -391,9 +391,9 @@ GET http://localhost:8080/graphspaces/profile
 
 `user` 既可以是用户名，也可以是角色名。当前用户是否具备某个默认角色也可以通过 `GET /graphspaces/{graphspace}/auth/managers/default` 查询，参见 [Authentication API](./auth)。
 
-#### 2.0.7 授予默认角色
+### 2.0.7 授予默认角色
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
@@ -405,13 +405,13 @@ GET http://localhost:8080/graphspaces/profile
 - role: 取值为 `space`、`space_member`、`analyst`、`observer` 之一，必填
 - graph: 图名称，选填，只在 `role=observer` 时生效
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/gs1/role
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -420,13 +420,13 @@ POST http://localhost:8080/graphspaces/gs1/role
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-##### Response Body
+#### Response Body
 
 只有在单个图上授予角色时才会回显 `graph`。
 
@@ -438,9 +438,9 @@ POST http://localhost:8080/graphspaces/gs1/role
 }
 ```
 
-#### 2.0.8 查询默认角色
+### 2.0.8 查询默认角色
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
@@ -452,19 +452,19 @@ POST http://localhost:8080/graphspaces/gs1/role
 - role: 默认角色名称，必填
 - graph: 图名称，选填，只在 `role=observer` 时生效
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/gs1/role?user=boss&role=analyst
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -472,9 +472,9 @@ GET http://localhost:8080/graphspaces/gs1/role?user=boss&role=analyst
 }
 ```
 
-#### 2.0.9 回收默认角色
+### 2.0.9 回收默认角色
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
@@ -486,13 +486,13 @@ GET http://localhost:8080/graphspaces/gs1/role?user=boss&role=analyst
 - role: 默认角色名称，必填
 - graph: 图名称，选填，只在 `role=observer` 时生效
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/gs1/role?user=boss&role=analyst
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204
@@ -502,9 +502,9 @@ DELETE http://localhost:8080/graphspaces/gs1/role?user=boss&role=analyst
 
 Schema 模板把一段 Gremlin schema 脚本以名称保存下来，创建图时通过 `schema` 字段引用它来初始化图，参见 [Graphs API](./graphs)。模板可以由它的创建者、图空间管理员或系统管理员修改和删除。
 
-#### 2.0.10 创建 schema 模板
+### 2.0.10 创建 schema 模板
 
-##### Params
+#### Params
 
 **路径参数说明：**
 
@@ -515,13 +515,13 @@ Schema 模板把一段 Gremlin schema 脚本以名称保存下来，创建图时
 - name: 模板名称，必填
 - schema: Gremlin schema 脚本，必填
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/gs1/schematemplates
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -530,13 +530,13 @@ POST http://localhost:8080/graphspaces/gs1/schematemplates
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -550,21 +550,21 @@ POST http://localhost:8080/graphspaces/gs1/schematemplates
 }
 ```
 
-#### 2.0.11 列出图空间的全部 schema 模板
+### 2.0.11 列出图空间的全部 schema 模板
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/gs1/schematemplates
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -574,31 +574,31 @@ GET http://localhost:8080/graphspaces/gs1/schematemplates
 }
 ```
 
-#### 2.0.12 查看某个 schema 模板
+### 2.0.12 查看某个 schema 模板
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/gs1/schematemplates/template1
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-#### 2.0.13 修改某个 schema 模板
+### 2.0.13 修改某个 schema 模板
 
 只能修改 `schema`，模板名称不可修改。
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/gs1/schematemplates/template1
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -606,21 +606,21 @@ PUT http://localhost:8080/graphspaces/gs1/schematemplates/template1
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-#### 2.0.14 删除某个 schema 模板
+### 2.0.14 删除某个 schema 模板
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/gs1/schematemplates/template1
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204

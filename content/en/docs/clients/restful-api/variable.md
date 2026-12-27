@@ -5,19 +5,19 @@ weight: 11
 description: "Variable REST API: Store and manage key-value pairs as global variables for graph-level configuration and state management."
 ---
 
-### 5.1 Variables
+## 5.1 Variables
 
 Variables can be used to store data about the entire graph. The data is accessed and stored in the form of key-value pairs.
 
-#### 5.1.1 Creating or Updating a Key-Value Pair
+### 5.1.1 Creating or Updating a Key-Value Pair
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/variables/name
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -25,13 +25,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/variables/name
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -39,21 +39,21 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/variables/name
 }
 ```
 
-#### 5.1.2 Listing all key-value pairs
+### 5.1.2 Listing all key-value pairs
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/variables
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -61,21 +61,21 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/variables
 }
 ```
 
-#### 5.1.3 Listing a specific key-value pair
+### 5.1.3 Listing a specific key-value pair
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/variables/name
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -83,15 +83,15 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/variables/name
 }
 ```
 
-#### 5.1.4 Deleting a specific key-value pair
+### 5.1.4 Deleting a specific key-value pair
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/variables/name
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204

@@ -12,21 +12,21 @@ description: "Authentication（认证鉴权）REST 接口:管理用户、角色�
 
 下文 `{group_id}`、`{target_id}`、`{another_target_id}`、`{belong_id}` 和 `{access_id}` 均为占位符，使用前须替换为对应响应中的 `id`。将 ID 放入 URL 路径时，还须按 URL 路径组件规则编码。
 
-### 10.1 用户认证与权限控制
+## 10.1 用户认证与权限控制
 
 > 开启权限及相关配置请先参考 [权限配置](/cn/docs/config/config-authentication/) 文档
 
-##### 用户认证与权限控制概述：
+### 用户认证与权限控制概述：
 HugeGraph 支持多用户认证、以及细粒度的权限访问控制，采用基于“用户 - 用户组 - 操作 - 资源”的 4 层设计，灵活控制用户角色与权限。  资源描述了图数据库中的数据，比如符合某一类条件的顶点，每一个资源包括 type、label、properties 三个要素，共有 18 种 type、
 任意 label、任意 properties 的组合形成的资源，一个资源的内部条件是且关系，多个资源之间的条件是或关系。用户可以属于一个或多个用户组，每个用户组可以拥有对任意个资源的操作权限，操作类型包括：读、写、删除、执行等种类。HugeGraph 支持动态创建用户、用户组、资源，
 支持动态分配或取消权限。初始化数据库时超级管理员用户被创建，后续可通过超级管理员创建各类角色用户，新创建的用户如果被分配足够权限后，可以由其创建或管理更多的用户。
 
-##### 举例说明：
+### 举例说明：
 user(name=boss) -belong-> group(name=all) -access(read)-> target(graph=graph1, resource={label: person,
 city: Beijing})  
 描述：用户'boss'拥有对'graph1'图中北京人的读权限。
 
-##### 接口说明：
+### 接口说明：
 用户认证与权限控制的核心接口包括 5 类核心接口与配套管理 API：
 
 - [用户 (User) API](#102-用户userapi) — 管理用户账号、密码及基本信息。
@@ -36,12 +36,12 @@ city: Beijing})
 - [赋权 (Access) API](#106-赋权accessapi) — 为用户组授予对应资源的访问权限。
 - [登录与管理员 API](#108-登录loginapi) — 授予图空间管理角色以及签发校验 Token。
 {.cards}
-### 10.2 用户（User）API
+## 10.2 用户（User）API
 用户接口包括：创建用户，删除用户，修改用户，和查询用户相关信息接口。
 
-#### 10.2.1 创建用户
+### 10.2.1 创建用户
 
-##### Params
+#### Params
 
 - user_name: 用户名称
 - user_password: 用户密码
@@ -53,7 +53,7 @@ city: Beijing})
 
 其中 user_name 和 user_password 为必填，其余为选填。
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -65,19 +65,19 @@ city: Beijing})
 ```
 
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/auth/users
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201 
 ```
 
-##### Response Body
+#### Response Body
 返回报文中，密码为加密后的密文
 ```json
 {
@@ -92,38 +92,38 @@ POST http://localhost:8080/graphspaces/DEFAULT/auth/users
 }
 ```
 
-#### 10.2.2 删除用户
+### 10.2.2 删除用户
 
-##### Params
+#### Params
 
 - id: 需要删除的用户 Id
 
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/auth/users/test
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204
 ```
 
-#### 10.2.3 修改用户
+### 10.2.3 修改用户
 
-##### Params
+#### Params
 
 - id: 需要修改的用户 Id
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/auth/users/test
 ```
 
-##### Request Body
+#### Request Body
 修改 user_password 和 user_phone。`user_name` 不可修改，传了也必须与已有名称一致。
 ```json
 {
@@ -133,13 +133,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/auth/users/test
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 返回结果是包含修改过的内容在内的整个用户对象
 ```json
 {
@@ -153,27 +153,27 @@ PUT http://localhost:8080/graphspaces/DEFAULT/auth/users/test
 }
 ```
 
-#### 10.2.4 查询用户列表
+### 10.2.4 查询用户列表
 
-##### Params
+#### Params
 
 - name: 只返回该名称的用户，传该参数时返回的是单个用户对象而不是列表，用户不存在时返回 `404`
 - limit: 返回结果条数的上限，默认为 100
 
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/users
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -190,25 +190,25 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/users
 }
 ```
 
-#### 10.2.5 查询某个用户
+### 10.2.5 查询某个用户
 
-##### Params
+#### Params
 
 - id: 需要查询的用户 Id
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/users/admin
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -221,21 +221,21 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/users/admin
 }
 ```
 
-#### 10.2.6 查询某个用户的角色
+### 10.2.6 查询某个用户的角色
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/users/boss/role
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -253,21 +253,21 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/users/boss/role
 }
 ```
 
-### 10.3 用户组（Group）API
+## 10.3 用户组（Group）API
 用户组会赋予相应的资源权限，用户会被分配不同的用户组，即可拥有不同的资源权限。  
 用户组接口包括：创建用户组，删除用户组，修改用户组，和查询用户组相关信息接口。  
 
 > GraphSpace 用户组名由服务端生成，格式为 `~hubble_role:v1:` + GraphSpace 名称的 base64url 编码 + `:` + 32 个十六进制字符。
 > 例如，`DEFAULT` 的名称和 ID 都是 `~hubble_role:v1:REVGQVVMVA:<32 hex>`。请求中的 `group_name` 只是客户端标签；后续请求请用创建响应返回的 ID。
 
-#### 10.3.1 创建用户组
+### 10.3.1 创建用户组
 
-##### Params
+#### Params
 
 - group_name: 必填的客户端标签；持久化名称由服务端生成
 - group_description: 用户组描述
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -278,19 +278,19 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/users/boss/role
 
 `group_name` 为必填字段；图空间范围的用户组持久化名称由服务端生成，不能用此字段自定义。请从创建响应中复制 `id`，用于后续关联、授权、查询、更新或删除。
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/auth/groups
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201 
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -303,38 +303,38 @@ POST http://localhost:8080/graphspaces/DEFAULT/auth/groups
 }
 ```
 
-#### 10.3.2 删除用户组
+### 10.3.2 删除用户组
 
-##### Params
+#### Params
 
 - id: 需要删除的用户组 Id
 
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/auth/groups/{group_id}
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204
 ```
 
-#### 10.3.3 修改用户组
+### 10.3.3 修改用户组
 
-##### Params
+#### Params
 
 - id: 需要修改的用户组 Id
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/auth/groups/{group_id}
 ```
 
-##### Request Body
+#### Request Body
 修改 group_description。GraphSpace 形式下这里的 `group_name` 应当省略，或等于服务端生成的名称，传入其他值会被拒绝并提示 "The name of group can't be updated"。
 ```json
 {
@@ -342,13 +342,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/auth/groups/{group_id}
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 返回结果是包含修改过的内容在内的整个用户组对象
 ```json
 {
@@ -361,25 +361,25 @@ PUT http://localhost:8080/graphspaces/DEFAULT/auth/groups/{group_id}
 }
 ```
 
-#### 10.3.4 查询用户组列表
+### 10.3.4 查询用户组列表
 
-##### Params
+#### Params
 
 - limit: 返回结果条数的上限
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/groups
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -396,25 +396,25 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/groups
 }
 ```
 
-#### 10.3.5 查询某个用户组
+### 10.3.5 查询某个用户组
 
-##### Params
+#### Params
 
 - id: 需要查询的用户组 Id
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/groups/{group_id}
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -427,14 +427,14 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/groups/{group_id}
 }
 ```
 
-### 10.4 资源（Target）API
+## 10.4 资源（Target）API
 资源描述了图数据库中的数据，比如符合某一类条件的顶点，每一个资源包括 type、label、properties 三个要素，共有 18 种 type、
 任意 label、任意 properties 的组合形成的资源，一个资源的内部条件是且关系，多个资源之间的条件是或关系。   
 资源接口包括：资源的创建、删除、修改和查询。
 
-#### 10.4.1 创建资源
+### 10.4.1 创建资源
 
-##### Params
+#### Params
 - target_name: 资源名称
 - target_graph: 资源图
 - target_url: 资源地址
@@ -450,7 +450,7 @@ target_resources 可以包括多个 target_resource，以列表的形式存储�
 如精细资源："target_resources": [{"type":"VERTEX","label":"person","properties":{"city":"Beijing","age":"P.gte(20)"}}]**  
 资源定义含义：类型是'person'的顶点，且城市属性是'Beijing'，年龄属性大于等于 20。
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -465,19 +465,19 @@ target_resources 可以包括多个 target_resource，以列表的形式存储�
 }
 ```
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/auth/targets
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201 
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -498,39 +498,39 @@ POST http://localhost:8080/graphspaces/DEFAULT/auth/targets
 }
 ```
 
-#### 10.4.2 删除资源
+### 10.4.2 删除资源
 
-##### Params
+#### Params
 
 - id: 需要删除的资源 Id
 
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/auth/targets/{target_id}
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204
 ```
 
-#### 10.4.3 修改资源
+### 10.4.3 修改资源
 
-##### Params
+#### Params
 
 - id: 需要修改的资源 Id
 
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/auth/targets/{target_id}
 ```
 
-##### Request Body
+#### Request Body
 修改资源定义中的 type
 ```json
 {
@@ -542,13 +542,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/auth/targets/{target_id}
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 返回结果是包含修改过的内容在内的整个用户组对象
 ```json
 {
@@ -569,25 +569,25 @@ PUT http://localhost:8080/graphspaces/DEFAULT/auth/targets/{target_id}
 }
 ```
 
-#### 10.4.4 查询资源列表
+### 10.4.4 查询资源列表
 
-##### Params
+#### Params
 
 - limit: 返回结果条数的上限
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/targets
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -628,25 +628,25 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/targets
 }
 ```
 
-#### 10.4.5 查询某个资源
+### 10.4.5 查询某个资源
 
-##### Params
+#### Params
 
 - id: 需要查询的资源 Id
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/targets/{target_id}
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -667,21 +667,21 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/targets/{target_id}
 }
 ```
 
-### 10.5 关联角色（Belong）API
+## 10.5 关联角色（Belong）API
 关联用户和用户组的关系，一个用户可以关联一个或者多个用户组。用户组拥有相关资源的权限，不同用户组的资源权限可以理解为不同的角色。即给用户关联角色。  
 关联角色接口包括：用户关联角色的创建、删除、修改和查询。
 
 > 下例沿用 10.3 的用户组 ID。实际调用时请换成自己创建响应中的 ID。后续操作使用 Belong 创建响应里的 `id`，并将 URL 路径中的 `>` 编码为 `%3E`。
 
-#### 10.5.1 创建用户的关联角色
+### 10.5.1 创建用户的关联角色
 
-##### Params
+#### Params
 
 - user: 用户 Id
 - group: 用户组 Id
 - belong_description: 描述
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -691,19 +691,19 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/targets/{target_id}
 ```
 
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/auth/belongs
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201 
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -716,38 +716,38 @@ POST http://localhost:8080/graphspaces/DEFAULT/auth/belongs
 }
 ```
 
-#### 10.5.2 删除关联角色
+### 10.5.2 删除关联角色
 
-##### Params
+#### Params
 
 - id: 需要删除的关联角色 Id
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/auth/belongs/{belong_id}
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204
 ```
 
-#### 10.5.3 修改关联角色
+### 10.5.3 修改关联角色
 关联角色只能修改描述，不能修改 user 和 group 属性，如果需要修改关联角色，需要删除原来关联关系，新增关联角色。
 
-##### Params
+#### Params
 
 - id: 需要修改的关联角色 Id
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/auth/belongs/{belong_id}
 ```
 
-##### Request Body
+#### Request Body
 修改 belong_description
 ```json
 {
@@ -755,13 +755,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/auth/belongs/{belong_id}
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 返回结果是包含修改过的内容在内的整个用户组对象
 ```json
 {
@@ -775,9 +775,9 @@ PUT http://localhost:8080/graphspaces/DEFAULT/auth/belongs/{belong_id}
 }
 ```
 
-#### 10.5.4 查询关联角色列表
+### 10.5.4 查询关联角色列表
 
-##### Params
+#### Params
 
 - user: 只返回该用户的关联关系
 - group: 只返回该角色的关联关系
@@ -786,19 +786,19 @@ PUT http://localhost:8080/graphspaces/DEFAULT/auth/belongs/{belong_id}
 `user` 和 `group` 不能同时使用。
 
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/belongs
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -815,25 +815,25 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/belongs
 }
 ```
 
-#### 10.5.5 查看某个关联角色
+### 10.5.5 查看某个关联角色
 
-##### Params
+#### Params
 
 - id: 需要查询的关联角色 Id
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/belongs/{belong_id}
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -846,15 +846,15 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/belongs/{belong_id}
 }
 ```
 
-### 10.6 赋权（Access）API
+## 10.6 赋权（Access）API
 给用户组赋予资源的权限，主要包含：读操作 (READ)、写操作 (WRITE)、删除操作 (DELETE)、执行操作 (EXECUTE) 等。  
 赋权接口包括：赋权的创建、删除、修改和查询。
 
 > 下例使用 10.3 和 10.4 返回的用户组 ID、资源 ID。实际调用时请换成自己的响应值。后续操作使用 Access 创建响应里的 `id`，并将 URL 路径中的 `>` 编码为 `%3E`。
 
-#### 10.6.1 创建赋权 (用户组赋予资源的权限)
+### 10.6.1 创建赋权 (用户组赋予资源的权限)
 
-##### Params
+#### Params
 
 - group: 用户组 Id
 - target: 资源 Id
@@ -867,7 +867,7 @@ access_permission：
 - DELETE：删除操作，包括删除元数据、删除顶点/边；
 - EXECUTE：执⾏操作，包括执⾏ Gremlin 语句、执⾏ Task、执⾏ metadata 函数；
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -877,19 +877,19 @@ access_permission：
 }
 ```
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/auth/accesses
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201 
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -903,39 +903,39 @@ POST http://localhost:8080/graphspaces/DEFAULT/auth/accesses
 }
 ```
 
-#### 10.6.2 删除赋权
+### 10.6.2 删除赋权
 
-##### Params
+#### Params
 
 - id: 需要删除的赋权 Id
 
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/auth/accesses/{access_id}
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204
 ```
 
-#### 10.6.3 修改赋权
+### 10.6.3 修改赋权
 赋权只能修改描述，不能修改用户组、资源和权限许可，如果需要修改赋权的关系，可以删除原来的赋权关系，新增赋权。
 
-##### Params
+#### Params
 
 - id: 需要修改的赋权 Id
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/auth/accesses/{access_id}
 ```
 
-##### Request Body
+#### Request Body
 修改 access_description
 ```json
 {
@@ -943,13 +943,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/auth/accesses/{access_id}
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 返回结果是包含修改过的内容在内的整个用户组对象
 ```json
 {
@@ -964,9 +964,9 @@ PUT http://localhost:8080/graphspaces/DEFAULT/auth/accesses/{access_id}
 }
 ```
 
-#### 10.6.4 查询赋权列表
+### 10.6.4 查询赋权列表
 
-##### Params
+#### Params
 
 - group: 只返回该角色的赋权记录
 - target: 只返回该资源上的赋权记录
@@ -974,19 +974,19 @@ PUT http://localhost:8080/graphspaces/DEFAULT/auth/accesses/{access_id}
 
 `group` 和 `target` 不能同时使用。
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/accesses
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -1004,25 +1004,25 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/accesses
 }
 ```
 
-#### 10.6.5 查询某个赋权
+### 10.6.5 查询某个赋权
 
-##### Params
+#### Params
 
 - id: 需要查询的赋权 Id
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/accesses/{access_id}
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -1036,7 +1036,7 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/accesses/{access_id}
 }
 ```
 
-### 10.7 图空间管理员（Manager）API
+## 10.7 图空间管理员（Manager）API
 
 **重要提示**：在使用以下 API 之前，需要先创建图空间（graphspace）。请参考 [Graphspace API](./graphspace) 创建名为 `gs1` 的图空间。文档中的示例均假设已存在名为 `gs1` 的图空间
 
@@ -1044,25 +1044,25 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/accesses/{access_id}
 
 1. 图空间管理员 API 用于在 graphspace 维度给用户授予/回收管理员角色，并查询当前用户或其他用户在该 graphspace 下的角色信息。角色类型可取 `SPACE`、`SPACE_MEMBER`、`ADMIN` 。
 
-#### 10.7.1 检查当前登录用户是否拥有某个角色
+### 10.7.1 检查当前登录用户是否拥有某个角色
 
-##### Params
+#### Params
 
 - type: 需要校验的角色类型，必填，取值为 `SPACE`、`SPACE_MEMBER`、`ADMIN` 之一
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/gs1/auth/managers/check?type=SPACE_MEMBER
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -1070,25 +1070,25 @@ GET http://localhost:8080/graphspaces/gs1/auth/managers/check?type=SPACE_MEMBER
 }
 ```
 
-#### 10.7.2 查询图空间管理员列表
+### 10.7.2 查询图空间管理员列表
 
-##### Params
+#### Params
 
 - type: 角色类型，必填，取值为 `SPACE`、`SPACE_MEMBER`、`ADMIN` 之一。`SPACE` 返回图空间管理员，`SPACE_MEMBER` 返回图空间成员，`ADMIN` 返回整个集群的管理员
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/gs1/auth/managers?type=SPACE
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -1098,18 +1098,18 @@ GET http://localhost:8080/graphspaces/gs1/auth/managers?type=SPACE
 }
 ```
 
-#### 10.7.3 授权/创建图空间管理员
+### 10.7.3 授权/创建图空间管理员
 
 - 下面在 gs1 下，将用户 boss 授权为 SPACE_MEMBER 角色
 
-##### Params
+#### Params
 
 - user: 用户或角色名称，必填
 - type: 角色类型，必填，取值为 `SPACE`、`SPACE_MEMBER`、`ADMIN` 之一
 
 > 把已经是图空间成员的用户授权为 `SPACE` 时会先回收其成员角色，反之同理。只有管理员可以授予 `ADMIN`。
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -1118,19 +1118,19 @@ GET http://localhost:8080/graphspaces/gs1/auth/managers?type=SPACE
 }
 ```
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/gs1/auth/managers
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -1140,46 +1140,46 @@ POST http://localhost:8080/graphspaces/gs1/auth/managers
 }
 ```
 
-#### 10.7.4 取消图空间管理员权限
+### 10.7.4 取消图空间管理员权限
 
 - 下面在 gs1 下，将用户 boss 的 SPACE_MEMBER 角色删除
 
-##### Params
+#### Params
 
 - user: 需要删除的用户名称，内置的 `admin` 用户不能从 `ADMIN` 中移除
 - type: 需要删除的角色类型，取值为 `SPACE`、`SPACE_MEMBER`、`ADMIN` 之一
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/gs1/auth/managers?user=boss&type=SPACE_MEMBER
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204
 ```
 
-#### 10.7.5 查询指定用户在图空间中的角色
+### 10.7.5 查询指定用户在图空间中的角色
 
-##### Params
+#### Params
 
 - user: 用户名称
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/gs1/auth/managers/role?user=boss
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 返回的角色取自 `ADMIN`、`SPACE`、`SPACE_MEMBER`；用户在该图空间下不具备其中任何角色时返回 `NONE`。
 
@@ -1193,28 +1193,28 @@ GET http://localhost:8080/graphspaces/gs1/auth/managers/role?user=boss
 }
 ```
 
-#### 10.7.6 检查当前登录用户是否拥有某个默认角色
+### 10.7.6 检查当前登录用户是否拥有某个默认角色
 
 默认角色是图空间的内置角色，参见 [Graphspace API](./graphspace)。`role` 的合法取值为 `space`、`space_member`、`analyst` 和 `observer`；`graph` 只在 `role=observer` 时生效。
 
-##### Params
+#### Params
 
 - role: 默认角色名称，必填
 - graph: 图名称，选填，只在 `role=observer` 时使用
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/gs1/auth/managers/default?role=analyst
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -1222,21 +1222,21 @@ GET http://localhost:8080/graphspaces/gs1/auth/managers/default?role=analyst
 }
 ```
 
-### 10.8 登录（Login）API
+## 10.8 登录（Login）API
 
 除了 HTTP Basic 认证之外，服务还可以签发 JWT token，之后通过 `Authorization: Bearer <token>` 请求头携带。登录相关接口不带图空间前缀。
 
 token 使用 `auth.token_secret` 配置项签名，有效期为 `auth.token_expire` 秒（默认 86400）。该密钥的默认值在启动时随机生成，因此当 token 需要在重启后继续有效、或者需要被多个服务节点接受时，必须显式配置该项。
 
-#### 10.8.1 登录并获取 token
+### 10.8.1 登录并获取 token
 
-##### Params
+#### Params
 
 - user_name: 用户名称，必填
 - user_password: 用户密码，必填
 - token_expire: token 有效期（秒），选填
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -1245,13 +1245,13 @@ token 使用 `auth.token_secret` 配置项签名，有效期为 `auth.token_expi
 }
 ```
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/auth/login
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
@@ -1259,7 +1259,7 @@ POST http://localhost:8080/auth/login
 
 用户名或密码错误时返回 `401`。
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -1267,23 +1267,23 @@ POST http://localhost:8080/auth/login
 }
 ```
 
-#### 10.8.2 登出并使 token 失效
+### 10.8.2 登出并使 token 失效
 
 需要失效的 token 从请求头中获取，无需请求体。
 
-##### Params
+#### Params
 
 **请求头说明：**
 
 - Authorization: `Bearer <token>`，必填。只接受 Bearer 方式，其他方式返回 `400`。
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/auth/logout
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204
@@ -1291,21 +1291,21 @@ DELETE http://localhost:8080/auth/logout
 
 token 非法或已过期时返回 `401`。
 
-#### 10.8.3 校验 token
+### 10.8.3 校验 token
 
-##### Params
+#### Params
 
 **请求头说明：**
 
 - Authorization: `Bearer <token>`，必填
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/auth/verify
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
@@ -1313,7 +1313,7 @@ GET http://localhost:8080/auth/verify
 
 token 非法或已过期时返回 `401`。
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -1322,20 +1322,20 @@ token 非法或已过期时返回 `401`。
 }
 ```
 
-### 10.9 项目（Project）API
+## 10.9 项目（Project）API
 
 项目把一组图和一个管理员角色、一个操作员角色绑定在一起，从而可以一次性对这组图授权。创建项目时会同时生成它的 `project_target`、`project_admin_group` 和 `project_op_group`，这些字段会在响应中返回，但不能由客户端设置。
 
-#### 10.9.1 创建项目
+### 10.9.1 创建项目
 
-##### Params
+#### Params
 
 - project_name: 项目名称，必填
 - project_description: 项目描述，选填
 
 创建时不能传 `project_graphs`，请使用下面的 `add_graph` 操作。
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -1344,19 +1344,19 @@ token 非法或已过期时返回 `401`。
 }
 ```
 
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/auth/projects
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 201
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -1372,14 +1372,14 @@ POST http://localhost:8080/graphspaces/DEFAULT/auth/projects
 }
 ```
 
-#### 10.9.2 向项目中添加或移除图
+### 10.9.2 向项目中添加或移除图
 
-##### Params
+#### Params
 
 - id: 项目 Id
 - action: `add_graph` 表示添加，`remove_graph` 表示移除
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -1389,31 +1389,31 @@ POST http://localhost:8080/graphspaces/DEFAULT/auth/projects
 }
 ```
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/auth/projects/test_project?action=add_graph
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 返回整个项目对象，其中包含更新后的图列表。
 
-#### 10.9.3 修改项目描述
+### 10.9.3 修改项目描述
 
-##### Params
+#### Params
 
 - id: 项目 Id
 
 不传 `action` 时表示修改描述，此时请求体中不能带 `project_graphs`。
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -1421,37 +1421,37 @@ PUT http://localhost:8080/graphspaces/DEFAULT/auth/projects/test_project?action=
 }
 ```
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/auth/projects/test_project
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-#### 10.9.4 查询项目列表
+### 10.9.4 查询项目列表
 
-##### Params
+#### Params
 
 - limit: 返回结果条数的上限，默认为 100
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/projects
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -1471,39 +1471,39 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/projects
 }
 ```
 
-#### 10.9.5 查询某个项目
+### 10.9.5 查询某个项目
 
-##### Params
+#### Params
 
 - id: 项目 Id
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/auth/projects/test_project
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-#### 10.9.6 删除项目
+### 10.9.6 删除项目
 
-##### Params
+#### Params
 
 - id: 项目 Id
 
 删除前需要先把项目中的图全部移除。
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/auth/projects/test_project
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 204

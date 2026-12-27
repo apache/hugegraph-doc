@@ -122,6 +122,10 @@ Compose 中的 `server-data` 与 `hubble-data` 卷分别持久化保存图数据
 若需新建图，可在页面点击新建按钮，填写图名称、可选别名并选择 Schema 模板或示例数据。连接信息由 Hubble 后端统一配置，
 无需重复填写 Server 主机与账号。用户自定义 Schema 模板属于 PD 模式功能，详见 [分布式补充](/cn/docs/quickstart/toolchain/visualization/hugegraph-hubble-hstore/)。
 
+Hubble 概览使用有界扫描。响应包含 `approximate:true` 与 `scan_limit:100000` 时，即使实际有数千万条数据，
+顶点或边计数也可能停在 100000。这些值是扫描观测值，不能当作精确总量。
+字段名依接口而定，例如 `gremlin-query` 返回 `vertexcount` / `edgecount`。精确计数应读取已完成的异步计数任务结果。
+
 ## 定义 Schema {#schema-建模定义数据的形状}
 
 Schema 规定了图中允许存储的属性、顶点与边类型，并决定顶点 ID 的生成策略与索引规则。
@@ -143,7 +147,7 @@ Schema 规定了图中允许存储的属性、顶点与边类型，并决定顶�
 ## 在 GQL 工作台查询人物关系 {#gql-工作台查询与探索人物关系}
 
 进入【GQL 图遍历】，确认当前图为 `hugegraph`。工作台将查询编辑器与图展示区集成在一起，
-支持即时执行与异步执行、常用语句收藏，并可随时从执行历史中重载语句。先在 Gremlin 编辑器中查询人物属性。
+支持即时执行与异步执行、常用语句收藏，并可随时从执行历史中重载语句（语法参考见 [图查询语言](/cn/docs/language/)）。先在 Gremlin 编辑器中查询人物属性。
 
 ```groovy
 g.V().hasLabel('person').valueMap()
@@ -199,21 +203,52 @@ Base URL 必须能被 Hubble 后端服务正常访问（若 Hubble 运行在容�
 
 ## 使用内置图算法 {#内置图算法用表单探索关系}
 
-不想从头编写遍历语句时，可以进入【内置图算法】，搜索算法并填写参数。
-邻居探索用于回答“这个点附近有什么”，路径算法用于寻找两个点的连接，相似度和排序算法用于比较或筛选顶点。
-从一个已知顶点 ID 开始，先限定方向、边类型、深度与返回规模，再观察结果，会比直接运行大范围计算更容易理解。
+Hubble 将图算法清晰划分为两个独立工作流：**OLTP 在线探索**与 **OLAP 批量分析计算**。
+
+### OLTP 在线探索算法
+
+不想从头编写遍历语句时，可以进入【内置图算法】，使用参数表单完成实时图查询：
+- **邻居探索**：用于回答“这个顶点附近有什么”（如 K-neighbor、K-hop 等）。
+- **路径分析**：用于寻找两个顶点间的连通关系（如最短路径、全路径）。
+- **相似度与排序**：在局部子图内对顶点进行相似度比对或排序。
 
 算法表单提供参数说明及文档入口；常用参数可以在页面间往返时恢复。
-运行结果按算法显示为图或相应的结果面板；需要理解具体定义和参数时，使用算法标题旁的说明与文档链接。
-表单聚焦时也可用 `Ctrl` / `Command` + `Enter` 运行当前算法。
-
-OLAP 批量算法需要 Computer 或 Vermeer 等外部计算环境。本例的两个容器用于在线图操作，不包含这些计算服务。
+表单聚焦时可用 `Ctrl` / `Command` + `Enter` 快捷运行当前算法。
 
 例如选择 K-neighbor（GET），设置 `source=1:marko`、`max_depth=1`、`limit=20`，
 参数校验通过后点击卡片右侧运行按钮，或在参数表单内使用快捷键，即可观察一跳邻居。
 
 ![内置邻居算法的参数与图结果](/cn/docs/images/hubble/algorithms.jpg)
 {width="1600" height="1000"}
+
+### 原生 Vermeer OLAP 分析集成
+
+针对全图级别的大规模复杂分析计算，Hubble 原生集成了高性能图计算引擎 **Vermeer**。
+Hubble 默认优先选用 Vermeer 承担 OLAP 计算任务，同时保留 Computer 作为可选引擎。
+
+#### `hugegraph-hubble.properties` 配置项
+
+在 `conf/hugegraph-hubble.properties` 中开启 Vermeer 直连通信：
+
+```properties
+# Vermeer Master 直连 HTTP 服务地址
+vermeer.url=http://vermeer-master:6688
+# 存放 Vermeer 服务 Bearer Token 的安全凭据文件路径
+vermeer.token_file=/path/to/vermeer-service.token
+```
+
+> [!NOTE]
+> 当 `vermeer.url` 为空时，Hubble 保持原有的 Server 代理转发路径。Vermeer 直连模式需要 PD/Store 分布式集群模式支持，单机模式下自动禁用。
+
+#### 支持的 OLAP 算法与执行生命周期
+
+Vermeer 在内存分布式分区上执行批处理图算法：
+- **支持算法**：PageRank、Personalized PageRank（个性化 PageRank）、Weakly Connected Components（WCC 弱连通分量）、
+  Label Propagation Algorithm（LPA 标签传播）、Betweenness Centrality（介数中心度）、Closeness Centrality（紧密中心度）、
+  Degree Centrality（度中心度）、Triangle Count（三角形计数）、K-Core 以及 Single-Source Shortest Path（SSSP 单源最短路径）。
+- **内存图加载**：计算流程首先将图数据从 PD/Store 加载或重新加载至 Vermeer Worker 内存。每个图在加载确认后保持任务 ID，入队任务维持在 `Loading` 状态直至加载完毕。
+- **任务监控与取消**：原生任务在后台异步运行，可按状态（`RUNNING`、`SUCCESS`、`FAILED`）筛选监控，并支持在需要时主动取消任务。
+- **游标分页结果**：计算产出的分析指标（如顶点得分、社区编号）通过游标机制进行分页流式拉取。分页跨页数据完整一致，并在最后一页精准停止。
 
 ## 查看异步任务的最终结果 {#异步任务确认后台操作的最终结果}
 
@@ -301,6 +336,111 @@ Hubble 使用 Server 的认证和账号，没有独立用户库。匿名访问�
 ![认证模式下的账号列表（单机模式示例）](/cn/docs/images/hubble/accounts.jpg)
 {width="1600" height="1000"}
 
+## Hubble HTTP API 接口 {#hubble-http-api}
+
+Hubble 开放了一组用于自动化与集成的 HTTP REST 接口，监听地址默认为 `http://localhost:8088`。
+
+### 登录与会话
+
+鉴权模式下，登录字段使用 **snake_case**，并保存会话 cookie：
+
+```bash
+curl -c hubble.cookies -X POST 'http://localhost:8088/api/v1.3/auth/login' \
+  -H 'Content-Type: application/json' \
+  -d '{"user_name":"<username>","user_password":"<password>"}'
+```
+
+`userName` 与 `userPassword` 不会填入该登录模型。连续失败可能返回 HTTP 429，请修正字段与凭据后再重试。
+匿名模式不使用登录接口。
+
+### 集成 Gremlin 与 Cypher 查询
+
+集成用 Gremlin 接口当前除登录会话外，还要求请求体中的 `username` 与 `password`：
+
+```bash
+curl -b hubble.cookies -X POST \
+  'http://localhost:8088/api/v1.3/graphspaces/DEFAULT/graphs/hugegraph/gremlin' \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"g.V().count()","username":"<username>","password":"<password>"}'
+```
+
+可信本地网络以外应使用 HTTPS；JSON 本身不会加密口令。这里的 `query` 不同于 Server 的 `gremlin` 字段，
+也不同于 Hubble 工作区 `gremlin-query` 请求格式。调用者身份由会话确定，请求体凭据不能替代登录 cookie。
+
+Hubble Cypher 使用工作区查询模型，不使用集成 Gremlin 的请求模型：
+
+```bash
+curl -b hubble.cookies -X POST \
+  'http://localhost:8088/api/v1.3/graphspaces/DEFAULT/graphs/hugegraph/cypher' \
+  -H 'Content-Type: application/json' \
+  -d '{"content":"MATCH (n) RETURN count(n)","preview":false}'
+```
+
+查询字段是 `content`，`query` 或嵌套的 `gremlin-query` 对象不会填入该字段；鉴权来自登录会话。
+Server 必须声明支持 Cypher。`/asyncTasks` 等路径是 UI 导航路由，任务 API 使用
+`/api/v1.3/graphspaces/{space}/graphs/{graph}/async-tasks` 前缀。
+
+### Schema 默认值
+
+Hubble 在 1.8.0 及以上版本中支持以下可选字段默认值。若使用未包含该特性的旧版本，请在请求体中显式提供 `"open_label_index":true,"style":{"display_fields":["~id"]}`：
+
+```bash
+curl -b hubble.cookies -X POST \
+  'http://localhost:8088/api/v1.3/graphspaces/DEFAULT/graphs/hugegraph/schema/vertexlabels' \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"http_demo_person","id_strategy":"AUTOMATIC","properties":[]}'
+```
+
+缺少或为 null 的 `style` 使用标准样式并显示 `~id`；
+缺少或为 null 的 `open_label_index` 默认为 `true`，显式 `false` 保持不变。
+样式字段使用 snake_case（`display_fields`、`join_symbols`），不能写成 `displayFields`。
+`PRIMARY_KEY` 类型还需要 `properties` 和 `primary_keys`；创建标签前应先创建属性。
+Server schema 使用不同的请求模型，不要求 Hubble 的视觉样式字段。
+
+### 通过 Hubble 导入图元素
+
+`POST /api/v1.3/graphspaces/{space}/graphs/{graph}/import` 接收 multipart 字段 `file`，内容是图元素 JSON。
+上传内容不是 CSV，也不是 Loader 作业规格；请先创建所引用的 schema。
+例如，已有使用 `CUSTOMIZE_STRING` ID、带 `name` 属性的 `person` 顶点类型，以及连接两个 `person` 的 `knows` 边类型时，
+将以下内容保存为 `graph.json`：
+
+```json
+{
+  "vertices": [
+    {"id": "alice", "label": "person", "properties": {"name": "Alice"}},
+    {"id": "bob", "label": "person", "properties": {"name": "Bob"}}
+  ],
+  "edges": [
+    {"label": "knows", "source": "alice", "target": "bob", "properties": {}}
+  ]
+}
+```
+
+```bash
+curl -b hubble.cookies -X POST \
+  'http://localhost:8088/api/v1.3/graphspaces/DEFAULT/graphs/hugegraph/import' \
+  -F 'file=@graph.json;type=application/json'
+```
+
+两个数组都必须存在；空数组只执行空导入。请提供 schema 要求的所有非空属性，顶点 ID 必须匹配对应 ID 策略。
+边端点使用 `source` 与 `target`；顶点条目中的 `file` 键不是数据源定义。该接口返回图视图，CSV 请使用独立的数据源/Loader 流程。
+
+### 使用图空间权限预设
+
+Server 禁用自定义图空间角色分配时，旧图空间用户 POST 会被策略拒绝。该接口为已有账号分配角色，不是注册账号。
+请使用 Hubble 提供的权限预设，不要自行构造角色 ID 或关闭 Server 策略。
+对于已有账号，具备授权权限的图空间管理者可这样设置预设：
+
+```bash
+curl -b hubble.cookies -X PUT \
+  'http://localhost:8088/api/v1.3/graphspaces/DEFAULT/auth/users/<user_id>/preset' \
+  -H 'Content-Type: application/json' \
+  -d '{"user_id":"<user_id>","username":"<username>","permission_preset":"GS_READ_ONLY"}'
+```
+
+支持 `GS_READ_ONLY`、`GS_READ_WRITE` 与 `GS_ADMIN`，具体授权仍受调用者权限约束。
+路径与请求体中的账号身份必须匹配；匿名模式不提供账号管理能力。
+
 ## 检查单机 Server {#系统运维检查单机-server}
 
 单机模式的【系统运维】提供【节点信息】，只显示 Server，不显示 PD / Store 节点或集群概览。
@@ -309,6 +449,19 @@ Hubble 使用 Server 的认证和账号，没有独立用户库。匿名访问�
 
 匿名模式可以查看运维信息；开启认证后，运维入口仅对有运维权限的管理员显示。
 此处用于观测和排查，不是启动、停止或扩缩容控制台。PD 模式的集群概览与节点层级见分布式补充。
+
+### Vermeer 计算集群健康观测
+
+在部署了 Vermeer 计算服务时，Hubble 在【系统运维】中提供独立的 Vermeer 计算集群健康监控视图：
+- 在 `conf/hugegraph-hubble.properties` 中配置运维指标收集：
+  ```properties
+  operations.vermeer.enabled=true
+  operations.vermeer.address=http://vermeer-master:6688
+  operations.vermeer.token_file=/path/to/vermeer-service.token
+  ```
+- **就绪状态与节点拓扑**：监控 Vermeer Master 服务的就绪情况、注册的 Worker 节点健康状态与集群拓扑。
+- **资源利用率**：直观展示正在运行的计算作业、各 Worker 节点的 CPU 利用率以及进程物理内存（RSS）占用。
+- **故障隔离与保真**：服务凭据仅在后端安全读取。若采集超时或 Worker 离线，界面将明确区分陈旧数据与零负载，避免误判健康状态。
 
 ## 快捷键与画布操作
 
@@ -365,4 +518,4 @@ docker compose -p "${HUBBLE_DEMO_PROJECT:?}" -f docker-compose.yml down --volume
 当前 master 使用新的 H2 元数据库。升级时保留旧 Hubble 包及其数据，新版使用独立的数据目录；旧元数据不支持自动迁移，不能直接复用。
 
 打包配置默认绑定本机 `localhost:8088`。`bin/stop-hubble.sh` 会先请求正常停机，超时后才强制终止。
-需要开发与测试说明时，参考 [Toolchain 本地测试指南](/cn/docs/guides/toolchain-local-test/)。
+需要开发与测试说明时，参考 [Toolchain 本地测试指南](/cn/docs/guides/dev-test/toolchain-local-test/)。

@@ -14,6 +14,11 @@ The EdgeId is formed by concatenating `src-vertex-id + direction + label + sort-
 - When the ID type is number, the vertex ID in the EdgeId has a prefix `L`, like "L123456>1>>L987654".
 - When the ID type is string, the vertex ID in the EdgeId has a prefix `S`, like "S1:peter>1>>S2:lop".
 
+Edge IDs use Server's raw edge ID format; escape URL reserved characters without additional JSON quotes.
+Do not apply vertex ID encoding rules to edge IDs.
+Append properties using `PUT .../edges/{id}?action=append` with the corresponding JSON properties body.
+When deleting an edge by ID, supply the label parameter required by the backend: `DELETE .../edges/{id}?label={label}`.
+
 --------------------------------------------------------------------------------
 
 The following example requires creating a graph `schema` based on the following `groovy` script:
@@ -416,11 +421,25 @@ It is not possible to delete an attribute that is not set as nullable.
 - vertex_id: Vertex ID
 - direction: Edge direction (OUT | IN | BOTH), default is BOTH
 - label: Edge label
-- properties: Key-value pairs of properties (requires pre-built indexes for property queries)
+- properties: Key-value pairs of properties (see index coverage below)
 - keep_start_p: Default is false. When set to true, the range matching input expression will not be automatically escaped. For example, `properties={"age":"P.gt(0.8)"}` will be interpreted as an exact match, i.e., the age property is equal to "P.gt(0.8)"
 - offset: Offset, default is 0
 - limit: Number of queries, default is 100
 - page: Page number
+
+Without `vertex_id`, a `properties` query searches edges globally. When `label` is specified, that label needs a property index compatible with the query conditions; for a sub-edge label without one, a compatible index on its query-visible parent label is used and edges of sibling sub-labels are filtered out.
+
+**Candidate labels** are edge labels that can hold edges and declare all queried non-OLAP properties, including labels with no edges yet. Labels hidden from normal queries, including those being deleted, are excluded from the candidate set and do not need index coverage. If all candidate labels are hidden or being deleted (or the specified `label` itself is hidden or being deleted), the query returns empty without raising an index error. If no schema label declares the queried properties, the index error still applies.
+
+When `label` is omitted: a base (parent) edge label has no direct edges and does not need a separate index when all its sub-labels are covered. A compatible index on a query-visible parent label covers its sub-labels; alternatively, compatible indexes on every candidate sub-label are sufficient. Indexes on parents excluded due to hiding or deletion cannot provide this coverage. A label index alone does not mean the property is indexed.
+
+**Error trigger rules**: when query values are type-compatible, missing a matching index or covering only some candidate labels raises an index error; only full coverage proceeds through the index. When query values are type-incompatible, a matching index may return an empty result (partial-coverage check skipped); with no matching index, the index error still applies. The query never falls back to a full scan.
+
+> [!NOTE]
+> The partial-coverage error, parent-index fallback for sub-edge labels, and the empty result for hidden or deleting candidate labels apply starting from 1.8.0.
+> Earlier versions use only indexes on the specified label, return only matches from indexed labels when `label` is omitted, and raise an index error when no label has a compatible index.
+
+With `vertex_id`, the query filters that vertex's adjacent edges; the global index-coverage requirement above does not apply.
 
 Key-value pairs of properties consist of the property name and value in JSON format. Multiple key-value pairs are allowed as query conditions. Property values support exact matching and range matching. For exact matching, it is in the form `properties={"weight":0.8}`. For range matching, it is in the form `properties={"age":"P.gt(0.8)"}`. The expressions supported by range matching are as follows:
 
@@ -434,7 +453,7 @@ Key-value pairs of properties consist of the property name and value in JSON for
 | P.gte(number)                      | Edges with property value greater than or equal to number                        |
 | P.between(number1,number2)         | Edges with property value greater than or equal to number1 and less than number2 |
 | P.inside(number1,number2)          | Edges with property value greater than number1 and less than number2             |
-| P.outside(number1,number2)         | Edges with property value less than number1 and greater than number2             |
+| P.outside(number1,number2)         | Edges with a property value strictly below `number1` or strictly above `number2` |
 | P.within(value1,value2,value3,...) | Edges with property value equal to any of the given values                       |
 | P.textcontains(value)              | Edges with property value containing the given value (string type)               |
 | P.contains(value)                  | Edges with property value containing the given value (collection type)           |

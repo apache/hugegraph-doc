@@ -29,7 +29,7 @@ function render(version, { enabled = true, sourceGroups = groups } = {}) {
       baseURL: 'https://example.org/', defaultContentLanguage: 'en',
       disableKinds: ['taxonomy', 'term', 'RSS', 'sitemap', 'robotsTXT', '404'],
       languages: { en: { languageCode: 'en-US' }, cn: { languageCode: 'zh-CN' } },
-      params: { version, ui: { theme_color: '#532fc9' }, ai_search: {
+      params: { version, brand_color: '#532fc9', ai_search: {
         enabled, provider: 'kapa', website_id: 'test-website', source_groups: sourceGroups,
       } },
     }));

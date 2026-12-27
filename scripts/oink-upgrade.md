@@ -1,253 +1,190 @@
 # OINK upgrade SOP
 
-The theme version and its two checksums live only in `go.mod` / `go.sum`.
-The historical builder and CI resolve the same module through `oink_module.py`:
-site identity, sole theme dependency, no replacement/exclusion, resolved identity,
-and downloaded checksums are all checked. Do not run `go mod tidy`: Hugo uses
-this dependency without Go source imports.
+OINK is the sole theme module. `go.mod` / `go.sum` pin the release and both checksums; `toolchain.json` pins Hugo and Go for local and CI builds.
+Latest and every archived release use the current shell and the same theme locks. Keep HugeGraph branding and behavior in configuration, data, hooks
+and public OINK APIs. Do not edit the module cache, vendor a fork, copy native runtimes, or run `go mod tidy`: this site has no Go imports, so `tidy`
+can remove the theme requirement.
 
-## Upstream reference
+## Start an upgrade
 
-The [OINK v1.3.1 release notes](https://github.com/pgsty/oink/releases/tag/v1.3.1)
-cover native Markmap text colours, footer-aware outlines, opt-in complete FileTree
-comments and technical wide tables. HugeGraph uses those native implementations;
-the corresponding local CSS patches have been removed. FileTree authors select
-`wrap=true`; technical tables select `.td-table--wide`. Existing behavior tests
-continue to check readability, keyboard access and Print after removing the patches.
-Historical configuration catalogues acquire the same native wide-table marker
-through the existing temporary assembly fixes. Their pinned release sources are
-unchanged. When removing shared styling, inventory both published current configuration
-guides and their archived predecessors: renamed successors such as
-`quickstart/computing/hugegraph-computer-config` still need explicit native markers.
-The 1.3 series also adds optional Expo albums and repairs navigation, Landing and
-aggregate Print. See [contribution.md](../contribution.md#native-content-components)
-for component selection and examples. A theme update does not create new albums.
-Expo's preview, neighbor-preloading and batched-layout improvements do not change
-existing Gallery fences; review the [image-loading guidance](../contribution.md#image-loading-and-albums)
-before migrating content or making performance claims.
-
-OINK 1.2 introduced independent visual-style and light/dark controls. HugeGraph retains Slate
-as the default and enables the stable Paper/Slate reader menu with
-`params.ui.preset_menu: true`. The public `shell/appearance-menu.html` partial is
-used in the header and both mobile drawers; the theme owns dialogs, keyboard
-controls, saved preferences and reading-position preservation. Ink and Terminal
-remain experimental upstream and are not offered by this site.
-
-Visible virtual Docs groups must omit `toc_hide`: OINK 1.2 applies it to the
-whole navigation subtree. Their `manual_link`, `search_exclude`, `pager: false`
-and `build` settings keep the grouping pages out of public content and search.
-
-The 1.2 upgrade also reconciles 404 preset attributes and translated-only SEO
-alternates with paginated blog canonicals, retaining the site's Print and error-page
-exclusions. Chinese search summaries and dialog/clipboard fixes come from the theme.
-Existing public sidebar-state and search-tail APIs remain the integration points.
-Generic UI translations come from OINK; HugeGraph labels remain in `i18n/`.
-Use tagged source when checking API details; issue proposals are background.
-
-## Normal upgrade
-
-Start from a clean worktree with the Go, Hugo Extended and standalone Dart Sass
-versions pinned in `.github/workflows/hugo.yml`, Python 3.13, and Node.js satisfying
-`tests/e2e/package.json`. Install WebP's `cwebp` and `dwebp` validators too
-(`brew install webp` on macOS; CI uses the `webp` apt package). Network access is needed for modules, archived content,
-npm and Chromium. Local ports 4173, 4174 and 4175 must be available.
-The browser harness serves artifacts through its standard-library
-`tests/e2e/serve.py` helper, with room for concurrent font and avatar requests;
-no machine-local Python startup override is required.
-
-Dart Sass must be available as `sass` on `PATH`, including its sibling `src/`
-directory; a script that only prints a version is insufficient. CI reuses the local
-`setup-site-tools` composite action and verifies the official Sass archive checksum.
-When changing Sass, update the workflow pin and the action's verified version/checksum
-together. Historical build fingerprints include the actual compiler version.
-The updater checks target requirements and performs a real Hugo-to-Dart-Sass compile
-before changing root locks. It never installs tools or modifies the global `PATH`.
-Set `HUGO_BIN` or `PYTHON_BIN` when using a task-local toolchain.
-
-Before changing the pin, capture the current site using its matching toolchain.
-Use the same screenshot harness, viewport matrix and browser for both versions:
+Read the target's [release notes](https://github.com/pgsty/oink/releases) and [upgrade guidance](https://oink.pgsty.com/zh/docs/admin/upgrade/).
+Use a clean independent branch, Python 3.13+, the tools pinned in `toolchain.json`, WebP's `cwebp` / `dwebp`, and Node as required by
+`tests/e2e/package.json`. Node is only for browser tests; native CSS needs neither Sass nor a site-build npm dependency.
 
 ```sh
-upgrade_dir=$(mktemp -d "${TMPDIR:-/tmp}/hugegraph-oink-review.XXXXXX")
-scripts/hugo.sh build --destination "$upgrade_dir/before-site"
-(
-  cd tests/e2e
-  npm ci
-  npx playwright install chromium
-  SITE_ROOT="$upgrade_dir/before-site" VISUAL_RESULTS_DIR="$upgrade_dir/before" npm run test:visual
-)
-# Select the target toolchain, then upgrade from the still-clean worktree.
-scripts/update-oink.sh v1.3.1 --work-dir "$upgrade_dir"
+# Replace vX.Y.Z with an explicit published release.
+scripts/update-oink.sh vX.Y.Z
 ```
 
-Use an explicit release tag. The command updates the lock files, removes old-version
-checksums from `go.sum`, validates module
-identity, reports upstream changes affecting customizations, then reuses the
-strict build, Python/link tests, all historical builds through the existing bounded
-two-worker builder with independent caches and forced rebuilds, aggregate validation
-(which validates each version artifact once),
-blocking Chromium suite and visual captures. It installs the locked browser test
-dependencies. It does not commit to a branch, push or publish.
+The printed work directory holds all evidence and recovery information. To choose a durable location outside every Git checkout, including enclosing
+or linked checkouts, use `--work-dir /path/to/upgrade-evidence`. Network access is needed for Go modules, archived content, npm and Playwright browsers; ports 4173–4175
+must be free. `HUGO_BIN`, `GO_BIN` and `PYTHON_BIN` may select task-local executables.
 
-A supplied `--work-dir` keeps the original lock backups, review report, build
-artifacts and `before/` / `after/` captures together. Without it, a temporary
-`hugegraph-oink-*` directory is printed at startup. Browser failures keep the
-existing Playwright report and traces. No automatic reset is performed.
-Use a dedicated directory outside the checkout. An initial run rejects existing
-reserved output paths rather than overwriting user files; existing `before/`
-captures and `before-site/` are allowed. Resume retains the first lock backup and
-never regenerates baseline screenshots from the upgraded site. A fresh `--resume`
-directory can only back up the already-pinned target; `review.json` states that
-scope, so retain the original source or commit for rollback.
-A same-version run is valid. After a failed or interrupted run, retain the target
-pin and resume explicitly; this accepts a dirty worktree for manual adaptations:
+If the previous release requires an older Hugo, set `BEFORE_HUGO_BIN=/path/to/previous/hugo`. This affects only the original checkout's baseline
+build, which uses its own build wrapper. The target still uses the pinned current toolchain. The report records both versions; a toolchain change is
+part of the measured migration and must not be described as a theme-only benchmark.
+
+When the target requires newer tools, preflight stops before changing locks. Update `toolchain.json`, run
+`python3 scripts/site_toolchain.py --sync`, install those versions, and retry. `--check` verifies the derived Go and legacy Netlify settings. Never
+lower the upstream minimum to make preflight pass. Production Hugo warnings are blocking; do not hide them through `ignoreLogs` or disable strict checks.
+An upstream release may omit `theme.toml`'s optional `min_version`. This does not relax the pinned toolchain, the native CSS minimum or the smoke build;
+any declared minimum must remain valid and compatible.
+
+## Automatic steps and review
+
+1. Validate the target release, published module metadata, exact local toolchain and native CSS build, without changing the current locks.
+2. Preserve the first lock/inventory backup and original commit; build it in an isolated detached worktree with an empty Hugo cache.
+3. Capture representative real desktop/mobile pages, bilingual search timing samples, generated JS/CSS/index bytes and build duration.
+4. Upgrade the exact dependency, prune only stale OINK checksums, verify Hugo's published module graph, and compare upstream interfaces.
+5. Run the selected validation level and produce Before/After evidence and a concise report; real build/test failures stop immediately.
+6. Review reported upstream impacts against that evidence before accepting the baseline. Compare old/target upstream files and the HugeGraph integration;
+   adapt only affected behavior, then resume with the same directory.
 
 ```sh
-scripts/update-oink.sh v1.3.1 --resume --work-dir "$upgrade_dir"
+# During compatibility work: latest build, source/link checks, search ranking,
+# representative captures and search measurements. Does not accept the baseline.
+scripts/update-oink.sh vX.Y.Z --resume --accept-reviewed --mode quick --work-dir /path/to/upgrade-evidence
+
+# Final local acceptance: complete version, AI, browser and visual gates.
+scripts/update-oink.sh vX.Y.Z --resume --accept-reviewed --mode full --work-dir /path/to/upgrade-evidence
 ```
 
-Local validation includes the current `content/` and `static/`, including new
-non-ignored files and deletions. It creates a temporary Git index and, when needed,
-an unreferenced validation commit for the existing `prepare --latest-sha` input.
-It does not stage changes in your index, move HEAD or a branch, change Git
-configuration, or create a publishable release. `validation-snapshot.json` records
-the input and scope. The current site shell still comes from the normal overlay;
-historical content remains pinned by `versions.json`. This prevents a resumed
-upgrade from passing against old HEAD content while omitting local adaptations.
+`--accept-reviewed` acknowledges an actual compatibility review; it does not bypass tests. Agents may perform the review as authorized by the task.
+The default run collects evidence before asking for review acknowledgement. Upstream hash changes alone do not force local edits.
+Quick success never updates `scripts/oink-overrides.json`. Only successful full validation advances that inventory. A same-version run validates further
+fixes; an incremental patch upgrade starts a fresh directory so the previous accepted release becomes its baseline.
 
-## Compatibility review and breaking changes
+The Shell entry point remains intentionally thin. Python owns orchestration and reports, using the standard library and the existing validators,
+version cache and parallel build runner. Local and CI checks use the same commands; privileged CI job boundaries remain separate.
 
-1. Read the release notes and the printed `review.json`. Its `from` version is
-   the last reviewed baseline, not necessarily the previous command's target.
-2. Compare each reported file in the two downloaded module directories. For
-   templates, compare old upstream, new upstream, and the corresponding local
-   override. Absorb upstream changes while retaining the site behavior.
-3. Prefer documented configuration, hooks and public JavaScript APIs. Adapt the
-   relevant integration and its behavior tests together. Do not patch module
-   cache files or add a second DOM/state controller alongside the theme.
-4. After reviewing every reported change, rerun the full verification:
+For PRs that change the theme pin, the read-only advisory CI visual job also captures paired latest-only evidence on one runner. It selects the commit
+immediately before the nearest OINK pin transition within the PR's changes since its merge base, ignoring subsequent fixes and Go-only edits.
+Advancing the target branch alone does not trigger capture. `capture_oink_evidence.py` reuses the updater's capture
+and measurement functions, uploading screenshots, raw search samples, asset sizes and logs; failed captures retain their failure report.
+Keep the checkout unchanged until capture finishes. The helper rechecks committed inputs and the recorded HEAD between captures and before reporting success.
+Its `ci-evidence-only` report is not full acceptance and never advances the reviewed inventory. Blocking build/E2E gates remain mandatory.
+If the baseline needs a different Hugo, capture fails explicitly; supply its pinned compiler with `BEFORE_HUGO_BIN` when rerunning the helper.
+Different baseline/current Go pins stop both captures; the helper currently requires matching Go versions.
+Use an empty output directory outside Git checkouts, without symlinked components below the temporary root.
+Untracked Hugo inputs, including ignored static files, are rejected before capture. The updater fixes `GOTOOLCHAIN=local` to match CI's pinned toolchain.
 
-   ```sh
-   scripts/update-oink.sh v1.3.1 --resume --accept-reviewed --work-dir "$upgrade_dir"
-   ```
+## Evidence and failure recovery
 
-   This acknowledges review; it does not bypass any tests. The baseline advances
-   only after every command succeeds. If a test fails, fix its cause and rerun.
-5. Inspect the visual captures under the work directory's `before/` and `after/`, compare before
-   and after desktop/mobile in both languages, and independently review the final
-   diff before release. Automated success is not a visual approval or a promise
-   of compatibility with every untested upstream change.
-
-Get upstream directories for comparison without changing the site pin:
-
-```sh
-go mod download -json github.com/pgsty/oink@v1.3.1
-go mod download -json github.com/pgsty/oink@v1.2.0
-git diff --check
-git diff -- go.mod go.sum layouts assets scripts .github/workflows/hugo.yml
-```
-
-## Keeping upgrades small
-
-The default workflow remains one command: `scripts/update-oink.sh <release-tag>`.
-If the watched integration files are unchanged, the runner completes all checks and
-records the new baseline. A reported upstream change is an impact to review, not
-an instruction to rewrite every listed file. When an adaptation is necessary,
-keep the pinned target, fix the affected integration and use the printed resume
-command. `--accept-reviewed` acknowledges that review; it never skips validation.
-
-The [official Module upgrade guide](https://oink.pgsty.com/docs/admin/upgrade/)
-uses `hugo mod get github.com/pgsty/oink@<release-tag>`, `hugo mod tidy`, then
-`hugo mod graph` and a warning-strict build without local module replacements.
-`hugo mod tidy` is different from `go mod tidy`: the latter sees no Go source
-imports in this Hugo site and can remove the theme. Our runner uses `go get`
-and keeps exactly the two target checksums under the site's sole-theme contract.
-
-The official tagged `bin/update-consumers.py` is useful for several consumer
-sites; explicit `--sites` can select a linked worktree. Its pin/graph/build checks
-do not replace this site's historical navigation, search, AI consent and browser
-contracts. Use our existing runner for HugeGraph rather than running both upgrade
-controllers or bypassing the site's checks.
-
-The runner validates the release in an isolated environment: no inherited Hugo
-module replacement or workspace, `GOWORK=off`, and the actual Hugo module graph
-must match the pin. A local `_vendor` tree stops validation so a cached theme
-cannot masquerade as the selected release. Normal preview commands retain their
-local-development capabilities. Generated artifacts and failures are retained;
-there is no automatic deletion of user work or rollback.
-
-For 1.1 → 1.2, a zero-adaptation upgrade was not possible:
-
-| Cause | Minimal local adaptation |
+| Evidence | Meaning |
 | --- | --- |
-| The navbar override retained the old theme menu | Delegate the header and mobile drawers to the public Appearance partial |
-| The local 404 and SEO partials shadowed upstream fixes | Add preset attributes; absorb true-translation and pagination SEO behavior |
-| Brand CSS targeted the former menu selector | Update the two selectors for the public Appearance control |
-| Virtual Docs groups had `toc_hide: true` | Remove that flag in both languages; retain all non-public grouping constraints |
+| `report.md`, `review.json` | Current status, review impacts, command results, durations, comparison and exact recovery/resume commands |
+| `logs/` | Per-command combined stdout/stderr, including failed commands and actual historical cache outcomes |
+| `before/`, `after/` | Paired latest-only page captures; `before/` also retains the first lock/inventory backup |
+| `after-site/` | Full aggregate-site visual captures, separate from the paired latest-only evidence |
+| `before-metrics.json`, `after-metrics.json` | Latest-only artifact bytes, estimated gzip bytes, build duration and actual tool versions |
+| `before-browser/`, `after-browser/` | Raw cold/warm bilingual search samples and summaries from the same browser harness |
+| `before-source/`, `baseline-site/` | Original detached checkout and its built site; the original commit never follows later edits |
+| `build-plan.json`, `artifacts/`, `site/` | Cache eligibility, individually validated versions and their validated aggregate |
 
-The fourth issue changes navigation behavior and is caught by the browser suite,
-not merely by matching override hashes. The first upgrade attempt reported 28
-upstream files, largely including stylesheet dependencies; only the affected
-local integrations needed adaptation. Blog taxonomy and native content components
-are separate content improvements, not prerequisites for the module upgrade.
+Generated asset totals include all emitted JS/CSS files, not initial-page transfer. Estimated gzip sizes do not claim CDN compression behavior. Build
+numbers are single observations from isolated empty Hugo caches; repeat them if making a performance claim. Browser timing samples carry their query,
+language, browser and run conditions. Keep upstream headline numbers separate from HugeGraph measurements.
 
-Future low-effort upgrades depend on keeping local customizations small: use
-configuration, content metadata, site hooks and public APIs first. Do not copy a
-shared template just to enable an existing feature. When the theme offers a public
-extension point that replaces a necessary override, remove the override after
-proving parity with the site's version/language/AI/keyboard behavior. Avoid a new
-DOM controller or automated text migration for content that already works.
+Failures retain the evidence and local adaptations. Fix the reported problem and reuse the original `--work-dir` with `--resume`. If baseline capture
+failed before dependency mutation, resume accepts only the original unchanged locks. Never relabel a partially upgraded page as the Before capture.
+If Go updated the target pin but was interrupted before writing its checksums, the matching original transaction reruns the exact target `go get`
+and then applies the same strict checksum and module-graph verification. A fresh resume directory or same-version backup cannot authorize that repair;
+use the original transaction or restore its locks. Writable artifact paths must not be symbolic links, including when resuming.
+The updater does not automatically revert code, commit, push or publish.
 
-## Customization map
+A task-local installed Chromium can be selected with `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` (resolved to an executable file before any build).
+Each invocation, including resume, runs `npm ci` before browser validation; later stages in that invocation reuse it only while the checkout and lock match.
+Playwright rechecks its managed browser cache on each setup, including resume. Full acceptance still requires the Firefox/WebKit checks;
+unavailable browsers are a failed prerequisite, not a skip that counts as a pass. CI installs the pinned Playwright browsers.
 
-| Customization | Local entry | Review evidence |
+## Compatibility review map
+
+| Integration | Local entry | Required evidence |
 | --- | --- | --- |
-| Version/language navigation and historical shell | `layouts/`, `scripts/versioning.py` | All-version aggregate, versioning and platform browser tests |
-| Browser language default and manual preference | `assets/js/language-preference.js`, `hooks/head-end.html` | Homepage, explicit links, storage, palette and keyboard browser tests |
-| Sidebar expansion memory | `assets/js/hugegraph-shell.js` | Public OinkSidebar API, storage/focus/keyboard browser tests |
-| Version/language-scoped Ask AI, local unindexed notice, consent and community entry | `hugo.yaml`, `layouts/_partials/ai/config.html`, `assets/js/kapa-adapter.js`, `hooks/body-end.html`, `footer.html` | Public search-tail API, real Hugo config rendering, adapter and AI browser tests |
-| Brand and layout | `assets/scss/`, `data/`, `i18n/` | Bilingual desktop/mobile, dark/light and print captures |
-| Native content components | `content/`, `assets/scss/_styles_project.scss`, `dist/validate-site-output.py` | Exact component data carriers and payload sinks; Markmap scaled text and contrast in both themes |
+| Native CSS and branding | `assets/css/project*`, CSS bundle hooks, `data/`, `i18n/` | Six reader presets, light/dark, responsive and Print; no retired Sass hooks or CSP data-URL regression |
+| Navigation and keyboard behavior | `navbar.html`, `footer.html`, shell hooks | Native overflow/version menus, top help panel, history, mobile utilities, keyboard focus and IME |
+| Full-text and field search | Site search config, `.fields`, field anchors | All existing ranking cases, split/body indexes, lazy loading and exact parameter destinations |
+| Page actions and Duo View | `actions/manifest.html`, compare public interfaces | Page-scoped real translation availability, lazy panes, mobile tabs and history |
+| Historical shell and languages | `language-preference.js`, `hugegraph-shell.js`, version partials | Existing URLs, language/version navigation, no duplicate controllers |
+| Kapa and consent | `kapa-adapter.js`, body/footer hooks | No AI request before consent or when disabled; no duplicate widget inside comparison panes |
+| SEO and content outputs | Alternates, content/Print/Markdown hooks | Canonical/hreflang, real translations, RSS/Print/Markdown isolation and readable component fallbacks |
+| Archive assembly and caches | `versioning.py`, `version_cache.py`, `versions.json` | Every configured release, valid digests and toolchain/theme invalidation; restored artifacts revalidated |
 
-Markmap text and Print colours now come from OINK; do not restore a site token
-override when upgrading. Component payload validation follows the pinned runtime's actual URL, HTML and
-CSS sinks. Recheck those contracts when component runtimes change; an unchanged
-template name does not prove that an updated runtime consumes data safely.
+The inventory stores upstream hashes, not copied sources. It watches matching local overrides, CSS selectors and the search/fields/navigation/appearance/
+comparison interfaces, plus consumed keyboard, history, rich-copy, media, Timeline and Update entry points. Additions, removals and changes require review.
+Unchanged hashes alone do not prove interaction compatibility. Prefer deleting
+redundant overrides when the target's native implementation meets the site's requirements.
 
-`scripts/oink-overrides.json` records upstream hashes, not copies of upstream
-code. The generated inventory covers same-name local layouts/assets/translations/data,
-the sidebar/search/surface/appearance interface files and upstream SCSS used by local CSS.
-New, removed or changed upstream files in that inventory require review. Site-only
-hooks are listed above; their behavior is checked by tests rather than inferred
-from matching filenames. Template hashes alone never prove full compatibility.
+Native reading history stays in the browser's local storage, scoped to the site's base path. Turning off single-key shortcuts does not disable history;
+check its clear/remove controls and version-path isolation as well as the keyboard preference. Keep native reading-width and rich-copy behavior.
 
-Adding or removing a same-name local override changes the inventory even without
-a theme upgrade. The read-only `--check-baseline` diagnostic names added, removed,
-and changed paths. Review those changes, then run
-`scripts/update-oink.sh <pinned-version> --resume --accept-reviewed` to validate
-and record the revised inventory; use the version currently pinned in `go.mod`.
+Use `.fields` only for real parameter definitions where stable anchors and layout improve navigation. Preserve explicit public IDs. Keep ordinary tables
+compact and avoid bulk conversion of archived parameter tables. Check current and archived content against shared CSS changes.
 
-Hugo can fetch imports and rewrite locks even during `hugo mod graph`. The
-diagnostic runs it in a sibling temporary workspace with independent lock copies,
-preserving current configuration and relative paths. It explicitly uses
-`--config hugo.yaml --environment production`, matching the release build
-entry and ignoring a caller's development environment selection. The checkout's parent must
-be writable; failure leaves the original `go.mod` and `go.sum` unchanged.
+## Duo View contracts
 
-The baseline advances only after manual compatibility review and the full
-automated verification pass.
+Keep `params.ui.compare: true` and Slate as the default reader preset. Native OINK discovers real same-origin HTML translations in Docs, Book and Blog,
+providing the page button, Command Palette action, `B` shortcut, Sync Scroll, lazy loading, mobile tabs, history and retry behavior. Do not add a second
+comparison controller or route map. HugeGraph has bilingual Docs and Blog content; test Book when real translated Book pages exist.
 
-The output validator checks ECharts option roots, active resource paths and
-HTML/CSS sinks. Ordinary dataset columns remain data. Checked colour sources
-accept literal colours, palettes, gradients and same-origin image patterns;
-`$fn:` colour callbacks are unsupported because their returned colours cannot
-be checked statically. Add a reviewed runtime output contract before using them.
+| Content | English | Chinese |
+| --- | --- | --- |
+| Latest Docs | `/docs/…` | `/cn/docs/…` |
+| Each archived release in `versions.json` | `/versions/<id>/docs/…` | `/versions/<id>/cn/docs/…` |
+| Blog shared by every release shell | `/blog/…` | `/cn/blog/…` |
 
-## Rollback
+Check entry from both languages. Native desktop panes and mobile tabs must remain readable. Missing/draft/non-HTML translations must not expose an entry;
+Print, Markdown and RSS must not carry the reader. Sync Scroll may align approximately when headings differ; improve important shared IDs where evidence
+shows poor alignment instead of rewriting the content tree.
 
-Keep the upgrade in a dedicated commit. To undo an already committed upgrade,
-revert that commit (including adaptations and the baseline), then rerun the
-restored target with `--resume`. For an uncommitted attempt, inspect `git diff`
-and restore only the upgrade files from the known pre-upgrade revision; do not
-reset the whole worktree or remove unrelated changes. The script never performs
-either rollback automatically. Publishing remains the existing release workflow.
+An iframe is an ordinary same-origin page. Keep article runtimes such as tables, diagrams, images and code active, while suppressing the top-level shell,
+language preference and Kapa initialization inside `window.OinkComparePane`. Before opening, neither the second document nor its reader runtime should load.
+
+## Full acceptance and cache behavior
+
+Full mode runs source/link tests, a fresh strict latest build, every configured version, aggregate/output validation, both AI modes, Firefox/WebKit
+compatibility checks, the complete Chromium regression suite, visual checks and measured search samples. A temporary oversized Markdown fixture also exercises
+native index splitting, Save-Data and failed-body retry;
+these fixture checks do not claim a production performance benefit. This includes the original search-ranking requirements,
+field destinations, six themes, mobile layouts, native components, keyboard behavior, Kapa/consent and ASF CSP. Review representative Before/After images
+and a short interaction GIF; keep the full captures as diagnostic evidence rather than putting every screenshot into a PR.
+
+Latest always rebuilds. Historical caches require matching source, shared shell, theme lock, Hugo/Go/WebP versions, origins, year fingerprints and file
+digests. Every restored artifact is validated again; invalid receipts/artifacts rebuild. Resume reuses only this existing validated cache path. Quick mode
+cannot certify missing historical or browser checks. Have an independent agent review the final combined diff for correctness, security, performance,
+compatibility, native reuse and unnecessary complexity.
+
+Release checks clear preview replacements/themes, set `GOWORK=off` and `HUGO_MODULE_WORKSPACE=off`, reject `_vendor`, and verify the Hugo graph. A correct
+`go.mod` alone does not prove the rendered site used that module.
+
+## ASF Staging and publication
+
+Open non-Draft ORG and ASF PRs from the same branch. PR approval or a local full pass is not an ASF Staging pass. The trusted workflow on ASF `master`
+selects an immutable candidate commit and reads its validated toolchain manifest as data; do not run candidate-controlled setup scripts with publication
+credentials. Use the workflow's staging operation after the necessary trusted workflow changes are available on ASF `master`.
+
+```text
+operation: staging-next
+scope: full
+candidate_branch: <candidate branch available in the ASF repository>
+confirmation: publish asf-staging-oink
+```
+
+Staging must wait for E2E success. Record the candidate SHA and workflow run; inspect the real staged origin's bilingual/version routes, same-origin iframe
+policy, canonical/hreflang, search, native components, Kapa consent, Print/RSS/Markdown and responsive captures. Changes to the trusted workflow may need a
+separate reviewed preparation step before it can build the new candidate. Do not work around that boundary by executing the candidate's publisher.
+
+Production is a separately authorized operation after Staging evidence is accepted. This upgrade command does not dispatch production, write `asf-site`
+or merge PRs. `netlify.toml` remains a derived legacy-preview configuration, not another release authority.
+
+## Rollback and cleanup
+
+Revert the complete focused upgrade commit/series, including locks, toolchain, compatibility changes and reviewed inventory. Do not reset unrelated work or
+only downgrade the theme lock under newer incompatible overrides. Validate the reverted release with its matching tools, rebuild all configured versions,
+and compare Staging with retained Before evidence. Production rollback uses the same explicit release authorization; never patch generated output by hand.
+
+For uncommitted recovery, inspect `review.json`'s exact recovery command: it restores only the first lock/inventory backup and retains adaptations. Toolchain
+and source edits need their own focused restore/revert. A fresh `--resume` backup may already pin the target, which the report explicitly records.
+
+Keep evidence through acceptance. When it is no longer needed, remove the detached baseline with `git worktree remove /path/to/upgrade-evidence/before-source`
+before deleting the external work directory. Retain release/rollback commit IDs and workflow links in the PR or upgrade report.

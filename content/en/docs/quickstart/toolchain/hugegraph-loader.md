@@ -125,15 +125,16 @@ Local disk files and HDFS files support resumable uploads.
 
 > **Concurrent imports**: Loader on the master branch supports LOADING owner protection on the same Server instance when the Server's `GET .../mode/owners` returns `protocol: 1`. Servers without this endpoint retain legacy import behavior without this protection; see the compatibility notes below.
 
-> **Testing Guide**: For running HugeGraph-Loader tests locally, please refer to [HugeGraph Toolchain Local Testing Guide](/docs/guides/toolchain-local-test)
+> **Testing Guide**: For running HugeGraph-Loader tests locally, please refer to [HugeGraph Toolchain Local Testing Guide](/docs/guides/dev-test/toolchain-local-test/)
 
 ### 2 Get HugeGraph-Loader
 
 HugeGraph-Loader is available in the following three ways:
 
-- Use docker image (Convenient for Test/Dev)
-- Download the compiled tarball
-- Clone source code then compile and install
+- [Use Docker image](#21-use-docker-image-convenient-for-testdev) — Quickly start a containerized loader for development and testing.
+- [Download compiled archive](#22-download-the-compiled-archive) — Download the official released Toolchain tarball.
+- [Compile from source](#23-clone-source-code-to-compile-and-install) — Build Loader from the Toolchain master branch with Java 17.
+{.cards}
 
 #### 2.1 Use Docker image (Convenient for Test/Dev)
 
@@ -190,11 +191,14 @@ For Oracle input, obtain a JDBC driver JAR compatible with your Oracle/JDK versi
 The startup script loads JARs there; installing a driver only in the local Maven repository does not put it on Loader’s runtime classpath.
 
 ### 3 How to use
-To import a dataset, prepare the schema, data and mapping, then run Loader.
-- Write graph schema
-- Prepare data files
-- Write input source map files
-- Execute command import
+
+Importing a dataset into HugeGraph follows four ordered steps:
+
+1. [Construct the graph schema](#31-construct-graph-schema) — Define property keys, vertex labels, and edge labels in Groovy.
+1. [Prepare data files](#32-prepare-data) — Format data records (TEXT, CSV, JSON, HDFS, or DB tables).
+1. [Write input source mapping file](#33-write-data-source-mapping-file) — Create the JSON mapping specification.
+1. [Execute data import](#34-execute-command-import) — Run `hugegraph-loader.sh` to load data into the graph.
+{.steps}
 
 #### 3.1 Construct graph schema
 
@@ -230,7 +234,7 @@ schema.edgeLabel("knows").sourceLabel("person").targetLabel("person").properties
 schema.edgeLabel("created").sourceLabel("person").targetLabel("software").ifNotExist().create();
 ```
 
-> See [HugeGraph Client](/docs/clients/hugegraph-client) for the schema API.
+> See [HugeGraph Client](/docs/clients/client/hugegraph-client/) for the schema API.
 
 #### 3.2 Prepare data
 
@@ -790,7 +794,7 @@ schema: required
 - date_format: customized date format, default value is yyyy-MM-dd HH:mm:ss, optional; if the date is presented in the form of timestamp, this item must be written as timestamp (fixed);
 - extra_date_formats: a customized list of another date formats, empty by default, optional; each item in the list is an alternate date format to the date_format specified date format;
 - time_zone: set which time zone the date data is in, default is GMT+8, optional;
-- skipped_line: current master `KafkaReader` does not implement this filter. Kafka messages go directly to the parser, so configuring this field does not skip blank or comment messages; preprocess them upstream or in the consumer to avoid parse failures;
+- skipped_line: current master `KafkaReader` does not implement this filter. Kafka messages go directly to the parser, so configuring this field does not skip blank or comment messages; preprocess them upstream or in the consumer to avoid parse failures, or export the messages to line-oriented files (CSV, TEXT, or JSON; not ORC or Parquet, whose readers do not check `skipped_line`) and load them through a `FILE`/`HDFS` input source (for CSV and TEXT, configure an explicit `header` or place a valid header on the first line before any lines to skip, since `FileLineFetcher.readHeader()` reads the first physical line before applying `skipped_line`);
 - batch_size: the maximum number of records fetched in one poll (`max.poll.records`), default is 500, optional;
 - early_stop: the record pulled from Kafka broker at a certain time is empty, stop the task, default is false, only for debugging, optional;
 

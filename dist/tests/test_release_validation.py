@@ -161,6 +161,30 @@ class ReleaseValidationTest(unittest.TestCase):
         with patch.object(SMOKE.OPENER, "open", return_value=response):
             self.assertEqual(SMOKE.request("http://127.0.0.1:8080/gremlin", {"gremlin": "g.V().count()"}), expected)
 
+    def test_prometheus_text_from_affected_and_fixed_servers(self):
+        # apache/hugegraph#3344 fixed metric names; #3348 fixed repeated families and unquoted labels.
+        family = "# TYPE org_apache_hugegraph_backend_cache_Cache_edge_DEFAULT_hugegraph_capacity gauge\n" \
+                 "org_apache_hugegraph_backend_cache_Cache_edge_DEFAULT_hugegraph_capacity 1000000\n"
+        affected = (family + family + "hugegraph-api.requests 3\n"
+                    "metrics_gauges_GET{name=FAILED_REQUEST,} 0\n")
+        fixed = ("# HELP hugegraph_info\n" + family + 'hugegraph_info{version="0.73.0.0",} 1.0\n'
+                 'metrics_gauges_GET{name="FAILED_REQUEST",} 0\n')
+        self.assertEqual(len(SMOKE.prometheus_problems(affected)), 3)
+        self.assertEqual(SMOKE.prometheus_problems(fixed), [])
+
+    def test_metrics_waits_for_the_first_report_and_needs_a_labelled_sample(self):
+        pages = {"/metrics/gauges": [{}, {"gauge": 1}], "/metrics": "# TYPE a gauge\na 1\n",
+                 "/metrics/statistics": "metrics_gauges_GET{name=\"TOTAL_REQUEST\",} 1\n"}
+        def fake(url, body=None, hubble=False, raw=False):
+            page = pages.get(url[len(SMOKE.SERVER):], {})
+            return page.pop(0) if isinstance(page, list) else page
+        with patch.object(SMOKE, "request", side_effect=fake), patch.object(SMOKE.time, "sleep") as pause:
+            SMOKE.metrics()
+            self.assertEqual(pause.call_count, 1)
+            pages["/metrics/gauges"] = [{"gauge": 1}]
+            pages["/metrics/statistics"] = 'hugegraph_info{version="0.73.0.0",} 1.0\n'
+            self.assertRaisesRegex(RuntimeError, "No request sample", SMOKE.metrics)
+
     def test_extract_expected_root(self):
         self.archive_with("./apache-hugegraph-1.8.0-src/LICENSE")
         SMOKE.extract(str(self.archive), str(self.root / "extracted"))

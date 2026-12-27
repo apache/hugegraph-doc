@@ -32,9 +32,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  HUGO_VERSION: 0.168.0
-  DART_SASS_VERSION: 1.105.2
   HUGO_ENVIRONMENT: production
+  GOTOOLCHAIN: local
   PRODUCTION_ORIGIN: https://hugegraph.apache.org/
   STAGING_ORIGIN: https://hugegraph-oink.staged.apache.org/
 
@@ -54,7 +53,10 @@ jobs:
       latest_sha: ${{ steps.plan.outputs.latest_sha }}
       source_sha: ${{ steps.plan.outputs.source_sha }}
       python_version: ${{ steps.python.outputs.python-version }}
+      hugo_version: ${{ steps.toolchain.outputs.hugo_version }}
+      go_version: ${{ steps.toolchain.outputs.go_version }}
       cache_key: ${{ steps.history-plan.outputs.key }}
+      cache_prefix: ${{ steps.history-plan.outputs.prefix }}
       history_hit: ${{ steps.history-lookup.outcome == 'success' && steps.history-lookup.outputs.cache-hit || 'false' }}
       groups: ${{ steps.groups.outputs.groups }}
       group_pattern: ${{ steps.groups.outputs.pattern }}
@@ -68,22 +70,6 @@ jobs:
         id: python
         with:
           python-version: "3.13"
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
-        with:
-          go-version-file: go.mod
-          cache: true
-      - name: Setup site compilers
-        uses: ./.github/actions/setup-site-tools
-        with:
-          hugo-version: ${{ env.HUGO_VERSION }}
-          dart-sass-version: ${{ env.DART_SASS_VERSION }}
-      - name: Install WebP validators
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends webp
-          command -v cwebp
-          command -v dwebp
-
       - name: Resolve trusted event plan
         id: plan
         env:
@@ -166,8 +152,32 @@ jobs:
             echo "source_sha=$latest_sha"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Validate source and version tooling
+      - name: Resolve candidate toolchain as data
+        id: toolchain
+        env:
+          SOURCE_SHA: ${{ steps.plan.outputs.source_sha }}
         run: |
+          # This parser comes from the trusted workflow checkout. Candidate
+          # input is limited to numeric version pins and its go.mod directive.
+          python3 scripts/site_toolchain.py --ref "$SOURCE_SHA" --github-output >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version: ${{ steps.toolchain.outputs.go_version }}
+          cache: true
+      - name: Setup site tools
+        uses: ./.github/actions/setup-site-tools
+        with:
+          hugo-version: ${{ steps.toolchain.outputs.hugo_version }}
+      - name: Install WebP validators
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends webp
+          command -v cwebp
+          command -v dwebp
+      - name: Validate source and version tooling
+        if: github.event_name != 'workflow_dispatch'
+        run: |
+          python3 scripts/site_toolchain.py --check
           bash dist/validate-links.sh
           go mod download
           PYTHONDONTWRITEBYTECODE=1 \
@@ -190,10 +200,11 @@ jobs:
           python3 scripts/version_cache.py plan \
             --resolved-manifest resolved-versions.json \
             --site-origin "$SITE_ORIGIN" --historical-origin "$HISTORICAL_ORIGIN" \
-            --hugo-version "$(hugo version)" --sass-version "$(sass --version)" --go-version "$(go version)" \
+            --hugo-version "$(hugo version)" --go-version "$(go version)" \
             --cache-dir "$RUNNER_TEMP/history-cache" --output cache-plan.json
           echo "key=$(jq -r .cacheKey cache-plan.json)" >> "$GITHUB_OUTPUT"
-      - name: Look up the complete historical bundle
+          echo "prefix=$(jq -r .cachePrefix cache-plan.json)" >> "$GITHUB_OUTPUT"
+      - name: Look up a compatible historical bundle
         id: history-lookup
         continue-on-error: true
         if: github.event_name != 'workflow_dispatch'
@@ -201,12 +212,15 @@ jobs:
         with:
           path: ${{ runner.temp }}/history-cache
           key: ${{ runner.os }}-${{ steps.history-plan.outputs.key }}
+          restore-keys: ${{ runner.os }}-${{ steps.history-plan.outputs.prefix }}
           lookup-only: true
       - name: Select bounded build groups
         id: groups
         env:
-          CACHE_HIT: ${{ steps.history-lookup.outcome == 'success' && steps.history-lookup.outputs.cache-hit || 'false' }}
+          CACHE_HIT: ${{ steps.history-lookup.outcome == 'success' && steps.history-lookup.outputs.cache-matched-key != '' && 'true' || 'false' }}
         run: |
+          # Prefix lookup avoids extra runners for a partial historical hit.
+          # Builders still verify every version receipt and validate its output.
           python3 scripts/version_cache.py groups \
             --resolved-manifest resolved-versions.json --cache-hit "$CACHE_HIT" > build-groups.json
           echo "groups=$(jq -c . build-groups.json)" >> "$GITHUB_OUTPUT"
@@ -221,6 +235,7 @@ jobs:
         run: |
           mkdir -p setup-site-tools
           cp .github/actions/setup-site-tools/action.yml setup-site-tools/action.yml
+          cp scripts/hugo_build.py setup-site-tools/hugo_build.py
       - name: Upload resolved version manifest
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
@@ -262,19 +277,29 @@ jobs:
           path: resolved
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
-          go-version-file: go.mod
+          go-version: ${{ needs.prepare.outputs.go_version }}
           cache: true
-      - name: Setup site compilers
+      - name: Setup site tools
         uses: ./resolved/setup-site-tools
         with:
-          hugo-version: ${{ env.HUGO_VERSION }}
-          dart-sass-version: ${{ env.DART_SASS_VERSION }}
+          hugo-version: ${{ needs.prepare.outputs.hugo_version }}
       - name: Cache Hugo resources
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ${{ env.HUGO_CACHEDIR }}
-          key: ${{ runner.os }}-hugo-${{ env.HUGO_VERSION }}-sass-${{ env.DART_SASS_VERSION }}-${{ hashFiles('resolved/setup-site-tools/action.yml') }}-group${{ matrix.group.id }}-${{ hashFiles('go.sum') }}
-          restore-keys: ${{ runner.os }}-hugo-${{ env.HUGO_VERSION }}-sass-${{ env.DART_SASS_VERSION }}-${{ hashFiles('resolved/setup-site-tools/action.yml') }}-group${{ matrix.group.id }}-
+          key: ${{ runner.os }}-hugo-${{ needs.prepare.outputs.hugo_version }}-${{ hashFiles('resolved/setup-site-tools/action.yml') }}-group${{ matrix.group.id }}-${{ hashFiles('go.sum') }}
+          restore-keys: ${{ runner.os }}-hugo-${{ needs.prepare.outputs.hugo_version }}-${{ hashFiles('resolved/setup-site-tools/action.yml') }}-group${{ matrix.group.id }}-
+      - name: Validate manual candidate source and version tooling
+        if: github.event_name == 'workflow_dispatch' && matrix.group.id == '0'
+        run: |
+          # Candidate code runs only on this unprivileged, read-only runner.
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends webp
+          python3 scripts/site_toolchain.py --check
+          bash dist/validate-links.sh
+          go mod download
+          PYTHONDONTWRITEBYTECODE=1 \
+            python3 -m unittest discover -s scripts -p 'test_*.py' -v
       - name: Verify pinned OINK module
         run: |
           lscpu | sed -n '/^CPU(s):/p; /^Model name:/p'
@@ -302,9 +327,9 @@ jobs:
         with:
           path: ${{ runner.temp }}/history-cache
           key: ${{ runner.os }}-${{ needs.prepare.outputs.cache_key }}
-          # A previous bundle is only transport: each version must pass its
-          # exact input fingerprint and file digest before it can be reused.
-          restore-keys: ${{ runner.os }}-history-v1-
+          # A compatible bundle is only transport: each version must pass its
+          # exact input fingerprint, file digest and current output validation.
+          restore-keys: ${{ runner.os }}-${{ needs.prepare.outputs.cache_prefix }}
       - name: Build and validate selected versions
         if: github.event_name != 'workflow_dispatch'
         env:
@@ -315,7 +340,7 @@ jobs:
           python3 scripts/version_cache.py plan \
             --resolved-manifest selected-versions.json \
             --site-origin "$SITE_ORIGIN" --historical-origin "$HISTORICAL_ORIGIN" \
-            --hugo-version "$(hugo version)" --sass-version "$(sass --version)" --go-version "$(go version)" \
+            --hugo-version "$(hugo version)" --go-version "$(go version)" \
             --cache-dir "$RUNNER_TEMP/history-cache" --output "$RUNNER_TEMP/cache-plan.json" \
             --expected-plan resolved/cache-plan.json
           python3 scripts/build_versions.py \
@@ -366,6 +391,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions: { contents: read }
+    outputs:
+      e2e_result: ${{ steps.e2e.outcome }}
     env:
       HUGO_CACHEDIR: /tmp/hugo-cache-${{ github.run_id }}-${{ github.run_attempt }}-aggregate
     steps:
@@ -458,18 +485,17 @@ jobs:
           cache-dependency-path: tests/e2e/package-lock.json
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
-          go-version-file: go.mod
+          go-version: ${{ needs.prepare.outputs.go_version }}
           cache: true
-      - name: Setup site compilers
+      - name: Setup site tools
         uses: ./resolved/setup-site-tools
         with:
-          hugo-version: ${{ env.HUGO_VERSION }}
-          dart-sass-version: ${{ env.DART_SASS_VERSION }}
-      - name: Install Chromium test workspace
+          hugo-version: ${{ needs.prepare.outputs.hugo_version }}
+      - name: Install browser test workspace
         working-directory: tests/e2e
         run: |
           npm ci
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium firefox webkit
       - name: Build manifest-derived AI fixture
         run: |
           python3 scripts/versioning.py config \
@@ -477,10 +503,11 @@ jobs:
             --site-origin http://127.0.0.1:4174/ \
             --historical-origin "$PRODUCTION_ORIGIN" \
             --output "${RUNNER_TEMP}/ai-version-config.json"
-          hugo \
+          python3 resolved/setup-site-tools/hugo_build.py hugo \
             --config "hugo.yaml,${RUNNER_TEMP}/ai-version-config.json,tests/e2e/ai-enabled.yaml" \
             --destination "${RUNNER_TEMP}/ai-site" \
-            --cleanDestinationDir --gc --minify --environment production
+            --cleanDestinationDir --gc --minify --environment production \
+            --printPathWarnings --printI18nWarnings --logLevel info
       - name: Build AI-disabled rollback fixture
         run: |
           python3 scripts/versioning.py config \
@@ -488,18 +515,22 @@ jobs:
             --site-origin http://127.0.0.1:4175/ \
             --historical-origin "$PRODUCTION_ORIGIN" \
             --output "${RUNNER_TEMP}/ai-disabled-version-config.json"
-          hugo \
+          python3 resolved/setup-site-tools/hugo_build.py hugo \
             --config "hugo.yaml,${RUNNER_TEMP}/ai-disabled-version-config.json,tests/e2e/ai-disabled.yaml" \
             --destination "${RUNNER_TEMP}/ai-disabled-site" \
-            --cleanDestinationDir --gc --minify --environment production
-      - name: Run blocking Chromium contracts
+            --cleanDestinationDir --gc --minify --environment production \
+            --printPathWarnings --printI18nWarnings --logLevel info
+      - name: Run blocking browser contracts
+        id: e2e
         working-directory: tests/e2e
         env:
           SITE_ROOT: ${{ runner.temp }}/public-site
           AI_SITE_ROOT: ${{ runner.temp }}/ai-site
           AI_DISABLED_SITE_ROOT: ${{ runner.temp }}/ai-disabled-site
           EXPECTED_VERSIONS: ${{ needs.prepare.outputs.selection }}
-        run: npm run test:ci
+        run: |
+          npm run test:browsers
+          npm run test:ci
       - name: Upload E2E report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -508,20 +539,43 @@ jobs:
           path: |
             tests/e2e/playwright-report
             tests/e2e/test-results
+            tests/e2e/playwright-compat-report
+            tests/e2e/test-results-compat
           retention-days: 7
           if-no-files-found: warn
 
   visual:
     needs: [prepare, aggregate]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     continue-on-error: true
     permissions: { contents: read }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ needs.prepare.outputs.source_sha }}
+          fetch-depth: 0
           persist-credentials: false
+      - name: Plan paired OINK evidence
+        id: upgrade-evidence
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/capture_oink_evidence.py --pr-base "$PR_BASE_SHA" --plan >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        if: steps.upgrade-evidence.outputs.changed == 'true'
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        if: steps.upgrade-evidence.outputs.changed == 'true'
+        with:
+          go-version: ${{ needs.prepare.outputs.go_version }}
+          cache: true
+      - name: Setup evidence compiler
+        if: steps.upgrade-evidence.outputs.changed == 'true'
+        uses: ./.github/actions/setup-site-tools
+        with:
+          hugo-version: ${{ needs.prepare.outputs.hugo_version }}
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: "24"
@@ -539,17 +593,33 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           npm run test:visual
+      - name: Capture paired OINK evidence
+        if: ${{ !cancelled() && steps.upgrade-evidence.outputs.changed == 'true' }}
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends webp
+          python3 scripts/capture_oink_evidence.py --pr-base "$PR_BASE_SHA" --output "$RUNNER_TEMP/oink-evidence"
       - name: Upload advisory visual evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: visual-evidence-${{ github.run_id }}-${{ github.run_attempt }}
-          path: tests/e2e/visual-results
+          path: |
+            tests/e2e/visual-results
+            ${{ runner.temp }}/oink-evidence/*.json
+            ${{ runner.temp }}/oink-evidence/report.md
+            ${{ runner.temp }}/oink-evidence/logs
+            ${{ runner.temp }}/oink-evidence/before
+            ${{ runner.temp }}/oink-evidence/after
+            ${{ runner.temp }}/oink-evidence/before-browser
+            ${{ runner.temp }}/oink-evidence/after-browser
           retention-days: 7
           if-no-files-found: warn
 
   publish:
-    if: needs.prepare.outputs.publish_branch != ''
+    if: needs.prepare.outputs.publish_branch != '' && needs.aggregate.result == 'success' && needs.aggregate.outputs.e2e_result == 'success'
     needs: [prepare, aggregate]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -563,7 +633,9 @@ jobs:
         env:
           TARGET: ${{ needs.prepare.outputs.publish_branch }}
           PREFIX: ${{ needs.prepare.outputs.artifact_prefix }}
+          E2E_RESULT: ${{ needs.aggregate.outputs.e2e_result }}
         run: |
+          test "$E2E_RESULT" = success
           case "$PREFIX:$TARGET" in
             production:asf-site|staging:asf-staging-oink) ;;
             *) exit 1 ;;

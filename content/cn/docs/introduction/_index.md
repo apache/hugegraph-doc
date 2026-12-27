@@ -22,17 +22,17 @@ HugeGraph 支持百亿以上的顶点和边的快速存储与查询，具备出�
 ## 生态系统全景
 
 ```text
-┌────────────────────────────────────────────────────────────────────┐
-│            Apache HugeGraph - Full-Stack Graph System             │
-├──────────────────┬────────────────────┬────────────────────────────┤
-│  Graph DB (OLTP) │    Graph Compute   │          Graph AI          │
-│  HugeGraph       │  Vermeer (Memory)  │       HugeGraph-AI         │
-│  Server          │  Computer (Dist.)  │     GraphRAG / GNN / Py    │
-├──────────────────┴────────────────────┴────────────────────────────┤
-│                       HugeGraph Toolchain                          │
-│ Hubble | Loader | Client (Java/Go/Python; Rust WIP) | Spark | Tools│
-│ SeaTunnel 3.0+: Source + Sink                                      │
-└────────────────────────────────────────────────────────────────────┘
++----------------------------------------------------------------------+
+|              Apache HugeGraph - Full-Stack Graph System              |
++------------------+--------------------+------------------------------+
+| Graph DB (OLTP)  | Graph Compute      | Graph AI                     |
+| HugeGraph        | Vermeer (Memory)   | HugeGraph-AI                 |
+| Server           | Computer (Dist.)   | GraphRAG / GNN / Py          |
++------------------+--------------------+------------------------------+
+|                         HugeGraph Toolchain                          |
+| Hubble | Loader | Client (Java/Go/Python; Rust WIP) | Spark | Tools  |
+| SeaTunnel 3.0+: Source + Sink                                        |
++----------------------------------------------------------------------+
 ```
 
 ## HugeGraph Server（OLTP 图引擎）
@@ -43,7 +43,7 @@ HugeGraph Server 是图数据库的 OLTP 引擎和服务入口，负责属性图
 - **查询语言**：支持 Gremlin（TinkerPop 3）和 Cypher（OpenCypher）
 - **REST API**：提供 Schema、图数据、查询、任务和运维接口
 - **索引与查询**：支持精确查询、范围查询和复合条件查询
-- **存储后端**：1.7.0 至 `master` 主要支持 RocksDB（单机）、HStore（分布式）和 HBase
+- **存储后端**：支持 RocksDB（单机推荐）、HStore（分布式推荐）和 HBase（Cassandra、MySQL、PostgreSQL 等历史后端已在 1.7.0 禁用并在 1.8.0 彻底移除）
 
 主要模块包括 `hugegraph-core`、存储后端模块和 `hugegraph-api`。Core 实现图模型、事务和查询逻辑，后端模块负责连接具体存储系统，API 模块负责 HTTP 接入。当前 REST 资源路径包含图空间与图名称，例如：
 
@@ -64,7 +64,7 @@ HugeGraph Toolchain 提供客户端、数据导入、可视化管理、Spark 集
 
 | 模块 | 用途 |
 |---|---|
-| [Client](/cn/docs/quickstart/client/hugegraph-client/) | 封装 Schema 管理、图数据读写、Gremlin 和 Traverser API；支持 Java、[Python](/cn/docs/quickstart/client/hugegraph-client-python/) 和 [Go](/cn/docs/quickstart/client/hugegraph-client-go/)，Rust 客户端正在开发中 |
+| [Client](/cn/docs/clients/client/hugegraph-client/) | 封装 Schema 管理、图数据读写、Gremlin 和 Traverser API；支持 Java、[Python](/cn/docs/clients/client/hugegraph-client-python/) 和 [Go](/cn/docs/clients/client/hugegraph-client-go/)，Rust 客户端正在开发中 |
 | [Loader](/cn/docs/quickstart/toolchain/hugegraph-loader/) | 从本地文件、HDFS、JDBC、Kafka 或其他图读取数据，转换为顶点和边后批量导入 HugeGraph |
 | [Hubble](/cn/docs/quickstart/toolchain/hugegraph-hubble/) | 提供图连接、Schema、数据导入、Gremlin 查询和图形化结果展示的 Web 管理界面 |
 | [Spark Connector](/cn/docs/quickstart/toolchain/hugegraph-spark-connector/) | 在 Spark 作业中批量读写 HugeGraph，适合大数据离线处理 |

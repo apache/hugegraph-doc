@@ -31,10 +31,12 @@ PD listens on three ports:
 
 ### 3 Deployment
 
-There are two ways to deploy the HugeGraph-PD component:
+Choose a deployment method for the HugeGraph-PD component:
 
-- Method 1: Download the tar package
-- Method 2: Compile from source
+- [Download released archive](#31-download-the-tar-package) — Download the bundled official release package.
+- [Compile from source](#32-compile-from-source) — Build the latest master PD module with Maven and Java 17.
+- [Docker deployment](#33-docker-deployment) — Run containerized PD for local trials or cluster testing.
+{.cards}
 
 #### 3.1 Download the tar package
 
@@ -49,25 +51,27 @@ cd apache-hugegraph-incubating-1.7.0/apache-hugegraph-pd-incubating-1.7.0
 
 #### 3.2 Compile from source
 
-```bash
-# 1. Clone the source code
-git clone https://github.com/apache/hugegraph.git
+1. **Clone the source code:**
 
-# 2. Build the project
-cd hugegraph
-mvn clean install -DskipTests=true
+   ```bash
+   git clone https://github.com/apache/hugegraph.git
+   cd hugegraph
+   ```
 
-# 3. After a successful build, the PD directory and packages are located at
-#    hugegraph-pd/apache-hugegraph-pd-{version}          (unpacked PD distribution)
-#    hugegraph-pd/apache-hugegraph-pd-{version}.tar.gz   (PD only package, Linux build hosts only)
-#    target/apache-hugegraph-{version}.tar.gz            (PD + Store + Server package)
-```
+1. **Build the PD module:**
 
-To build only the PD distribution and the modules it depends on:
+   ```bash
+   # Build only the PD distribution and its dependencies
+   mvn clean package -pl hugegraph-pd/hg-pd-dist -am -DskipTests
+   ```
 
-```bash
-mvn clean package -pl hugegraph-pd/hg-pd-dist -am -DskipTests
-```
+1. **Locate the distribution output:**
+
+   ```bash
+   cd hugegraph-pd/apache-hugegraph-pd-*/
+   ls -la bin conf lib
+   ```
+{.steps}
 
 The unpacked distribution contains just three directories: `bin` (start and stop scripts), `conf` (`application.yml`, `application.yml.template`, `log4j2.xml`, `verify-license.json`) and `lib` (the `hg-pd-service` jar).
 
@@ -82,8 +86,13 @@ docker build -f hugegraph-pd/Dockerfile -t hugegraph/pd:local .
 
 To run master-built PD alone, first set a deployment-specific secret and replace example addresses with addresses reachable by the container:
 
+The `mkdir -p` and nonrecursive `chown` below are for a new empty directory. Before reusing data written by a root image, stop PD and run
+`sudo chown -R 10001:10001 /path/to/data` once, then start the UID 10001 image.
+
 ```bash
 export HG_PD_AUTH_SECRET_KEY="$(openssl rand -hex 24)"
+# Master-built images run as UID 10001; the host data directory must be writable by it
+mkdir -p /path/to/data && sudo chown 10001:10001 /path/to/data
 docker run -d \
   -p 8620:8620 -p 8686:8686 -p 8610:8610 \
   -e HG_PD_GRPC_HOST=192.168.1.10 \
@@ -133,7 +142,7 @@ These tables list master configuration values and code defaults. See the [PDConf
 | `grpc.host` | `127.0.0.1` | none, required | Address this PD advertises for gRPC. Store and Server connect here, so set it to a reachable IPv4 address or hostname, never `127.0.0.1` or `0.0.0.0`, in a distributed deployment. |
 | `grpc.port` | `8686` | none, required | gRPC port. |
 | `server.port` | `8620` | none, required | REST API port. Also the port reported in Raft member information. |
-{.td-table--wide}
+{.fields}
 
 `application.yml.template` also carries `grpc.netty-server.max-inbound-message-size: 100MB`, but PD sets the gRPC server's inbound message limit to 1 GB in code, so that key has no effect.
 
@@ -149,7 +158,7 @@ These tables list master configuration values and code defaults. See the [PDConf
 | `raft.rpc-timeout` | not set | `10000` | Timeout of a Raft RPC between PD nodes, in milliseconds. Also the deadline of the ReadIndex wait that PD runs before it reads an id counter; id allocation fails when the wait takes longer. |
 | `raft.rpc-connect-timeout` | not set | `1000` | Timeout of the Ping that opens a Raft connection to a peer, in milliseconds. A candidate connects to its peers one at a time, so an election waits this long for each peer that accepts the TCP connection but does not answer. Requests on an open connection use `raft.rpc-timeout`. |
 | `raft.rpc-install-snapshot-timeout` | not set | `0` | Timeout for sending a snapshot to a follower that fell behind the log, in milliseconds. `0` uses `raft.rpc-timeout`. Raise it if large snapshots time out. |
-{.td-table--wide}
+{.fields}
 
 `raft.rpc-connect-timeout` and `raft.rpc-install-snapshot-timeout` exist only in versions after 1.7.0. In 1.7.0, `raft.rpc-timeout` is also the connect and
 install-snapshot timeout, and id allocation runs no ReadIndex wait.
@@ -160,10 +169,19 @@ install-snapshot timeout, and id allocation runs no ReadIndex wait.
 |-----|---------------|------------------|-------------|
 | `pd.data-path` | `./pd_data` | none, required | Metadata directory. Holds the RocksDB store in `rocksdb/` and the Raft log, metadata and snapshots in `pd_raft/`. |
 | `pd.patrol-interval` | `1800` | `300` | Seconds between patrol runs, which check partition health across stores and rebalance partition counts. |
-| `pd.initial-store-count` | `1` | `3` | Minimum number of active Store nodes. Below this the cluster state becomes `Cluster_Not_Ready` and the cluster is treated as unavailable. Set it to the number of stores you deploy. |
+| `pd.initial-store-count` | `1` | `1` | Required eligible Store count before any shard group exists. Set for the initial topology; it is not a runtime replica count. |
+| `pd.min-store-count` | not set | `0` | First-bootstrap seed for the persisted placement/drain floor. Existing PD configuration takes precedence; `0` adds no floor beyond the desired replica count. |
 | `pd.initial-store-list` | `127.0.0.1:8500` | empty | Comma separated Store gRPC addresses (`ip:port`) that are activated automatically when they register. An entry may also carry a group id as `store_address/group_id`. |
 | `pd.cluster_id` | not set | `1` | Cluster id, used to keep separate PD clusters apart. |
-{.td-table--wide}
+{.fields}
+
+Before any shard group exists, bootstrap requires enough eligible `Up` Stores for the initial count, desired replica count and persisted placement
+floor. Set the initial Store count and shard replica count independently; changing one does not change the other.
+
+For existing groups, PD checks whether a strict majority of each group's known `Leader`/`Follower` voters have fresh Store leases. `Learner` and
+pending `None` targets do not count as voters. A serving `Exiting` source can still contribute a live vote, but cannot receive new replicas.
+This metadata health hint does not prove committed Raft membership, successful writes or completed migration; JRaft enforces the actual quorum.
+New placement and drain destinations must still satisfy the configured replica count and persisted floor, rather than silently reducing replicas.
 
 **Store management**
 
@@ -174,7 +192,7 @@ install-snapshot timeout, and id allocation runs no ReadIndex wait.
 | `store.monitor_data_enabled` | `true` | `false` | Whether to persist Store monitoring samples. |
 | `store.monitor_data_interval` | `1 minute` | `1 minute` | Sampling interval, written as `<number> <unit>` with unit one of `second`, `minute`, `hour`, `day`, `month`, `year`. The number defaults to 1 when omitted. |
 | `store.monitor_data_retention` | `1 day` | `1 day` | How long monitoring samples are kept, same format as above. |
-{.td-table--wide}
+{.fields}
 
 **Partitions**
 
@@ -182,7 +200,7 @@ install-snapshot timeout, and id allocation runs no ReadIndex wait.
 |-----|---------------|------------------|-------------|
 | `partition.default-shard-count` | `1` | `3` | Number of replicas per partition. Use `3` for a production cluster. |
 | `partition.store-max-shard-count` | `12` | `24` | Maximum number of partition replicas one Store holds. |
-{.td-table--wide}
+{.fields}
 
 The initial partition count is derived from these two values and the size of `pd.initial-store-list`:
 
@@ -201,7 +219,7 @@ initial partitions = store count * partition.store-max-shard-count / partition.d
 | `management.metrics.export.prometheus.enabled` | `true` | Spring Boot default | Exposes `/actuator/prometheus`. |
 | `management.endpoints.web.exposure.include` | `health,metrics,prometheus` | Spring Boot exposes only `health` by default | Actuator allowlist; these endpoints bypass the PD REST Basic interceptor. |
 | `logging.config` | `file:./conf/log4j2.xml` | none | Log4j2 configuration. Writes `logs/hugegraph-pd.log`, `logs/hugegraph-pd_raft.log` and `logs/audit-hugegraph-pd.log`. |
-{.td-table--wide}
+{.fields}
 
 **Thread pools**
 
@@ -213,7 +231,7 @@ initial partitions = store count * partition.store-max-shard-count / partition.d
 | `job.uninterruptibleThreadPool.core` | `0` | Core size of the background metadata job pool. A value of 0 or less means half the available processors. |
 | `job.uninterruptibleThreadPool.max` | `256` | Maximum size of that pool. |
 | `job.uninterruptibleThreadPool.queue` | unbounded | Queue capacity of that pool. |
-{.td-table--wide}
+{.fields}
 
 #### 4.2 Single-node configuration
 
@@ -321,6 +339,11 @@ The script requires Java 17 or later on `PATH` or in `JAVA_HOME` (Java ≥ 11 on
 It exits without doing anything if it finds a Java process already using this installation's `conf` directory.
 
 The lifecycle details below describe current master builds. The downloaded 1.7.0 launcher does not include those repairs.
+
+Current PD startup waits up to 30 seconds when another process holds the metadata RocksDB `LOCK` under `<pd.data-path>/rocksdb`.
+It fails startup if the lock remains held; other open failures are not retried. Check that the previous JVM has exited instead of deleting `LOCK`
+files to bypass the conflict. This wait applies to metadata startup, not snapshot loading.
+
 Supported flags, with GC version limits noted below:
 
 | Flag | Values | Default | Description |
@@ -552,4 +575,52 @@ The two `log` endpoints take a time range as `{"startTime": "...", "endTime": ".
 
 PD registers its own meters under the `hg` prefix, so `/actuator/prometheus` exposes `hg_up`, `hg_graphs`, `hg_stores` and `hg_terms` alongside the standard JVM metrics, plus per-graph partition and size meters once graphs exist.
 
+It also exposes Raft membership gauges for monitoring and alerting on quorum loss:
+- `hg_raft_leader`: `1` if this PD node is the elected Raft leader, `0` otherwise.
+- `hg_raft_has_leader`: `1` if this PD node observes an active Raft leader (i.e. is part of a quorum), `0` when quorum is lost.
+- `hg_raft_alive_peers`: Number of active Raft peers (including itself) that the leader has heard from within the leader lease timeout;
+  reported as `NaN` on non-leader follower nodes.
+
+> [!NOTE]
+> **Quorum Loss Alerting**: Cluster quorum is lost when `sum(hg_raft_leader) == 0` or `hg_raft_has_leader == 0` across all members. Alert rules should
+> configure a `for:` window longer than the Raft election timeout (e.g. `for: 30s`) to avoid false positives during expected leader transitions.
+> To alert on peer degradation from Prometheus, query `hg_raft_alive_peers and on(instance) (hg_raft_leader == 1)`.
+
 In versions after 1.7.0, PD also exports, for each registered store, `hg_store_state{store="<id>",state="<state>"}`, which is `1` for the store's current state (`Unknown`, `Pending`, `Up`, `Offline`, `Exiting` or `Tombstone`) and `0` for the others, and `hg_store_leader_count{store="<id>"}`, the number of shard groups whose leader is on that store. A rebuilt Store reports `0` leaders until leadership moves back to it. Every PD member reads the same replicated metadata, so select one instance before aggregating these series.
+
+#### 7.6 Store Decommissioning and Drain Lifecycle
+
+Retire a Store through `Exiting` while it keeps serving the replicas being migrated. Migration can still cause request errors or timeouts;
+keep the source running until the retirement checks below are complete.
+
+1. **State Machine Overview**:
+   - `Up`: The Store is active and can receive shard allocations when placement checks pass; the status alone does not prove replica recovery.
+   - `Exiting`: The Store is actively draining. While in `Exiting`, the Store continues renewing its heartbeat lease, but PD excludes it from new
+     replica allocation and partition migration targets.
+   - Partition Migration: PD schedules background tasks to migrate all shard replicas off the draining store to other eligible active Stores.
+   - `Tombstone`: The Store is permanently retired. Once marked `Tombstone`, management updates cannot return the Store to an active state.
+
+2. **Draining Invocation**:
+   Initiate store draining via:
+   ```bash
+   curl -X POST http://<pd-host>:8620/v1/store/{storeId} \
+     -H "Authorization: Basic <credentials>" \
+     -H "Content-Type: application/json" \
+     -d '{"storeState": "Exiting"}'
+   ```
+
+3. **Capacity Constraints & Retirement Checks**:
+   - **Capacity Check**: Starting a drain requires current voting quorum with the serving source included, plus enough eligible destinations
+     excluding that source for the desired replica count and persisted Store floor.
+   - **Retry After Failure**: Recheck the current Store state after a rejected request: an earlier planning attempt may already have persisted
+     `Exiting`. Restore eligible capacity and repeat the same `Exiting` request to resume remaining groups; do not toggle the source to `Up`.
+     Accepted migration groups are reused within one management request, without durable deduplication across independent requests.
+   - **Retirement Criteria**: PD keeps the Store in `Exiting` until its latest heartbeat reports 0 local partition engines AND PD has no remaining
+     shard groups referencing that Store ID.
+   - **Pre-Deletion Verification**: Before deleting the Store Pod or persistent volume, operators must verify remaining shard groups have full Raft
+     membership, complete replicas, and fresh heartbeats.
+   - **Re-registration Intent Preservation**: Re-registering an `Exiting` Store (e.g. after process restart) preserves the `Exiting` intent even if
+     its address is in `pd.initial-store-list`.
+
+A successful state-update response does not prove migration is complete. For restart recovery and learner catch-up checks, see
+[Store recovery](/docs/quickstart/hugegraph/hugegraph-hstore/#store-recovery).

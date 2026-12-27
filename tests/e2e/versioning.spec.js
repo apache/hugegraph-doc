@@ -36,6 +36,29 @@ for (const locale of ["en", "cn"]) {
 
 for (const version of VERSION_IDS.slice(1)) {
   for (const locale of ["en", "cn"]) {
+    test(`${version} ${locale} Markdown home links only to available archived content`, async ({ request }) => {
+      test.skip(!EXPECTED_IDS.includes(version), "latest-only staging artifact");
+      const prefix = `/versions/${version}${locale === "cn" ? "/cn" : ""}`;
+      const response = await request.get(`${prefix}/index.md`);
+      expect(response.ok()).toBeTruthy();
+      const markdown = await response.text();
+      const links = [...markdown.matchAll(/\]\(([^)]+)\)/g)].map(match => match[1]);
+      const targets = links.map(link => new URL(link, response.url()));
+      expect(targets.map(target => target.pathname)).toContain(`${prefix}/docs/`);
+      expect(markdown).not.toContain("docker run");
+      const origins = [
+        new URL(response.url()).origin,
+        "https://hugegraph.apache.org",
+        "https://hugegraph-oink.staged.apache.org",
+      ];
+      for (const url of targets) {
+        expect(origins).toContain(url.origin);
+        expect(url.pathname.startsWith(prefix + "/"), url.href).toBe(true);
+        const target = await request.get(url.pathname + url.search);
+        expect(target.ok(), `Missing archived Markdown target: ${url.href}`).toBeTruthy();
+      }
+    });
+
     test(`${version} ${locale} is archived and directly reachable`, async ({ page }) => {
       test.skip(!EXPECTED_IDS.includes(version), "latest-only staging artifact");
       const prefix = `/versions/${version}${locale === "cn" ? "/cn" : ""}`;
@@ -225,7 +248,7 @@ test("Palette version choice uses the same equivalent target", async ({ page }) 
   await page.goto("/docs/quickstart/hugegraph/?query=server#server");
   const option = await versionOption(page, "1.7");
   await page.locator("[data-td-shell-search-open]").first().click();
-  const input = page.locator(".td-shell-search__input");
+  const input = page.locator("#td-shell-search .td-shell-search__input");
   await input.fill("Releases");
   await page
     .locator('[role="option"]')
@@ -296,7 +319,7 @@ test("historical selectors preserve the readme route across desktop, mobile, and
     "/versions/1.5/docs/introduction/readme/"
   );
   await page.locator("[data-td-shell-search-open]").first().click();
-  const input = page.locator(".td-shell-search__input");
+  const input = page.locator("#td-shell-search .td-shell-search__input");
   await input.fill("Releases");
   await page
     .locator('[role="option"]')
@@ -361,7 +384,7 @@ test("introduction aliases resolve bidirectionally without merging canonical pag
   option = await versionOption(page, "latest");
   expect(new URL(option.url).pathname).toBe("/docs/introduction/");
   await page.locator("[data-td-shell-search-open]").first().click();
-  await page.locator(".td-shell-search__input").fill("Releases");
+  await page.locator("#td-shell-search .td-shell-search__input").fill("Releases");
   await page
     .locator('[role="option"]')
     .filter({ hasText: /^Releases$/ })

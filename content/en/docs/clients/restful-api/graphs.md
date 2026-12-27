@@ -15,6 +15,10 @@ description: "Graphs REST API: Manage graph instance lifecycle including creatin
 
 With authentication enabled, creation, cloning, deletion, clearing, display-name changes, graph-configuration reads, read-mode changes, and manual compaction require graph-space management permission (`space`); administrators can satisfy it through permission inheritance. Snapshot creation/restoration and data-mode changes allow graph-space managers or the graph owner. Listing, details, and data/read-mode queries use graph read permissions. Raft APIs additionally require graph-space membership.
 
+- `GET /apis` is the resource index. Listed resource paths belong under the Server origin: use `/versions`, `/graphspaces` and `/gremlin`, without prepending `/apis`. Earlier indexes return paths without a leading slash; interpret those relative to the Server root, not the index directory. When a gateway adds a public prefix, retain that prefix.
+- `GET /graphspaces` requires PD mode. In standalone mode, skip that step and use `GET /graphs` to list configured graphs.
+- Dynamic graph creation uses `POST /graphspaces/{space}/graphs/{graph}` and the backend's graph configuration. `POST /graphs` is not the graph-creation endpoint. The legacy `/graphs` listing does not mean GraphSpace APIs are unavailable. For the SeaTunnel demo, create `graph_a` before running the supplied sink job, as required by the [SeaTunnel guide](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/seatunnel.md).
+
 #### 6.1.1 List all graphs in the graphspace
 
 ##### Params
@@ -105,28 +109,41 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/clear?confirm_
 
 #### 6.1.4 Clone graph
 
-##### Params
+HugeGraph supports two graph cloning modes:
+1. **Mode 1: Configuration clone**: Copies only the source graph configuration, without copying schema, vertices, or edges.
+2. **Mode 2: Schema clone (Server API 0.73+)**: Copies the configuration as well as PropertyKeys, VertexLabels, and IndexLabels within the same graph space,
+   without copying graph vertices or edges.
 
-**Path parameters**
+##### Mode 1: Configuration clone
 
-- graphspace: Graphspace name
-- graph: Name of the new graph to create
+This endpoint clones graph configuration using the `clone_graph_name` query parameter.
 
-**Query parameters**
+> [!NOTE]
+> In PD mode, if the source graph is configured with `schema.init_template`, the cloned graph inherits that template setting and initializes its schema
+> accordingly.
 
-- clone_graph_name: name of an existed graph. To clone from an existing graph, the user can choose to transfer the configuration file, which will replace the configuration in the existing graph
+###### Params
 
-##### Method & Url
+**Path parameters:**
 
-```text
+- `graphspace`: Graphspace name
+- `graph`: Name of the new graph to create
+
+**Query parameters:**
+
+- `clone_graph_name`: Name of the source graph. Note that this must be passed as a query parameter, not inside the JSON body.
+
+###### Method & Url
+
+```http
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/cloneGraph?clone_graph_name=hugegraph
 ```
 
-##### Request Body [Optional]
+###### Request Body [Optional]
 
-Clone a `non-auth` mode graph (set `Content-Type: application/json`)
+Optionally pass configuration overrides in JSON format:
 
-```javascript
+```json
 {
   "gremlin.graph": "org.apache.hugegraph.HugeFactory",
   "backend": "rocksdb",
@@ -137,24 +154,84 @@ Clone a `non-auth` mode graph (set `Content-Type: application/json`)
 }
 ```
 
-> Note:
-> 1. The data/wal_path can't be the same as the existing graph (use separate directories)
-> 2. Replace "gremlin.graph=org.apache.hugegraph.auth.HugeFactoryAuthProxy" to enable auth mode
+> [!NOTE]
+> 1. RocksDB data/wal paths cannot conflict with existing graphs; use separate directories.
+> 2. Set `"gremlin.graph": "org.apache.hugegraph.auth.HugeFactoryAuthProxy"` to enable auth mode on the new graph.
 
-##### Response Status
+###### Response Status
 
-```javascript
+```text
 201
 ```
 
-##### Response Body
+###### Response Body
 
-```javascript
+```json
 {
-    "name": "cloneGraph",
-    "nickname": "cloneGraph",
-    "backend": "rocksdb",
-    "description": ""
+  "name": "cloneGraph",
+  "nickname": "cloneGraph",
+  "backend": "rocksdb",
+  "description": ""
+}
+```
+
+##### Mode 2: Schema clone (Server API 0.73+)
+
+Starting from HugeGraph 1.8.0 (Server REST API 0.73+), a dedicated synchronous schema cloning API is provided. It creates a new graph in the same graph space
+and copies all property keys, vertex labels, and their index labels, without copying vertex or edge data. During cloning, `schema.init_template` is
+automatically cleared to ensure the target reflects the actual source schema rather than re-instantiating the template.
+
+Keep the source schema unchanged during copying. When authentication is enabled, graph space administrator permission (`space`) is required.
+
+> [!CAUTION]
+> **EdgeLabel restriction**: Because certain storage backends cannot reliably reconstruct edge label hierarchy metadata, sources with any edge labels are
+> rejected before creating the target graph. The server also checks dynamically during copying that no edge labels were added.
+
+> [!WARNING]
+> **Non-atomic operation and failure cleanup**: Schema copying is not an atomic transaction. If copying schema elements fails after the target graph has been
+> created, the graph may remain visible with partial schema. The server does not automatically roll back or drop the target graph. Inspect and delete the
+> incomplete target graph before retrying.
+
+###### Params
+
+**Path parameters:**
+
+- `graphspace`: Graphspace name
+- `graph`: Name of the target graph to create
+
+**Query parameters:**
+
+- `source`: Name of the source graph in the same graphspace (required)
+
+###### Method & Url
+
+```http
+POST http://localhost:8080/graphspaces/DEFAULT/graphs/schema_copy/schema-clone?source=vertices_only
+```
+
+###### Request Body [Optional]
+
+Optionally specify a `nickname` in JSON:
+
+```json
+{
+  "nickname": "Schema copy"
+}
+```
+
+###### Response Status
+
+```text
+201
+```
+
+###### Response Body
+
+```json
+{
+  "name": "schema_copy",
+  "nickname": "Schema copy",
+  "backend": "rocksdb"
 }
 ```
 
@@ -463,6 +540,60 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/manage
 ```javascript
 {
   "graphs": "reloaded"
+}
+```
+
+#### 6.1.11 Clone graph schema
+
+With Server API version 0.73 or newer, clone the schema of an existing graph into a new target graph within the same graph space.
+This synchronously copies all property keys, vertex labels, and index labels from the source graph to the target graph.
+
+> [!NOTE]
+> Graph vertices and edges (data) are not copied. Sources containing any edge label are rejected before creating the target graph,
+> as some schema backends do not preserve the hierarchy metadata required to copy edge labels safely. Stop changes to the source schema
+> for the duration of the operation. If schema copying fails after the target graph is created, inspect and remove the partial target graph
+> explicitly before retrying.
+
+##### Params
+
+**Path parameters**
+
+- graphspace: Graphspace name
+- graph: Target graph name to create
+
+**Query parameters**
+
+- source: Name of the existing source graph to copy schema from (required)
+
+##### Method & Url
+
+```text
+POST http://localhost:8080/graphspaces/DEFAULT/graphs/cloned_target_graph/schema-clone?source=hugegraph
+```
+
+##### Request Body [Optional]
+
+Optional JSON body supporting an updated `nickname` for the target graph (set `Content-Type: application/json`):
+
+```json
+{
+  "nickname": "ClonedGraph"
+}
+```
+
+##### Response Status
+
+```javascript
+201
+```
+
+##### Response Body
+
+```json
+{
+  "name": "cloned_target_graph",
+  "nickname": "ClonedGraph",
+  "backend": "rocksdb"
 }
 ```
 

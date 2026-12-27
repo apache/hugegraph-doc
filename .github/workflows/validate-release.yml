@@ -98,6 +98,14 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y subversion gnupg libgomp1
           fi
+      # Since apache/hugegraph-toolchain#826 the Hubble build needs Node 24 and the pnpm
+      # version pinned in hubble-fe/package.json, which Corepack provides.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          check-latest: true
+      - name: Enable Corepack for Hubble
+        run: corepack enable
       - name: Check validator
         run: |
           bash -n dist/validate-release.sh dist/prepare-release.sh

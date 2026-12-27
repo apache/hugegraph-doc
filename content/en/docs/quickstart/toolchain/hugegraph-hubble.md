@@ -12,7 +12,8 @@ and switch smoothly between graph, table, and JSON results. This guide uses **st
 
 For use with an HStore distributed cluster, read the foundational operations here first, then consult the
 [distributed supplement](/docs/quickstart/toolchain/visualization/hugegraph-hubble-hstore/).
-This guide aligns with the Toolchain and Server `master` branches (currently based on 1.8, unreleased). Docker `latest` is a moving tag; use released versions for production deployments.
+This guide aligns with the Toolchain and Server `master` branches (currently based on 1.8, unreleased).
+Docker `latest` is a moving tag; use released versions for production deployments.
 
 The screenshots show the HugeGraph Hubble interface in action; features and workflows are identical in both English and Chinese.
 
@@ -129,6 +130,11 @@ To create a new graph, click the create button on the overview page and provide 
 Connection details are managed globally by the Hubble backend, so you do not re-enter Server host or credentials per graph.
 User-defined schema templates require PD mode; see the [distributed supplement](/docs/quickstart/toolchain/visualization/hugegraph-hubble-hstore/).
 
+Hubble overview uses bounded scans. When the response contains `approximate:true` and `scan_limit:100000`,
+the vertex or edge count can stop at 100000 even with tens of millions of records.
+These values are scan observations, not exact totals. Field names depend on the endpoint (e.g. `gremlin-query` returns `vertexcount` / `edgecount`).
+For exact counts, read completed asynchronous task results from Server.
+
 ## Schema modeling: define the shape of your data
 
 Schema defines allowable properties, vertex labels, and edge labels, while determining vertex ID strategies and query index rules.
@@ -150,8 +156,8 @@ Deleting labels or creating/rebuilding indexes typically submits background asyn
 
 ## GQL workspace: query and explore relationships
 
-Open **GQL Traversal** and confirm `hugegraph` is selected. The workspace puts the query editor and graph display together,
-with immediate or async execution, query favorites, and reusable execution history. Start with this Gremlin query:
+Open **GQL Traversal** and confirm `hugegraph` is selected. The workspace puts the query editor and graph display together, with immediate or async execution,
+query favorites, and reusable execution history (see [Graph Query Languages](/docs/language/) for syntax guides). Start with this Gremlin query:
 
 ```groovy
 g.V().hasLabel('person').valueMap()
@@ -213,22 +219,54 @@ Input footers show model generation time and query request time separately. Asyn
 
 ## Built-in algorithms: explore with parameter forms
 
-Use **Built-in Algorithms** when you prefer a form to writing traversal code. Search for an algorithm and supply its parameters.
-Neighbor exploration answers what surrounds a vertex, path algorithms connect two vertices, and similarity/ranking algorithms compare or select vertices.
-Start with a known vertex ID and limit direction, edge labels, depth, and result size before attempting broader computation.
+Hubble cleanly separates algorithm execution into two dedicated workflows: **OLTP online exploration** and **OLAP batch computing**.
+
+### OLTP online algorithms
+
+Use **Built-in Algorithms** when you prefer parameter forms to writing manual Gremlin traversals for real-time queries:
+- **Neighbor exploration**: answers what surrounds a vertex (e.g. K-neighbor, K-hop).
+- **Paths**: discovers connections between two vertices (e.g. shortest path, all paths).
+- **Similarity & ranking**: compares or ranks vertices within local subgraphs.
 
 Forms provide parameter guidance and documentation links, and restore common parameters when navigating away and back.
-Results use graph or algorithm-specific panels. Consult the help and documentation links beside the algorithm title for definitions and parameters.
 While the parameter form is focused, `Ctrl` / `Command` + `Enter` runs the current algorithm.
-
-OLAP batch algorithms require external compute services such as Computer or Vermeer.
-The two containers in this example provide online graph operations, not those compute services.
 
 For example, select K-neighbor (GET) with `source=1:marko`, `max_depth=1`, and `limit=20`.
 After parameter validation, use the run button on the card or the form shortcut to explore one-hop neighbors.
 
 ![Built-in neighbor algorithm parameters and graph result](/docs/images/hubble/algorithms.jpg)
 {width="1600" height="1000"}
+
+### Native Vermeer OLAP integration
+
+For large-scale, whole-graph analytical algorithms, Hubble integrates natively with the high-performance **Vermeer** graph computing engine.
+Hubble prefers Vermeer for OLAP workloads by default, while Computer remains available as an opt-in alternative.
+
+#### Configuration in `hugegraph-hubble.properties`
+
+Enable direct Vermeer communication in `conf/hugegraph-hubble.properties`:
+
+```properties
+# Direct Vermeer integration endpoint
+vermeer.url=http://vermeer-master:6688
+# Protected file containing the Vermeer service bearer token
+vermeer.token_file=/path/to/vermeer-service.token
+```
+
+> [!NOTE]
+> When `vermeer.url` is empty, Hubble falls back to the legacy Server proxy path. Direct Vermeer integration requires PD/Store cluster mode;
+> it is disabled in standalone mode.
+
+#### Supported OLAP algorithms and execution lifecycle
+
+Vermeer executes batch algorithms over in-memory graph partitions:
+- **Supported algorithms**: PageRank, Personalized PageRank (PPR), Weakly Connected Components (WCC), Label Propagation Algorithm (LPA),
+  Degree Centrality, Closeness Centrality, Betweenness Centrality, Triangle Count, K-Core, and Single-Source Shortest Path (SSSP).
+- **Loading graph into memory**: The workflow begins by loading or reloading graph data from PD/Store into Vermeer worker memory. Accepted loads retain their
+  task ID per graph so queued operations stay in `Loading` state until ready.
+- **Task monitoring & cancellation**: Native tasks run asynchronously and can be filtered by state (`RUNNING`, `SUCCESS`, `FAILED`) or cancelled on demand.
+- **Cursor-paged results**: Analytical outputs (e.g., vertex scores, cluster IDs) are retrieved through cursor-based pagination. Results preserve values
+  consistently across page boundaries and stop cleanly at an exactly full final page.
 
 ## Async Tasks: confirm background results
 
@@ -323,6 +361,116 @@ See the [distributed supplement](/docs/quickstart/toolchain/visualization/hugegr
 ![Authenticated account list in standalone mode](/docs/images/hubble/accounts.jpg)
 {width="1600" height="1000"}
 
+## Hubble HTTP APIs {#hubble-http-api}
+
+Hubble exposes a set of HTTP REST endpoints for automation and integration, listening by default on `http://localhost:8088`.
+
+### Login and sessions
+
+In authenticated mode, log in with **snake_case** field names and retain the session cookie:
+
+```bash
+curl -c hubble.cookies -X POST 'http://localhost:8088/api/v1.3/auth/login' \
+  -H 'Content-Type: application/json' \
+  -d '{"user_name":"<username>","user_password":"<password>"}'
+```
+
+Camel-case `userName` and `userPassword` do not populate this login model. Repeated failed attempts can return HTTP 429;
+correct the fields and credentials before retrying. Anonymous mode does not use the login endpoint.
+
+### Integration Gremlin and Cypher queries
+
+The integration Gremlin endpoint currently requires `username` and `password` in the body as well as the authenticated session:
+
+```bash
+curl -b hubble.cookies -X POST \
+  'http://localhost:8088/api/v1.3/graphspaces/DEFAULT/graphs/hugegraph/gremlin' \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"g.V().count()","username":"<username>","password":"<password>"}'
+```
+
+Use HTTPS outside a trusted local network: JSON does not encrypt these credentials.
+This integration body differs from Server's `gremlin` field and from Hubble's workspace `gremlin-query` contract.
+The session establishes the caller identity; body credentials do not replace the login cookie.
+
+Hubble's Cypher endpoint uses the workspace query model, not the integration Gremlin model:
+
+```bash
+curl -b hubble.cookies -X POST \
+  'http://localhost:8088/api/v1.3/graphspaces/DEFAULT/graphs/hugegraph/cypher' \
+  -H 'Content-Type: application/json' \
+  -d '{"content":"MATCH (n) RETURN count(n)","preview":false}'
+```
+
+The query field is `content`; a `query` field or a nested `gremlin-query` object does not populate it.
+The session supplies authentication. Server must advertise Cypher support.
+Hubble UI routes such as `/asyncTasks` are browser navigation routes. Task API requests use the
+`/api/v1.3/graphspaces/{space}/graphs/{graph}/async-tasks` prefix.
+
+### Schema defaults
+
+Hubble in version 1.8.0 and above supports optional field defaults. When using older versions without this feature,
+explicitly supply `"open_label_index":true,"style":{"display_fields":["~id"]}`:
+
+```bash
+curl -b hubble.cookies -X POST \
+  'http://localhost:8088/api/v1.3/graphspaces/DEFAULT/graphs/hugegraph/schema/vertexlabels' \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"http_demo_person","id_strategy":"AUTOMATIC","properties":[]}'
+```
+
+Missing or null `style` uses the standard style displaying `~id`;
+missing or null `open_label_index` defaults to `true`, preserving explicit `false`.
+Style fields use snake_case (`display_fields`, `join_symbols`), not `displayFields`.
+`PRIMARY_KEY` types also require `properties` and `primary_keys`; create properties before labels.
+Server schema uses a different request model without Hubble's visual style fields.
+
+### Import graph elements through Hubble
+
+`POST /api/v1.3/graphspaces/{space}/graphs/{graph}/import` accepts multipart field `file` containing JSON graph elements.
+It does not accept raw CSV or a Loader job specification. Create the referenced schema first.
+For example, with a `person` vertex label using `CUSTOMIZE_STRING` IDs and a `name` property,
+and a `knows` edge label linking two `person` vertices, save this as `graph.json`:
+
+```json
+{
+  "vertices": [
+    {"id": "alice", "label": "person", "properties": {"name": "Alice"}},
+    {"id": "bob", "label": "person", "properties": {"name": "Bob"}}
+  ],
+  "edges": [
+    {"label": "knows", "source": "alice", "target": "bob", "properties": {}}
+  ]
+}
+```
+
+```bash
+curl -b hubble.cookies -X POST \
+  'http://localhost:8088/api/v1.3/graphspaces/DEFAULT/graphs/hugegraph/import' \
+  -F 'file=@graph.json;type=application/json'
+```
+
+Both arrays are required; empty arrays perform an empty import. Supply all non-nullable schema properties.
+Vertex IDs must match the schema ID strategy. Edge endpoints use `source` and `target`; a `file` key inside a vertex is not a data source.
+This endpoint returns a graph view. Use the separate data-source/Loader workflow for CSV ingestion.
+
+### Use GraphSpace permission presets
+
+When Server disables custom GraphSpace role assignments, the legacy GraphSpace user POST is rejected by policy.
+That endpoint assigns roles to an existing account; it is not account registration.
+Use the permission presets exposed by Hubble, rather than inventing role IDs or disabling the Server policy.
+For an existing account, an authorized GraphSpace manager can assign a preset using:
+
+```bash
+curl -b hubble.cookies -X PUT \
+  'http://localhost:8088/api/v1.3/graphspaces/DEFAULT/auth/users/<user_id>/preset' \
+  -H 'Content-Type: application/json' \
+  -d '{"user_id":"<user_id>","username":"<username>","permission_preset":"GS_READ_ONLY"}'
+```
+
+Supported presets are `GS_READ_ONLY`, `GS_READ_WRITE` and `GS_ADMIN`, subject to the caller's grant permissions.
+The account identity in the path and body must match. Anonymous mode has no account-management capability.
+
 ## Operations: inspect the standalone Server
 
 Standalone **Operations** provides **Node Information** for Server only, with no PD/Store nodes or cluster overview.
@@ -333,6 +481,20 @@ a missing value is neither zero nor proof of health.
 Anonymous mode can read operations information. With authentication enabled, operations are available only to administrators with the capability.
 This is an observation and diagnosis interface, not a start/stop or scaling console.
 The distributed supplement covers cluster overview and the PD/Store node hierarchy.
+
+### Vermeer cluster health view
+
+When Vermeer is deployed, Hubble provides an independent Vermeer compute cluster health view under Operations:
+- Configure telemetry in `conf/hugegraph-hubble.properties`:
+  ```properties
+  operations.vermeer.enabled=true
+  operations.vermeer.address=http://vermeer-master:6688
+  operations.vermeer.token_file=/path/to/vermeer-service.token
+  ```
+- **Readiness & node topology**: Inspects Vermeer Master readiness, registered Worker node health, and cluster topology.
+- **Resource metrics**: Visualizes active compute jobs, CPU utilization, and process RSS memory usage across workers.
+- **Fault isolation**: Service credentials remain backend-only. If telemetry times out or workers become unavailable, stale status is distinguished from
+  zero usage or current readiness.
 
 ## Keyboard shortcuts and graph interactions
 
@@ -391,4 +553,4 @@ Current master uses a new H2 metadata database. Retain the old Hubble distributi
 Old metadata has no automatic migration and cannot be reused directly.
 
 The bundled configuration binds to `localhost:8088`. `bin/stop-hubble.sh` requests graceful shutdown before forcing termination on timeout.
-For development and testing, see the [Toolchain local test guide](/docs/guides/toolchain-local-test/).
+For development and testing, see the [Toolchain local test guide](/docs/guides/dev-test/toolchain-local-test/).

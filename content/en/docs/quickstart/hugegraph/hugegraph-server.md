@@ -15,7 +15,7 @@ aliases:
 The `hugegraph-server` module contains `hugegraph-core`, `hugegraph-api`, `hugegraph-dist`, and storage adapters. Core implements the property graph model, transactions, and TinkerPop interfaces. API provides the HTTP service and delegates client requests to Core. Graph data is stored in RocksDB (the default standalone backend), HStore (distributed), or HBase.
 
 > [!WARNING]
-> **Version scope**: Download examples use the ASF HugeGraph 1.7.0 release. Source builds, configuration defaults, and startup behavior follow `apache/hugegraph` master. A master build is not an ASF release artifact, even if its version number matches a release. This guide covers RocksDB, HStore, and HBase; see [1.5.x documentation](https://github.com/apache/hugegraph-doc/blob/release-1.5.0/content/en/docs/quickstart/hugegraph/hugegraph-server.md) for other legacy backends.
+> **Version scope**: This guide distinguishes between official releases and the development master branch. For official installations, use official release archives (such as 1.7.0 or the upcoming 1.8.0). Source builds, default configurations, and startup behaviors follow the `apache/hugegraph` master branch (currently targeting 1.8.0). A master build is not an ASF release artifact, even if its version number matches a release. Supported storage backends include RocksDB, HStore, and HBase; see [1.5.x documentation](https://github.com/apache/hugegraph-doc/blob/release-1.5.0/content/en/docs/quickstart/hugegraph/hugegraph-server.md) for deprecated legacy backends.
 
 > Naming: `HugeGraph` means the overall project or main repository, `hugegraph-server` is its Server module, and `HugeGraphServer` is the Java service class. Server below means the running graph database service.
 
@@ -40,7 +40,7 @@ The map uses short labels for the repository modules described above. `server`, 
 ```markmap
 ---
 markmap:
-  spacingHorizontal: 40
+  levelGap: 40
 ---
 # HugeGraph
 ## server
@@ -96,7 +96,8 @@ serializer:
 ```
 
 > [!TIP]
-> For complete client configuration and migration details, see the
+> For complete Gremlin syntax rewrites, compatibility requirements, and reference tables, see the
+> [1.8 Gremlin & TinkerPop Migration Guide](../../guides/gremlin-migration-3.8). Additional runtime details are in the
 > [server runtime documentation](https://github.com/apache/hugegraph/blob/master/docs/server-runtime.md).
 
 ## 3 Deploy
@@ -117,14 +118,29 @@ There are four ways to deploy the Server service:
 ### 3.1 Use Docker container (Convenient for Test/Dev)
 
 <!-- 3.1 is linked by another place. if change 3.1's title, please check -->
-You can refer to the [Docker deployment guide](https://github.com/apache/hugegraph/blob/master/docker/README.md).
+For complete container setup instructions, refer to the [Docker deployment guide](https://github.com/apache/hugegraph/blob/master/docker/README.md).
 
-You can use `docker run -itd --name=server -p 8080:8080 -e PASSWORD=xxx hugegraph/hugegraph:1.7.0` to quickly start a Server instance using the `RocksDB` backend.
+Run a standalone Server container with the RocksDB backend:
 
-Optional:
-1. You can use `docker exec -it server bash` to enter the container for troubleshooting or other maintenance operations.
-2. You can use `docker run -itd --name=server -p 8080:8080 -e PRELOAD="true" hugegraph/hugegraph:1.7.0` to preload a **built-in** sample graph at startup. You can verify it through the `RESTful API`. See [5.1.4](#514-create-an-example-graph-when-startup) for details.
-3. You can use `-e PASSWORD=xxx` to enable authentication mode and set the admin password. See [Config Authentication](/docs/config/config-authentication#use-docker-to-enable-authentication-mode) for details.
+```bash {tab="Quick Start (Default)"}
+docker run -itd --name=server -p 8080:8080 hugegraph/hugegraph:1.7.0
+```
+
+```bash {tab="With Sample Graph"}
+# Preload the built-in sample graph at startup
+docker run -itd --name=server -p 8080:8080 -e PRELOAD="true" hugegraph/hugegraph:1.7.0
+```
+
+```bash {tab="With Authentication"}
+# Enable authentication mode and set the admin password
+docker run -itd --name=server -p 8080:8080 -e PASSWORD="replace-with-your-password" hugegraph/hugegraph:1.7.0
+```
+
+Common container inspection operations:
+- **Inspect container shell**: `docker exec -it server bash`
+- **Check startup logs**: `docker logs -f server`
+- **Verify service health**: `curl -fsS http://127.0.0.1:8080/versions`
+{.td-cards-list}
 
 If you use Docker Desktop, you can set the options as follows:
 <div style="text-align: center;">
@@ -163,16 +179,21 @@ For a PD-backed Server, the Helm chart exposes `server.serviceId` and `server.gr
 Both default to `DEFAULT`, which preserves the existing `server.service_id` and `server.graphspace`
 values in `conf/rest-server.properties`. A non-default chart value injects `HG_SERVER_SERVICE_ID`
 or `HG_SERVER_GRAPHSPACE` into the Server container.
+
 These service identity chart settings (`server.serviceId`, `server.graphSpace`, and `server.testGraphAlias`)
 apply to development 1.8.0+ builds and charts; older versions such as 1.7.0 do not support these options.
 Do not use this example with older chart or image versions lacking these features.
+
 Non-empty service IDs supplied through `HG_SERVER_SERVICE_ID`, `SERVICE_ID`, or `server.serviceId`
 must use printable ASCII; spaces and backslashes are supported, while deployment checks reject
 non-ASCII and control characters. This entrypoint restriction does not change Core Service naming
 or existing manually supplied properties. Helm preserves dollar signs in `server.serviceId` literally,
 including `$(POD_IP)`; this field does not expand Kubernetes environment references.
+
 The full service ID, including `/` and `-`, is retained when service metadata is reloaded or its graph space is cleared.
+
 Set the identity through these chart values; Server `extraEnv` reserves both the new and legacy identity variable names.
+
 `HG_SERVER_GRAPHSPACE`, the effective `GRAPH_SPACE` fallback,
 and `server.graphSpace` accept `DEFAULT` or an existing space name of up to 48 lowercase letters, digits,
 and underscores, starting with a letter:
@@ -532,7 +553,7 @@ First deploy PD and Store; see the [PD Quick Start](/docs/quickstart/hugegraph/h
 
 The minimal standalone flow below uses a master build and preloads sample data to verify graph reads and writes.
 
-1. [Check Java](#21-install-java-11-jdk-11) against the master build requirements.
+1. [Check Java](#21-install-java-17-jdk-17) against the master build requirements.
 2. [Build master source](#33-build-from-master-source); the commands below use its nested Server directory.
 3. [Confirm RocksDB configuration](#4-configuration), then enter the build output's nested Server directory.
 4. Initialize storage, then start the service with sample data using the commands below.
@@ -547,7 +568,8 @@ Master `conf/graphs/hugegraph.properties` already sets `backend=rocksdb` and `se
 Initialize storage on first startup or after adding graph configuration under `conf/graphs/`:
 
 ```bash
-cd apache-hugegraph-1.7.0/apache-hugegraph-server-1.7.0
+# Enter the extracted or built Server directory
+cd apache-hugegraph-*/apache-hugegraph-server-*
 bin/init-store.sh
 ```
 
@@ -643,23 +665,41 @@ This indicates the successful creation of the sample graph.
 
 `bin/stop-hugegraph.sh` accepts `-m true|false` (default `true`), which controls whether the cron monitor task is removed along with the service.
 
-`bin/hugegraph-server.sh` puts `-XX:+HeapDumpOnOutOfMemoryError`, `-XX:HeapDumpPath` and `-XX:ErrorFile` first in `JAVA_TOOL_OPTIONS`, so, whether or not
-`JAVA_OPTIONS` is set and with the exceptions below, an out-of-memory heap dump (`heapdump_<host>_<launch time>/java_pid<pid>.hprof`) and a JVM crash log
-(`hs_err_pid<pid>_<host>_<launch time>.log`) land in `logs/`, where `<launch time>` is the local time as `YYYYMMDD-HHMMSS`. Each start gets its own `heapdump_*`
-directory, so the server and the JVMs it starts, such as computer jobs, write separate dumps (HotSpot names each dump and crash log after the JVM's PID, so a
-JVM that reuses an earlier PID from the same start cannot write its dump, and its crash log replaces the earlier one's). The host name keeps servers that share
-one log directory from picking the same name, and a counter (`<launch time>-1`, `-2`, ...) is added when the same host already used that second. If the
-directory cannot be created, for example on a full disk, the server still starts and dumps go to `logs/` itself, as a best effort: a full disk may have no room
-for the dump either. A heap dump can be as large as the heap. The launcher never deletes dumps or `heapdump_*` directories: each start that reaches Java leaves
-one, empty unless something ran out of memory, and the launcher keeps it because a computer-job JVM can go on using it after the server exits. Move or delete
-old ones once no HugeGraph JVM from that launch is running, but never the newest one of a running server; without it, the next dump is written as a file with
-that name. The JVM reads your own `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` (including `@argfiles`), the command line (`JAVA_OPTIONS`, or `-j` when `JAVA_OPTIONS`
-is unset or empty) and `_JAVA_OPTIONS` after these defaults, so a value for one of these flags in any of them overrides the default. Only the environment
-variables reach the JVMs the server starts: to turn dumps off for all of them, set `JAVA_TOOL_OPTIONS=-XX:-HeapDumpOnOutOfMemoryError`, while `-j` or
-`JAVA_OPTIONS` turns them off for the server JVM only. Either way each start that reaches Java still creates its empty `heapdump_*` directory, unless creating
-it failed and dumps fell back to `logs/`. If the logs path contains a double quote or `%`, the launcher warns and heap dumps go to `logs/` itself, with no
-per-launch directory and no crash log default; the `JAVA_TOOL_OPTIONS` opt-out still applies. A path with both quote characters gets no heap dump default at
-all. Because of the defaults, the JVM prints `Picked up JAVA_TOOL_OPTIONS: ...` on stderr at startup.
+`bin/hugegraph-server.sh` enables out-of-memory heap dumps and JVM crash logs by default in current source builds.
+It prepends `-XX:+HeapDumpOnOutOfMemoryError`, `-XX:HeapDumpPath` and `-XX:ErrorFile` to `JAVA_TOOL_OPTIONS`.
+
+| Diagnostic | Default location below `logs/` |
+| --- | --- |
+| Heap dump | `heapdump_<host>_<launch time>/java_pid<pid>.hprof` |
+| JVM crash log | `hs_err_pid<pid>_<host>_<launch time>.log` |
+{.wide .expand}
+
+**Plan storage and cleanup.** A dump can be as large as the JVM heap. Each start that reaches Java creates its own `heapdump_*` directory,
+which stays empty unless a JVM runs out of memory. The launcher never removes these directories because child JVMs, including Computer jobs,
+may still use them after Server exits. Move or delete an old directory only after every HugeGraph JVM from that launch has exited.
+Keep the newest directory of a running Server: removing it can make a later dump become a file with that directory's name.
+
+**Override the defaults at the right scope.** Your `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` (including `@argfiles`),
+`_JAVA_OPTIONS` and Server command-line flags can override these defaults.
+The command line uses `JAVA_OPTIONS`, or `-j` when `JAVA_OPTIONS` is unset or empty.
+
+- To disable dumps for Server and its child JVMs, set `JAVA_TOOL_OPTIONS=-XX:-HeapDumpOnOutOfMemoryError` in the process environment.
+- To change only Server, use `JAVA_OPTIONS` or `-j`. These command-line options do not reach child JVMs.
+
+Disabling dumps still leaves the empty per-launch directory when it can be created.
+The normal `Picked up JAVA_TOOL_OPTIONS: ...` message on stderr reports that the JVM received these options.
+
+> [!DETAILS]- File naming and unusual log paths
+>
+> Launch times use local `YYYYMMDD-HHMMSS`; a counter is added if the same host starts again within that second.
+> Host names distinguish Servers sharing a log directory. HotSpot uses JVM PIDs for individual files;
+> reusing a PID within one launch can prevent a new dump and overwrite its earlier crash log.
+>
+> If creating the launch directory fails, Server still starts and tries to write dumps directly in `logs/`.
+> A full disk may also prevent that fallback from succeeding.
+>
+> A log path containing a double quote or `%` causes a warning, uses `logs/` directly for dumps and omits the crash-log default.
+> A path containing both quote characters omits both diagnostic defaults. Explicit operator settings still take precedence.
 
 > **Version scope**: this applies to current development/master builds. In 1.7.0 the heap dump flags are
 > added only when `JAVA_OPTIONS` is unset, heap dumps go directly to `logs/java_pid<pid>.hprof`, and JVM crash logs go to the install directory.
@@ -694,6 +734,8 @@ Set the environment variable `PRELOAD=true` when starting Docker so that sample 
         ports:
           - 8080:8080
     ```
+
+    Server images built from current master run as the non-root UID `10001`, so a mounted script must be readable by that user.
 
     Use `docker compose up -d` to start the container.
 
@@ -843,7 +885,7 @@ Currently, HugeGraph supports setting authentication information in two forms: B
 ## 7 Stop Server
 
 ```bash
-cd apache-hugegraph-1.7.0/apache-hugegraph-server-1.7.0
+# From within the Server directory
 bin/stop-hugegraph.sh
 ```
 

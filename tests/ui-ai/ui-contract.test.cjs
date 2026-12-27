@@ -27,12 +27,12 @@ test('Kapa active resource is dynamic, exact-hosted, and never wildcarded', () =
   assert.equal(hook.includes('widget.kapa.ai'), false);
 });
 
-test('theme color and social fallback have one configuration authority', () => {
+test('brand color and social fallback have one configuration authority', () => {
   const config = read('hugo.yaml');
-  const css = read('assets/scss/_styles_project.scss');
+  const css = read('assets/css/project.css');
   const hook = read('layouts/_partials/hooks/body-end.html');
   const adapter = read('assets/js/kapa-adapter.js');
-  assert.match(config, /theme_color: '#532fc9'/);
+  assert.match(config, /brand_color: '#532fc9'/);
   assert.match(config, /images: \[\/img\/social\/hugegraph-apache\.png\]/);
   assert.equal(css.includes('$hg-navbar-purple'), false);
   assert.equal(css.includes('#532fc9'), false);

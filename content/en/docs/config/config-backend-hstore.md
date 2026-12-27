@@ -255,45 +255,35 @@ Some 1.7 Store batch writes use the reserved `FFFE` prefix when a graph has no I
 so newer reads can miss old data; Raft replay can also trigger allocation. This does not affect every 1.7 database.
 
 > [!NOTE]
-> Released 1.7.0 does not include this protection. Before relying on it, ensure the Store build contains the
-> [GraphID preflight patch](https://github.com/apache/hugegraph/pull/3330).
+> [Apache HugeGraph #3473](https://github.com/apache/hugegraph/pull/3473) proposes a startup guard and a separate offline checker.
+> Verify both in your Store build before relying on them. Released 1.7.0 lacks this protection.
 
-These builds inspect all retained valid local partition DB versions before Store registration, heartbeats or Raft startup.
-Each graph-data column family is checked by an ordered seek to `FFFE`, without a full scan. Legacy rows, a DB that cannot be safely inspected,
-a nonempty DB directory without `CURRENT`, or an incomplete selected version that would hide a valid older version cause startup to fail.
-Errors identify the stage, partition and path,
-and the column family when a legacy row is found. This startup does not register the Store as `Up`; a prior registration can remain until its heartbeat expires.
-
-The check does not create, prune or rewrite partition DBs, or change the persisted ID format. The same protection remains before missing-ID allocation,
-cold DB opens, Raft initialization and staged snapshot activation. Cached primary sessions are checked directly to include unflushed writes with WAL disabled.
-A GraphID preflight failure during later local recovery requests a nonzero exit. Rejected snapshots retain the active DB and committed index,
-incoming snapshot and staged copy. The entire application startup is not read-only: configuration loading can already have contacted PD,
-and later bootstrap stages can have changed Store/Raft location metadata.
+The proposed guard checks retained partition DB versions and latest local snapshots before Store registration and Raft startup.
+Legacy rows, invalid mappings or unreadable databases block startup. Configuration loading can still contact PD.
+Incoming snapshots are checked before installation. Rejection leaves the committed index unchanged.
+The guard does not convert data or enable rolling upgrades of affected Stores.
 
 #### Offline check before startup
 
-> [!NOTE]
-> These commands additionally require a Store build containing the [offline checker change](https://github.com/apache/hugegraph/pull/3399).
-> Availability depends on that runtime change being merged and included in your distribution; this guide does not establish that a released tag has the script.
-> The registration guard and offline command are separate entry points. A build with only the registration guard need not include this command.
+Before the first 1.8 startup, stop application and background writes and disable automatic restarts.
+If 1.8 has already opened the data, preserve that state and recover a pre-upgrade copy as described below before taking new snapshots.
+Record the original paths, partition and voter inventory and a read baseline. Stop Server and request 1.7 snapshots while PD and the voters are healthy.
+Wait for a new snapshot on every voter. For each partition, compare the published index, term and voter set.
+Then stop all Stores, followed by PD.
+Keep a verified, matching cold backup of PD, Store data, WAL, Raft logs, snapshots and configuration, including Server settings.
 
-Stop writers, retain matching PD, Store data and Raft backups, and complete the original version's snapshot and Store shutdown procedure.
-Using Java 17, selected through `JAVA_HOME` or `PATH`, run from the Store distribution containing the change:
-
-```bash
-bin/hugegraph-store-check.sh --check
-```
-
-`--config` selects a local configuration directory, defaulting to the distribution's `conf`. Use `--data-path` for the effective data roots.
-Separate multiple roots with commas in one argument. Do not repeat `--data-path`: duplicate options are rejected rather than accumulated.
+Run from a Store distribution containing the checker, using Java 17 selected through `JAVA_HOME` or `PATH`.
+For each stopped Store, replace the example paths with its **original effective configuration and absolute 1.7 data roots in their original order**.
+The checker looks for `hgstore-metadata` under the first root. Supply multiple roots in one comma-separated `--data-path` argument.
+Repeated options are rejected.
 
 ```bash
 bin/hugegraph-store-check.sh --check \
-  --config /srv/hugegraph-store/conf \
+  --config /srv/hugegraph-store-1.7/conf \
   --data-path /srv/store-data-a,/srv/store-data-b
 ```
 
-Replace these example paths with deployment values. Relative paths resolve from the Store distribution.
+The default `--config` points to the checker's own `conf`. Even with the old configuration, relative data paths resolve from the checker's distribution.
 The command reads `application.yml` followed by `application-pd.yml` when present.
 It starts no Spring context, PD, Server or Raft node and creates no inspected DB.
 It does not automatically apply Spring environment, JSON or profile overrides. For example, pass a container's `HG_STORE_DATA_PATH` explicitly through
@@ -307,54 +297,84 @@ Missing or unverified assets fail the check; do not switch providers to treat th
 Check every stopped Store. Active DB locks cause refusal; a separate read-only process also cannot see a running Store's unflushed memtables.
 The scope includes configured data roots, retained DB versions, each partition's latest local snapshot and other recorded storage locations.
 It seeks `FFFE` per column family and validates GraphID metadata instead of scanning every business row
-or invoking the normal opener that can prune old versions.
+or invoking the normal opener that can prune old versions. It does not inspect unapplied Raft log entries.
+A missing root or a partition recorded in metadata with no matching DB causes the offline check to return exit 2.
+The checker and Store both refuse to proceed if any configured root is inaccessible or is a file. This includes secondary roots.
+Check mounts and permissions before retrying. Startup can clean up stale locations, so it cannot substitute for the offline check.
+
+**Even with exit 0**, compare the reported DB and latest snapshot counts and metadata presence with the original inventory.
+Verify paths and partition ownership independently. Existing empty roots can return zero DBs and zero snapshots with exit 0.
+If nothing was inspected or the inventory differs, stop, verify the roots and configuration and repeat the check.
 
 | Result | Meaning and action |
 | --- | --- |
-| Exit 0 | No incompatible prefix or invalid mapping was found in the inspected persisted DBs and latest snapshots; retain backups and continue normal upgrade acceptance |
-| Exit 2 | Legacy data, invalid mappings, active locks, configuration or I/O problems; resolve the path-specific diagnosis and recheck before upgrading |
-| Other nonzero exit | The launcher, JVM or check did not succeed; refuse the upgrade instead of treating this as clean |
+| Exit 0 | No incompatible prefix or invalid mapping was found in the inspected persisted DBs and latest snapshots. Verify the inventory and retain backups |
+| Exit 2 | Legacy data, invalid mappings, active locks, configuration or I/O problems. Resolve the path-specific diagnosis and recheck before upgrading |
+| Other nonzero exit | The launcher, JVM or check failed. Always refuse the upgrade |
 
 Exit 0 does not establish historical ownership, backup completeness or acceptance of the whole upgrade, and never authorizes merging prefixes.
-On refusal, follow the trusted-source recovery boundaries below. See the
-[runtime upgrade guide](https://github.com/hugegraph/hugegraph/blob/fix/graphid-upgrade-guard/docs/graphid-upgrade.md) for the command contract.
 
 #### Upgrade and migration
 
-Stop application writes and back up the original cluster's data, metadata and Raft state. Data that passes the GraphID guard needs no migration for this issue;
-complete the usual upgrade validation before resuming writes.
+After a complete, clean check, follow normal upgrade validation. No GraphID conversion is needed for this issue.
+If the checker or startup reports `FFFE`, stop the upgrade and preserve every copy. If 1.8 has already opened the data,
+work from an isolated copy of a verified pre-upgrade 1.7 backup. Replacing the JAR cannot undo a persisted mapping.
 
-If startup reports `FFFE`, stop the upgrade and preserve the original DBs, WAL, metadata and snapshots. Prefer logical migration from a complete, trusted
-1.7 source to a fresh 1.8 cluster with existing HugeGraph-Tools. Target data then uses the normal GraphID and Raft write paths.
-Restore an isolated 1.7 source from a pre-upgrade backup when necessary. Confirm source completeness and graph ownership before exporting;
-a current single-graph configuration does not prove historical ownership of every `FFFE` row.
+Establish historical ownership from backups, original input and write/delete history, including deleted and system graphs.
+A single graph today cannot prove ownership of shared rows. Never merge prefixes, assign all rows by guesswork or edit individual replicas.
+Resolve uncertain ownership or mixed data first. Overwritten or deleted values require another copy.
 
-For a graph in the `DEFAULT` graph space, use an empty target graph and a Tools build containing the
-[backup data-page failure fix](https://github.com/hugegraph/hugegraph-toolchain/pull/96), so a failed export stops migration before target restore:
+##### Logical migration with HugeGraph-Tools
+
+Leave the originals stopped. Start an isolated 1.7 copy from the verified backup with application writes disabled.
+Repeat the baseline reads on that copy before exporting. Use a new, empty 1.8 target with its own PD, Store paths and identities.
+Use Tools compatible with both versions and configure authentication for each endpoint as required by that build.
+Keep application writes stopped throughout. Export does not provide a snapshot across requests.
+For a graph in the `DEFAULT` graph space, use fresh, empty backup and log directories for each attempt.
 
 ```bash
-bin/hugegraph --url http://old-1.7:8080 --graph hugegraph \
-  migrate --target-url http://new-1.8:8080 --target-graph hugegraph \
-  --graph-mode RESTORING --directory /safe-backup/hugegraph \
-  --huge-types all --keep-local-data
+bin/hugegraph --url http://old-1.7:8080 --graph hugegraph backup \
+  --directory /safe-backup/hugegraph --log /safe-backup/export-log \
+  --huge-types all --format json --compress false --thread-num 1
 ```
 
-Keep application writes stopped throughout the process; export does not provide a snapshot across all requests.
-`RESTORING` preserves schema IDs on the empty target,
-and `--keep-local-data` retains the logical backup.
-The current command uses the default graph space; do not apply this example directly to another graph space.
-Do not switch traffic after an export or restore error. Retain the backup and retry against a fresh empty target;
-a failed restore can leave partial data and `RESTORING` mode. Successful exit and matching counts alone do not establish completeness: compare vertex/edge IDs,
-endpoints, properties, schema, indexes and application queries against a known baseline. Repeat queries after a target snapshot and restart,
-and verify follower rebuilds in replicated deployments. Switch traffic after acceptance and retain the source and backup;
-new target writes are absent from the old backup.
+Even after exit 0, stop if the logs show failed, timed-out or skipped shards.
+Before restoring, compare the files visible to the restore process with the export inventory.
+Check vertex and edge counts against independent records, including any expected zero counts.
+Verify separate recovery for authentication, system state and TTL semantics. Other graph spaces need a graph-space-aware procedure.
+Only after validation, put the empty target graph in `RESTORING` mode to preserve schema IDs.
+Stop if either command fails.
 
-If a previous upgrade allocated new IDs, the source view can be incomplete; remapping to `FFFE` can instead hide newer rows. Prefer a pre-upgrade backup;
-replacing the JAR alone does not undo a persisted mapping. Multiple graphs may share the old prefix, physical keys do not prove ownership,
-and overwritten or deleted values cannot be reconstructed without another source. Do not automatically merge old and new prefixes,
-assign all legacy rows to one graph, or edit each replica's RocksDB independently. Recover these cases from backup and write-history evidence first.
-The guard detects and refuses unsafe operations; it does not migrate data automatically or enable in-place rolling upgrades of affected data.
+```bash
+bin/hugegraph --url http://new-1.8:8080 --graph hugegraph graph-mode-set --graph-mode RESTORING &&
+  bin/hugegraph --url http://new-1.8:8080 --graph hugegraph restore \
+  --directory /safe-backup/hugegraph --log /safe-backup/restore-log \
+  --huge-types all --thread-num 1
+```
 
-See the
-[Store GraphID upgrade guide](https://github.com/hugegraph/hugegraph/blob/fix/store-legacy-graph-prefix-preflight/docs/store-graphid-upgrade.md)
-for details.
+On failure, keep traffic off, retain the backup and logs and retry with a fresh empty target. A partial restore can leave `RESTORING` active.
+Keep traffic paused. After the acceptance checks below pass, return the target to `NONE` before reopening it.
+
+```bash
+bin/hugegraph --url http://new-1.8:8080 --graph hugegraph graph-mode-set --graph-mode NONE
+```
+
+##### Proposed offline conversion
+
+[Apache HugeGraph #3430](https://github.com/apache/hugegraph/pull/3430) proposes a separate `upgrade-graph-id.sh` converter.
+Verify availability and follow that build's layout and staging instructions. Use only an unchanged pre-upgrade 1.7 source with
+one proven historical owner of `FFFE`, all voters present, matching completed snapshots per partition and no pending data in the Raft log.
+A valid mapped partition can remain unchanged alongside another partition containing only legacy rows.
+An affected partition must have **no mapped rows, GraphID mapping, allocator slot or cursor**.
+
+Use the converter's `--check` on all stopped Store roots together. If it reports data beyond the snapshot, stop.
+Stage sibling copies only after a successful eligibility check and backup verification.
+Keep services stopped, verify every staged root against the PD inventory and switch only the complete set. Recheck before startup.
+If staging fails or the source changes, preserve both sets and start over from a verified source. Never start a partial set.
+
+##### Acceptance and rollback
+
+Before enabling traffic, compare schema and IDs, vertex and edge IDs, endpoints, properties, indexes and application queries against the baseline.
+Repeat after snapshot and restart, and verify follower recovery in replicated deployments.
+If rollback is needed before writes resume, stop the candidate and restore the matching 1.7 PD, all Store roots, configuration and binaries.
+Verify the baseline again. Once the target accepts writes, reconcile those changes separately before returning to the source.

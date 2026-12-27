@@ -37,6 +37,7 @@ import urllib.parse
 import xml.etree.ElementTree as ET
 from typing import NoReturn
 
+from hugo_build import run_hugo
 from oink_module import download_locked
 
 
@@ -87,8 +88,12 @@ LATEST_SHARED_DOC_ROUTES = {
     "/docs/guides/security/",
     "/cn/docs/guides/security/",
 }
+DOCS_MERGE_EQUIVALENT_PREFERENCES = {
+    "en:clients/client/hugegraph-client": "en:clients/hugegraph-client",
+    "cn:clients/client/hugegraph-client": "cn:clients/hugegraph-client",
+}
 URL_ATTRIBUTE_RE = re.compile(
-    r"(?P<prefix>[\s<](?:href|xlink:href|src|action|formaction|data|poster|data-td-index-src|data-td-url|data-td-action-url|data-td-image-zoom)=)"
+    r"(?P<prefix>[\s<](?:href|xlink:href|src|action|formaction|data|poster|data-td-index-src|data-td-body-src|data-td-url|data-td-action-url|data-td-image-zoom)=)"
     r"(?P<quote>[\"']?)(?P<url>[^\s\"'<>`]+)(?P=quote)",
     re.IGNORECASE,
 )
@@ -108,6 +113,27 @@ ACTION_MANIFEST_RE = re.compile(
     r"(?P<close></script>)",
     re.IGNORECASE | re.DOTALL,
 )
+COMPARE_CONFIG_RE = re.compile(
+    r"(?P<open><script\b[^>]*\bid=[\"']?td-compare-config[\"']?[^>]*>)"
+    r"(?P<body>.*?)"
+    r"(?P<close></script>)",
+    re.IGNORECASE | re.DOTALL,
+)
+MARKMAP_CONFIG_RE = re.compile(
+    r"(?P<open><script\b(?=[^>]*\bdata-td-markmap-config(?:[\s=>]))[^>]*>)"
+    r"(?P<body>.*?)"
+    r"(?P<close></script>)",
+    re.IGNORECASE | re.DOTALL,
+)
+SEARCH_RESOURCE_PATTERNS = (
+    "offline-search-index.*.json",
+    "offline-search-body.*.json",
+)
+COMPARE_PAGE_PATH_RE = re.compile(
+    r"""(?P<open><meta\b(?=[^>]*\sname=["']?oink-compare-page(?:["'\s>]|$))"""
+    r"""[^>]*?\scontent=["']?)(?P<path>/[^"'\s>]*)""",
+    re.IGNORECASE,
+)
 HREFLANG_LINK_RE = re.compile(
     r"<link\b(?=[^>]*\brel=[\"']?alternate(?:[\"'\s>]|$))"
     r"(?=[^>]*\bhreflang=)[^>]*>",
@@ -122,7 +148,6 @@ MARKDOWN_DESTINATION_RE = re.compile(
 )
 HREFLANG_FALLBACKS = {
     "cn/docs/changelog/hugegraph-0.12.0-release-notes/index.html": {"en-US": "/"},
-    "community/maturity/index.html": {"zh-CN": "/cn/"},
 }
 LANGUAGE_OPTION_TITLES = {"en-US": "English", "zh-CN": "简体中文"}
 DOCS_NAV_GROUP_IDS = ("start", "components", "develop", "operate", "reference")
@@ -133,36 +158,36 @@ DOCS_NAV_GROUP_TITLES = {
 DOCS_NAV_EXPECTED_STATS = {
     "latest": {
         "groups": 5,
-        "pages": 95,
+        "pages": 100,
         "removed": 4,
         "scopedLinks": 0,
-        "treeSha256": "b33f771f77fc376121902fee37d66235d2920a450320620400320925f985c86a",
+        "treeSha256": "85f2f209301263b6d6b11eb752a35b68040bacdf814aa82799bc9ea9b3be32f3",
     },
     "1.7": {
         "groups": 5,
         "pages": 85,
-        "removed": 8,
+        "removed": 13,
         "scopedLinks": 10,
         "treeSha256": "c87538b82b0e3506eef59417411686ddc188e0f33d0e3a1cda687de8d6f88747",
     },
     "1.5": {
         "groups": 5,
         "pages": 77,
-        "removed": 16,
+        "removed": 21,
         "scopedLinks": 10,
         "treeSha256": "ac29ab8f0e7020496a3a1afe480687043d751e32c93ffb848e2210e3500cd483",
     },
     "1.3": {
         "groups": 5,
         "pages": 68,
-        "removed": 25,
+        "removed": 30,
         "scopedLinks": 10,
         "treeSha256": "e8c9b0a64dac6dd3e47827ec5072697eb7d3ed79659e0b5c4a9c5df8e1408d38",
     },
     "1.0": {
         "groups": 5,
         "pages": 59,
-        "removed": 24,
+        "removed": 27,
         "scopedLinks": 10,
         "treeSha256": "bd45db511d9b6728e1523bd3c5ebd9d18912ee85aeabf79c77bcca7e511f977a",
     },
@@ -244,6 +269,7 @@ class DocumentParser(html.parser.HTMLParser):
             "action",
             "poster",
             "data-td-index-src",
+            "data-td-body-src",
             "data-td-url",
             "data-td-action-url",
             "data-td-image-zoom",
@@ -310,7 +336,7 @@ def require_toc_accessible_name(parser: DocumentParser, relative: str) -> None:
             f"expected at most one TableOfContents nav in {relative}, "
             f"found {len(parser.toc_nav_labels)}"
         )
-    expected = "目录" if relative.startswith("cn/") else "Content"
+    expected = "目录" if relative.startswith("cn/") else "On this page"
     labels = parser.toc_nav_labels[0]
     if labels != [expected]:
         fail(
@@ -983,6 +1009,14 @@ def docs_nav_page_for_routes(page: str, routes: set[str]) -> str | None:
         candidates.append("/docs/introduction/readme")
     if "/api-performance" in normalized:
         candidates.append(normalized.replace("/api-performance", "/api-preformance"))
+    if normalized.startswith("/docs/guides/architectural/"):
+        candidates.append(
+            normalized.replace("/docs/guides/architectural/", "/docs/guides/")
+        )
+    if normalized.startswith("/docs/guides/dev-test/"):
+        candidates.append(
+            normalized.replace("/docs/guides/dev-test/", "/docs/guides/")
+        )
     return next((candidate for candidate in candidates if candidate in routes), None)
 
 
@@ -1072,9 +1106,88 @@ def materialize_docs_navigation(
         "/docs/performance/hugegraph-benchmark-0.5.6" in routes
         and "/docs/performance/hugegraph-benchmark-0.4.4" in routes
     )
-    if not regrouped_toolchain or not regrouped_computing or not regrouped_benchmark:
+    regrouped_clients = "/docs/clients/client" in routes
+    if (
+        not regrouped_toolchain
+        or not regrouped_computing
+        or not regrouped_benchmark
+        or not regrouped_clients
+    ):
         groups_for_materialization = json.loads(json.dumps(groups))
         for group in groups_for_materialization:
+            if group.get("id") == "develop" and not regrouped_clients:
+                clients_node = next(
+                    (
+                        node
+                        for node in group.get("children", [])
+                        if node.get("page") == "/docs/clients"
+                    ),
+                    None,
+                )
+                if clients_node is not None:
+                    restful_node = next(
+                        (
+                            c
+                            for c in clients_node.get("children", [])
+                            if c.get("page") == "/docs/clients/restful-api"
+                        ),
+                        None,
+                    )
+                    clients_node["children"] = [
+                        {"page": "/docs/clients/hugegraph-client"},
+                        {"page": "/docs/clients/gremlin-console"},
+                    ]
+                    if restful_node is not None:
+                        clients_node["children"].append(restful_node)
+
+                if not any(
+                    node.get("page") == "/docs/quickstart/client"
+                    for node in group.get("children", [])
+                ):
+                    quickstart_client_node = {
+                        "page": "/docs/quickstart/client",
+                        "children": [
+                            {"page": "/docs/quickstart/client/hugegraph-client"},
+                            {
+                                "page": "/docs/quickstart/client/hugegraph-client-python"
+                            },
+                            {
+                                "page": "/docs/quickstart/client/hugegraph-client-go"
+                            },
+                        ],
+                    }
+                    clients_index = next(
+                        (
+                            i
+                            for i, node in enumerate(group.get("children", []))
+                            if node.get("page") == "/docs/clients"
+                        ),
+                        -1,
+                    )
+                    if clients_index != -1:
+                        group["children"].insert(
+                            clients_index + 1, quickstart_client_node
+                        )
+                    else:
+                        group["children"].append(quickstart_client_node)
+
+                new_children = []
+                for node in group.get("children", []):
+                    if node.get("page") in (
+                        "/docs/guides/architectural",
+                        "/docs/guides/dev-test",
+                    ):
+                        continue
+                    new_children.append(node)
+                new_children.extend([
+                    {"page": "/docs/guides/architectural"},
+                    {"page": "/docs/guides/desgin-concept"},
+                    {"page": "/docs/guides/custom-plugin"},
+                    {"page": "/docs/guides/toolchain-local-test"},
+                    {"page": "/docs/guides/toplingdb"},
+                ])
+                group["children"] = new_children
+                continue
             if group.get("id") == "components":
                 for node in group.get("children", []):
                     if (
@@ -1503,6 +1616,7 @@ def ensure_legacy_config_tables_wide(
     path: pathlib.Path,
     headers: tuple[tuple[str, ...], ...] = (("config option", "default value", "description"),),
     required_row: str | None = None,
+    config_key_row: str | None = None,
 ) -> int:
     """Opt frozen technical catalogs into OINK's native horizontal table layout."""
     source = path.read_text(encoding="utf-8")
@@ -1541,14 +1655,27 @@ def ensure_legacy_config_tables_wide(
                 while end < len(lines) and parts(lines[end])[0].strip() == prefix.strip() and parts(lines[end])[1].startswith("|"):
                     end += 1
                 result.extend(lines[index:end])
-                if required_row and not any(required_row in line for line in lines[index + 2:end]):
+                table_rows = lines[index + 2:end]
+                if required_row and not any(required_row in line for line in table_rows):
                     index = end
                     continue
+                classes = ["td-table--wide"]
+                if config_key_row and any(config_key_row in line for line in table_rows):
+                    classes.append("hg-config-keys")
                 attribute = parts(lines[end])[1].strip() if end < len(lines) and parts(lines[end])[0].strip() == prefix.strip() else ""
                 if attribute.startswith("{") and attribute.endswith("}"):
-                    if not re.search(r"(?<![\w-])td-table--wide(?![\w-])", attribute):
+                    missing_classes = [
+                        class_name
+                        for class_name in classes
+                        if not re.search(
+                            rf"(?<![\w-]){re.escape(class_name)}(?![\w-])",
+                            attribute,
+                        )
+                    ]
+                    if missing_classes:
                         closing = lines[end].rfind("}")
-                        result.append(lines[end][:closing] + " .td-table--wide" + lines[end][closing:])
+                        class_markers = " ".join(f".{class_name}" for class_name in missing_classes)
+                        result.append(lines[end][:closing] + " " + class_markers + lines[end][closing:])
                         fixed += 1
                     else:
                         result.append(lines[end])
@@ -1556,7 +1683,8 @@ def ensure_legacy_config_tables_wide(
                 else:
                     if not result[-1].endswith("\n"):
                         result[-1] += "\n"
-                    result.append(prefix + "{.td-table--wide}\n")
+                    class_markers = " ".join(f".{class_name}" for class_name in classes)
+                    result.append(prefix + "{" + class_markers + "}\n")
                     fixed += 1
                 index = end
                 continue
@@ -1655,7 +1783,17 @@ def apply_known_legacy_fixes(assembly: pathlib.Path, version: str) -> int:
             for relative, headers, required_row in catalogs:
                 page = assembly / f"content/{language}/docs/{relative}"
                 if page.is_file():
-                    fixed += ensure_legacy_config_tables_wide(page, headers, required_row)
+                    config_key_row = (
+                        "rocksdb.use_direct_io_for_flush_and_compaction"
+                        if relative == "config/config-option.md"
+                        else None
+                    )
+                    fixed += ensure_legacy_config_tables_wide(
+                        page,
+                        headers,
+                        required_row,
+                        config_key_row=config_key_row,
+                    )
             summary_path = assembly / f"content/{language}/docs/SUMMARY.md"
             if version in {"1.7", "1.5"}:
                 fixed += repair_historical_performance_routes(summary_path)
@@ -2672,6 +2810,13 @@ def validate_version_routes(data: dict, manifest: dict) -> dict:
                     and pages[candidate_id][version] is not None
                 ]
                 if len(candidates) > 1:
+                    preferred_id = DOCS_MERGE_EQUIVALENT_PREFERENCES.get(source_id)
+                    if (
+                        preferred_id
+                        and preferred_id in group
+                        and pages[preferred_id][version] is not None
+                    ):
+                        continue
                     fail(
                         f"version route-map equivalent target is ambiguous for "
                         f"{source_id} {version}: {candidates!r}"
@@ -2750,6 +2895,13 @@ def resolved_logical_target(
         and route_map["pages"][candidate_id][version] is not None
     ]
     if len(alternatives) > 1:
+        preferred_id = DOCS_MERGE_EQUIVALENT_PREFERENCES.get(logical_id)
+        if (
+            preferred_id
+            and preferred_id in group
+            and route_map["pages"][preferred_id][version] is not None
+        ):
+            return route_map["pages"][preferred_id][version]
         fail(
             f"version route-map equivalent target is ambiguous for "
             f"{logical_id} {version}: {alternatives!r}"
@@ -2905,6 +3057,16 @@ def scope_version_artifact(
     reviewed_selector_urls = reviewed_version_route_urls(
         manifest, route_map, origin, historical_origin
     )
+    mount = "/" + entry["publishPath"] if entry["publishPath"] else ""
+
+    def mount_compare_page(match: re.Match) -> str:
+        # OINK checks this page's identity against location.pathname inside
+        # the iframe. Keep its encoded permalink, without navigation fallbacks.
+        pathname = match["path"]
+        if pathname == mount or pathname.startswith(mount + "/"):
+            return match[0]
+        return match["open"] + mount + pathname
+
     historical_selector_urls: set[str] = set()
     if historical_origin is not None:
         archived_ids = {
@@ -2987,23 +3149,29 @@ def scope_version_artifact(
                         )
         return rewritten
 
-    stats = {"files": 0, "urls": 0, "manifests": 0, "searchRefs": 0}
+    stats = {
+        "files": 0,
+        "urls": 0,
+        "manifests": 0,
+        "compareConfigs": 0,
+        "searchRefs": 0,
+    }
     for path in sorted(output.rglob("*")):
         if not path.is_file():
             continue
-        if path.match("offline-search-index.*.json"):
+        if any(path.match(pattern) for pattern in SEARCH_RESOURCE_PATTERNS):
             parts = path.name.split(".")
             digest = hashlib.md5(path.read_bytes()).hexdigest()
             if len(parts) != 4 or parts[2] != digest:
                 fail(
-                    f"stale search index fingerprint before rewrite: {path.relative_to(output)}"
+                    f"stale search resource fingerprint before rewrite: {path.relative_to(output)}"
                 )
             data = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(data, list):
-                fail(f"unexpected search index shape: {path}")
+                fail(f"unexpected search resource shape: {path}")
             for item in data:
                 if not isinstance(item, dict) or not isinstance(item.get("ref"), str):
-                    fail(f"invalid search index entry: {path}")
+                    fail(f"invalid search resource entry: {path}")
                 old = item["ref"]
                 item["ref"] = rewrite(old)
                 stats["searchRefs"] += old != item["ref"]
@@ -3039,24 +3207,57 @@ def scope_version_artifact(
                 + match.group("close")
             )
 
+        def replace_compare_config(match: re.Match) -> str:
+            # Hugo renders version-local RelPermalinks such as /docs/. Archived
+            # artifacts are later mounted below /versions/<id>/, so the native
+            # Duo View reader's JSON URLs need the same scoping as links and
+            # action manifests. Otherwise an archived page silently opens the
+            # latest documentation in both panes.
+            data = json.loads(match.group("body"))
+            rewritten = rewrite_json_urls(data, rewrite)
+            stats["compareConfigs"] += 1
+            return (
+                match.group("open")
+                + json.dumps(rewritten, ensure_ascii=False, separators=(",", ":"))
+                + match.group("close")
+            )
+
+        def replace_markmap_config(match: re.Match) -> str:
+            # The native ESM entry is loaded from JSON, outside Hugo's URL
+            # canonification. Keep it in the same artifact as its chunks.
+            data = json.loads(match.group("body"))
+            old = data["src"]
+            data["src"] = rewrite(old)
+            stats["urls"] += data["src"] != old
+            return (
+                match.group("open")
+                + json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+                + match.group("close")
+            )
+
         if path.suffix == ".html":
+            if mount:
+                rendered = COMPARE_PAGE_PATH_RE.sub(mount_compare_page, rendered)
             rendered = ACTION_MANIFEST_RE.sub(replace_manifest, rendered)
+            rendered = COMPARE_CONFIG_RE.sub(replace_compare_config, rendered)
+            rendered = MARKMAP_CONFIG_RE.sub(replace_markmap_config, rendered)
         if rendered != original:
             path.write_text(rendered, encoding="utf-8")
             stats["files"] += 1
             stats["urls"] += changed
-    renamed_indexes = []
-    for path in sorted(output.glob("offline-search-index.*.json")):
+    renamed_resources = []
+    for path in sorted(path for pattern in SEARCH_RESOURCE_PATTERNS for path in output.glob(pattern)):
         digest = hashlib.md5(path.read_bytes()).hexdigest()
         parts = path.name.split(".")
         if len(parts) != 4:
-            fail(f"unexpected search index filename: {path.name}")
-        new_name = f"offline-search-index.{parts[1]}.{digest}.json"
+            fail(f"unexpected search resource filename: {path.name}")
+        new_name = f"{parts[0]}.{parts[1]}.{digest}.json"
         if path.name != new_name:
             new_path = path.with_name(new_name)
             path.rename(new_path)
-            renamed_indexes.append((path.name, new_name))
-    for old_name, new_name in renamed_indexes:
+            body_bytes = new_path.stat().st_size if parts[0] == "offline-search-body" else None
+            renamed_resources.append((path.name, new_name, body_bytes))
+    for old_name, new_name, body_bytes in renamed_resources:
         references = 0
         for path in sorted(output.rglob("*")):
             if not path.is_file() or path.suffix not in {
@@ -3070,11 +3271,20 @@ def scope_version_artifact(
             text = path.read_text(encoding="utf-8")
             count = text.count(old_name)
             if count:
-                path.write_text(text.replace(old_name, new_name), encoding="utf-8")
+                text = text.replace(old_name, new_name)
+                if body_bytes is not None and path.suffix == ".html":
+                    # The native palette uses this size for its automatic
+                    # download budget and the reader's explicit-load label.
+                    text = re.sub(
+                        r'(\bdata-td-body-bytes=)(["\']?)\d+\2',
+                        lambda match: f"{match[1]}{match[2]}{body_bytes}{match[2]}",
+                        text,
+                    )
+                path.write_text(text, encoding="utf-8")
                 references += count
         if references == 0:
-            fail(f"renamed search index has no generated reference: {old_name}")
-    stats["searchFingerprints"] = len(renamed_indexes)
+            fail(f"renamed search resource has no generated reference: {old_name}")
+    stats["searchFingerprints"] = len(renamed_resources)
     return stats
 
 
@@ -3761,11 +3971,11 @@ def _validate_artifact(args: argparse.Namespace) -> None:
         relative_path = path.relative_to(root)
         if "_nav" in relative_path.parts:
             fail(f"private Docs navigation route was rendered: {relative_path}")
-        if path.match("offline-search-index.*.json"):
+        if any(path.match(pattern) for pattern in SEARCH_RESOURCE_PATTERNS):
             parts = path.name.split(".")
             digest = hashlib.md5(path.read_bytes()).hexdigest()
             if len(parts) != 4 or parts[2] != digest:
-                fail(f"stale search index fingerprint: {path.relative_to(root)}")
+                fail(f"stale search resource fingerprint: {path.relative_to(root)}")
             data = json.loads(path.read_text(encoding="utf-8"))
             for item in data:
                 ref = item.get("ref") if isinstance(item, dict) else None
@@ -3867,6 +4077,10 @@ def _validate_artifact(args: argparse.Namespace) -> None:
             fail(f"404 page does not use the interactive OINK shell: {relative}")
         document = DocumentParser()
         document.feed(text)
+        # validate_output_security has already checked the native JSON schema;
+        # its ESM URL still needs the same presence/version check as script[src].
+        for config in MARKMAP_CONFIG_RE.finditer(text):
+            validate_url(json.loads(config.group("body"))["src"], path)
         alias_target = refresh_target(document)
         validate_social_image_metadata(
             document,
@@ -4279,6 +4493,7 @@ def build(args: argparse.Namespace) -> None:
             cwd=assembly,
             check=True,
         )
+        # Keep complete Hugo diagnostics visible; every warning is blocking.
         command = [
             hugo,
             "--config",
@@ -4292,7 +4507,6 @@ def build(args: argparse.Namespace) -> None:
             "production",
             "--printPathWarnings",
             "--printI18nWarnings",
-            "--panicOnWarning",
             "--logLevel",
             "info",
         ]
@@ -4301,7 +4515,7 @@ def build(args: argparse.Namespace) -> None:
         build_environment["PATH"] = (
             go_directory + os.pathsep + build_environment.get("PATH", "")
         )
-        subprocess.run(command, cwd=assembly, check=True, env=build_environment)
+        run_hugo(command, cwd=assembly, env=build_environment)
         route_aliases = (
             write_historical_route_aliases(
                 output, args.site_origin, entry["publishPath"]

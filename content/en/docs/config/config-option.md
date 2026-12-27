@@ -28,7 +28,7 @@ Corresponding configuration file `gremlin-server.yaml`
 | resultIterationBatchSize  | 64                                                                                                           | Number of results returned per batch when streaming a result set.                |
 | ssl.enabled               | false                                                                                                        | Whether Gremlin Server serves over TLS.                                          |
 | authentication            | Not configured                                                                                               | When enabling authentication, configure the authenticator, handler, and path to `rest-server.properties`. |
-{.td-table--wide}
+{.fields}
 
 ### Rest Server & API Config Options
 
@@ -76,7 +76,7 @@ Corresponding configuration file `rest-server.properties`
 | memory_monitor.period                  | 2000                                             | The period in ms of JVM memory usage monitoring, in each period we will detect the jvm memory usage and take corresponding actions.                                                                            |
 | log.slow_query_threshold               | 1000                                             | The threshold time(ms) of logging slow query, 0 means logging slow query is disabled.                                                                                                                          |
 | log.slow_query_body_limit              | 512                                              | The max bytes of request body recorded in the slow query log, 0 means the body is not recorded. The recorded prefix is written as-is and may contain sensitive Gremlin or Cypher literals.                      |
-{.td-table--wide}
+{.fields}
 
 The role election options `server.role_election` and `server.role.*` apply to version 1.7.0 and earlier only. Later versions no longer read them: a server that still sets them starts normally and logs a warning for each key.
 
@@ -96,7 +96,7 @@ Corresponding configuration file `rest-server.properties`
 | meta.ca              |                       | The ca file of meta server.                                     |
 | meta.client_ca       |                       | The client ca file of meta server.                              |
 | meta.client_key      |                       | The client key file of meta server.                             |
-{.td-table--wide}
+{.fields}
 
 The HStore backend also reads two options from the graph configuration file `{graph-name}.properties`. Both default to
 0, which means the value is decided by PD:
@@ -195,7 +195,7 @@ Basic Config Options and Backend Config Options correspond to configuration file
 | memory.max_capacity                   | 1073741824                                   | The maximum memory capacity in bytes that can be managed for all queries in HugeGraph.                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | memory.one_query_max_capacity         | 104857600                                    | The maximum memory capacity in bytes that can be managed for a query in HugeGraph.                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | memory.alignment                      | 8                                            | The alignment used for round memory size.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-{.td-table--wide}
+{.wide .expand}
 
 > [!DETAILS]- **Raft Config Options (Deprecated)**
 > The shipped graph configuration templates mark these options as deprecated. They only take effect when
@@ -233,6 +233,7 @@ Basic Config Options and Backend Config Options correspond to configuration file
 |-------------------------------------------------|--------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | backend                                         |                                                  | Must be set to `rocksdb`.                                                                                                                                                                                                                                                                                                                                                                             |
 | serializer                                      |                                                  | Must be set to `binary`.                                                                                                                                                                                                                                                                                                                                                                              |
+| rocksdb.provider | rocksdb | RocksDB-compatible runtime provider. Allowed values: `rocksdb` and `topling`. |
 | rocksdb.data_path                               | rocksdb-data/data                                | The path for storing data of RocksDB.                                                                                                                                                                                                                                                                                                                                                                 |
 | rocksdb.wal_path                                | rocksdb-data/wal                                 | The path for storing WAL of RocksDB.                                                                                                                                                                                                                                                                                                                                                                  |
 | rocksdb.sst_path                                |                                                  | The path for ingesting SST file into RocksDB.                                                                                                                                                                                                                                                                                                                                                         |
@@ -303,7 +304,7 @@ Basic Config Options and Backend Config Options correspond to configuration file
 | rocksdb.partition_filters_and_indexes           | false                                            | If bloom filter is enabled, set this option true to use partitioned full filters and indexes for each sst file. This option is incompatible with block-based filters.                                                                                                                                                                                                                                  |
 | rocksdb.pin_top_level_index_and_filter          | true                                             | If partition_filters_and_indexes is set true, set this option true if we'd pin top-level index of partitioned filter and index blocks to the block cache.                                                                                                                                                                                                                                              |
 | rocksdb.prefix_extractor_n_bytes                | 0                                                | The prefix-extractor uses the first N bytes of a key as its prefix, it will use the full key when a key is shorter than the N. 0 means unset prefix-extractor.                                                                                                                                                                                                                                         |
-{.td-table--wide}
+{.wide .hg-config-keys}
 
 > [!DETAILS]- **K8s Config Options (Optional)**
 > Corresponding configuration file `rest-server.properties`

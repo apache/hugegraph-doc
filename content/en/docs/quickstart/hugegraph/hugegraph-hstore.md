@@ -29,10 +29,12 @@ Each Store node keeps graph data in RocksDB and replicates it with Raft (JRaft):
 
 ### 3 Deployment
 
-There are two ways to deploy the HugeGraph-Store component:
+Choose a deployment method for the HugeGraph-Store component:
 
-- Method 1: Download the tar package
-- Method 2: Compile from source
+- [Download released archive](#31-download-the-tar-package) — Download the bundled official release package.
+- [Compile from source](#32-compile-from-source) — Build the latest master Store module with Maven and Java 17.
+- [Docker deployment](#33-docker-deployment) — Run containerized Store nodes for cluster topologies.
+{.cards}
 
 #### 3.1 Download the tar package
 
@@ -47,25 +49,28 @@ cd apache-hugegraph-incubating-1.7.0/apache-hugegraph-store-incubating-1.7.0
 
 #### 3.2 Compile from source
 
-```bash
-# 1. Clone the source code
-git clone https://github.com/apache/hugegraph.git
+1. **Clone the source code:**
 
-# 2. Build the project
-cd hugegraph
-mvn clean install -DskipTests=true
+   ```bash
+   git clone https://github.com/apache/hugegraph.git
+   cd hugegraph
+   ```
 
-# 3. After a successful build, the Store directory and complete distribution package are located at
-#    hugegraph-store/apache-hugegraph-store-{version}
-#    target/apache-hugegraph-{version}.tar.gz
-```
+1. **Build dependent struct and Store module:**
 
-To build Store alone instead of the whole repository, build `hugegraph-struct` first, because Store depends on it:
+   ```bash
+   # Build hugegraph-struct dependency and Store distribution
+   mvn install -pl hugegraph-struct -am -DskipTests
+   mvn clean package -pl hugegraph-store/hg-store-dist -am -DskipTests
+   ```
 
-```bash
-mvn install -pl hugegraph-struct -am -DskipTests
-mvn clean package -pl hugegraph-store/hg-store-dist -am -DskipTests
-```
+1. **Locate the distribution output:**
+
+   ```bash
+   cd hugegraph-store/apache-hugegraph-store-*
+   ls -la bin conf lib
+   ```
+{.steps}
 
 The assembled directory contains only `bin/`, `conf/` and `lib/hg-store-node-{version}.jar`.
 
@@ -111,7 +116,12 @@ Multi-node service names are `pd0`–`pd2`, `store0`–`store2`, and `server0`�
 
 To run master-built Store alone, replace example addresses with actual routable Store and PD addresses:
 
+The `mkdir -p` and nonrecursive `chown` below are for a new empty directory. Before reusing data written by a root image, stop Store and run
+`sudo chown -R 10001:10001 /path/to/storage` once, then start the UID 10001 image.
+
 ```bash
+# Master-built images run as UID 10001; the host data directory must be writable by it
+mkdir -p /path/to/storage && sudo chown 10001:10001 /path/to/storage
 docker run -d \
   -p 8520:8520 -p 8500:8500 -p 8510:8510 \
   -e HG_STORE_PD_ADDRESS=192.168.1.10:8686 \
@@ -132,6 +142,7 @@ docker run -d \
 | `HG_STORE_GRPC_PORT` | No | `8500` | `grpc.port` | gRPC service port. |
 | `HG_STORE_REST_PORT` | No | `8520` | `server.port` | REST API port. |
 | `HG_STORE_DATA_PATH` | No | `/hugegraph-store/storage` | `app.data-path` | Data path. |
+| `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE` | No | None | `rocksdb.total_memory_size` | RocksDB memory budget: `auto` or a number of bytes. An empty value counts as unset; any other value makes the entrypoint exit with code 2. When unset, the value in `application-pd.yml` or auto-sizing applies. |
 {.td-table--wide}
 
 The master entrypoint writes these values into `SPRING_APPLICATION_JSON`, overriding image `conf/application.yml`. Other options still come from that file and `application-pd.yml`; Java runs in the foreground. Deprecated `PD_ADDRESS`, `GRPC_HOST`, and `RAFT_ADDRESS` remain supported with warnings.
@@ -147,7 +158,7 @@ Store reads two files under `conf/`. Release 1.7.0 sources: [application.yml](ht
 
 #### 4.1 application.yml
 
-The following tables were checked against distribution values and Java defaults at Server master commit `2f827d6e8c9c62ae858f2fc122b3a192d015e2f4`. Use tagged configuration for release 1.7.0 without replacing it with another version's files.
+The following tables were checked against distribution values and Java defaults at Server master. Use tagged configuration for release 1.7.0 without replacing it with another version's files.
 
 #### 4.2 application-pd.yml
 
@@ -173,26 +184,39 @@ This file contains only `rocksdb` and Actuator exposure settings.
 | `grpc.netty-server.max-inbound-message-size` | `1000MB` | gRPC default | Maximum size of a single inbound gRPC message. Bound by the `grpc-spring-boot-starter` Netty server. |
 | `grpc.server.wait-time` | not set | `3600` | Seconds a scan stream waits for the client to consume a page before the server aborts it. |
 | `server.port` | `8520` | required | REST and Actuator port. Also reported to PD as the `rest.port` label. |
-{.td-table--wide}
+{.fields}
 
 **Raft**
 
 | Key | Master distribution value | Code default | Meaning |
 |-----|---------|--------------|---------|
 | `raft.address` | `127.0.0.1:8510` | required | Raft service address of this node, `host:port`. Must be reachable from every other Store node. There is no peer list to configure: PD tells each node which peers belong to a partition's Raft group. |
-| `raft.disruptorBufferSize` | `1024` | `0` | Raft task queue size. `0` derives it from `rocksdb.total_memory_size`, by rounding that size in GB to the nearest power of two and multiplying by 32. |
+| `raft.disruptorBufferSize` | `1024` | `0` | Raft task queue size. `0` derives it from `rocksdb.total_memory_size`, by rounding that size in GB (at least 1) to the nearest power of two and multiplying by 32. |
 | `raft.max-log-file-size` | `600000000000` | `50000000000` | Maximum byte size of Raft logs. |
 | `raft.snapshotInterval` | `1800` | `300` | Seconds between Raft snapshots. |
 | `raft.snapshotLogIndexMargin` | not set | `0` | Minimum applied-index distance since the last snapshot before a snapshot is actually written. `0` disables the distance check. |
 | `raft.rpc-timeout` | not set | `10000` | Raft RPC timeout in milliseconds. |
 | `raft.metrics` | not set | `true` | Collect JRaft node metrics, readable at `/metrics/raft`. |
 | `raft.useRocksDBSegmentLogStorage` | not set | `true` | Store Raft logs in the RocksDB segment log storage. |
-| `raft.maxSegmentFileSize` | not set | `67108864` | Segment log file size in bytes (64 MB). |
+| `raft.maxSegmentFileSize` | `1073741824` | `1073741824` | Maximum bytes per newly allocated segment log file (1 GiB). |
 | `raft.maxReplicatorInflightMsgs` | not set | `256` | Maximum in-flight replication requests per follower. |
 | `raft.maxEntriesSize` | not set | `256` | Maximum number of entries in one `AppendEntries` request. |
 | `raft.maxBodySize` | not set | `524288` | Maximum byte size of one `AppendEntries` request. |
 | `ave-logEntry-size-ratio` | not set | `0.95` | Smoothing ratio used to estimate the average log entry size. Note that this key sits at the top level, not under `raft`. |
-{.td-table--wide}
+{.fields}
+
+With segment log storage enabled, `raft.maxSegmentFileSize` controls newly allocated files, not total Raft log or database disk usage.
+Keep it larger than the largest encoded Raft entry, including entries received during replica catch-up.
+An explicit Store setting takes priority over `-Djraft.log_storage.segment.max.size.bytes`; otherwise the default is 1 GiB.
+
+> [!DETAILS]- Changing segment size on an existing Store
+>
+> Nonempty segments keep their original size and remain readable. On restart, incompatible blank preallocated segments are renamed to
+> `<sequence>.s.blank-<old-size>-<unique-id>` before new blanks are allocated. The renamed files remain for diagnosis; renaming does not free their
+> allocated blocks. Unknown or incomplete headers are retained and can fail startup rather than being treated as empty files.
+>
+> Compare allocated blocks with apparent file sizes when investigating sparse segments. Retain room for WAL, snapshots and compaction;
+> reading an existing large segment does not make a smaller new segment large enough for subsequent writes or replica catch-up.
 
 **Storage and labels**
 
@@ -203,17 +227,27 @@ This file contains only `rocksdb` and Actuator exposure settings.
 | `app.fake-pd` | not set | `false` | Built-in PD mode for standalone testing. Do not use it in production. |
 | `app.placeholder-size` | not set | `10` | Size in GB of a `placeholder` file created in each data path at startup, so space can be freed in an emergency. `0` disables it. |
 | `app.label.<name>` | not set | none | Arbitrary key/value labels sent to PD in the store heartbeat. The node adds `rest.port` on its own. |
-{.td-table--wide}
+{.fields}
 
 **RocksDB**
 
 | Key | Master distribution value | Code default | Meaning |
 |-----|---------|--------------|---------|
-| `rocksdb.total_memory_size` | `32000000000` | `51539607552` | Memory budget shared by all RocksDB instances on this node. When absent or `0`, the node uses the JVM max heap instead. |
-| `rocksdb.write_buffer_size` | `32000000` | `33554432` | Memtable size in bytes. When absent or `0`, the node uses `total_memory_size / 1000`. |
+| `rocksdb.total_memory_size` | `auto` | Auto-sized, see note | Off-heap memory budget shared across all RocksDB instances on this node (`auto` or byte count). See below for derivation rules. |
+| `rocksdb.write_buffer_size` | `32000000` | Derived, see Meaning | Memtable size in bytes. When absent or `0`, the node uses `total_memory_size / 1000`, at least `1048576` (1 MiB). |
 | `rocksdb.min_write_buffer_number_to_merge` | `16` | `16` | Number of memtables merged together before a flush. |
 | `rocksdb.write_buffer_ratio` | not set | `0.66` | Share of `total_memory_size` given to the write cache. The rest becomes the block cache. |
-{.td-table--wide}
+{.fields}
+
+### RocksDB memory budget sizing rules {#rocksdb-memory-budget}
+
+> [!NOTE]
+> When `rocksdb.total_memory_size` is set to `auto` (or absent / `0`), the node sizes the off-heap RocksDB budget automatically:
+> - **Calculation Formula**: Takes physical memory (using the visible cgroup limit in containers) minus JVM maximum heap (`-Xmx`), direct memory (`MaxDirectMemorySize`), and a 1.5 GiB system reserve, then allocates half the remainder, clamped between 256 MiB and 32 GB (`32000000000` bytes).
+> - **Write Cache & Block Cache**: Budget is divided according to `rocksdb.write_buffer_ratio` (default 0.66). This is a soft capacity target; under heavy concurrent write loads, set `rocksdb.write_buffer_allow_stall` to `true` to hold the write cache to its share at the cost of write latency. The block cache is not a strict limit, so native memory can still exceed the budget and a container can still be OOM-killed.
+> - **Upgrading Existing Deployments**: Override a legacy `32000000000` budget with Docker's `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE=auto`,
+>   JVM property `-Drocksdb.total_memory_size=auto`, or Store jar argument `--rocksdb.total_memory_size=auto`. These overrides take priority over
+>   local and PD-supplied files. A plain `ROCKSDB_TOTAL_MEMORY_SIZE` environment variable does not set this budget.
 
 Any other option defined in `org/apache/hugegraph/rocksdb/access/RocksDBOptions.java` can be added under the same `rocksdb:` block, for example `rocksdb.max_background_jobs`, `rocksdb.level0_file_num_compaction_trigger` or `rocksdb.bloom_filter_bits_per_key`.
 
@@ -330,7 +364,11 @@ Daemon mode:
 - `-d true` (default): run as a background daemon. The script returns immediately and writes the Java pid to `bin/pid`.
 - `-d false`: run in the foreground. The script `exec`s Java, so the container or supervisor process is Java itself. Use this under Docker or a process supervisor (systemd, supervisord) so crashes are detected and the service is restarted automatically.
 
-JVM memory, unless you set `JAVA_OPTIONS` yourself: `-Xms512m`, and `-Xmx` set to half the free memory, clamped to the 512 MB to 2048 MB range. The script also adds `-XX:MetaspaceSize=256M`, a heap dump on out-of-memory into `logs/`, and a rolling GC log at `logs/gc.log`. Production nodes normally need a much larger heap, so pass one explicitly, for example `-j "-Xmx32g -Xms32g"`.
+JVM memory, unless you set `JAVA_OPTIONS` yourself: `-Xms512m`, and `-Xmx` set to half the free memory, clamped to the 512 MB to 2048 MB range.
+The script also adds `-XX:MaxDirectMemorySize` equal to that heap, `-XX:MetaspaceSize=256M`, a heap dump on out-of-memory into `logs/`, and a rolling GC log at
+`logs/gc.log`. Production nodes normally need a much larger heap, so pass one explicitly together with a direct-memory cap, for example
+`-j "-Xmx32g -Xms32g -XX:MaxDirectMemorySize=2g"`. Without the cap the JVM allows as much direct memory as the 32 GB heap, the RocksDB budget counts it,
+and on a host with less than about 66 GB it falls to the 256 MiB floor.
 
 The script refuses to start if `ulimit -n` or `ulimit -u` is below 1024, and it preloads jemalloc on x86_64 and arm64 when the shared object can be downloaded and verified.
 
@@ -370,6 +408,19 @@ It sources the stop script and then the start script, and forwards the flags fro
 3. **Server last.** Every Store should report `Up`; partitions must be ready before opening or initializing graphs.
 
 Master Compose uses `depends_on: condition: service_healthy` for local liveness, but PD and Store Docker checks only call `/v1/health`; they do not confirm Raft quorum or Store registration. Server waits for PD to report at least one `Up` Store. Operators should still check PD `/v1/ready` and `/v1/stores`.
+
+#### 5.5 Recovering a restarted Store {#store-recovery}
+
+Startup verifies persisted partitions and membership directly with PD before recovering their engines. An unavailable PD lookup, ambiguous result
+or invalid membership blocks Store startup while retaining local data. Restore PD access or correct the metadata before retrying; do not remove
+database/Raft files or reset peers to bypass the failure. Existing durable Raft configuration is not replaced by PD bootstrap metadata.
+
+Only an explicit PD `NOT_FOUND` for a persisted graph partition skips that partition's recovery, for example when it was deleted while Store was offline.
+Its local data and Raft files remain intact, while other graphs can recover. Confirm ownership and retained data before any cleanup.
+
+During replica migration, a membership-change retry resumes existing learners and promotes them after catch-up. Each catch-up check waits up to
+600 seconds before returning `TASK_CONTINUE`; this is not an overall migration deadline. Check actual voter/learner lists and replication progress,
+as well as fresh heartbeats, before the next node operation. See the [PD Store retirement procedure](/docs/quickstart/hugegraph/hugegraph-pd/).
 
 ### 6 Multi-Node Deployment Example
 
@@ -495,6 +546,7 @@ The Store node exposes these read-only endpoints on `server.port`:
 | GET | `/actuator/prometheus` | Prometheus scrape endpoint |
 | GET | `/` | Node summary, `leaderCount` and `partitionCount` |
 | GET | `/-/state` | Operator-set `STARTING`, `ONLINE`, or `STOPPING` flag; distinct from PD registration state |
+| GET | `/-/lifecycle` | Process lifecycle state (available in 1.8.0+) |
 | GET | `/-/echo?name=<text>` | Echo check |
 | GET | `/-/scan` | State of the running scan streams |
 | GET | `/v1/partitions` | All Raft groups on this node with per-partition metrics. Add `?flags=accurate` for exact key counts, which is slower. |
@@ -502,6 +554,20 @@ The Store node exposes these read-only endpoints on `server.port`:
 | GET | `/metrics/system` | Host CPU and memory metrics |
 | GET | `/metrics/drive` | Disk metrics for the data paths |
 | GET | `/metrics/raft` | JRaft node metrics, needs `raft.metrics: true` |
+
+`GET /-/lifecycle` reports the process lifecycle status as JSON, such as `{"status":0,"text":"STARTED"}`. The `text` field has four possible values:
+- `STARTING`: Spring application context or gRPC service is still initializing;
+- `STARTED`: Spring application is ready (ApplicationReadyEvent) and gRPC service is running;
+- `STOPPING`: Process shutdown has initiated (ContextClosedEvent takes precedence);
+- `UNAVAILABLE`: gRPC service stopped or terminated unexpectedly before shutdown.
+
+> [!WARNING]
+> **Process lifecycle does not equal cluster readiness**:
+> `STARTED` reflects only local JVM and gRPC process state, **not storage or cluster data readiness**. It does not prove that the node has registered with PD,
+> that data shards have completed recovery, or that Raft replicas have caught up.
+> - Before continuing a rolling update or replacing nodes, always check PD via `GET /v1/stores` to confirm the store status is `Up`, and inspect
+>   `GET /v1/partitions` to ensure all Raft groups are healthy. Never rely solely on `STARTED` as a rolling update gate.
+> - Versions prior to 1.8.0 do not support this endpoint and return HTTP 404; a 404 must not be treated as `STARTED`.
 
 Master Store configuration exposes all Actuator endpoints with `management.endpoints.web.exposure.include: "*"` and enables Prometheus. These endpoints lack PD REST Basic protection; restrict Store REST network access.
 

@@ -315,7 +315,8 @@ check_binary_files() {
 
         # Check if documented in LICENSE
         if [[ ( "$binary_file" == ./docs/images/* || "$binary_file" == ./helm/*/images/* ||
-                "$binary_file" == ./hugegraph-hubble/docs/images/* || "$binary_file" == ./.github/images/* ||
+                "$binary_file" == ./hugegraph-hubble/docs/images/* || "$binary_file" == ./hugegraph-hubble/docs/assets/* ||
+                "$binary_file" == ./.github/images/* ||
                 "$binary_file" == ./hugegraph-hubble/hubble-fe/public/* ||
                 "$binary_file" == ./hugegraph-hubble/hubble-fe/src/assets/* ) &&
               ( "$binary_file" == *.png || "$binary_file" == *.jpg ) ]]; then
@@ -758,6 +759,7 @@ run_packages() {
     HUBBLE_DIR=$hubble
     (cd "$hubble" && bin/start-hubble.sh)
     python3 "$SCRIPT_DIR/release-smoke.py" hubble
+    python3 "$SCRIPT_DIR/release-smoke.py" metrics
     stop_services
     success "$label Server, Client, ordinary Loader, Tools and Hubble"
 }

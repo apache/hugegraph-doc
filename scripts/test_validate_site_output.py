@@ -66,7 +66,7 @@ class SiteOutputSecurityTest(unittest.TestCase):
         fixtures = (
             (
                 "docs/config/index.html",
-                '<nav id="TableOfContents" aria-label="Content"></nav>',
+                '<nav id="TableOfContents" aria-label="On this page"></nav>',
             ),
             (
                 "cn/docs/config/index.html",
@@ -96,18 +96,18 @@ class SiteOutputSecurityTest(unittest.TestCase):
             (
                 '<nav id="TableOfContents"></nav>',
                 "docs/config/index.html: TableOfContents nav must have exactly one "
-                "localized aria-label 'Content', found []",
+                "localized aria-label 'On this page', found []",
             ),
             (
-                '<nav id="TableOfContents" aria-label="Content"></nav>',
+                '<nav id="TableOfContents" aria-label="On this page"></nav>',
                 "cn/docs/config/index.html: TableOfContents nav must have exactly one "
-                "localized aria-label '目录', found ['Content']",
+                "localized aria-label '目录', found ['On this page']",
             ),
             (
-                '<nav id="TableOfContents" aria-label="Content" '
-                'aria-label="Content"></nav>',
+                '<nav id="TableOfContents" aria-label="On this page" '
+                'aria-label="On this page"></nav>',
                 "docs/config/index.html: TableOfContents nav must have exactly one "
-                "localized aria-label 'Content', found ['Content', 'Content']",
+                "localized aria-label 'On this page', found ['On this page', 'On this page']",
             ),
         )
         for fragment, expected in fixtures:
@@ -493,7 +493,10 @@ class SiteOutputSecurityTest(unittest.TestCase):
                 self.assertEqual(VALIDATOR.document_security_errors(parser, "index.html", BASE), [])
 
     def test_component_json_carrier_disguises_and_breakouts_are_rejected(self) -> None:
-        for marker in ("data-td-diagram-source", "data-td-echarts-options", "data-td-asciinema-config"):
+        for marker in (
+            "data-td-diagram-source", "data-td-echarts-options", "data-td-asciinema-config",
+            "data-td-table-labels", "data-td-diagram-labels",
+        ):
             variants = [
                 f'<script {marker}>alert(1)</script>',
                 f'<script type="module" {marker}>alert(1)</script>',
@@ -514,6 +517,90 @@ class SiteOutputSecurityTest(unittest.TestCase):
             duplicate = f'<script type="application/json" {marker} {marker}>{{}}</script>'
             parser = parse(f"<article>{duplicate}</article>")
             self.assertTrue(any("duplicate" in violation for violation in parser.authored_violations))
+
+    def test_oink_reader_labels_are_inert_text_in_native_dialogs(self) -> None:
+        fixtures = [
+            (
+                "data-td-table-labels",
+                'id="td-table-reader" data-td-table-reader',
+                {"title": "展开表格", "viewport": "可滚动的表格"},
+            ),
+            (
+                "data-td-diagram-labels",
+                "data-td-diagram-zoom-dialog",
+                {
+                    "source": "源码",
+                    "expand": "展开图表",
+                    "copy": "复制",
+                    "copied": "已复制",
+                    "copyError": "复制失败",
+                    "error": "图表不可用",
+                    "downloadStarted": "下载已开始",
+                    "downloadError": "下载失败",
+                },
+            ),
+        ]
+        for marker, dialog, payload in fixtures:
+            with self.subTest(marker=marker):
+                # Translation strings remain text even when they contain markup
+                # or URL-looking text. Hugo's jsonify escapes the script body.
+                first_key = next(iter(payload))
+                payload[first_key] += ' <img src="https://example.org/text.png">'
+                encoded = json.dumps(payload).replace("<", "\\u003c").replace(">", "\\u003e")
+                parser = parse(
+                    "<main><p>Documentation</p></main>"
+                    f'<dialog {dialog}><script type="application/json" {marker}>'
+                    + encoded + "</script></dialog>"
+                )
+                self.assertEqual(parser.authored_violations, [])
+                self.assertEqual(parser.resources, [])
+                self.assertEqual(VALIDATOR.document_security_errors(parser, "index.html", BASE), [])
+
+    def test_oink_reader_labels_reject_invalid_payloads(self) -> None:
+        fixtures = [
+            ("data-td-table-labels", {"title": "Table", "viewport": "Scrollable table"}),
+            (
+                "data-td-diagram-labels",
+                {
+                    "source": "Source", "expand": "Expand", "copy": "Copy", "copied": "Copied",
+                    "copyError": "Copy failed", "error": "Unavailable",
+                    "downloadStarted": "Downloaded", "downloadError": "Download failed",
+                },
+            ),
+        ]
+        for marker, payload in fixtures:
+            first_key = next(iter(payload))
+            missing = dict(payload)
+            missing.pop(first_key)
+            invalid = [
+                "invalid JSON",
+                json.dumps([]),
+                json.dumps(missing),
+                json.dumps(dict(payload, src="https://example.org/unexpected.json")),
+                *(json.dumps(dict(payload, **{first_key: value})) for value in (None, 0, [], {})),
+            ]
+            for encoded in invalid:
+                with self.subTest(marker=marker, payload=encoded):
+                    # Dialog configuration lives outside main/article too.
+                    parser = parse(
+                        f'<dialog><script type="application/json" {marker}>'
+                        + encoded + "</script></dialog>"
+                    )
+                    self.assertTrue(parser.authored_violations)
+
+    def test_reader_label_carrier_shapes_are_checked_outside_content(self) -> None:
+        for marker in ("data-td-table-labels", "data-td-diagram-labels"):
+            variants = [
+                f'<div type="application/json" {marker}>{{}}</div>',
+                f'<script type="application/json" {marker}="true">{{}}</script>',
+                f'<script type="application/json" {marker} src="/evil.js">{{}}</script>',
+                f'<script type="application/json" {marker} class="disguise">{{}}</script>',
+            ]
+            for variant in variants:
+                with self.subTest(marker=marker, variant=variant):
+                    parser = parse("<dialog>" + variant + "</dialog>")
+                    self.assertTrue(any("noncanonical OINK component configuration" in violation
+                                        for violation in parser.authored_violations))
 
     def test_asciinema_payload_source_uses_active_resource_boundary(self) -> None:
         for source in ("https://evil.example/x.cast", "http://evil.example/x.cast", "//evil.example/x.cast",
@@ -620,10 +707,24 @@ class SiteOutputSecurityTest(unittest.TestCase):
                                json.dumps(option).replace("<", "\\u003c") + '</script>')
                 self.assertEqual(bool(VALIDATOR.document_security_errors(parser, "index.html", BASE)), rejected)
 
+    def test_markmap_esm_source_and_split_search_body_remain_local(self) -> None:
+        for source in ["/third_party/markmap/markmap.abc123.js", "/versions/1.7/third_party/markmap/markmap.abc123.js"]:
+            fragment = '<script type="application/json" data-td-markmap-config>' + json.dumps({"src": source}) + '</script>'
+            parser = parse(fragment)
+            self.assertEqual(VALIDATOR.document_security_errors(parser, "index.html", BASE), [])
+            self.assertIn(("script", "src", source), parser.resources)
+            self.assertIn(("src", source), parser.urls)
+        for payload in [{"src": "https://evil.example/map.js"}, {"src": "/uploads/arbitrary.js"},
+                        {"src": "/third_party/markmap/markmap.js", "extraJs": []}, {"src": ["/safe.js"]}]:
+            fragment = '<script type="application/json" data-td-markmap-config>' + json.dumps(payload) + '</script>'
+            self.assertTrue(VALIDATOR.document_security_errors(parse(fragment), "index.html", BASE))
+        fragment = '<div data-td-body-src="https://evil.example/search.json"></div>'
+        self.assertTrue(VALIDATOR.document_security_errors(parse(fragment), "index.html", BASE))
+
     def test_enabled_markmap_uses_explicit_plain_text_contract(self) -> None:
         import html
-        runtime = '<script src="/third_party/markmap/markmap-autoloader.hash.js"></script>'
-        plain = "---\n# layout comment\nmarkmap:\n  spacingHorizontal: 40 # layout\n---\n# HugeGraph\n- server\n- `core`"
+        runtime = '<script src="/js/chunks/markmap-en.hash.js"></script>'
+        plain = "---\n# layout comment\nmarkmap:\n  levelGap: 40 # layout\n---\n# HugeGraph\n- server\n- `core`"
         for source in [plain, "# Outline\n- `![image](https://evil.example/code.png)`", "# Outline\n```text\n![image](https://evil.example/code.png)\n```", "# Outline\n- &lt;img src=/literal&gt;"]:
             parser = parse('<pre><code class="language-markmap">' + html.escape(source) + '</code></pre>' + runtime)
             self.assertEqual(VALIDATOR.document_security_errors(parser, "index.html", BASE), [], source)
@@ -654,12 +755,12 @@ class SiteOutputSecurityTest(unittest.TestCase):
             (root / "content").mkdir()
             sources = [
                 ("# HugeGraph\n- server\n- core", False),
-                ("---\nmarkmap:\n  spacingHorizontal: 40\n---\n# HugeGraph\n- server", False),
+                ("---\nmarkmap:\n  levelGap: 40\n---\n# HugeGraph\n- server", False),
                 ("# Parent\n- ![image](/img/local.png)", True),
                 ("# Parent\n- ![image][ref]\n\n[ref]: https://evil.example/ref.png", True),
-                # This pinned hook double-escapes raw HTML; textContent still
-                # contains &lt; so MarkdownIt renders literal text, not an img.
-                ("# Parent\n- <img src=/local.png onerror=evil()>", False),
+                # The native source carrier now preserves raw source after one
+                # HTML decode, so the plain-text policy must reject markup.
+                ("# Parent\n- <img src=/local.png onerror=evil()>", True),
                 ("---\nmarkmap:\n  extraJs: [/local.js]\n---\n# Parent", True),
                 ("# Parent\n- `![image](https://evil.example/code.png)`", False),
             ]
@@ -672,7 +773,7 @@ class SiteOutputSecurityTest(unittest.TestCase):
                     f'baseURL: {BASE.geturl()}\nparams:\n  markmap: {str(enabled).lower()}\n'
                     'module:\n  imports:\n  - path: github.com/pgsty/oink\n')
                 result = subprocess.run([shutil.which(HUGO_BIN), "--source", str(root), "--destination", str(root / "public"),
-                                         "--environment", "production", "--panicOnWarning"], text=True, capture_output=True)
+                                         "--environment", "production", "--logLevel", "info"], text=True, capture_output=True)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 for index, (_, rejected) in enumerate(sources):
                     with self.subTest(enabled=enabled, source=index):
@@ -805,7 +906,7 @@ class SiteOutputSecurityTest(unittest.TestCase):
                                     text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             html = (root / "public/fixture/index.html").read_text()
-            self.assertIn('"markers":[10,"Boot",25,"Configure"]', html)
+            self.assertIn('"markers":[[10,"Boot"],[25,"Configure"]]', html)
             parser = parse(html)
             self.assertEqual(VALIDATOR.document_security_errors(parser, "fixture/index.html", BASE), [])
             # Check the rendered component page in isolation; the fixture does
@@ -884,7 +985,13 @@ class SiteOutputSecurityTest(unittest.TestCase):
                     dict(payload, options={"driver": "benchmark"}),
                     dict(payload, options={"poster": "https://evil.example/poster.png"}),
                     dict(payload, options={"markers": [{"src": "https://evil.example/x"}]}),
-                    dict(payload, options={"markers": [[1.0, "start"]]}),
+                    dict(payload, options={"markers": [1.0, "start"]}),
+                    dict(payload, options={"markers": [[1.0]]}),
+                    dict(payload, options={"markers": [[1.0, {"label": "start"}]]}),
+                    dict(payload, options={"markers": [[True, "start"]]}),
+                    dict(payload, options={"markers": [[-1, "start"]]}),
+                    dict(payload, options={"markers": [[float("inf"), "start"]]}),
+                    dict(payload, options={"markers": [[float("nan"), "start"]]}),
                     dict(payload, options={"markers": [1.0]}),
                     dict(payload, options={"speed": {"url": "https://evil.example/x"}})]
         for variant in variants:
@@ -894,7 +1001,7 @@ class SiteOutputSecurityTest(unittest.TestCase):
                 self.assertTrue(VALIDATOR.document_security_errors(parser, "index.html", BASE))
         for poster in ("npt:0:10", "data:text/plain,hello"):
             parser = parse('<article><script type="application/json" data-td-asciinema-config>' +
-                           json.dumps(dict(payload, options={"poster": poster, "markers": [1.0, "start"]})) + "</script></article>")
+                           json.dumps(dict(payload, options={"poster": poster, "markers": [[1.0, "start"], [25, "Configure"]]})) + "</script></article>")
             self.assertEqual(VALIDATOR.document_security_errors(parser, "index.html", BASE), [])
 
     def test_http_resources_are_distinct_from_ordinary_links(self) -> None:

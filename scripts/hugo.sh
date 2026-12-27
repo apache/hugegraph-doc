@@ -90,14 +90,19 @@ hugo_bin=${HUGO_BIN:-hugo}
 if [ "$mode" = "server" ]; then
   if [ -n "$base_url" ] || [ -n "${HG_DOC_SITE_ORIGIN:-}" ]; then
     "$hugo_bin" server \
+      --renderToMemory \
       --config "hugo.yaml,$config_file" \
       --appendPort=false \
       "$@"
   else
-    "$hugo_bin" server --config "hugo.yaml,$config_file" "$@"
+    "$hugo_bin" server \
+      --renderToMemory \
+      --config "hugo.yaml,$config_file" \
+      "$@"
   fi
 else
-  "$hugo_bin" \
+  # Preserve complete diagnostics; every warning blocks the production build.
+  "$python_bin" scripts/hugo_build.py "$hugo_bin" \
     --config "hugo.yaml,$config_file" \
     --cleanDestinationDir \
     --gc \
@@ -105,7 +110,6 @@ else
     --environment production \
     --printPathWarnings \
     --printI18nWarnings \
-    --panicOnWarning \
     --logLevel info \
     "$@"
 fi

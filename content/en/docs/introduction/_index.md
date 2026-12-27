@@ -22,17 +22,17 @@ HugeGraph supports fast storage and queries for tens of billions of vertices and
 ## Ecosystem Overview
 
 ```text
-┌────────────────────────────────────────────────────────────────────┐
-│            Apache HugeGraph - Full-Stack Graph System             │
-├──────────────────┬────────────────────┬────────────────────────────┤
-│  Graph DB (OLTP) │    Graph Compute   │          Graph AI          │
-│  HugeGraph       │  Vermeer (Memory)  │       HugeGraph-AI         │
-│  Server          │  Computer (Dist.)  │     GraphRAG / GNN / Py    │
-├──────────────────┴────────────────────┴────────────────────────────┤
-│                       HugeGraph Toolchain                          │
-│ Hubble | Loader | Client (Java/Go/Python; Rust WIP) | Spark | Tools│
-│ SeaTunnel 3.0+: Source + Sink                                      │
-└────────────────────────────────────────────────────────────────────┘
++----------------------------------------------------------------------+
+|              Apache HugeGraph - Full-Stack Graph System              |
++------------------+--------------------+------------------------------+
+| Graph DB (OLTP)  | Graph Compute      | Graph AI                     |
+| HugeGraph        | Vermeer (Memory)   | HugeGraph-AI                 |
+| Server           | Computer (Dist.)   | GraphRAG / GNN / Py          |
++------------------+--------------------+------------------------------+
+|                         HugeGraph Toolchain                          |
+| Hubble | Loader | Client (Java/Go/Python; Rust WIP) | Spark | Tools  |
+| SeaTunnel 3.0+: Source + Sink                                        |
++----------------------------------------------------------------------+
 ```
 
 ## HugeGraph Server (OLTP Graph Engine)
@@ -43,7 +43,8 @@ HugeGraph Server is the OLTP engine and service entry point for the graph databa
 - **Query languages**: Supports Gremlin (TinkerPop 3) and Cypher (OpenCypher)
 - **REST API**: Provides endpoints for schemas, graph data, queries, tasks, and operations
 - **Indexes and queries**: Supports exact, range, and compound-condition queries
-- **Storage backends**: Versions 1.7.0 through `master` primarily support RocksDB (standalone), HStore (distributed), and HBase
+- **Storage backends**: Supports RocksDB (recommended for standalone), HStore (recommended for distributed), and HBase (legacy backends such as Cassandra,
+  MySQL, and PostgreSQL were disabled in 1.7.0 and removed in 1.8.0)
 
 The main modules include `hugegraph-core`, the storage backend modules, and `hugegraph-api`. Core implements the graph model, transactions, and query logic; backend modules connect to specific storage systems; and the API module provides HTTP access. Current REST resource paths include the graph space and graph name, for example:
 
@@ -64,7 +65,7 @@ HugeGraph Toolchain provides clients, data import, visual management, Spark inte
 
 | Module | Purpose |
 |---|---|
-| [Client](/docs/quickstart/client/hugegraph-client/) | Wraps schema management, graph data reads and writes, Gremlin, and Traverser APIs; supports Java, [Python](/docs/quickstart/client/hugegraph-client-python/), and [Go](/docs/quickstart/client/hugegraph-client-go/), with a Rust client under development |
+| [Client](/docs/clients/client/hugegraph-client/) | Wraps schema management, graph data reads and writes, Gremlin, and Traverser APIs; supports Java, [Python](/docs/clients/client/hugegraph-client-python/), and [Go](/docs/clients/client/hugegraph-client-go/), with a Rust client under development |
 | [Loader](/docs/quickstart/toolchain/hugegraph-loader/) | Reads data from local files, HDFS, JDBC, Kafka, or another graph, converts it into vertices and edges, and imports it into HugeGraph in batches |
 | [Hubble](/docs/quickstart/toolchain/hugegraph-hubble/) | Provides a web management interface for graph connections, schemas, data import, Gremlin queries, and visual results |
 | [Spark Connector](/docs/quickstart/toolchain/hugegraph-spark-connector/) | Reads and writes HugeGraph data in Spark jobs for offline big-data processing |

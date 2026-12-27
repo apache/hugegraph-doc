@@ -26,12 +26,16 @@ HugeGraph-Store 是 HugeGraph 分布式版本的存储节点组件，负责实�
 - Maven 版本：≥ 3.6.3（从源码编译时）
 - 如需进行多节点部署，请先部署 HugeGraph-PD
 
+<span id="3-部署-1"></span>
+
 ### 3 部署
 
-有两种方式可以部署 HugeGraph-Store 组件：
+HugeGraph-Store 组件主要支持以下部署与运行方式：
 
-- 方式 1：下载 tar 包
-- 方式 2：源码编译
+- [下载发布包](#31-下载-tar-包) — 下载并解压官方发布的完整二进制安装包。
+- [源码编译](#32-源码编译) — 基于 master 主线代码使用 Maven 与 Java 17 编译 Store 模块。
+- [Docker 部署](#33-docker-部署) — 使用容器运行 Store 节点并组建分布式集群。
+{.cards}
 
 #### 3.1 下载 tar 包
 
@@ -46,25 +50,28 @@ cd apache-hugegraph-incubating-1.7.0/apache-hugegraph-store-incubating-1.7.0
 
 #### 3.2 源码编译
 
-```bash
-# 1. 克隆源代码
-git clone https://github.com/apache/hugegraph.git
+1. **克隆源代码仓库：**
 
-# 2. 编译项目
-cd hugegraph
-mvn clean install -DskipTests=true
+   ```bash
+   git clone https://github.com/apache/hugegraph.git
+   cd hugegraph
+   ```
 
-# 3. 编译成功后，Store 目录和完整发布包分别位于
-#    hugegraph-store/apache-hugegraph-store-{version}
-#    target/apache-hugegraph-{version}.tar.gz
-```
+1. **编译依赖及 Store 模块：**
 
-如果只想单独编译 Store 而不是整个仓库，需要先编译 `hugegraph-struct`，因为 Store 依赖它：
+   ```bash
+   # 单独编译 Store 前需先编译其依赖的 hugegraph-struct 模块
+   mvn install -pl hugegraph-struct -am -DskipTests
+   mvn clean package -pl hugegraph-store/hg-store-dist -am -DskipTests
+   ```
 
-```bash
-mvn install -pl hugegraph-struct -am -DskipTests
-mvn clean package -pl hugegraph-store/hg-store-dist -am -DskipTests
-```
+1. **检查编译产物：**
+
+   ```bash
+   cd hugegraph-store/apache-hugegraph-store-*
+   ls -la bin conf lib
+   ```
+{.steps}
 
 生成的目录只包含 `bin/`、`conf/` 和 `lib/hg-store-node-{version}.jar`。
 
@@ -110,7 +117,12 @@ set -a; . ./.env; set +a
 
 单独运行当前主线构建的 Store 时，将示例地址换成 Store 与 PD 均可路由的实际地址：
 
+下面的 `mkdir -p` 和非递归 `chown` 仅适用于新建空目录。复用旧 root 镜像写入的数据时，先停止 Store，
+执行一次 `sudo chown -R 10001:10001 /path/to/storage`，再启动 UID 10001 镜像。
+
 ```bash
+# master 构建的镜像以 UID 10001 运行，宿主机数据目录必须对该用户可写
+mkdir -p /path/to/storage && sudo chown 10001:10001 /path/to/storage
 docker run -d \
   -p 8520:8520 -p 8500:8500 -p 8510:8510 \
   -e HG_STORE_PD_ADDRESS=192.168.1.10:8686 \
@@ -131,6 +143,7 @@ docker run -d \
 | `HG_STORE_GRPC_PORT` | 否 | `8500` | `grpc.port` | gRPC 服务端口。 |
 | `HG_STORE_REST_PORT` | 否 | `8520` | `server.port` | REST API 端口。 |
 | `HG_STORE_DATA_PATH` | 否 | `/hugegraph-store/storage` | `app.data-path` | 数据存储路径。 |
+| `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE` | 否 | 无 | `rocksdb.total_memory_size` | RocksDB 内存预算：`auto` 或字节数。空值视为未设置；其他值会使入口脚本以退出码 2 退出。未设置时使用 `application-pd.yml` 中的值或自动计算。 |
 {.td-table--wide}
 
 当前主线 entrypoint 将这些变量写入 `SPRING_APPLICATION_JSON`，覆盖镜像内 `conf/application.yml`；其余配置仍从该文件和 `application-pd.yml` 读取，然后以前台方式启动 Java。旧变量 `PD_ADDRESS`、`GRPC_HOST`、`RAFT_ADDRESS` 仍可用，但会输出弃用警告。
@@ -146,7 +159,7 @@ Store 从 `conf/` 读取两个配置文件。1.7.0 发布标签的源文件见 [
 
 #### 4.1 application.yml
 
-以下配置参考表核对的是 server 主线提交 `2f827d6e8c9c62ae858f2fc122b3a192d015e2f4` 的发行目录值和 Java 默认注入值；1.7.0 发布包请使用其版本标签对应的配置文件，不要跨版本覆盖。
+以下配置参考表核对的是 Server 主线提交的发行目录值和 Java 默认注入值；1.7.0 发布包请使用其版本标签对应的配置文件，不要跨版本覆盖。
 
 #### 4.2 application-pd.yml
 
@@ -171,26 +184,37 @@ Store 从 `conf/` 读取两个配置文件。1.7.0 发布标签的源文件见 [
 | `grpc.netty-server.max-inbound-message-size` | `1000MB` | gRPC 默认值 | 单个入站 gRPC 消息的最大大小，由 `grpc-spring-boot-starter` 的 Netty 服务端读取。 |
 | `grpc.server.wait-time` | 未设置 | `3600` | 扫描流等待客户端消费一页数据的秒数，超时后服务端中止该流。 |
 | `server.port` | `8520` | 必填 | REST 和 Actuator 端口，同时以 `rest.port` 标签上报给 PD。 |
-{.td-table--wide}
+{.fields}
 
 **Raft**
 
 | 配置项 | 当前主线目录值 | 代码默认值 | 说明 |
 |--------|--------|------------|------|
 | `raft.address` | `127.0.0.1:8510` | 必填 | 本节点的 Raft 服务地址，格式为 `host:port`，必须能被其他 Store 节点访问。这里不需要配置 peer 列表：分区 Raft 组的成员由 PD 下发。 |
-| `raft.disruptorBufferSize` | `1024` | `0` | Raft 任务队列大小。设为 `0` 时按 `rocksdb.total_memory_size` 推导：将该内存量的 GB 数取最接近的 2 的幂，再乘以 32。 |
+| `raft.disruptorBufferSize` | `1024` | `0` | Raft 任务队列大小。设为 `0` 时按 `rocksdb.total_memory_size` 推导：将该内存量的 GB 数（至少为 1）取最接近的 2 的幂，再乘以 32。 |
 | `raft.max-log-file-size` | `600000000000` | `50000000000` | Raft 日志的最大字节数。 |
 | `raft.snapshotInterval` | `1800` | `300` | 生成 Raft 快照的时间间隔，单位秒。 |
 | `raft.snapshotLogIndexMargin` | 未设置 | `0` | 距上次快照的最小 applied index 差值，达到后才真正生成快照。设为 `0` 关闭该判断。 |
 | `raft.rpc-timeout` | 未设置 | `10000` | Raft RPC 超时时间，单位毫秒。 |
 | `raft.metrics` | 未设置 | `true` | 采集 JRaft 节点指标，可通过 `/metrics/raft` 读取。 |
 | `raft.useRocksDBSegmentLogStorage` | 未设置 | `true` | 使用 RocksDB 分段日志存储保存 Raft 日志。 |
-| `raft.maxSegmentFileSize` | 未设置 | `67108864` | 分段日志文件大小，单位字节（64 MB）。 |
+| `raft.maxSegmentFileSize` | `1073741824` | `1073741824` | 新分配的单个分段日志文件的最大字节数（1 GiB）。 |
 | `raft.maxReplicatorInflightMsgs` | 未设置 | `256` | 每个 follower 的最大在途复制请求数。 |
 | `raft.maxEntriesSize` | 未设置 | `256` | 单次 `AppendEntries` 请求包含的最大条目数。 |
 | `raft.maxBodySize` | 未设置 | `524288` | 单次 `AppendEntries` 请求的最大字节数。 |
 | `ave-logEntry-size-ratio` | 未设置 | `0.95` | 估算日志条目平均大小时的平滑系数。注意该配置项位于顶层，不在 `raft` 下。 |
-{.td-table--wide}
+{.fields}
+
+启用分段日志存储时，`raft.maxSegmentFileSize` 控制新分配文件的大小，不是 Raft 日志总量或数据库磁盘占用的上限。
+配置值必须大于最大的编码后 Raft 条目，包括副本追赶时接收的条目。
+显式 Store 配置优先于 `-Djraft.log_storage.segment.max.size.bytes`；两者均未指定时默认为 1 GiB。
+
+> [!DETAILS]- 调整已有 Store 的分段大小
+>
+> 非空分段保留原大小并继续可读。重启时，不兼容的空白预分配分段会先重命名为 `<sequence>.s.blank-<old-size>-<unique-id>`，再按新配置分配空白分段。
+> 重命名文件保留用于诊断，不会因此释放已分配的磁盘块；无法识别或不完整的头部也会保留，并可能导致启动失败，不能将其直接当作空文件。
+>
+> 排查稀疏分段时应同时检查已分配块和表观大小，并为 WAL、快照与压缩预留空间。能够读取旧的大分段，不代表新的较小分段足以承接后续写入或副本追赶。
 
 **存储与标签**
 
@@ -201,17 +225,27 @@ Store 从 `conf/` 读取两个配置文件。1.7.0 发布标签的源文件见 [
 | `app.fake-pd` | 未设置 | `false` | 内置 PD 模式，仅用于单机测试，不要用于生产。 |
 | `app.placeholder-size` | 未设置 | `10` | 启动时在每个数据路径下创建的 `placeholder` 占位文件大小，单位 GB，便于紧急情况下释放空间。设为 `0` 关闭。 |
 | `app.label.<name>` | 未设置 | 无 | 随 store 心跳上报给 PD 的自定义键值标签。节点会自动追加 `rest.port`。 |
-{.td-table--wide}
+{.fields}
 
 **RocksDB**
 
 | 配置项 | 当前主线目录值 | 代码默认值 | 说明 |
 |--------|--------|------------|------|
-| `rocksdb.total_memory_size` | `32000000000` | `51539607552` | 本节点所有 RocksDB 实例共享的内存预算。缺失或为 `0` 时使用 JVM 最大堆内存。 |
-| `rocksdb.write_buffer_size` | `32000000` | `33554432` | memtable 大小，单位字节。缺失或为 `0` 时取 `total_memory_size / 1000`。 |
+| `rocksdb.total_memory_size` | `auto` | 自动计算，见说明 | 本节点所有 RocksDB 实例共享的堆外内存预算（取值为 `auto` 或具体字节数）。详细自动推导规则见下方说明。 |
+| `rocksdb.write_buffer_size` | `32000000` | 自动推导，见说明 | memtable 大小，单位字节。缺失或为 `0` 时取 `total_memory_size / 1000`，最小为 `1048576`（1 MiB）。 |
 | `rocksdb.min_write_buffer_number_to_merge` | `16` | `16` | 落盘前合并的 memtable 数量。 |
 | `rocksdb.write_buffer_ratio` | 未设置 | `0.66` | `total_memory_size` 中分配给写缓存的比例，其余作为 block cache。 |
-{.td-table--wide}
+{.fields}
+
+### RocksDB 内存预算自动计算规则 {#rocksdb-memory-budget}
+
+> [!NOTE]
+> 当 `rocksdb.total_memory_size` 设置为 `auto`（或未设置、为 `0`）时，系统自动计算堆外 RocksDB 缓存预算：
+> - **推导公式**：以物理内存（容器环境下优先取可见的 cgroup 限制）减去 JVM 最大堆（`-Xmx`）、直接内存（`MaxDirectMemorySize`）和 1.5 GiB 系统预留后，取剩余量的一半，范围钳制在 256 MiB 至 32 GB（`32000000000` 字节）之间。
+> - **写缓存与 Block Cache**：根据 `rocksdb.write_buffer_ratio`（默认 0.66）切分。该预算为软目标容量；大量并发写入时可将 `rocksdb.write_buffer_allow_stall` 设为 `true`，以增加写入延迟为代价把写缓存限制在其份额内。Block cache 并非严格上限，本地内存仍可能超出预算，容器仍可能被 OOM 终止。
+> - **升级与覆盖**：历史配置若保留旧固定值 `32000000000`，可用 Docker 环境变量 `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE=auto`、
+>   JVM 参数 `-Drocksdb.total_memory_size=auto` 或 Store jar 参数 `--rocksdb.total_memory_size=auto` 覆盖，优先于本地和 PD 下发的配置文件。
+>   普通环境变量 `ROCKSDB_TOTAL_MEMORY_SIZE` 不会设置这项预算。
 
 `org/apache/hugegraph/rocksdb/access/RocksDBOptions.java` 中定义的其他选项都可以加在同一个 `rocksdb:` 块下，例如 `rocksdb.max_background_jobs`、`rocksdb.level0_file_num_compaction_trigger` 或 `rocksdb.bloom_filter_bits_per_key`。
 
@@ -325,7 +359,10 @@ master 构建接受 `g1`、`G1`、`zgc` 和 `ZGC`。
 - `-d true`（默认）：以后台守护进程方式运行，脚本立即返回，并把 Java 进程号写入 `bin/pid`。
 - `-d false`：以前台模式运行，脚本通过 `exec` 替换为 Java 进程，容器或进程管理器的进程即为 Java 本身。在 Docker 或进程管理器（systemd、supervisord）下运行时请使用此参数，以便在崩溃时自动检测并重启服务。
 
-JVM 内存方面，如果没有自行设置 `JAVA_OPTIONS`：`-Xms512m`，`-Xmx` 取空闲内存的一半并限制在 512 MB 到 2048 MB 之间。脚本还会加上 `-XX:MetaspaceSize=256M`、OOM 时把堆转储写入 `logs/`，以及滚动的 GC 日志 `logs/gc.log`。生产节点通常需要大得多的堆，请显式指定，例如 `-j "-Xmx32g -Xms32g"`。
+JVM 内存方面，如果没有自行设置 `JAVA_OPTIONS`：`-Xms512m`，`-Xmx` 取空闲内存的一半并限制在 512 MB 到 2048 MB 之间。
+脚本还会加上与该堆大小相同的 `-XX:MaxDirectMemorySize`、`-XX:MetaspaceSize=256M`、OOM 时把堆转储写入 `logs/`，以及滚动的 GC 日志 `logs/gc.log`。
+生产节点通常需要大得多的堆，请显式指定，并同时设置直接内存上限，例如 `-j "-Xmx32g -Xms32g -XX:MaxDirectMemorySize=2g"`。
+不设上限时，JVM 允许的直接内存与 32 GB 的堆相同，RocksDB 预算会把它计算在内，在内存不足约 66 GB 的主机上会降到 256 MiB 的下限。
 
 当 `ulimit -n` 或 `ulimit -u` 低于 1024 时脚本会拒绝启动；在 x86_64 和 arm64 上，如果能成功下载并校验对应的动态库，脚本会预加载 jemalloc。
 
@@ -364,6 +401,17 @@ YYYY-mm-dd xx:xx:xx [main] [INFO] o.a.h.s.n.StoreNodeApplication - Started Store
 3. **最后启动 HugeGraph-Server**，此时所有 Store 节点都应上报 `state: "Up"`。Server 需要分区就绪之后才能初始化或打开图。
 
 主线 Compose 用 `depends_on: condition: service_healthy` 等待本地健康检查，但 PD 和 Store 的 Docker 健康检查都只访问 `/v1/health`，不能证明 Raft 多数派或 Store 注册已就绪。Server entrypoint 会等待 PD 至少报告一个 `Up` 的 Store；运维时仍应检查 PD `/v1/ready` 和 `/v1/stores`。
+
+#### 5.5 Store 重启后的恢复 {#store-recovery}
+
+启动时，Store 先直接向 PD 核验持久化分区及成员信息，再恢复其引擎。PD 查询不可用、结果不明确或成员无效时，会保留本地数据并阻止 Store 启动。
+先恢复 PD 连通性或修正元数据，再重试启动；不要删除数据库、Raft 文件或重置 peer 来绕过失败。已有持久化 Raft 配置不会被 PD 的初始成员信息替换。
+
+只有 PD 对持久化图分区明确返回 `NOT_FOUND` 时，才跳过该图分区的恢复，例如图在 Store 离线期间已被删除。
+其本地数据和 Raft 文件仍保留，其他图可继续恢复；清理前先确认所有权及需要保留的数据。
+
+副本迁移中重试同一成员变更时，会继续追赶已有 learner，并在追赶后提升为投票成员。每次追赶检查最多等待 600 秒，再返回 `TASK_CONTINUE`；
+这不是整个迁移的截止时间。继续下一项节点操作前，应同时核对实际 voter/learner 列表、复制进度和最新心跳，参见 [PD 的 Store 退役流程](/cn/docs/quickstart/hugegraph/hugegraph-pd/)。
 
 ### 6 多节点部署示例
 
@@ -489,6 +537,7 @@ Store 节点在 `server.port` 上提供以下只读接口：
 | GET | `/actuator/prometheus` | Prometheus 抓取接口 |
 | GET | `/` | 节点概览，包含 `leaderCount` 和 `partitionCount` |
 | GET | `/-/state` | 运维设置的节点状态标志，取值为 `STARTING`、`ONLINE`、`STOPPING`；此标志不表示 PD 注册状态 |
+| GET | `/-/lifecycle` | 进程生命周期状态（1.8.0+ 提供） |
 | GET | `/-/echo?name=<text>` | 回显检查 |
 | GET | `/-/scan` | 当前扫描流的状态 |
 | GET | `/v1/partitions` | 本节点上的所有 Raft 组及分区指标。加上 `?flags=accurate` 可获取精确的 key 数量，但更慢。 |
@@ -496,6 +545,18 @@ Store 节点在 `server.port` 上提供以下只读接口：
 | GET | `/metrics/system` | 主机 CPU 和内存指标 |
 | GET | `/metrics/drive` | 数据路径所在磁盘的指标 |
 | GET | `/metrics/raft` | JRaft 节点指标，需要 `raft.metrics: true` |
+
+`GET /-/lifecycle` 返回 JSON 格式的进程生命周期状态，形如 `{"status":0,"text":"STARTED"}`。其中 `text` 包含四种状态：
+- `STARTING`：Spring 上下文或 gRPC 服务仍在启动中；
+- `STARTED`：Spring 应用已就绪（ApplicationReadyEvent）且 gRPC 服务已启动运行；
+- `STOPPING`：进程已进入关闭流程（ContextClosedEvent，优先级最高）；
+- `UNAVAILABLE`：gRPC 服务已提前停止或已终止。
+
+> [!WARNING]
+> **进程生命周期不等于存储或集群就绪**：
+> `STARTED` 仅代表本地 JVM 与 gRPC 进程状态，**不代表节点可对外提供数据读写服务**。它无法证明节点已成功向 PD 注册、数据分片已恢复完成或 Raft 副本已追平日志。
+> - 在执行滚动重启或下线替换节点前，必须通过 PD 端点 `GET /v1/stores` 确认节点处于 `Up` 状态，并通过 `GET /v1/partitions` 确认本节点所有 Raft 分区状态健康，切勿仅凭 `STARTED` 作为滚动更新放行条件。
+> - 1.8.0 之前的旧版本 Store 未提供此接口，调用将返回 HTTP 404；不能将 404 视为已启动或可替换状态。
 
 主线发行目录的 Store 配置将 `management.endpoints.web.exposure.include` 设为 `"*"`，并启用 Prometheus；Actuator 端点没有 PD REST Basic 认证保护，请限制 Store REST 端口的网络可达范围。
 

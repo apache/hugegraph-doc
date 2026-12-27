@@ -6,6 +6,7 @@
 # The ASF licenses this file to You under the Apache License, Version 2.0.
 
 import argparse
+import hashlib
 import json
 import shutil
 import tempfile
@@ -103,7 +104,7 @@ class VersionUrlTest(unittest.TestCase):
         fixtures = (
             (
                 "docs/config/index.html",
-                '<nav id="TableOfContents" aria-label="Content"></nav>',
+                '<nav id="TableOfContents" aria-label="On this page"></nav>',
             ),
             (
                 "cn/docs/config/index.html",
@@ -126,17 +127,21 @@ class VersionUrlTest(unittest.TestCase):
             ),
             (
                 "cn/docs/config/index.html",
+                '<nav id="TableOfContents" aria-label="On this page"></nav>',
+            ),
+            (
+                "docs/config/index.html",
                 '<nav id="TableOfContents" aria-label="Content"></nav>',
             ),
             (
                 "docs/config/index.html",
-                '<nav id="TableOfContents" aria-label="Content" '
-                'aria-label="Content"></nav>',
+                '<nav id="TableOfContents" aria-label="On this page" '
+                'aria-label="On this page"></nav>',
             ),
             (
                 "docs/config/index.html",
-                '<nav id="TableOfContents" aria-label="Content"></nav>'
-                '<nav id="TableOfContents" aria-label="Content"></nav>',
+                '<nav id="TableOfContents" aria-label="On this page"></nav>'
+                '<nav id="TableOfContents" aria-label="On this page"></nav>',
             ),
         )
         for relative, fragment in fixtures:
@@ -146,7 +151,7 @@ class VersionUrlTest(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     versioning.require_toc_accessible_name(parser, relative)
 
-    def test_validate_artifact_rejects_missing_toc_accessible_name(self) -> None:
+    def test_validate_artifact_rejects_missing_toc_or_native_resource_targets(self) -> None:
         with tempfile.TemporaryDirectory() as temp_name:
             temp = Path(temp_name)
             artifact = temp / "artifact"
@@ -169,12 +174,6 @@ class VersionUrlTest(unittest.TestCase):
             social = artifact / "img/social/fallback.png"
             social.parent.mkdir(parents=True)
             social.write_bytes(b"png")
-            (artifact / "index.html").write_text(
-                '<meta property="og:image" content="/img/social/fallback.png">'
-                '<meta name="twitter:image" content="/img/social/fallback.png">'
-                '<nav id="TableOfContents"></nav>',
-                encoding="utf-8",
-            )
             en_llms = artifact / "docs/llms-full.txt"
             cn_llms = artifact / "cn/docs/llms-full.txt"
             en_llms.parent.mkdir(parents=True)
@@ -208,11 +207,26 @@ class VersionUrlTest(unittest.TestCase):
                 site_origin=ORIGIN,
                 artifact=artifact,
             )
-            with (
-                mock.patch.object(versioning, "URL_CONTRACT", contract),
-                self.assertRaisesRegex(SystemExit, "TableOfContents nav"),
-            ):
-                versioning.validate_artifact(args)
+            fixtures = (
+                ('<nav id="TableOfContents"></nav>', "TableOfContents nav"),
+                ('<div data-td-body-src="/offline-search-body.en.abc.json"></div>',
+                 "missing local target.*offline-search-body"),
+                ('<script type="application/json" data-td-markmap-config>'
+                 '{"src":"/third_party/markmap/markmap.abc123.js"}</script>',
+                 "missing local target.*third_party/markmap"),
+            )
+            for fragment, error in fixtures:
+                (artifact / "index.html").write_text(
+                    '<meta property="og:image" content="/img/social/fallback.png">'
+                    '<meta name="twitter:image" content="/img/social/fallback.png">' + fragment,
+                    encoding="utf-8",
+                )
+                with (
+                    self.subTest(fragment=fragment),
+                    mock.patch.object(versioning, "URL_CONTRACT", contract),
+                    self.assertRaisesRegex(SystemExit, error),
+                ):
+                    versioning.validate_artifact(args)
 
     def test_version_urls_preserve_language_and_order(self) -> None:
         manifest = {
@@ -1254,6 +1268,81 @@ class VersionUrlTest(unittest.TestCase):
             self.assertEqual(versioning.ensure_legacy_config_tables_wide(page), 0)
             self.assertEqual(page.read_text(encoding="utf-8"), source)
 
+    def test_historical_config_option_marks_only_the_rocksdb_key_table(self) -> None:
+        key_row = "rocksdb.use_direct_io_for_flush_and_compaction"
+        other_table = (
+            "| config option | default value | description |\n|---|---|---|\n"
+            "| gremlin.graph | graph.yaml | Graph config file. |\n"
+            "{#other .td-table--wide data-label=\"keep } here\"}\n"
+        )
+        key_table = (
+            "| config option | default value | description |\n|---|---|---|\n"
+            f"| {key_row} | false | RocksDB option. |\n"
+            '{#rocksdb class="td-table--wide authored" data-label="preserve } here"}\n'
+        )
+
+        with tempfile.TemporaryDirectory() as temporary:
+            page = Path(temporary) / "config-option.md"
+            source = other_table + "\n" + key_table
+            page.write_text(source, encoding="utf-8")
+
+            self.assertEqual(
+                versioning.ensure_legacy_config_tables_wide(
+                    page, config_key_row=key_row
+                ),
+                1,
+            )
+            rendered = page.read_text(encoding="utf-8")
+            self.assertIn('{#other .td-table--wide data-label="keep } here"}\n', rendered)
+            self.assertIn(
+                '{#rocksdb class="td-table--wide authored" '
+                'data-label="preserve } here" .hg-config-keys}\n',
+                rendered,
+            )
+            self.assertEqual(
+                versioning.ensure_legacy_config_tables_wide(
+                    page, config_key_row=key_row
+                ),
+                0,
+            )
+            self.assertEqual(page.read_text(encoding="utf-8"), rendered)
+
+    def test_historical_adapter_adds_rocksdb_key_class_only_to_archive(self) -> None:
+        key_row = "rocksdb.use_direct_io_for_flush_and_compaction"
+        table = (
+            "| config option | default value | description |\n|---|---|---|\n"
+            "| gremlin.graph | graph.yaml | Graph config file. |\n"
+            "\n"
+            "| config option | default value | description |\n|---|---|---|\n"
+            f"| {key_row} | false | RocksDB option. |\n"
+        )
+        for version in ("1.3", "latest"):
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as temporary:
+                assembly = Path(temporary)
+                pages = []
+                for language in ("en", "cn"):
+                    page = assembly / f"content/{language}/docs/config/config-option.md"
+                    page.parent.mkdir(parents=True, exist_ok=True)
+                    page.write_text(table, encoding="utf-8")
+                    pages.append(page)
+
+                with (
+                    mock.patch.object(versioning, "apply_exact_legacy_content_fixes", return_value=4),
+                    mock.patch.object(versioning, "ensure_search_metadata", return_value=0),
+                    mock.patch.object(versioning, "normalize_historical_server_headings", return_value=0),
+                    mock.patch.object(versioning, "first_existing_path", return_value=assembly / "server.md"),
+                ):
+                    versioning.apply_known_legacy_fixes(assembly, version)
+
+                for page in pages:
+                    rendered = page.read_text(encoding="utf-8")
+                    if version == "latest":
+                        self.assertEqual(rendered, table)
+                    else:
+                        self.assertEqual(rendered.count(".hg-config-keys"), 1)
+                        self.assertIn("{.td-table--wide .hg-config-keys}\n", rendered)
+                        self.assertIn("{.td-table--wide}\n", rendered)
+
     def test_known_legacy_catalog_adapter_is_bound_to_versions_languages_and_paths(self) -> None:
         source = (
             "---\ntitle: Config\n---\n"
@@ -1522,13 +1611,14 @@ class VersionUrlTest(unittest.TestCase):
             '<source srcset=/images/five.png>'
             '<svg><use xlink:href="/images/sprite.svg#icon"></use></svg>'
             '<button data-td-action-url="/docs/action/">action</button>'
+            '<div data-td-body-src="/offline-search-body.en.hash.json"></div>'
         )
         rendered, count = versioning.rewrite_text_urls(
             source,
             rewrite,
             markdown=False,
         )
-        self.assertEqual(count, 7)
+        self.assertEqual(count, 8)
         for name in ("one", "two", "three", "four", "five"):
             self.assertIn(
                 f"/versions/1.7/images/{name}.png",
@@ -1542,6 +1632,10 @@ class VersionUrlTest(unittest.TestCase):
         )
         self.assertIn(
             'data-td-action-url="/versions/1.7/docs/action/"',
+            rendered,
+        )
+        self.assertIn(
+            'data-td-body-src="/versions/1.7/offline-search-body.en.hash.json"',
             rendered,
         )
 
@@ -1624,6 +1718,147 @@ class VersionUrlTest(unittest.TestCase):
                     )
                     switch = scoped["actions"][0]
                     self.assertEqual(switch["options"][0]["url"], expected_url)
+
+    def test_scopes_duo_view_config_urls_for_archived_artifact(self) -> None:
+        manifest = versioning.load_manifest(versioning.ROOT / "versions.json")
+        archived = next(
+            entry for entry in manifest["versions"] if entry["id"] == "1.7"
+        )
+        with tempfile.TemporaryDirectory() as temp_name:
+            output = Path(temp_name)
+            page = output / "docs/index.html"
+            page.parent.mkdir(parents=True)
+            counterpart = output / "cn/docs/index.html"
+            counterpart.parent.mkdir(parents=True)
+            counterpart.write_text("<p>中文</p>", encoding="utf-8")
+            config = {
+                "current": {"label": "English", "url": "/docs/"},
+                "src": "/js/chunks/document-compare.js",
+                "targets": [
+                    {
+                        "code": "zh-CN",
+                        "label": "简体中文",
+                        "url": "/cn/docs/",
+                    }
+                ],
+                "labels": {"title": "Duo View"},
+            }
+            page.write_text(
+                '<script type="application/json" id="td-compare-config">'
+                + json.dumps(config, ensure_ascii=False)
+                + "</script>",
+                encoding="utf-8",
+            )
+
+            stats = versioning.scope_version_artifact(
+                output,
+                manifest,
+                archived,
+                ORIGIN,
+            )
+
+            rendered = page.read_text(encoding="utf-8")
+            scoped = json.loads(
+                versioning.COMPARE_CONFIG_RE.search(rendered).group("body")
+            )
+            self.assertEqual(scoped["current"]["url"], "/versions/1.7/docs/")
+            self.assertEqual(
+                scoped["targets"][0]["url"],
+                "/versions/1.7/cn/docs/",
+            )
+            self.assertEqual(
+                scoped["src"],
+                "/versions/1.7/js/chunks/document-compare.js",
+            )
+            self.assertEqual(scoped["labels"], {"title": "Duo View"})
+            self.assertEqual(stats["compareConfigs"], 1)
+
+    def test_split_search_and_markmap_resources_stay_in_archive(self) -> None:
+        manifest = versioning.load_manifest(versioning.ROOT / "versions.json")
+        archived = next(entry for entry in manifest["versions"] if entry["id"] == "1.7")
+        with tempfile.TemporaryDirectory() as temp_name:
+            output = Path(temp_name)
+            page = output / "docs/index.html"
+            page.parent.mkdir()
+            engine = "/third_party/markmap/markmap.abc123.js"
+            (output / engine.lstrip("/")).parent.mkdir(parents=True)
+            (output / engine.lstrip("/")).write_text("export const engine = true;")
+            original_names = {}
+            body_bytes = 0
+            for kind, entry in (
+                ("index", {"ref": "/docs/", "title": "Docs"}),
+                ("body", {"ref": "/docs/", "body": "只在正文中出现的 searchable value"}),
+            ):
+                content = json.dumps([entry], ensure_ascii=False).encode("utf-8")
+                name = f"offline-search-{kind}.en.{hashlib.md5(content).hexdigest()}.json"
+                (output / name).write_bytes(content)
+                original_names[kind] = name
+                if kind == "body":
+                    body_bytes = len(content)
+            page.write_text(
+                f'<div data-td-index-src="/{original_names["index"]}" '
+                f'data-td-body-src="/{original_names["body"]}" data-td-body-bytes="{body_bytes}"></div>'
+                f'<script type="application/json" data-td-markmap-config>{{"src":"{engine}"}}</script>',
+                encoding="utf-8",
+            )
+
+            stats = versioning.scope_version_artifact(output, manifest, archived, STAGING_ORIGIN)
+            self.assertEqual(stats["searchFingerprints"], 2)
+            resources = {}
+            rendered = page.read_text(encoding="utf-8")
+            for kind in ("index", "body"):
+                resource, = output.glob(f"offline-search-{kind}.*.json")
+                content = resource.read_bytes()
+                self.assertEqual(resource.name.split(".")[2], hashlib.md5(content).hexdigest())
+                self.assertIn(f'data-td-{kind}-src="/versions/1.7/{resource.name}"', rendered)
+                self.assertNotIn(original_names[kind], rendered)
+                resources[kind] = json.loads(content)
+                if kind == "body":
+                    self.assertIn(f'data-td-body-bytes="{len(content)}"', rendered)
+            # The native engine joins the independently fetched files by ref.
+            self.assertEqual(resources["index"][0]["ref"], "/versions/1.7/docs/")
+            self.assertEqual(resources["body"][0]["ref"], resources["index"][0]["ref"])
+            self.assertEqual(resources["body"][0]["body"], "只在正文中出现的 searchable value")
+            markmap = json.loads(versioning.MARKMAP_CONFIG_RE.search(rendered).group("body"))
+            self.assertEqual(markmap["src"], "/versions/1.7" + engine)
+
+            before = {path.relative_to(output): path.read_bytes() for path in output.rglob("*") if path.is_file()}
+            stats = versioning.scope_version_artifact(output, manifest, archived, STAGING_ORIGIN)
+            self.assertEqual(stats["searchFingerprints"], 0)
+            self.assertEqual(before, {path.relative_to(output): path.read_bytes() for path in output.rglob("*") if path.is_file()})
+
+    def test_split_search_body_rejects_stale_fingerprint(self) -> None:
+        manifest = versioning.load_manifest(versioning.ROOT / "versions.json")
+        with tempfile.TemporaryDirectory() as temp_name:
+            output = Path(temp_name)
+            (output / ("offline-search-body.en." + "0" * 32 + ".json")).write_text(
+                json.dumps([{"ref": "/docs/", "body": "text"}]), encoding="utf-8"
+            )
+            with self.assertRaisesRegex(SystemExit, "stale search resource fingerprint"):
+                versioning.scope_version_artifact(output, manifest, manifest["versions"][1], ORIGIN)
+
+    def test_duo_view_page_marker_uses_the_mounted_path(self) -> None:
+        manifest = versioning.load_manifest(versioning.ROOT / "versions.json")
+        examples = {
+            "docs/deep/page/index.html": '<meta name=oink-compare-page content="{mount}/docs/deep/page/">',
+            "cn/docs/图/index.html": "<meta content='{mount}/cn/docs/%E5%9B%BE/' name='oink-compare-page'>",
+        }
+        other_meta = '<meta name="description" content="/docs/deep/page/">'
+        for version in ("latest", "1.7"):
+            entry = next(item for item in manifest["versions"] if item["id"] == version)
+            prefix = "/" + entry["publishPath"] if entry["publishPath"] else ""
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as temp_name:
+                output = Path(temp_name)
+                for relative, marker in examples.items():
+                    page = output / relative
+                    page.parent.mkdir(parents=True)
+                    page.write_text(marker.format(mount="") + other_meta, encoding="utf-8")
+                for _ in range(2):
+                    versioning.scope_version_artifact(output, manifest, entry, ORIGIN)
+                    for relative, marker in examples.items():
+                        self.assertEqual(
+                            (output / relative).read_text(), marker.format(mount=prefix) + other_meta
+                        )
 
     def test_latest_language_fallback_preserves_root_relative_url(self) -> None:
         relative = "cn/docs/changelog/hugegraph-0.12.0-release-notes/index.html"
@@ -1863,6 +2098,7 @@ class VersionUrlTest(unittest.TestCase):
             '<img srcset="/one.png 1x, /two.png 2x">'
             '<link imagesrcset="/three.png 400w, /four.png 800w">'
             '<button data-td-action-url="/action">action</button>'
+            '<div data-td-body-src="/offline-search-body.en.hash.json"></div>'
         )
         self.assertEqual(
             parser.urls,
@@ -1881,6 +2117,7 @@ class VersionUrlTest(unittest.TestCase):
                 ("imagesrcset", "/three.png"),
                 ("imagesrcset", "/four.png"),
                 ("data-td-action-url", "/action"),
+                ("data-td-body-src", "/offline-search-body.en.hash.json"),
             ],
         )
 

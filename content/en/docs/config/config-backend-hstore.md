@@ -304,7 +304,7 @@ The scope includes configured data roots, retained DB versions, each partition's
 It seeks `FFFE` per column family and validates GraphID metadata instead of scanning every business row
 or invoking the normal opener that can prune old versions. It does not inspect unapplied Raft log entries.
 A missing root, a partition in metadata with no matching DB, or an incomplete RocksDB directory causes exit 2.
-For example, a checkpoint with `CURRENT` must have a `LOCK` file for the offline check.
+A partition or metadata database without a `LOCK` file also causes exit 2. The checker does not require `LOCK` files for Raft snapshots.
 The checker and Store both refuse to proceed if any configured root is inaccessible or is a file. This includes secondary roots.
 Check mounts and permissions before retrying. Startup can clean up stale locations, so it cannot substitute for the offline check.
 
@@ -315,7 +315,7 @@ If nothing was inspected or the inventory differs, stop, verify the roots and co
 | Result | Meaning and action |
 | --- | --- |
 | Exit 0 | No incompatible prefix or invalid mapping was found in the inspected persisted DBs and latest snapshots. Verify the inventory and retain backups |
-| Exit 2 | Legacy data, invalid mappings, active locks, configuration or I/O problems. Resolve the path-specific diagnosis and recheck before upgrading |
+| Exit 2 | Legacy data, invalid mappings, active locks, configuration or I/O problems. Stop the upgrade. Resolve the problem and recheck before upgrading |
 | Other nonzero exit | The launcher, JVM or check failed. Always refuse the upgrade |
 
 Exit 0 does not establish historical ownership, backup completeness or acceptance of the whole upgrade, and never authorizes merging prefixes.
@@ -392,7 +392,8 @@ After a successful eligibility check and backup verification, run `--stage` once
 Require exit 0, the final `All roots staged` message and a complete set of sibling roots with no `INCOMPLETE` marker.
 A missing marker alone does not establish success. If staging fails or the source changes, keep services stopped, quarantine
 every staged output outside Store discovery paths, and start over from an unchanged, verified source.
-Compare every staged root with the PD inventory and switch only the complete set. Recheck before startup.
+Keep services stopped. Compare every staged root with the PD inventory and switch only the complete set.
+Before startup, rerun `--check` on the complete switched set. Require exit 0 and `No legacy graph keys found. Nothing staged.`
 
 Check every target directory before switching. If a check fails before the first rename, leave the original directories in place.
 For a partial switch, keep services stopped and undo only the renames confirmed to belong to this attempt.

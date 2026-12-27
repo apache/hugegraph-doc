@@ -267,7 +267,10 @@ The guard does not convert data or enable rolling upgrades of affected Stores.
 
 Before the first 1.8 startup, stop application and background writes and disable automatic restarts.
 If 1.8 has already opened the data, preserve that state and recover a pre-upgrade copy as described below before taking new snapshots.
-Record the original paths, partition and voter inventory and a read baseline. Stop Server and request 1.7 snapshots while PD and the voters are healthy.
+Record the original paths, partition and voter inventory and a read baseline.
+Before requesting snapshots, preserve the write and delete history needed to establish ownership, including deleted graphs and system graphs.
+New snapshots can remove older log evidence. If ownership is unclear, stop and investigate before proceeding.
+Stop Server and request 1.7 snapshots while PD and the voters are healthy.
 Wait for a new snapshot on every voter. For each partition, compare the published index, term and voter set.
 Then stop all Stores, followed by PD.
 Keep a verified, matching cold backup of PD, Store data, WAL, Raft logs, snapshots and configuration, including Server settings.
@@ -327,7 +330,9 @@ Resolve uncertain ownership or mixed data first. Overwritten or deleted values r
 ##### Logical migration with HugeGraph-Tools
 
 Leave the originals stopped. Start an isolated 1.7 copy from the verified backup with application writes disabled.
-Repeat the baseline reads on that copy before exporting. Use a new, empty 1.8 target with its own PD, Store paths and identities.
+Repeat the baseline reads on that copy. Compare the results with independent input records or backups to confirm all expected data is readable.
+An export cannot recover rows the source no longer returns. If you cannot confirm completeness, stop and recover a trusted source before exporting.
+Use a new, empty 1.8 target with its own PD, Store paths and identities.
 Use Tools compatible with both versions and configure authentication for each endpoint as required by that build.
 Keep application writes stopped throughout. Export does not provide a snapshot across requests.
 For a graph in the `DEFAULT` graph space, use fresh, empty backup and log directories for each attempt.
@@ -368,9 +373,19 @@ A valid mapped partition can remain unchanged alongside another partition contai
 An affected partition must have **no mapped rows, GraphID mapping, allocator slot or cursor**.
 
 Use the converter's `--check` on all stopped Store roots together. If it reports data beyond the snapshot, stop.
+
+The check stops at the first error. If it reports `Missing owner for a nonempty partition`, later roots may still have unchecked deletion records.
+Keep all Stores stopped. Before any restart, repeat `--check` with each unchecked root first, including **all** roots each time.
+If a deletion is pending or another error occurs, inspect the paths offline. Do not start the Store to investigate.
+A deletion check alone does not establish eligibility for conversion.
+
 Stage sibling copies only after a successful eligibility check and backup verification.
 Keep services stopped, verify every staged root against the PD inventory and switch only the complete set. Recheck before startup.
 If staging fails or the source changes, preserve both sets and start over from a verified source. Never start a partial set.
+
+Check every target directory before switching. If a check fails before the first rename, leave the original directories in place.
+For a partial switch, undo only the renames confirmed to belong to this attempt.
+An existing `storage.1.7` may be from an earlier upgrade. If in doubt, restore the independent cold backup.
 
 ##### Acceptance and rollback
 

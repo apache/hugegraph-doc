@@ -600,14 +600,21 @@ class ReleaseValidationTest(unittest.TestCase):
         SMOKE.stage_vermeer(source, source / "supervisord", source / "supervisord-license", arch, self.root)
         return self.root / f"apache-hugegraph-vermeer-linux-{arch}-1.8.0.tar.gz"
 
-    def eight_packages(self):
+    def eight_packages(self, vermeer_version="1.8.0"):
         binaries = [self.stage(self.vermeer_fixture(arch), arch) for arch in ("amd64", "arm64")]
         for component in ("", "-toolchain", "-ai", "-computer"):
             for suffix in (("-src", "") if component in ("", "-toolchain") else ("-src",)):
                 name = f"apache-hugegraph{component}-1.8.0{suffix}"
                 with tarfile.open(self.root / f"{name}.tar.gz", "w:gz") as archive:
-                    for item, data in (("LICENSE", b"Apache License"), ("NOTICE", b"Apache HugeGraph"),
-                                       ("pom.xml", b"<revision>1.8.0</revision>")):
+                    files = {"LICENSE": b"Apache License", "NOTICE": b"Apache HugeGraph",
+                             "pom.xml": b"<revision>1.8.0</revision>"}
+                    if component == "-computer" and vermeer_version is not None:
+                        header = b"// Licensed to the Apache Software Foundation\n"
+                        files["vermeer/go.mod"] = b"module vermeer\n"
+                        files["vermeer/main.go"] = header + b"package main\nfunc main() {}\n"
+                        files["vermeer/apps/version/version.go"] = (
+                            header + f'package version\nconst Version = "{vermeer_version}"\n'.encode())
+                    for item, data in files.items():
                         member = tarfile.TarInfo(f"{name}/{item}")
                         member.size = len(data)
                         archive.addfile(member, io.BytesIO(data))
@@ -634,6 +641,24 @@ class ReleaseValidationTest(unittest.TestCase):
             self.assertFalse((root / "config/afs_client.conf").exists())
             self.assertEqual((root / "licenses/LICENSE-supervisord.txt").read_bytes(), b"MIT")
         self.assertTrue((self.root / "run/source/extra/apache-hugegraph-ai-1.8.0-src").is_dir())
+
+    def test_vermeer_source_required_only_with_vermeer_binaries(self):
+        binaries = self.eight_packages(vermeer_version=None)
+        command = "SOURCE_PREVALIDATION=1; require_packages; verify_integrity; validate_extra_packages"
+        result = self.vermeer_command(command)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Missing Vermeer source", result.stderr)
+        for binary in binaries:
+            binary.unlink()
+        result = self.vermeer_command("WITH_VERMEER=0; " + command)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_vermeer_source_version_must_match_even_when_pom_matches(self):
+        self.eight_packages(vermeer_version="1.7.0")
+        result = self.vermeer_command("SOURCE_PREVALIDATION=1; require_packages; verify_integrity; "
+                                      "validate_extra_packages")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Vermeer source version 1.7.0", result.stderr)
 
     def test_vermeer_requires_exact_set(self):
         binaries = self.eight_packages()

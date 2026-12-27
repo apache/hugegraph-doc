@@ -336,13 +336,27 @@ def vermeer(directory, arch):
         require((root / name).is_file(), f"Missing Vermeer license: {name}")
 
 
+def vermeer_version(source):
+    path = source / "apps/version/version.go"
+    version = re.search(r'^const Version = "([0-9]+\.[0-9]+\.[0-9]+)"$', path.read_text(), re.MULTILINE)
+    require(version, f"Expected a release version in {path}")
+    return version[1]
+
+
+def vermeer_source(directory, expected):
+    source = Path(directory)
+    for name in ("go.mod", "main.go"):
+        require((source / name).is_file(), f"Missing Vermeer source: {source / name}")
+    version = vermeer_version(source)
+    require(version == expected, f"Vermeer source version {version} does not match release {expected}")
+
+
 def stage_vermeer(source, supervisor, supervisor_license, arch, destination):
     """Stage a fresh local archive from build outputs, never rewrite a signed input."""
     source = Path(source)
-    version = re.search(r'^const Version = "([0-9]+\.[0-9]+\.[0-9]+)"$',
-                        (source / "apps/version/version.go").read_text(), re.MULTILINE)
-    require(version and arch in ("amd64", "arm64"), "Expected a release version and Linux amd64 or arm64")
-    name = f"apache-hugegraph-vermeer-linux-{arch}-{version[1]}"
+    version = vermeer_version(source)
+    require(arch in ("amd64", "arm64"), "Expected Linux amd64 or arm64")
+    name = f"apache-hugegraph-vermeer-linux-{arch}-{version}"
     archive = Path(destination) / f"{name}.tar.gz"
     with tempfile.TemporaryDirectory(dir=destination) as temp:
         root = Path(temp) / name
@@ -411,7 +425,7 @@ def extract(filename, destination):
 if __name__ == "__main__":
     commands = {
         "server": server, "metrics": metrics, "loader": loader, "hubble": hubble, "ports": ports,
-        "stage-vermeer": stage_vermeer, "vermeer": vermeer,
+        "stage-vermeer": stage_vermeer, "vermeer": vermeer, "vermeer-source": vermeer_source,
         "checksum": checksum, "extract": extract, "properties": properties,
         "binary-licenses": binary_licenses, "staging-origin": staging_origin,
         "embedded-versions": embedded_versions, "stopped": lambda port: stopped(int(port)),

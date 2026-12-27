@@ -554,6 +554,13 @@ check_version_consistency() {
         return 1
     fi
 
+    if [[ $WITH_VERMEER -eq 1 && "$package" == "apache-hugegraph-computer-$expected_version-src.tar.gz" ]]; then
+        python3 "$SCRIPT_DIR/release-smoke.py" vermeer-source vermeer "$expected_version" || {
+            collect_error "Package '$package': invalid Vermeer source"
+            return 1
+        }
+    fi
+
     success "Version consistency check passed: revision=$revision_value"
     mark_check_passed
     return 0

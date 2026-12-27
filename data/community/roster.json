@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "project": "hugegraph",
-  "retrieved_at": "2026-09-18T18:07:38Z",
+  "retrieved_at": "2026-12-26T11:29:16Z",
   "source": {
     "committee": "https://whimsy.apache.org/public/committee-info.json",
     "projects": "https://whimsy.apache.org/public/public_ldap_projects.json",

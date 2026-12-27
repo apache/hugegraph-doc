@@ -349,6 +349,8 @@ bin/hugegraph --url http://old-1.7:8080 --graph hugegraph backup \
 
 Even after exit 0, inspect the `*_failed_shards`, `*_timeout_shards` and `*_limit_exceed_shards` files under `--log`.
 Stop if any of them lists a shard.
+With Tools 1.7.0, also check the backup output. Stop if it contains `Failed to write shard` or `Failed to serialize shards`,
+even if no failure report was created.
 Before restoring, compare the files visible to the restore process with the export inventory.
 Check vertex and edge counts against independent records, including any expected zero counts.
 Verify separate recovery for authentication, system state and TTL semantics. Other graph spaces need a graph-space-aware procedure.
@@ -393,7 +395,10 @@ Require exit 0, the final `All roots staged` message and a complete set of sibli
 A missing marker alone does not establish success. If staging fails or the source changes, keep services stopped, quarantine
 every staged output outside Store discovery paths, and start over from an unchanged, verified source.
 Keep services stopped. Compare every staged root with the PD inventory and switch only the complete set.
-Before startup, rerun `--check` on the complete switched set. Require exit 0 and `No legacy graph keys found. Nothing staged.`
+Before startup, run `bin/upgrade-graph-id.sh --check` once with the verified graph name and **all** switched roots.
+Require exit 0 and the message `No legacy graph keys found. Nothing staged.`
+Then run `bin/hugegraph-store-check.sh --check` separately for each stopped Store using its effective configuration and data roots.
+Require exit 0 for each Store and verify its inventory as described above.
 
 Check every target directory before switching. If a check fails before the first rename, leave the original directories in place.
 For a partial switch, keep services stopped and undo only the renames confirmed to belong to this attempt.

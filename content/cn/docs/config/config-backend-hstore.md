@@ -306,6 +306,7 @@ bin/hugegraph --url http://old-1.7:8080 --graph hugegraph backup \
 
 即使退出码为 0，也要检查 `--log` 指定目录中的 `*_failed_shards`、`*_timeout_shards` 和 `*_limit_exceed_shards` 文件。
 只要其中任一文件列有分片，就停止操作。
+使用 Tools 1.7.0 时，还要检查备份命令的输出。即使没有生成失败报告，只要出现 `Failed to write shard` 或 `Failed to serialize shards`，也要停止操作。
 恢复前，逐一核对恢复进程能读取的文件和导出清单。
 再依据独立记录核对顶点数和边数，预期为零的也要核实。
 另行验证身份验证数据、系统状态和 TTL 语义的恢复方案。其他图空间需使用支持相应图空间的流程。
@@ -347,8 +348,11 @@ bin/hugegraph --url http://new-1.8:8080 --graph hugegraph graph-mode-set --graph
 须同时确认退出码为 0、末尾输出 `All roots staged`，以及所有同级暂存目录齐全且均无 `INCOMPLETE` 标记。
 仅凭没有标记不能判定暂存成功。若暂存失败或源数据发生变化，请保持服务停止，将全部暂存目录隔离到 Store 不会发现的路径，
 再从未经改动且已验证的源重新开始。
-保持服务停止，按 PD 清单核对每个暂存目录，只能整套切换。启动前对切换后的全部根目录重新执行 `--check`，须确认退出码为 0，
-且输出 `No legacy graph keys found. Nothing staged.`。
+保持服务停止，按 PD 清单核对每个暂存目录，只能整套切换。
+启动前，使用已核实的图名和切换后的全部根目录，执行一次 `bin/upgrade-graph-id.sh --check`。
+确认退出码为 0，且输出 `No legacy graph keys found. Nothing staged.`。
+然后对每台仍处于停机状态的 Store，使用其有效配置和数据根目录分别执行 `bin/hugegraph-store-check.sh --check`。
+确认每台 Store 的退出码均为 0，并按上文要求逐一核对清单。
 
 切换前核实所有目标目录。若在首次重命名前检查失败，请保持原目录不动。
 若只切换了部分目录，请保持服务停止，只撤销确认属于本次切换的重命名。

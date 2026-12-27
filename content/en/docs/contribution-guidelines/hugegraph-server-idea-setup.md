@@ -95,7 +95,9 @@ Similarly, open the `Run/Debug Configurations` panel in IntelliJ IDEA and create
 - Set the `Main class` to `org.apache.hugegraph.dist.HugeGraphServer`.
 - Set the program arguments to `conf/gremlin-server.yaml conf/rest-server.properties`. Similarly, note that the path here is relative to the working directory, so make sure to set the working directory to `path-to-your-directory`.
 
-> `bin/hugegraph-server.sh` in the binary package does not start this class directly. It starts `org.apache.hugegraph.bootstrap.HugeGraphServerBootstrap`, which takes a leading `true`/`false` security-check flag before the two configuration paths, installs `HugeSecurityManager` when that flag is `true`, and then hands over to `HugeGraphServer`. Running `HugeGraphServer` from IDEA skips that wrapper, so the security manager is not installed, which is normally what you want while debugging.
+> `bin/start-hugegraph.sh` parses `-s`, and `bin/hugegraph-server.sh` passes the boolean `true` or `false`
+> to `HugeGraphServerBootstrap` before the config paths. In `legacy` mode, `true` installs `HugeSecurityManager`.
+> Running `HugeGraphServer` directly in IDEA skips that bootstrap step, which is usually what you want for debugging.
 
 > Similarly, if **user authentication** (authenticator) is configured for HugeGraph-Server in the **Java 11** environment, you need to refer to the script [configuration](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/src/assembly/static/bin/hugegraph-server.sh#L132) in the binary package and add the following **VM options**:
 >

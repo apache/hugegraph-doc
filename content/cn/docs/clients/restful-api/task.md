@@ -11,6 +11,8 @@ description: "Task（任务管理）REST 接口:查询和管理异步任务的�
 Hubble 客户端传输超时与 Server 执行超时是不同限制，仅调整其中一个不会移除另一个。
 不要把 Hubble 封装的任务 ID（可能映射为负数）直接传给 Server 原生 `/tasks/{id}`。
 
+> 7.1.1 和 7.1.2 的响应示例展示的是此前提交的旧任务。新的 Gremlin 任务请求格式请参见 [Gremlin API](/cn/docs/clients/restful-api/gremlin)。
+
 #### 7.1.1 列出某个图中全部的异步任务
 
 ##### Params
@@ -110,27 +112,13 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2
 
 #### 7.1.4 取消某个异步任务，**该异步任务必须具有处理中断的能力**
 
-假设已经通过[Gremlin API](/cn/docs/clients/restful-api/gremlin)创建了一个异步任务如下：
-
-```groovy
-"for (int i = 0; i < 10; i++) {" +
-    "hugegraph.addVertex(T.label, 'man');" +
-    "hugegraph.tx().commit();" +
-    "try {" +
-        "sleep(1000);" +
-    "} catch (InterruptedException e) {" +
-        "break;" +
-    "}" +
-"}"
-```
+请使用仍在运行中的任务 ID（例如通过 [Gremlin API](/cn/docs/clients/restful-api/gremlin) 提交的任务）。
 
 ##### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2?action=cancel
 ```
-
-> 请保证在 10 秒内发送该请求，如果超过 10 秒发送，任务可能已经执行完成，无法取消。
 
 ##### Response Status
 
@@ -146,7 +134,7 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2?action=ca
 
 ```json
 {
-	"task_name": "for (int i = 0; i < 10; i++) {...}",
+	"task_name": "<running_task>",
 	"task_progress": 0,
 	"task_create": 1532943976585,
 	"task_status": "cancelling",
@@ -157,8 +145,6 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2?action=ca
 	"task_callable": "org.apache.hugegraph.api.job.GremlinAPI$GremlinJob"
 }
 ```
-
-此时查询 label 为 man 的顶点数目，一定是小于 10 的。
 
 ### 7.2 Algorithm Job
 

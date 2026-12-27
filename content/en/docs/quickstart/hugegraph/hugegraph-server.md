@@ -57,10 +57,12 @@ markmap:
 
 ### 2.1 Install Java 17 (JDK 17)
 
-Starting with HugeGraph 1.8.0, use **Java 17**; **1.7.0 is the last release supporting Java 11**.
-Build all modules with **JDK 17 and Maven 3.6.3 or later**, and run Server, PD and Store with **JDK 17**.
-Server security check (`-s true`) requires Java 17 to 23 and a readable `conf/java-security.properties`;
-on Java 24 or later, start Server with `-s false` (JDK 24+ dropped Security Manager via JEP 486).
+For HugeGraph 1.8.0, **Java 17** is the only supported Java version for both builds and runtime (Server, PD, and Store).
+Building from source requires **Maven 3.6.3+**.
+**1.7.0 is the last release supporting Java 11.**
+
+Server and Store enable Groovy script policies (`policy`) by default regardless of `-s`.
+Upgrading existing clients or scripts? See [Upgrade Gremlin scripts for 1.8.0](/docs/guides/security/#groovy-script-policies).
 
 **Before continuing, run `java -version` to confirm your JDK version.**
 
@@ -658,7 +660,7 @@ This indicates the successful creation of the sample graph.
 | `-g` | `g1`, `G1`, `zgc`, `ZGC` | JVM default | Garbage collector to use (`g1`/`G1` sets `-XX:+UseG1GC`; `zgc`/`ZGC` sets `-XX:+UseZGC`). Omitting `-g` uses the JVM default collector. |
 | `-m` | `true`, `false` | `false` | Install the cron-based monitor task (`bin/start-monitor.sh`). For VM and bare-metal deployments only. |
 | `-p` | `true`, `false` | `false` | Preload the sample graph, as in 5.1.4. |
-| `-s` | `true`, `false` | `true` | Enable `HugeSecurityManager`; requires Java 17 to 23 and readable `conf/java-security.properties`. On Java 24+, start with `-s false`. |
+| `-s` | `true`, `false` | `true` | DNS cache check (`conf/java-security.properties`). Leaves `policy` enabled; only `legacy` installs `HugeSecurityManager`. |
 | `-j` | JVM options | empty | Extra JVM options appended to the server command line. |
 | `-t` | seconds | `30` | How long to wait for the service to answer before reporting a failed startup. |
 | `-y` | `true`, `false` | `false` | Enable the OpenTelemetry agent for traces. |

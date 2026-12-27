@@ -55,9 +55,11 @@ markmap:
 
 ### 2.1 安装 Java 17 (JDK 17)
 
-从 HugeGraph 1.8.0 开始使用 **Java 17**；**1.7.0 是最后一个支持 Java 11 的版本**。
-所有模块的源码构建要求 **JDK 17 和 Maven 3.6.3 或更高版本**，Server、PD 和 Store 的运行环境统一使用 **JDK 17**。
-Server 安全检查（`-s true`）要求 Java 17 到 23 以及可读的 `conf/java-security.properties`；在 Java 24 或更高版本上，需以 `-s false` 启动 Server（JDK 24 通过 JEP 486 移除了 Security Manager）。
+HugeGraph 1.8.0 的构建（需 Maven 3.6.3+）及 Server、PD、Store 运行环境仅支持 **Java 17**。
+**1.7.0 是最后一个支持 Java 11 的版本。**
+
+无论 `-s` 取何值，Server 和 Store 都默认启用 Groovy 脚本策略（`policy`）。
+升级已有客户端或脚本时，请参阅[升级到 1.8.0 时如何调整 Gremlin 脚本](/cn/docs/guides/security/#groovy-script-policies)。
 
 **在继续阅读前，请先执行 `java -version` 命令确认 JDK 版本。**
 
@@ -642,7 +644,7 @@ Connecting to HugeGraphServer (http://127.0.0.1:8080/graphs)......OK
 | `-g` | `g1`、`G1`、`zgc`、`ZGC` | JVM 默认值 | 选择垃圾回收器（`g1`/`G1` 设置 `-XX:+UseG1GC`；`zgc`/`ZGC` 设置 `-XX:+UseZGC`）。不填则使用 JVM 默认收集器配置 |
 | `-m` | `true`、`false` | `false` | 安装基于 crontab 的监控任务（`bin/start-monitor.sh`），仅用于虚拟机和物理机部署 |
 | `-p` | `true`、`false` | `false` | 预加载示例图，见 5.1.4 |
-| `-s` | `true`、`false` | `true` | 开启安全检查（`HugeSecurityManager`），要求 Java 17 到 23 以及 `conf/java-security.properties` 可读。在 Java 24+ 上需传 `-s false` |
+| `-s` | `true`、`false` | `true` | DNS 缓存策略检查（`conf/java-security.properties`）。不关闭 `policy`；仅 `legacy` 安装 `HugeSecurityManager`。 |
 | `-j` | JVM 参数 | 空 | 追加到服务命令行的额外 JVM 参数 |
 | `-t` | 秒 | `30` | 判定启动失败前等待服务响应的时长 |
 | `-y` | `true`、`false` | `false` | 开启 OpenTelemetry agent 上报链路追踪 |

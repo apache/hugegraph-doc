@@ -43,5 +43,6 @@ weight: 1
 
 #### Feature Changes
 - 支持 TinkerPop 3.8 步骤，包括 `discard()`、`mergeV()`、`mergeE()` 以及日期步骤（`datetime()`、`dateAdd()`、`dateDiff()`）
-- Adapt HugeSecurityManager and Groovy 4.0.25 on Java 17
+- Server 和 Store 默认启用 Groovy 脚本策略（`policy`），升级步骤见[升级指南](/cn/docs/guides/security/#groovy-script-policies)。
+- 在 Java 17 上支持 Groovy 4.0.25；仅在 `legacy` 模式下保留 `HugeSecurityManager`。
 - Improve count query visibility inside uncommitted transactions

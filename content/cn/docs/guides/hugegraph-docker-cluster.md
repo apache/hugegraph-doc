@@ -131,6 +131,10 @@ HUGEGRAPH_VERSION=local \
   docker compose -f docker-compose-3pd-3store-3server.yml up -d --wait
 ```
 
+如果主机负载较高，Server 在默认的 120 秒内未就绪，可以在上述命令的 `HUGEGRAPH_VERSION=local` 前加上 `HG_SERVER_STARTUP_TIMEOUT_S=300`。
+这样可将每个 Server 等待 REST 服务就绪的时间延长到 300 秒。后端初始化还需要额外时间。
+保留 `--wait`，并检查各项服务的健康状态。
+
 HA Hubble bind-mount `conf/hubble/hstore-ha.local.properties`；必须在启动前生成。该文件与最小 HStore 使用的 `hstore.local.properties` 分开生成，但两者从同一 `.env` 读取同一个 `HG_PD_AUTH_SECRET_KEY`。
 
 默认内置的启动顺序：

@@ -1307,6 +1307,8 @@ Wrong credentials return `401`.
 
 The token to invalidate is taken from the request header, no request body is needed.
 
+A successful logout ends the current login across servers that share the same authentication data. Other logins for the same account stay active.
+
 ##### Params
 
 **Request header**

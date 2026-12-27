@@ -93,7 +93,9 @@ rocksdb.wal_path=.
 - 将 `Main class` 设置为 `org.apache.hugegraph.dist.HugeGraphServer`
 - 设置运行参数为 `conf/gremlin-server.yaml conf/rest-server.properties`，同样地，这里的路径是相对于工作路径的，需要将工作路径设置为 `path-to-your-directory`
 
-> 二进制包中的 `bin/hugegraph-server.sh` 并不直接启动该类，而是启动 `org.apache.hugegraph.bootstrap.HugeGraphServerBootstrap`：它在两个配置文件路径之前多接收一个 `true`/`false` 的安全检查开关，为 `true` 时安装 `HugeSecurityManager`，随后再交给 `HugeGraphServer`。从 IDEA 直接运行 `HugeGraphServer` 会跳过这层包装，因此不会安装 security manager，这通常正是调试时想要的效果。
+> `bin/start-hugegraph.sh` 负责解析 `-s`，再由 `bin/hugegraph-server.sh` 在配置文件路径前向
+> `HugeGraphServerBootstrap` 传入布尔值 `true` 或 `false`；仅在 `legacy` 模式下，`true` 才会安装 `HugeSecurityManager`。
+> 在 IDEA 中直接运行 `HugeGraphServer` 会跳过这层启动包装，通常更便于调试。
 
 > 类似的，若在 **Java 11** 环境下为 HugeGraph-Server 配置了**用户认证** (authenticator)，同样需要参考二进制包的脚本[配置](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/src/assembly/static/bin/hugegraph-server.sh#L132)，添加下述 **VM options**:
 >

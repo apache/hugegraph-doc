@@ -295,10 +295,12 @@ markmap:
 
 ### 2.1 Install Java 17 (JDK 17)
 
-Starting with HugeGraph 1.8.0, use **Java 17**; **1.7.0 is the last release supporting Java 11**.
-Build all modules with **JDK 17 and Maven 3.6.3 or later**, and run Server, PD and Store with **JDK 17**.
-Server security check (`-s true`) requires Java 17 to 23 and a readable `conf/java-security.properties`;
-on Java 24 or later, start Server with `-s false` (JDK 24+ dropped Security Manager via JEP 486).
+For HugeGraph 1.8.0, **Java 17** is the only supported Java version for both builds and runtime (Server, PD, and Store).
+Building from source requires **Maven 3.6.3+**.
+**1.7.0 is the last release supporting Java 11.**
+
+Server and Store enable Groovy script policies (`policy`) by default regardless of `-s`.
+Upgrading existing clients or scripts? See [Upgrade Gremlin scripts for 1.8.0](/docs/guides/security/#groovy-script-policies).
 
 **Before continuing, run `java -version` to confirm your JDK version.**
 
@@ -896,7 +898,7 @@ This indicates the successful creation of the sample graph.
 | `-g` | `g1`, `G1`, `zgc`, `ZGC` | JVM default | Garbage collector to use (`g1`/`G1` sets `-XX:+UseG1GC`; `zgc`/`ZGC` sets `-XX:+UseZGC`). Omitting `-g` uses the JVM default collector. |
 | `-m` | `true`, `false` | `false` | Install the cron-based monitor task (`bin/start-monitor.sh`). For VM and bare-metal deployments only. |
 | `-p` | `true`, `false` | `false` | Preload the sample graph, as in 5.1.4. |
-| `-s` | `true`, `false` | `true` | Enable `HugeSecurityManager`; requires Java 17 to 23 and readable `conf/java-security.properties`. On Java 24+, start with `-s false`. |
+| `-s` | `true`, `false` | `true` | DNS cache check (`conf/java-security.properties`). Leaves `policy` enabled; only `legacy` installs `HugeSecurityManager`. |
 | `-j` | JVM options | empty | Extra JVM options appended to the server command line. |
 | `-t` | seconds | `30` | How long to wait for the service to answer before reporting a failed startup. |
 | `-y` | `true`, `false` | `false` | Enable the OpenTelemetry agent for traces. |
@@ -17424,14 +17426,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/gremlin
 {
 	"gremlin": "g.V('1:marko')",
 	"bindings": {},
-	"language": "gremlin-groovy",
-	"aliases": {}
+	"language": "gremlin-groovy"
 }
 ```
 
 Note:
 
-> Asynchronous requests cannot supply `aliases`. Server automatically binds `graph` to the current graph and `g` to its traversal source, and adds the URL graph name as an alias for `graph`. Scripts can use `graph`, `g`, or that graph name.
+> Asynchronous requests cannot supply `aliases`. The URL selects the graph; Server binds `graph` and `g` for that graph.
 
 ##### Response Status
 
@@ -17459,8 +17460,7 @@ Note:
 {
 	"gremlin": "g.E().hasLabel('created').limit(1)",
 	"bindings": {},
-	"language": "gremlin-groovy",
-	"aliases": {}
+	"language": "gremlin-groovy"
 }
 ```
 
@@ -21141,6 +21141,8 @@ Poll until `task_status` is terminal before reading `task_result`; `running` doe
 A Hubble transport timeout is separate from the Server evaluation timeout; increasing only one does not remove the other.
 Do not pass Hubble-wrapped task IDs (which may be mapped to negative IDs) directly to Server native `/tasks/{id}`.
 
+> Sections 7.1.1 and 7.1.2 show responses for legacy tasks. For new Gremlin job requests, see the [Gremlin API](/docs/clients/restful-api/gremlin).
+
 #### 7.1.1 List all async tasks in graph
 
 ##### Params
@@ -21241,26 +21243,13 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2
 
 #### 7.1.4 Cancel an async task, **the task should be able to be canceled**
 
-If you already created an async task via [Gremlin API](/docs/clients/restful-api/gremlin) as follows:
-
-```groovy
-"for (int i = 0; i < 10; i++) {" +
-    "hugegraph.addVertex(T.label, 'man');" +
-    "hugegraph.tx().commit();" +
-    "try {" +
-        "sleep(1000);" +
-    "} catch (InterruptedException e) {" +
-        "break;" +
-    "}" +
-"}"
-```
+Use the ID of a still-running task (for example, one submitted through the [Gremlin API](/docs/clients/restful-api/gremlin)).
 
 ##### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2?action=cancel
 ```
-> cancel it in 10s. if more than 10s, the task may already be finished, then can't be cancelled.
 
 ##### Response Status
 
@@ -21276,7 +21265,7 @@ The whole task object is returned, with `task_status` set to `cancelling` or `ca
 
 ```json
 {
-	"task_name": "for (int i = 0; i < 10; i++) {...}",
+	"task_name": "<running_task>",
 	"task_progress": 0,
 	"task_create": 1532943976585,
 	"task_status": "cancelling",
@@ -21287,8 +21276,6 @@ The whole task object is returned, with `task_status` set to `cancelling` or `ca
 	"task_callable": "org.apache.hugegraph.api.job.GremlinAPI$GremlinJob"
 }
 ```
-
-At this point, the number of vertices whose label is man must be less than 10.
 
 ### 7.2 Algorithm Job
 
@@ -29804,11 +29791,50 @@ The general vulnerability-handling process is:
 
 - [CVE-2024-27347](https://www.cve.org/CVERecord?id=CVE-2024-27347): HugeGraph-Hubble - SSRF in Hubble connection page
 
+## Upgrade Gremlin scripts for 1.8.0 {#groovy-script-policies}
+
+Server and Store now enable Groovy script policies (`policy`) by default for Gremlin queries,
+jobs, schema templates, and Store scan filters. Build and run on **Java 17**.
+Remove any JVM option that installs a SecurityManager, because startup fails if one is present.
+
+Test existing queries, serializers, and plugins in a test environment before upgrading production.
+Count vertices in `DEFAULT-hugegraph` with synchronous `POST /gremlin` by binding `g` to its traversal source:
+
+```json
+{"gremlin":"g.V().count()","aliases":{"g":"__g_DEFAULT-hugegraph"}}
+```
+
+| Existing code | `policy`-compatible action |
+| --- | --- |
+| `graph.traversal().V()` | Use `g.V()`. |
+| `graph.addVertex(...)` | Use `g.addV('person').property('name', 'alice').iterate()` with a matching schema; pass an ID if required. |
+| `graph.authManager()` | Use the REST management APIs, even as an administrator. |
+| Trailing `tx().commit()` | Omit outside a Session; use a Session for explicit commit or rollback. |
+| Threads or custom Java calls | Run them in your client application. |
+
+- **Permissions and aliases:** With auth enabled, scripts and bytecode need `EXECUTE` on the graph's `GREMLIN`
+  resource, including constants; missing it returns HTTP 403 or `FORBIDDEN`. Grant data access separately.
+  Omitting `aliases` on a synchronous query requires `EXECUTE` on every registered graph.
+- **Sessions:** With auth enabled, resend `aliases` on every Session request, including commit and rollback.
+- **Async jobs:** Send `{"gremlin":"g.V().count()"}` to `POST /graphspaces/{space}/graphs/{graph}/jobs/gremlin`
+  without `aliases`. The URL selects the target, where `graph` is the graph and `g` is its traversal source.
+  Grant `EXECUTE` and task submission permission, then poll
+  `GET /graphspaces/{space}/graphs/{graph}/tasks/{task_id}` for `task_status` and `task_result`.
+  HTTP 201 confirms submission only.
+
+**Temporary rollback:** Add `-Dhugegraph.script.security.mode=legacy` to each affected Server and Store JVM,
+keep existing JVM flags, and restart. This removes the new policy checks and restores the old authorization behavior.
+Keep `-s true` on Server and restrict network access. After migration, remove the override and restart each process.
+
+For platform flag placement, timeouts, serializers, Cypher plugins, Store filters, and forwarding details, see the
+[Groovy script policies guide](https://github.com/apache/hugegraph/blob/master/docs/security/groovy-script-policies.md).
+
 ---
 
 Backlinks:
 
 - [Maturity](/community/maturity/)
+- [Release-1.8.0](/docs/changelog/hugegraph-1.8.0-release-notes/)
 - [Install/Build HugeGraph Server](/docs/quickstart/hugegraph/hugegraph-server/)
 
 
@@ -33435,7 +33461,9 @@ Similarly, open the `Run/Debug Configurations` panel in IntelliJ IDEA and create
 - Set the `Main class` to `org.apache.hugegraph.dist.HugeGraphServer`.
 - Set the program arguments to `conf/gremlin-server.yaml conf/rest-server.properties`. Similarly, note that the path here is relative to the working directory, so make sure to set the working directory to `path-to-your-directory`.
 
-> `bin/hugegraph-server.sh` in the binary package does not start this class directly. It starts `org.apache.hugegraph.bootstrap.HugeGraphServerBootstrap`, which takes a leading `true`/`false` security-check flag before the two configuration paths, installs `HugeSecurityManager` when that flag is `true`, and then hands over to `HugeGraphServer`. Running `HugeGraphServer` from IDEA skips that wrapper, so the security manager is not installed, which is normally what you want while debugging.
+> `bin/start-hugegraph.sh` parses `-s`, and `bin/hugegraph-server.sh` passes the boolean `true` or `false`
+> to `HugeGraphServerBootstrap` before the config paths. In `legacy` mode, `true` installs `HugeSecurityManager`.
+> Running `HugeGraphServer` directly in IDEA skips that bootstrap step, which is usually what you want for debugging.
 
 > Similarly, if **user authentication** (authenticator) is configured for HugeGraph-Server in the **Java 11** environment, you need to refer to the script [configuration](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/src/assembly/static/bin/hugegraph-server.sh#L132) in the binary package and add the following **VM options**:
 >

@@ -3152,760 +3152,6 @@ Backlinks:
 
 
 ================
-Source: https://hugegraph.apache.org/docs/quickstart/hugegraph/hugegraph-helm/index.md
-================
-
-# Deploy HugeGraph with Helm
-
-LLMS index: [llms.txt](/llms.txt)
-
----
-
-This guide covers HugeGraph **1.8.0 and later**, using Helm **3.10+** with OCI support and Kubernetes (K8s) **1.23+**.
-Install `hugegraph-helm` from GHCR or Docker Hub. Chart and HugeGraph versions are maintained separately:
-for example, a `0.4.x` Chart can deploy a `1.8.x` service.
-
-> [!WARNING]
-> The current development Chart uses `latest` images for the base HugeGraph components and is intended for testing.
-> Optional Vermeer is pinned to a verified published image and digest; see [optional engines](#optional-engines).
-> For production, choose a stable Chart once the corresponding HugeGraph service has been released, and review its image versions.
-> Image tags can change; set each component's `image.digest` to keep using the same image content.
-
-[Artifact Hub](https://artifacthub.io/packages/helm/hugegraph-helm/hugegraph-helm) helps you find the Chart, browse versions and read installation instructions.
-The packages themselves are downloaded from GHCR or Docker Hub.
-See the [chart README](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/README.md) for settings and source-based development,
-and the [operations reference](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md) for lifecycle procedures.
-
-![Find a Chart version on Artifact Hub, download from GHCR or Docker Hub, and install with Helm](/images/helm-oci-install.png)
-
-## 1 Install
-
-> [!NOTE]
-> **Default Topology & Storage Prerequisites**
-> - **Components**: Deploys **3 PD + 3 Store + 3 Server and Hubble** by default, with authentication and persistent storage enabled.
-> - **Volume Requirements**: Requires a default dynamic StorageClass or matching pre-created static PVs, totaling 7 persistent volumes
->   (3 × 10 GiB PD volumes, 3 × 50 GiB Store volumes, and 1 × 1 GiB Hubble volume).
-> - **Memory Sizing**: Retains container JVM memory auto-calculation; configure resource requests/limits to allocate sufficient physical memory
->   for the 9 JVMs and Hubble.
-
-Choose either registry; GHCR is recommended for public CI. For local lightweight testing, use the single-node preset.
-
-> [!TIP]
-> `--devel` selects the highest Chart version, including development and stable versions, without limiting the version series.
-> For production or reproducible installations, replace `--devel` with `--version <published-version>` to pin your chosen version.
-
-```bash {tab="GHCR (recommended)"}
-CHART=oci://ghcr.io/hugegraph/hugegraph-helm
-kubectl config current-context
-kubectl get nodes
-kubectl get storageclass
-helm install hugegraph "$CHART" --devel -n hugegraph \
-  --create-namespace --wait --timeout 15m
-```
-
-```bash {tab="Docker Hub"}
-CHART=oci://registry-1.docker.io/hugegraph/hugegraph-helm
-kubectl config current-context
-kubectl get nodes
-kubectl get storageclass
-helm install hugegraph "$CHART" --devel -n hugegraph \
-  --create-namespace --wait --timeout 15m
-```
-
-```bash {tab="Single-node trial"}
-# For local testing (Minikube, Kind): install the Chart downloaded below
-CHART=oci://ghcr.io/hugegraph/hugegraph-helm
-helm pull "$CHART" --devel --untar
-helm install hugegraph ./hugegraph-helm -n hugegraph \
-  -f ./hugegraph-helm/values-single.yaml \
-  --create-namespace --wait --timeout 10m
-```
-
-The single-node preset selects 1 PD + 1 Store + 1 Server using HStore, plus Hubble, with relaxed scheduling constraints.
-It leaves SeaTunnel and Vermeer disabled.
-
-## 2 Modes and entry points
-
-The extracted package is rooted at `hugegraph-helm/`; the source directory remains `helm/hugegraph/`.
-
-```filetree {wrap=true title="HugeGraph Helm Chart Layout"}
-hugegraph-helm/
-  Chart.yaml            # Chart metadata and version definitions
-  values.yaml           # Default values (easy mode: 3 PD + 3 Store + 3 Server + 1 Hubble, NodePort)
-  values-single.yaml    # Single-node preset (local Minikube/Kind testing with 1 replica and no anti-affinity)
-  values-cluster.yaml   # Multi-node cluster preset (required anti-affinity, Store OnDelete rollout)
-  values-strict.yaml    # Hardened security preset (strict mode: ClusterIP only, strict NetworkPolicies)
-  values.schema.json    # Schema validation for values configuration
-  templates/            # Kubernetes workload templates
-    pd-statefulset.yaml   # PD StatefulSet (metadata and scheduling)
-    store-statefulset.yaml # Store StatefulSet (storage engine)
-    server-deployment.yaml # Server Deployment (injects serviceId and graphSpace)
-    hubble-deployment.yaml # Hubble UI Deployment
-    tests/              # Smoke validation hook (helm test, supports custom testGraphAlias)
-  examples/             # Deployment examples: local PVs, GitOps credentials, optional engines and Ingress
-  docs/operations.md    # Lifecycle operations and recovery guide
-```
-
-`mode: easy` is the default. Server and Hubble use automatic NodePorts; PD stays ClusterIP. HTTP works without a domain, certificate or acknowledgement.
-`mode: strict` defaults Server/Hubble to ClusterIP and enables full NetworkPolicy isolation.
-Enabled SeaTunnel and Vermeer native HTTP/UI default to NodePort in easy mode and ClusterIP in strict mode; both require login.
-Internal RPC, Worker HTTP and SeaTunnel member ports remain private.
-Both modes keep authentication and persistence.
-Explicit component parameters take priority over global parameters, which take priority over mode defaults; explicit `false` remains an override.
-The global parameters are `persistence.enabled` and `global.imageRegistry`. Strict mode is also available through `values-strict.yaml`.
-
-| Entry | Access | Requirements |
-|---|---|---|
-| NodePort | `http://<reachable-node-ip>:<assigned-node-port>` | Node connectivity and firewall access; no additional controller |
-| ClusterIP | Internal Service IP/DNS, for example `hugegraph-server.hugegraph.svc:8080` | External clients use port-forward or an existing gateway |
-| LoadBalancer | Infrastructure-assigned address | Compatible load balancer controller |
-| Ingress | HTTP routing through a controller | Installed controller; hostname and TLS optional |
-
-```bash
-kubectl -n hugegraph get svc hugegraph-server hugegraph-hubble
-kubectl get nodes -o wide
-kubectl -n hugegraph get secret hugegraph-admin \
-  -o jsonpath='{.data.password}' | base64 --decode
-```
-
-Open Hubble on its assigned NodePort and log in as `admin` with this password. A node need not host the Pod with default `externalTrafficPolicy: Cluster`.
-The internal ClusterIP is a virtual Service address, not a node IP; a laptop normally cannot reach it directly.
-Use `kubectl -n hugegraph port-forward svc/hugegraph-hubble 8088:8088` for a local browser at `http://127.0.0.1:8088`.
-
-The base PD/Server/Hubble client Services support `externalTrafficPolicy`, `loadBalancerClass`, `loadBalancerIP`, `loadBalancerSourceRanges`, `externalIPs`
-and `allocateLoadBalancerNodePorts`, subject to the cluster/controller's capabilities. Use LoadBalancer fields with that Service type.
-NodePort omission or `0` means automatic allocation. Fixed ports are validated against the cluster's configured range by Kubernetes;
-the chart does not force `30000–32767`. Legacy HTTP acknowledgement fields remain accepted but no longer gate rendering.
-
-### Optional engines: disabled by default {#optional-engines}
-
-By default, the Chart provisions only the core graph services (PD + Store + Server + Hubble). For data migration and distributed memory graph computing, the Chart offers SeaTunnel and Vermeer as native optional engines, both disabled by default:
-
-| Engine | Default | Purpose | Topologies (`*.mode`) | Access & Security |
-|---|---|---|---|---|
-| **Hubble** | Enabled (`true`) | Graph visualization, multi-graphspace management & metrics | Single-replica Deployment | Follows global `mode` (NodePort or ClusterIP) |
-| **SeaTunnel** | Disabled (`false`) | Heterogeneous data ingestion & full graph migration | `standalone` / `cluster` | NodePort in easy, ClusterIP in strict; HTTP Basic auth |
-| **Vermeer** | Disabled (`false`) | Memory-first high-performance distributed graph algorithms | `standalone` / `cluster` | NodePort in easy, ClusterIP in strict; Token auth, auto-wired to Hubble |
-
-Enable either engine by setting its `enabled` key to `true` in values. Their administrator passwords are generated independently from Server.
-For `seatunnel.service.type` and `vermeer.service.type`, `null` inherits the mode default: NodePort in easy mode, ClusterIP in strict mode.
-An explicit `ClusterIP` stays private; an explicit `NodePort`, including in strict mode, exposes authenticated HTTP/UI.
-Clear an older explicit `ClusterIP` override to `null` to inherit easy mode. With `service.nodePort` omitted or `null`, Kubernetes assigns the port.
-The engines' `standalone` / `cluster` topologies are independent of these access settings.
-
-> [!DETAILS]- SeaTunnel: On-demand Data Import, Export, and Migration
-> ```bash
-> helm install hugegraph ./hugegraph-helm -n hugegraph --create-namespace \
->   -f ./hugegraph-helm/values-single.yaml \
->   --set seatunnel.enabled=true --set seatunnel.mode=standalone \
->   --wait --timeout 30m
-> ```
->
-> - **Topologies**: `standalone` runs 1 Hybrid node for lightweight testing; `cluster` runs multiple homogeneous nodes for high-throughput batch jobs.
-> - **Access & Authentication**: In easy mode, open `http://<reachable-node-ip>:<NodePort>/#/overview` using the assigned HTTP NodePort:
->
->   ```bash
->   kubectl -n hugegraph get svc hugegraph-seatunnel \
->     -o jsonpath='{.spec.ports[?(@.name=="http")].nodePort}{"\n"}'
->   kubectl get nodes -o wide
->   ```
->
->   Log in with HTTP Basic username `admin` and the password from `hugegraph-seatunnel-auth` Secret.
->   Strict mode defaults to ClusterIP; use `kubectl -n hugegraph port-forward svc/hugegraph-seatunnel 8081:8080` for local access.
->   Port `5801` remains internal.
-> - See the [SeaTunnel Deployment Section](#6-start-seatunnel) or [SeaTunnel Guide](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/seatunnel.md) for full job configs and migration steps.
-
-> [!DETAILS]- Vermeer: In-Memory Graph Computing Integrated with Hubble
-> ```bash
-> helm install hugegraph ./hugegraph-helm -n hugegraph --create-namespace \
->   -f ./hugegraph-helm/values-single.yaml \
->   --set vermeer.enabled=true --set vermeer.mode=standalone \
->   --wait --timeout 20m
-> ```
->
-> ```text
-> hugegraph-helm/
->   examples/
->     values-vermeer-standalone.yaml # Standalone preset (Master and Worker combined in one Pod)
->     values-vermeer-cluster.yaml    # Cluster preset (1 dedicated Master Pod + 3 distributed Worker Pods)
->   docs/
->     vermeer.md                     # Advanced algorithm parameters, API mapping and operations
-> ```
->
-> - **Topologies**: `standalone` runs Master and Worker in one Pod; `cluster` provides a separate Master coordinator Pod and scalable Worker computing Pods (default 3 replicas).
-> - **Hubble Integration**: Hubble automatically acquires the internal Master Service URL and service tokens. Operators can trigger 15+ graph algorithms directly from Hubble without manual token configuration.
-> - **Native Dashboard Access**: In easy mode, open `http://<reachable-node-ip>:<NodePort>/` using the Master HTTP NodePort:
->
->   ```bash
->   kubectl -n hugegraph get svc hugegraph-vermeer-master \
->     -o jsonpath='{.spec.ports[?(@.name=="http")].nodePort}{"\n"}'
->   kubectl get nodes -o wide
->   ```
->
->   Sign in with the password from Secret `<release>-vermeer-admin` under **Admin credential**.
->   Strict mode defaults to ClusterIP; use `kubectl -n hugegraph port-forward svc/hugegraph-vermeer-master 6688:6688` for local access.
->   Master/Worker RPC and Worker HTTP remain internal.
-> - For image pinning and credentials management, see the [Vermeer Deployment Guide](https://github.com/apache/hugegraph/blob/e886e9a669cdfd47c9f83392f86fc47940167960/helm/hugegraph/docs/vermeer.md).
-
-### PD metadata namespace {#metadata-namespace}
-
-The top-level `metadataCluster` parameter (default `hg-test`) specifies the PD metadata cluster prefix. The Chart injects this value into Server `HG_SERVER_CLUSTER` and Store `PD_CLUSTER`, ensuring Store correctly locates the Schema initialized by Server when processing Vermeer graph scans.
-
-> [!IMPORTANT]
-> `metadataCluster` is a metadata namespace prefix, not a Raft group name. Modifying it **does not** automatically migrate existing graph data. Always preserve the original cluster prefix when enabling Vermeer; if graph load tasks fail with `Schema missing` or `no such vertex label`, check that the namespace prefix matches across all components. Refer to the [Metadata Namespace Operations Guide](./hugegraph-helm-operations.md#metadata-namespace) for details.
-Standard older releases using `hg-test` need no namespace-adoption step. For a custom legacy prefix, follow
-[metadata namespace adoption](./hugegraph-helm-operations.md#metadata-namespace) before upgrading.
-
-### Server service identity and graph space
-
-Both `server.serviceId` and `server.graphSpace` default to `DEFAULT`. To register the Server with a specific service name or graph space in PD:
-
-For configuration-only changes, keep the installed Chart version and values.
-Find the version with `helm list` and replace the placeholder below:
-
-```bash
-helm list -n hugegraph
-CHART=oci://ghcr.io/hugegraph/hugegraph-helm
-CHART_VERSION='<installed-chart-version>'
-helm upgrade hugegraph "$CHART" --version "$CHART_VERSION" -n hugegraph --reuse-values \
-  --set-string server.serviceId=analytics \
-  --set-string server.graphSpace=team_a \
-  --set-string server.testGraphAlias=team_a-demo
-```
-
-A non-default graph space must be created through the PD API before starting its assigned Server. `server.testGraphAlias` specifies the Gremlin binding checked
-by `helm test` (case-sensitive) and does not auto-infer from `graphSpace`. Do not re-declare service ID or graph space in `server.extraEnv`.
-
-## 3 Internal images and storage
-
-[Complete examples](https://github.com/apache/hugegraph/tree/master/helm/hugegraph/examples) cover private registries, dynamic storage, seven local PVs,
-GitOps credentials, API-only deployment and a hostless HTTP Ingress.
-
-Set `global.imageRegistry` to prefix unqualified image repositories; an explicit registry in a component repository takes precedence.
-The default mirror inventory is only `hugegraph/pd`, `hugegraph/store`, `hugegraph/server` and `hugegraph/hubble`, at the configured tags/digests.
-Store's PD wait init container and the Helm test reuse Store and Server images respectively, which already contain `curl`.
-No separate curl image or runtime package installation is required. Explicit `store.waitImage` / `server.waitImage` overrides remain supported.
-
-Enabled SeaTunnel additionally needs its configured `apache/seatunnel` image; enabled Vermeer uses the published build pinned above.
-Vermeer reuses that image for Master, Worker and service-token initialization. Mirror every enabled image and explicit helper override.
-For a custom Vermeer image, also update `vermeer.image.digest`, or explicitly clear it when selecting by tag; a nonempty digest takes priority.
-
-### Storage configuration
-
-For storage, empty `storageClassName` inherits the cluster default, while `"-"` explicitly selects no StorageClass.
-Local PVs require prepared host directories, matching capacities, `nodeAffinity` and a `kubernetes.io/no-provisioner` StorageClass;
-`WaitForFirstConsumer` binds with the Pod's scheduling constraints. See the complete seven-volume example before creating resources.
-For a new temporary installation, set `persistence.enabled=false` to use `emptyDir`; component storage flags override it.
-The chart never replaces a failed PVC with temporary storage and rejects PD/Store storage-mode changes on initialized releases.
-
-Vermeer uses separate Master and Worker claims, even in its single-Pod mode: two additional volumes in standalone,
-or one Master volume plus one per Worker in cluster mode. With the default base topology this means 9 or 11 volumes respectively.
-The small HugeGraph preset plus standalone Vermeer needs 5. The seven-volume local example covers only the base installation.
-SeaTunnel checkpoints remain temporary local files.
-
-### Offline installation and internal repositories
-
-Select the latest version, download that Chart and move the `.tgz` into your network.
-Install it directly or upload it to an existing OCI or HTTP repository.
-In air-gapped environments, override the image registry with `--set global.imageRegistry=...`,
-see [values-internal-registry.yaml](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/examples/values-internal-registry.yaml).
-
-```bash
-CHART=oci://ghcr.io/hugegraph/hugegraph-helm
-CHART_VERSION=$(helm show chart "$CHART" --devel | sed -n 's/^version: //p')
-helm pull "$CHART" --version "$CHART_VERSION"
-```
-
-```bash {tab="Install archive"}
-# Override the image registry in air-gapped clusters (or use -f values-internal-registry.yaml)
-helm install hugegraph "./hugegraph-helm-${CHART_VERSION}.tgz" -n hugegraph \
-  --set global.imageRegistry=registry.example.com \
-  --create-namespace --wait --timeout 15m
-```
-
-```bash {tab="Internal OCI"}
-helm registry login registry.example.com
-helm push "./hugegraph-helm-${CHART_VERSION}.tgz" oci://registry.example.com/charts
-helm install hugegraph oci://registry.example.com/charts/hugegraph-helm \
-  --version "$CHART_VERSION" -n hugegraph \
-  --set global.imageRegistry=registry.example.com \
-  --create-namespace --wait --timeout 15m
-```
-
-```bash {tab="Internal HTTP"}
-# Upload the same .tgz using your repository's upload mechanism and update index.yaml.
-# For a static HTTP repository, use helm repo index. Native helm push only supports OCI.
-helm repo add hugegraph-internal https://charts.example.com
-helm repo update hugegraph-internal
-helm install hugegraph hugegraph-internal/hugegraph-helm \
-  --version "$CHART_VERSION" -n hugegraph \
-  --set global.imageRegistry=registry.example.com \
-  --create-namespace --wait --timeout 15m
-```
-
-Replace the example registry addresses with your own.
-The archive contains no container images: mirror all configured container images separately, then override their addresses.
-
-## 4 Authentication and secrets
-
-Normal Helm installations generate and reuse three credentials: `<release>-admin` (`password`), `<release>-auth-token` (`token_secret`)
-and `<release>-pd-auth` (`secret-key`). PD REST requires the shared PD secret, supplied to the PD container as `HG_PD_AUTH_SECRET_KEY`;
-Server's storage wait and Hubble read the same credential. It is not a separate user password that must be invented for each Pod.
-
-For GitOps, use fixed encrypted values or pre-created Secrets through `pd.auth.existingSecret`, `server.auth.admin.existingSecret`
-and `server.auth.token.existingSecret`. `existingSecret` wins over inline values and is not managed by the chart.
-The admin password must be printable ASCII without spaces, colons or backslashes; the PD secret must be printable ASCII without surrounding whitespace
-or backslashes; the JWT signing key must be at least 32 bytes. Offline renderers cannot reuse live generated Secrets through `lookup`.
-
-The admin Secret is an **initial** credential. Updating it does not rotate an existing account.
-Change the password through `PUT /graphspaces/DEFAULT/auth/users/admin` with `{"user_password":"<new-password>"}` using the existing credential,
-update the Secret/source to that same password, then restart the Server Deployment to clear every replica's auth cache.
-
-Hubble is enabled by default and its current login requires Server authentication. Set `hubble.enabled=false` for API-only access;
-optionally also set `server.auth.enabled=false` for an unauthenticated API. Inactive credential settings may remain in your values file.
-
-Enabled optional engines always require native login, including in easy mode. Newly generated administrator passwords use 6 random alphanumeric
-characters in easy mode or 16 in strict mode. SeaTunnel uses HTTP Basic, while Vermeer uses Secret `<release>-vermeer-admin` and its
-**Admin credential** login. Upgrades retain existing passwords, including when changing mode; mode changes do not rotate them automatically.
-Vermeer password sources are `vermeer.auth.admin.password` or `vermeer.auth.admin.existingSecret/key`;
-only Master reads that password. Access native administration according to the final Service type:
-NodePort connects via the node IP and assigned port, while ClusterIP uses port-forwarding. Hubble service credentials are automatic.
-
-> [!DETAILS]- Advanced: Vermeer deployment credentials and GitOps
-> For GitOps, preserve stable administrator credentials and the separate internal service identity.
-> The service signing factor uses `vermeer.auth.value` or `vermeer.auth.existingSecret/key`; Hubble generates its service token automatically.
-> Ordinary Hubble use and native password login do not require retrieving that token.
-> Changing an external native administrator Secret needs a Master restart only. Service-factor rotation requires Master and Hubble,
-> not Workers. Worker Schema reads reuse the deployment administrator unless `vermeer.hugegraphCredentials.existingSecret/key`
-> supplies protected username/password JSON for an existing account with the required Schema permissions. No account is created automatically.
-
-
-## 5 Upgrade and verification
-
-Use native Helm value reuse to preserve an existing deployment's UI, entry, storage and credentials:
-
-```bash
-helm get values hugegraph -n hugegraph --all
-# Follow the latest version for testing; use --version with a reviewed stable version for production.
-helm upgrade hugegraph "$CHART" --devel -n hugegraph \
-  --reuse-values --wait --timeout 15m
-helm test hugegraph -n hugegraph --logs --timeout 5m
-```
-
-Existing explicit helper images also remain under `--reuse-values`;
-add `--set-string store.waitImage= --set-string server.waitImage=` to reuse component images.
-Adopt new defaults deliberately with `--reset-values` and a reviewed file retaining your image, credential, storage and topology settings.
-Do not treat PD membership, storage or credential changes as ordinary independent overrides; consult the lifecycle reference.
-
-PD, Store and Server images built from current master run as UID/GID `10001`. The chart gives the PD and Store pods `fsGroup: 10001` (with
-`fsGroupChangePolicy: OnRootMismatch`) unless their `podSecurityContext` sets `fsGroup`, also when `--reuse-values` keeps an older release's empty value,
-so they can write PVCs created by older images, which ran as root.
-
-Switch PD and Store to images built from this version in the same rollout that first applies `fsGroup`, so the kubelet changes the volume ownership right
-before the `10001` image starts. Do not run images that still run as root with this chart first, for example a `latest` that has not moved to this version:
-files they create stay owned by root, and `OnRootMismatch` checks only the volume root, so it does not fix them later. Pin `pd.image` and `store.image` to a
-build from this version rather than relying on `latest`. A non-empty `image.digest` wins over `image.tag`, and `--reuse-values` keeps an existing digest,
-so a release pinned by digest must change the digest, not only the tag.
-
-If a release already ran root images with `fsGroup` set, roll out the first `10001` image together with a one-time recursive ownership change. Set the
-images in the same command, so the recursive change runs for the `10001` image rather than for a pinned root image. The example clears any reused digest so
-the tag applies; a release pinned by digest sets `pd.image.digest` and `store.image.digest` to the digests of this version's images instead:
-
-```bash
-helm upgrade hugegraph "$CHART" --devel -n hugegraph --reuse-values \
-  --set pd.image.tag=<this-version> \
-  --set store.image.tag=<this-version> \
-  --set-string pd.image.digest= \
-  --set-string store.image.digest= \
-  --set pd.podSecurityContext.fsGroupChangePolicy=Always \
-  --set store.podSecurityContext.fsGroupChangePolicy=Always \
-  --wait --timeout 15m
-```
-
-Before switching the policy back, check that every PD and Store Pod runs the `10001` image you set, not an older root image:
-
-```bash
-kubectl get pods -n hugegraph \
-  -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.spec.containers[*].image}{"\n"}{end}'
-```
-
-`--reuse-values` keeps `Always`, which walks the whole volume on every Pod start, so set the policy back once those Pods are running:
-
-```bash
-helm upgrade hugegraph "$CHART" --devel -n hugegraph --reuse-values \
-  --set pd.podSecurityContext.fsGroupChangePolicy=OnRootMismatch \
-  --set store.podSecurityContext.fsGroupChangePolicy=OnRootMismatch \
-  --wait --timeout 15m
-```
-
-Volumes whose CSI driver ignores `fsGroup` (for example many NFS drivers) and `hostPath` volumes need a one-time `chown -R 10001:10001` instead.
-
-`server.storageWaitTimeoutSeconds` defaults to 300 and is passed as `WAIT_STORAGE_TIMEOUT_S`. An unspecified startup probe threshold is derived
-from that wait plus 150 seconds; an explicit threshold is preserved and must cover the storage wait plus at least 120 seconds of Server startup.
-A contradictory budget fails rendering with the relevant parameter names. Storage wait timeout is not a JVM memory setting.
-
-The default `helm test` hook checks connectivity and reads. After installation or recovery, also test a new UI login and your application's
-read/write queries.
-For scheduling, NetworkPolicy, rolling updates and recovery, see [Kubernetes operations](./hugegraph-helm-operations.md).
-
-## 6 Deploy and Use SeaTunnel (Optional Engine) {#6-start-seatunnel}
-
-SeaTunnel is an optional data integration engine supported by HugeGraph, disabled by default. When enabled, Helm provisions a persistent SeaTunnel Zeta engine alongside a task Web dashboard within the same release.
-The official `apache/seatunnel:3.0.0` image comes with built-in HugeGraph connectors (Source and Sink), requiring no custom image builds or plugin installation.
-
-```text
-helm/hugegraph/
-  examples/
-    values-seatunnel-standalone.yaml # Standalone preset (1 Hybrid node, lightweight for local/dev use)
-    values-seatunnel-cluster.yaml    # Cluster preset (multiple Hybrid nodes for distributed parallelism)
-    seatunnel/
-      hugegraph-sink.conf            # Import sample: batch inserts test vertices into HugeGraph
-      hugegraph-source.conf          # Export sample: reads graph data from HugeGraph to stdout/logs
-      clone/                         # Full graph migration configs
-        copy-schema.py               # Automated Schema synchronization script
-        person.conf / knows.conf     # Per-label vertex and edge migration job definitions
-```
-
-```mermaid
-flowchart TB
-    A["External Data Source / Remote Graph"] --> ST
-    subgraph Release["Same Helm Release"]
-        ST["SeaTunnel Zeta<br/>Hybrid Node"] -->|Read / Write| HG["HugeGraph<br/>Server + PD + Store"]
-    end
-    U["Operators"] -->|Web UI / REST (HTTP Basic)| ST
-```
-
-### 6.1 Choose Standalone or Cluster Mode
-
-SeaTunnel uses a Hybrid node architecture where each node handles both job scheduling and execution:
-- **Standalone Mode**: Starts 1 persistent node, minimizing memory footprint for development and lightweight jobs.
-- **Cluster Mode**: Starts multiple uniform nodes forming a cluster for distributed high availability and higher throughput.
-
-SeaTunnel scaling is fully decoupled from the HugeGraph cluster topology. Install from the extracted chart directory or repository root by combining presets:
-
-```bash {tab="SeaTunnel Standalone"}
-helm install hugegraph ./hugegraph-helm -n hugegraph --create-namespace \
-  -f ./hugegraph-helm/values-single.yaml \
-  -f ./hugegraph-helm/examples/values-seatunnel-standalone.yaml \
-  --wait --timeout 30m
-```
-
-```bash {tab="SeaTunnel Cluster"}
-helm install hugegraph ./hugegraph-helm -n hugegraph --create-namespace \
-  -f ./hugegraph-helm/values-single.yaml \
-  -f ./hugegraph-helm/examples/values-seatunnel-cluster.yaml \
-  --wait --timeout 30m
-```
-
-> [!TIP]
-> To add SeaTunnel to an existing HugeGraph deployment, simply set `seatunnel.enabled: true` with the chosen topology values and run `helm upgrade`. Existing graph services remain uninterrupted. Because the SeaTunnel image is large, mirror it to your private registry beforehand in air-gapped environments.
-
-### 6.2 Access Web UI and Authentication
-
-SeaTunnel inherits the global `mode` setting when `seatunnel.service.type: null`: easy defaults to NodePort, strict to ClusterIP.
-An explicit `ClusterIP` stays private; explicit `NodePort`, including in strict mode, exposes HTTP/UI with the same required login.
-Clear an older explicit `ClusterIP` override to `null` to inherit easy mode. Omit `seatunnel.service.nodePort` or use `null` for automatic allocation.
-The `standalone` / `cluster` topology does not change this access choice:
-
-```bash {tab="NodePort (easy mode)"}
-kubectl -n hugegraph get svc hugegraph-seatunnel \
-  -o jsonpath='{.spec.ports[?(@.name=="http")].nodePort}{"\n"}'
-kubectl get nodes -o wide
-# Open browser: http://<NodeIP>:<NodePort>/#/overview
-```
-
-```bash {tab="Port-forward (General)"}
-kubectl -n hugegraph port-forward svc/hugegraph-seatunnel 8081:8080
-# Open locally: http://127.0.0.1:8081/#/overview
-```
-
-The Web dashboard and REST APIs require independent HTTP Basic authentication in both modes, distinct from HugeGraph Server credentials.
-The username is `admin`; newly generated passwords use 6 random alphanumeric characters in easy mode or 16 in strict mode.
-Upgrades and mode changes retain the existing password. Read it from the release Secret:
-
-```bash
-kubectl -n hugegraph get secret hugegraph-seatunnel-auth \
-  -o jsonpath='{.data.password}' | base64 --decode
-```
-
-> [!WARNING]
-> Port `5801` is reserved for internal Zeta communication and CLI commands; it does not use HTTP Basic auth and remains private.
-> External access uses only the authenticated HTTP Service through its assigned NodePort; the application still listens on `8080`.
-
-### 6.3 Run Pre-configured Example Jobs
-
-The Chart mounts sample jobs inside the SeaTunnel Pod, pre-configured with environment variables referencing the in-release Server address, graph name, and credentials:
-
-1. **Prepare Graph**: Ensure an empty target graph exists via Hubble or REST API (default `DEFAULT/graph_a`).
-2. **Run Import Job**: Ingest 10 sample vertices under the `seatunnel_demo_person` label:
-
-   ```bash
-   kubectl -n hugegraph exec sts/hugegraph-seatunnel -- \
-     /opt/seatunnel/bin/seatunnel.sh --master cluster \
-     --config /opt/seatunnel/config/hugegraph-sink.conf
-   ```
-
-3. **Verify with Export Job**: Run the Source sample job to read back the same vertices and print them to standard logs:
-
-   ```bash
-   kubectl -n hugegraph exec sts/hugegraph-seatunnel -- \
-     /opt/seatunnel/bin/seatunnel.sh --master cluster \
-     --config /opt/seatunnel/config/hugegraph-source.conf
-   ```
-{.steps}
-
-Inspect job status and DAG progress in real time on the Web dashboard. To use custom graphs or credentials, override environment variables under `seatunnel.env` or mount external configurations via `seatunnel.config`.
-
-### 6.4 Full Migration and Topology Switches
-
-- **Topology Switch**: Switch between standalone and cluster modes by updating values and running `helm upgrade`. Since the engine process restarts, complete all running batch jobs before switching.
-- **Full Graph Migration**: Follow the sequence **Schema metadata → Vertices → Edges**. See `examples/seatunnel/clone/` for automated migration scripts and configs. When migrating fields with `DATE` types, explicitly specify matching server timezones (e.g. `timeZone = "UTC"`) in the Sink config to prevent timezone shift. See the [SeaTunnel Source migration guide](/docs/quickstart/toolchain/export-migration/hugegraph-seatunnel-source/) for details.
-
----
-
-Backlinks:
-
-- [Docker Cluster](/docs/guides/hugegraph-docker-cluster/)
-- [Vermeer: Memory-First Computing Framework](/docs/quickstart/computing/hugegraph-vermeer/)
-- [Kubernetes Operations](/docs/quickstart/hugegraph/hugegraph-helm-operations/)
-- [Export and migrate with SeaTunnel Source](/docs/quickstart/toolchain/export-migration/hugegraph-seatunnel-source/)
-- [Import graph data with SeaTunnel Sink](/docs/quickstart/toolchain/import/hugegraph-seatunnel-connector/)
-
-
-================
-Source: https://hugegraph.apache.org/docs/quickstart/hugegraph/hugegraph-helm-operations/index.md
-================
-
-# Operate HugeGraph on Kubernetes
-
-LLMS index: [llms.txt](/llms.txt)
-
----
-
-This guide accompanies [Helm deployment](./hugegraph-helm.md). Detailed lifecycle checks and recovery notes are maintained in the
-[operations reference](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md); all parameters are commented in `values.yaml`.
-Commands assume release/namespace `hugegraph`; substitute the actual workload names if overridden.
-
-## 1 Storage and private images
-
-The base installation needs seven persistent volumes. Dynamic storage requires a working provisioner; static local storage requires prepared directories
-and matching PVs on the named nodes. Use the [complete examples](https://github.com/apache/hugegraph/tree/master/helm/hugegraph/examples)
-for all seven local PVs, `WaitForFirstConsumer`, registry mirrors and GitOps Secrets.
-An initially Pending PVC with `WaitForFirstConsumer` can be normal; persistent Pending needs PVC/Pod events and PV matching checks.
-A bound claim with a missing directory or permission mismatch can fail mounting. Do not replace failed PVCs with temporary data directories.
-
-```bash
-kubectl -n hugegraph get pvc,pods
-kubectl -n hugegraph describe pvc <claim-name>
-kubectl -n hugegraph describe pod <pod-name>
-kubectl get pv,storageclass
-```
-
-For `ImagePullBackOff`, inspect Pod events and registry access/credentials. The default image inventory contains four component images;
-Store wait and Helm test reuse existing component images with `curl` already installed. Explicit helper-image overrides must also be mirrored.
-Enabled SeaTunnel adds its configured `apache/seatunnel` image. Enabled Vermeer uses `hugegraph/vermeer:helm-30b67d93e7d0`, pinned by digest
-and reused by Master, Worker and token initialization. Official publishing runs
-record the source and image digest; see the
-[Vermeer deployment guide](https://github.com/apache/hugegraph/blob/e886e9a669cdfd47c9f83392f86fc47940167960/helm/hugegraph/docs/vermeer.md).
-Custom image overrides must also update `vermeer.image.digest`, or explicitly clear it to select by tag; digest takes priority.
-The base local-PV example omits Vermeer claims: standalone adds two,
-while cluster adds one Master claim plus one per Worker (four additional claims by default).
-
-## 2 Ports and health
-
-PD listens on REST 8620, gRPC 8686 and Raft 8610; Store on REST 8520, gRPC 8500 and Raft 8510; Server HTTP on 8080; Hubble HTTP on 8088.
-Client Services hide individual Pod addresses. NodePort is a separate allocated port on reachable nodes, not the application listener port.
-PD `/v1/ready` requires a Raft leader; `/v1/health` only confirms the listener. Store startup waits for a majority of ready PD peers.
-Server waits up to `server.storageWaitTimeoutSeconds` (default 300) before its application startup; adjust it for slow storage bootstrap.
-No local Helm rendering verifies live cluster reachability, volumes or JVM capacity.
-
-### Preserve the metadata namespace {#metadata-namespace}
-
-`metadataCluster: hg-test` sets the PD metadata namespace prefix (injected into Server `HG_SERVER_CLUSTER` and Store `PD_CLUSTER`).
-It is not a Raft group name; changing it will not automatically migrate existing metadata. **Never** arbitrarily change this prefix on an initialized cluster to enable Vermeer. If Server REST queries succeed but Vermeer scanning Store fails with `Schema missing` or `no such vertex label`, check that the namespace prefix matches across all components.
-
-If a legacy environment used a custom prefix, record it explicitly on the Server Deployment before upgrading:
-
-```bash
-kubectl -n hugegraph annotate deployment hugegraph-server \
-  hugegraph.apache.org/metadata-cluster='<verified-existing-namespace>'
-```
-
-and ensure `metadataCluster` matches this value in your values file. For Store nodes using `store.updateStrategy.type=OnDelete`, follow the [rolling upgrade procedure](#6-rolling-store-images-safely) to recreate Pods one by one so the new settings take effect.
-
-> [!DETAILS]- Optional Engines Operations: Probes, Credentials, and Topology Switching
-> - **Ports & Health**: SeaTunnel HTTP/UI runs on `8080`; Vermeer Master HTTP/gRPC listens on `6688/6689`, and Worker on `6788/6789`.
->   Native HTTP/UI defaults to NodePort in easy mode and ClusterIP in strict mode; both require login.
->   Internal RPC, Worker HTTP and SeaTunnel `5801` stay private.
->   With `service.type: null`, the mode default applies; explicit `ClusterIP` stays private, while explicit `NodePort` exposes authenticated HTTP/UI.
->   Use the assigned HTTP NodePort from Service `hugegraph-seatunnel` or `hugegraph-vermeer-master` with a reachable node IP.
->   See [native access commands](/docs/quickstart/hugegraph/hugegraph-helm/#optional-engines); ClusterIP access can use port-forwarding.
-> - **Credentials & Sessions**: Generated admin passwords use 6 characters in easy mode or 16 in strict mode, retained across upgrades and mode changes.
->   In Vermeer native UI, enter the password from Secret `<release>-vermeer-admin` into **Admin credential**; Hubble internal service tokens are auto-wired.
-> - **Topology Changes**: Ensure active computations and batch ingestion jobs are complete and in-memory graphs are unloaded before changing `seatunnel.mode`
->   or `vermeer.mode`. Standalone and cluster use separate PVC claims, so mode changes do not migrate local files.
-> - See the [Vermeer Guide](https://github.com/apache/hugegraph/blob/e886e9a669cdfd47c9f83392f86fc47940167960/helm/hugegraph/docs/vermeer.md) and
->   [SeaTunnel Guide](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/seatunnel.md) for full recovery and configuration details.
-
-### Helm test coverage
-
-`helm test` validates graph binding on every Server Pod (`DEFAULT-hugegraph` by default, or configured via `server.testGraphAlias`), and requires
-currently visible associated indexes to be in `CREATED` state.
-Run it after index creation/rebuild jobs finish, with no schema changes during the test.
-On HStore, reading an unfinished index can cache its temporary status on other Pods; retries do not refresh that state.
-Indexed queries on those Pods may keep failing after the job succeeds; replace affected Server Pods only after the jobs finish.
-The hook does not fix cross-Server schema cache consistency. Its 150-second internal retry window allows transient elections to settle;
-Helm's `--timeout` does not change that window.
-It reads indexes by ID without refreshing the full index cache; it does not prove index query results or complete schema consistency.
-For existing data, use `--set-file server.testGremlin=assertions.groovy` during Helm upgrade to add read-only business assertions on every Pod.
-The script must use `assert` or throw on unexpected results; returning `false` alone does not fail the request.
-See [business query assertions](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md#business-query-assertions)
-for an example and coverage limits. Without a script, business assertions are reported as skipped.
-The default hook creates no schema or data. Custom scripts use the hook's Server credential (`admin` with auth enabled);
-read-only execution is not enforced, so supply trusted, read-only assertions.
-
-Server API responses negotiate compression through `Accept-Encoding`. Gzip-capable clients can request `gzip` or use `curl --compressed`;
-`identity` or no compression request keeps the response uncompressed. Build a new Server image from the updated source to include this behavior;
-updating the chart alone does not update an existing image.
-
-### PD REST authentication
-
-PD REST uses HTTP Basic auth: `hg`, `store`, `hubble` and `vermeer` share the PD REST Secret password.
-Server's `admin` account is not a PD REST account and receives 401. For the default release/Secret and a reachable PD REST address:
-
-```bash
-PD_SECRET=$(kubectl -n hugegraph get secret hugegraph-pd-auth \
-  -o jsonpath='{.data.secret-key}' | base64 --decode)
-curl --user "hg:${PD_SECRET}" "http://<pd-rest-address>:8620/v1/stores"
-```
-
-The HTTP example assumes a trusted internal network. For other access paths, use an HTTPS gateway or optionally forward the PD Service:
-`kubectl -n hugegraph port-forward service/hugegraph-pd-client 8620:8620`, then query `http://127.0.0.1:8620`.
-
-With `pd.auth.existingSecret` or a custom `pd.auth.key`, read the actual Secret and key. Do not use the Server admin password.
-Variables avoid literal passwords in shell history, but expanded credentials can briefly appear in process arguments.
-On shared terminals, use `curl --user hg` to prompt for the password or a private curl config with permissions `600`;
-the [credentials guide](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md#credentials)
-also covers password-update payloads. Keep credential files out of logs and version control.
-
-## 3 Scheduling
-
-The default `preferred` anti-affinity permits scheduling with fewer nodes than replicas. `values-cluster.yaml` sets required PD/Store anti-affinity,
-so it needs at least three schedulable nodes. Explicit affinity takes priority over presets.
-Local PV node affinity must match the workload's placement constraints; PV capacity declarations do not enforce filesystem quotas.
-Do not change a persisted PD/Store Raft hostname or port as an ordinary upgrade: those addresses are recorded identities.
-
-## 4 Partition sharding
-
-At first bootstrap, the chart seeds three shard replicas when there are at least three Stores, and one otherwise.
-PD persists the partition settings; changing chart values after initialization does not rewrite that metadata.
-Use the PD configuration API and a coordinated partition patrol for an existing cluster. An explicit shard count must be odd and no greater than Store replicas.
-See the [topology constraints](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md#topology-and-scheduling)
-before changing a live cluster; the chart does not migrate existing shard metadata.
-
-## 5 NetworkPolicy
-
-Easy mode and the ordinary cluster preset leave full base-service isolation disabled by default; strict enables it.
-SeaTunnel and Vermeer always require login. Their native policies allow external HTTP only when the final Service type is NodePort,
-while internal RPC, Worker HTTP and SeaTunnel member ports retain their release-caller restrictions, even with `networkPolicy.enabled=false`.
-The cluster network plugin must enforce NetworkPolicy for these resources to have an effect.
-The generated policies admit component traffic and DNS. For base services, external clients and Ingress controllers need suitable
-`networkPolicy.<component>.extraIngress` rules; external discovery addresses may need matching `extraEgress`.
-For base-service rules, an empty list can block outside traffic and native Kubernetes rules include `{}` to allow all;
-there is no separate source-acknowledgement gate. Use your actual source addresses/selectors, considering NodePort SNAT and controller behavior.
-
-```yaml
-networkPolicy:
-  enabled: true
-  server:
-    extraIngress:
-      - from:
-          - ipBlock:
-              cidr: 10.20.0.0/16
-        ports:
-          - protocol: TCP
-            port: 8080
-  hubble:
-    extraIngress:
-      - from:
-          - ipBlock:
-              cidr: 10.20.0.0/16
-        ports:
-          - protocol: TCP
-            port: 8088
-```
-
-Native-engine `extraIngress` accepts explicit internal Pod/namespace selectors only; IP blocks and unrestricted rules are rejected.
-NodePort HTTP access is admitted by the generated policy without an `extraIngress` rule.
-The base-service example above applies to Server. External data destinations can use engine `extraEgress`;
-strict mode additionally enforces egress isolation.
-
-## 6 Rolling Store images safely
-
-Use `store.updateStrategy.type=OnDelete` for a controlled maintenance rollout, as the cluster preset does.
-Delete one Store Pod at a time. Before replacing the next, verify the previous Pod is Ready, has a fresh Store heartbeat and each shard group has its
-full membership and exactly one leader, read from the PD leader. PD's `Up` status alone does not prove completed shard recovery.
-PDBs limit voluntary eviction, not StatefulSet controller disruption. Stop on missing members or leaders.
-The [operations reference](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md#rolling-store-updates-and-recovery)
-summarizes these rollout conditions;
-it does not provide a complete per-group diagnostic or disk-loss recovery procedure.
-
-A single Store replacement can cause request errors or timeouts while Raft leadership and client routes converge, even with full replicas.
-There is no zero-error guarantee. Observe application errors as well as shard recovery before continuing; do not blindly retry writes.
-
-### PD patrol and leader balance
-
-Partition patrol repairs shard membership; leader balance is a separate manual task and is not scheduled automatically.
-Before either task, identify the PD leader through authenticated `/v1/members` (`data.pdLeader.restUrl`) and confirm its `/v1/ready` reports `isLeader: true`.
-The GET tasks `/v1/task/patrolPartitions` and `/v1/task/balanceLeaders` change cluster state; target that confirmed leader with PD REST credentials.
-Wait for membership recovery and split/move tasks to finish before balancing leaders; Stores must have fresh heartbeats and groups full, healthy membership.
-A busy task returns body `status: 1001`. A follower may return empty success, and leader transfers are asynchronous:
-HTTP 200 or a transfer plan does not prove completion. Recheck `/v1/partitions`, `/v1/stores` and application errors before further maintenance.
-Follow the [task procedure](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md#pd-patrol-and-leader-balance)
-for the separate patrol and balance steps; do not loop task requests while maintenance is busy.
-
-## 7 Disaster recovery
-
-Preserve existing volumes, claim identities and PD membership. Do not delete RocksDB lock files to recover a deployment, or replace persisted membership
-with freshly generated nodes. A new empty PVC does not restore the data from a lost Store disk.
-Local disks cannot migrate their files automatically when a node fails. Take backups outside these PVs and test recovery separately.
-The chart does not implement backup or automatic recovery. The
-[recovery notes](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md#rolling-store-updates-and-recovery)
-describe constraints, not a complete recovery sequence.
-Before destructive changes, establish and validate a recovery plan for the deployed version and remaining replicas or backups.
-
-## 8 Scaling
-
-Server replicas are routinely mutable; an HPA also needs CPU requests. Store growth is a coordinated storage/shard operation.
-PD growth/shrink and Store shrink cannot be handled as ordinary replica changes, because persistent Raft/shard membership must be updated first.
-Chart upgrade checks reject unsupported identity/membership changes on initialized StatefulSets; fresh installs do not query StatefulSets for upgrade checks.
-Scale through the documented lifecycle procedure rather than `kubectl scale`, which can leave Hubble's Store metrics configuration stale.
-
-## 9 Running Hubble outside the cluster
-
-Direct mode only needs an externally reachable Server URL. PD discovery also needs externally reachable PD gRPC, and Server addresses registered with PD
-must be reachable from that external Hubble. Set `server.advertiseUrl` to a shared reachable Server URL when needed; it affects all discovery clients,
-including in-cluster Hubble. In-chart Hubble already uses internal service discovery and needs no public PD entry point.
-HTTP is supported directly; TLS termination remains optional. Hubble remains single-replica and its current login requires Server authentication.
-
-## 10 When Gremlin fails with Could not rebind
-
-A Server can become Ready and serve REST while Gremlin binding failed during a PD rollout. Run `helm test hugegraph -n hugegraph --logs --timeout 5m`;
-the hook checks authenticated graph-bound Gremlin on every Server Pod. Once PD is stable, replace the failing Server Pod and verify again.
-A test that only calls `/versions` does not prove graph binding; also check fresh Hubble login and a graph query.
-
-For `ERROR: missing required env 'HG_PD_AUTH_SECRET_KEY'`, inspect the PD Pod's Secret reference and the corresponding key, not the Secret value in logs.
-The chart normally injects this shared PD REST credential automatically. Custom containers/manifests must provide the same value to PD and its clients.
-In GitOps, create the external Secret before workload reconciliation; with ordinary Helm, retain the chart-generated release Secret.
-
----
-
-Backlinks:
-
-- [Helm Deployment](/docs/quickstart/hugegraph/hugegraph-helm/)
-
-
-================
 Source: https://hugegraph.apache.org/docs/quickstart/toolchain/index.md
 ================
 
@@ -8075,8 +7321,8 @@ flowchart LR
 ### 1.2 Running Vermeer
 
 > [!DETAILS]- Helm: Deploy Vermeer with HugeGraph and Hubble
-> The HugeGraph Helm Chart supports deploying the native Vermeer in-memory graph computing engine, disabled by default.
-> From the HugeGraph repository root, enable Vermeer with:
+> The HugeGraph Helm Chart can deploy Vermeer in the same release as HugeGraph and Hubble. It is off by default.
+> From the HugeGraph repository root, enable it with:
 >
 > ```bash
 > helm install hugegraph ./helm/hugegraph -n hugegraph --create-namespace \
@@ -8087,21 +7333,18 @@ flowchart LR
 >
 > ```filetree {wrap=true title="Vermeer Core Files and Layout"}
 > helm/hugegraph/
->   examples/
->     values-vermeer-standalone.yaml # Standalone preset (Master and Worker run in a single Pod)
->     values-vermeer-cluster.yaml    # Cluster preset (dedicated Master Pod + distributed Worker Pods)
 >   templates/
->     vermeer-master.yaml            # Master scheduling and coordination workload
->     vermeer-worker.yaml            # Worker in-memory computing workload
->     vermeer-auth-secret.yaml       # Admin credentials and Hubble internal service tokens
+>     vermeer-statefulset.yaml       # Master and Worker workloads (one Pod in standalone mode)
+>     vermeer-admin-secret.yaml      # Native admin password
+>     vermeer-auth-secret.yaml       # Token signing factor for the Hubble service token
 >   docs/
->     vermeer.md                     # Advanced algorithm parameters, API mapping and operations
+>     vermeer.md                     # Topologies, Hubble use, credentials, storage and recovery
 > ```
 >
 > **Architecture & Topologies**:
-> - **Standalone Mode (`standalone`)**: Master and Worker run as distinct containers in the same Pod with minimal overhead, suitable for local exploration and small-scale testing.
-> - **Cluster Mode (`cluster`)**: Set `vermeer.mode=cluster` and `vermeer.worker.replicas=3` to provision a dedicated Master coordinator Pod and multiple distributed Worker computing Pods.
-> - **Graph Service Integration**: Master queries PD via gRPC for partition topology, while Workers scan graph slices directly from Store via gRPC. Hubble automatically injects the Master URL and communication token, allowing users to load graphs and execute 15+ graph algorithms directly from the UI.
+> - **Standalone Mode (`standalone`)**: Master and Worker run as two containers in one Pod. Use it for local trials and small graphs.
+> - **Cluster Mode (`cluster`)**: Set `vermeer.mode=cluster` for one Master Pod and `vermeer.worker.replicas` Worker Pods (default 3).
+> - **Graph Service Integration**: Master asks PD over gRPC for the partition layout, and Workers read graph data straight from Store over gRPC. The Chart gives Hubble the Master address and a service token, so you can load a graph and run one of the nine supported algorithms from Hubble.
 >
 > **Key Operational Considerations**:
 > 1. **Preserve Metadata Namespace**: Retain the Chart default `metadataCluster: hg-test`. This key synchronizes Server `HG_SERVER_CLUSTER` and Store `PD_CLUSTER` so that Store can properly resolve schemas. Do not arbitrarily change this value on existing clusters to avoid `Schema missing` errors during load tasks.
@@ -8111,9 +7354,9 @@ flowchart LR
 >    Internal Master/Worker RPC and Worker HTTP stay private; `standalone` / `cluster` does not change this access choice.
 >    Enter the `<release>-vermeer-admin` Secret's `password` into **Admin credential** (no username) for a 24-hour session.
 >    New passwords use 6 random alphanumeric characters in easy mode or 16 in strict mode; upgrades and mode changes retain existing credentials.
-> 3. For image pinning, persistent volume sizing, and recovery procedures, refer to the
+> 3. For image settings, persistent volume sizing, and recovery procedures, refer to the
 >    [Helm Optional Engines Guide](/docs/quickstart/hugegraph/hugegraph-helm/#optional-engines) and
->    [Vermeer Deployment Guide](https://github.com/apache/hugegraph/blob/e886e9a669cdfd47c9f83392f86fc47940167960/helm/hugegraph/docs/vermeer.md).
+>    [Vermeer Deployment Guide](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/vermeer.md).
 
 > [!WARNING]
 > In production, enable [Server authentication and authorization](/docs/config/config-authentication/), an IP allowlist, and minimum permissions; retain `audit-*.log`. Server Auth does not protect independent Vermeer, PD, or Store APIs. Restrict these HTTP/gRPC ports to trusted networks and callers, and configure access controls at the Vermeer external entry point.
@@ -28344,6 +27587,754 @@ Backlinks:
 - [ToplingDB YAML configuration file](/blog/2025/09/30/toplingdb-yaml-configuration-file/)
 - [ToplingDB Quick Start](/blog/2025/10/09/toplingdb-quick-start/)
 - [Development & Testing](/docs/guides/dev-test/)
+
+
+================
+Source: https://hugegraph.apache.org/docs/quickstart/hugegraph/hugegraph-helm/index.md
+================
+
+# Deploy HugeGraph with Helm
+
+LLMS index: [llms.txt](/llms.txt)
+
+---
+
+This guide covers HugeGraph **1.8.0 and later**, using Helm **3.10+** with OCI support and Kubernetes (K8s) **1.23+**.
+Install `hugegraph-helm` from GHCR or Docker Hub. Chart and HugeGraph versions are maintained separately:
+for example, a `0.4.x` Chart can deploy a `1.8.x` service.
+
+> [!WARNING]
+> The current development Chart uses `latest` images for the HugeGraph components and for optional Vermeer, and is intended for testing.
+> For production, choose a stable Chart once the corresponding HugeGraph service has been released, and review its image versions.
+> Image tags can change; set each component's `image.digest` to keep using the same image content.
+
+[Artifact Hub](https://artifacthub.io/packages/helm/hugegraph-helm/hugegraph-helm) helps you find the Chart, browse versions and read installation instructions.
+The packages themselves are downloaded from GHCR or Docker Hub.
+See the [chart README](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/README.md) for settings and source-based development,
+and the [operations reference](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md) for lifecycle procedures.
+
+![Find a Chart version on Artifact Hub, download from GHCR or Docker Hub, and install with Helm](/images/helm-oci-install.png)
+
+## 1 Install
+
+> [!NOTE]
+> **Default Topology & Storage Prerequisites**
+> - **Components**: Deploys **3 PD + 3 Store + 3 Server and Hubble** by default, with authentication and persistent storage enabled.
+> - **Volume Requirements**: Requires a default dynamic StorageClass or matching pre-created static PVs, totaling 7 persistent volumes
+>   (3 × 10 GiB PD volumes, 3 × 50 GiB Store volumes, and 1 × 1 GiB Hubble volume).
+> - **Memory Sizing**: Retains container JVM memory auto-calculation; configure resource requests/limits to allocate sufficient physical memory
+>   for the 9 JVMs and Hubble.
+
+Choose either registry; GHCR is recommended for public CI. For local lightweight testing, use the single-node preset.
+
+> [!TIP]
+> `--devel` selects the highest Chart version, including development and stable versions, without limiting the version series.
+> For production or reproducible installations, replace `--devel` with `--version <published-version>` to pin your chosen version.
+
+```bash {tab="GHCR (recommended)"}
+CHART=oci://ghcr.io/hugegraph/hugegraph-helm
+kubectl config current-context
+kubectl get nodes
+kubectl get storageclass
+helm install hugegraph "$CHART" --devel -n hugegraph \
+  --create-namespace --wait --timeout 15m
+```
+
+```bash {tab="Docker Hub"}
+CHART=oci://registry-1.docker.io/hugegraph/hugegraph-helm
+kubectl config current-context
+kubectl get nodes
+kubectl get storageclass
+helm install hugegraph "$CHART" --devel -n hugegraph \
+  --create-namespace --wait --timeout 15m
+```
+
+```bash {tab="Single-node trial"}
+# For local testing (Minikube, Kind): install the Chart downloaded below
+CHART=oci://ghcr.io/hugegraph/hugegraph-helm
+helm pull "$CHART" --devel --untar
+helm install hugegraph ./hugegraph-helm -n hugegraph \
+  -f ./hugegraph-helm/values-single.yaml \
+  --create-namespace --wait --timeout 10m
+```
+
+The single-node preset selects 1 PD + 1 Store + 1 Server using HStore, plus Hubble, with relaxed scheduling constraints.
+It leaves SeaTunnel and Vermeer disabled.
+
+## 2 Modes and entry points
+
+The extracted package is rooted at `hugegraph-helm/`; the source directory remains `helm/hugegraph/`.
+
+```filetree {wrap=true title="HugeGraph Helm Chart Layout"}
+hugegraph-helm/
+  Chart.yaml            # Chart metadata and version definitions
+  values.yaml           # Default values (easy mode: 3 PD + 3 Store + 3 Server + 1 Hubble, NodePort)
+  values-single.yaml    # Single-node preset (local Minikube/Kind testing with 1 replica and no anti-affinity)
+  values-cluster.yaml   # Multi-node cluster preset (required anti-affinity, Store OnDelete rollout)
+  values-strict.yaml    # Hardened security preset (strict mode: ClusterIP only, strict NetworkPolicies)
+  values.schema.json    # Schema validation for values configuration
+  templates/            # Kubernetes workload templates
+    pd-statefulset.yaml   # PD StatefulSet (metadata and scheduling)
+    store-statefulset.yaml # Store StatefulSet (storage engine)
+    server-deployment.yaml # Server Deployment (injects serviceId and graphSpace)
+    hubble-deployment.yaml # Hubble UI Deployment
+    tests/              # Smoke validation hook (helm test, supports custom testGraphAlias)
+  examples/             # Deployment examples: local PVs, GitOps credentials, optional engines and Ingress
+  docs/operations.md    # Lifecycle operations and recovery guide
+```
+
+`mode: easy` is the default. Server and Hubble use automatic NodePorts; PD stays ClusterIP. HTTP works without a domain, certificate or acknowledgement.
+`mode: strict` defaults Server/Hubble to ClusterIP and enables full NetworkPolicy isolation.
+Enabled SeaTunnel and Vermeer native HTTP/UI default to NodePort in easy mode and ClusterIP in strict mode; both require login.
+Internal RPC, Worker HTTP and SeaTunnel member ports remain private.
+Both modes keep authentication and persistence.
+Explicit component parameters take priority over global parameters, which take priority over mode defaults; explicit `false` remains an override.
+The global parameters are `persistence.enabled` and `global.imageRegistry`. Strict mode is also available through `values-strict.yaml`.
+
+| Entry | Access | Requirements |
+|---|---|---|
+| NodePort | `http://<reachable-node-ip>:<assigned-node-port>` | Node connectivity and firewall access; no additional controller |
+| ClusterIP | Internal Service IP/DNS, for example `hugegraph-server.hugegraph.svc:8080` | External clients use port-forward or an existing gateway |
+| LoadBalancer | Infrastructure-assigned address | Compatible load balancer controller |
+| Ingress | HTTP routing through a controller | Installed controller; hostname and TLS optional |
+
+```bash
+kubectl -n hugegraph get svc hugegraph-server hugegraph-hubble
+kubectl get nodes -o wide
+kubectl -n hugegraph get secret hugegraph-admin \
+  -o jsonpath='{.data.password}' | base64 --decode
+```
+
+Open Hubble on its assigned NodePort and log in as `admin` with this password. A node need not host the Pod with default `externalTrafficPolicy: Cluster`.
+The internal ClusterIP is a virtual Service address, not a node IP; a laptop normally cannot reach it directly.
+Use `kubectl -n hugegraph port-forward svc/hugegraph-hubble 8088:8088` for a local browser at `http://127.0.0.1:8088`.
+
+The base PD/Server/Hubble client Services support `externalTrafficPolicy`, `loadBalancerClass`, `loadBalancerIP`, `loadBalancerSourceRanges`, `externalIPs`
+and `allocateLoadBalancerNodePorts`, subject to the cluster/controller's capabilities. Use LoadBalancer fields with that Service type.
+NodePort omission or `0` means automatic allocation. Fixed ports are validated against the cluster's configured range by Kubernetes;
+the chart does not force `30000–32767`. Legacy HTTP acknowledgement fields remain accepted but no longer gate rendering.
+
+### Optional engines: disabled by default {#optional-engines}
+
+Besides PD, Store, Server and Hubble, the Chart can run two optional engines in the same release. Both are off by default:
+
+| Engine | Default | Purpose | Topologies (`*.mode`) | Access & Security |
+|---|---|---|---|---|
+| **Hubble** | Enabled (`true`) | Web UI for graphs, graph spaces and tasks | Single-replica Deployment | Follows global `mode` (NodePort or ClusterIP) |
+| **SeaTunnel** | Disabled (`false`) | Data import, export and graph-to-graph migration | `standalone` / `cluster` | NodePort in easy, ClusterIP in strict; HTTP Basic auth |
+| **Vermeer** | Disabled (`false`) | In-memory graph algorithms, run from Hubble | `standalone` / `cluster` | NodePort in easy, ClusterIP in strict; Token auth, wired to Hubble |
+
+Enable either engine by setting its `enabled` key to `true` in values. Their administrator passwords are generated independently from Server.
+For `seatunnel.service.type` and `vermeer.service.type`, `null` inherits the mode default: NodePort in easy mode, ClusterIP in strict mode.
+An explicit `ClusterIP` stays private; an explicit `NodePort`, including in strict mode, exposes authenticated HTTP/UI.
+Clear an older explicit `ClusterIP` override to `null` to inherit easy mode. With `service.nodePort` omitted or `null`, Kubernetes assigns the port.
+The engines' `standalone` / `cluster` topologies are independent of these access settings.
+
+> [!DETAILS]- SeaTunnel: data import, export and migration
+> ```bash
+> helm install hugegraph ./hugegraph-helm -n hugegraph --create-namespace \
+>   -f ./hugegraph-helm/values-single.yaml \
+>   --set seatunnel.enabled=true --set seatunnel.mode=standalone \
+>   --wait --timeout 30m
+> ```
+>
+> - **Topologies**: `standalone` runs one hybrid node; `cluster` runs `seatunnel.replicas` hybrid nodes (default 2).
+> - **Access & Authentication**: In easy mode, open `http://<reachable-node-ip>:<NodePort>/#/overview` using the assigned HTTP NodePort:
+>
+>   ```bash
+>   kubectl -n hugegraph get svc hugegraph-seatunnel \
+>     -o jsonpath='{.spec.ports[?(@.name=="http")].nodePort}{"\n"}'
+>   kubectl get nodes -o wide
+>   ```
+>
+>   Log in with HTTP Basic username `admin` and the password from `hugegraph-seatunnel-auth` Secret.
+>   Strict mode defaults to ClusterIP; use `kubectl -n hugegraph port-forward svc/hugegraph-seatunnel 8081:8080` for local access.
+>   Port `5801` remains internal.
+> - See the [SeaTunnel Deployment Section](#6-start-seatunnel) or [SeaTunnel Guide](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/seatunnel.md) for full job configs and migration steps.
+
+> [!DETAILS]- Vermeer: in-memory graph computing from Hubble
+> ```bash
+> helm install hugegraph ./hugegraph-helm -n hugegraph --create-namespace \
+>   -f ./hugegraph-helm/values-single.yaml \
+>   --set vermeer.enabled=true --set vermeer.mode=standalone \
+>   --wait --timeout 20m
+> ```
+>
+> - **Topologies**: `standalone` runs Master and Worker as two containers in one Pod. `--set vermeer.mode=cluster` runs one Master Pod
+>   and `vermeer.worker.replicas` Worker Pods (default 3).
+> - **Hubble**: the Chart gives Hubble the internal Master address and a service token. Sign in to Hubble as the HugeGraph `admin` user,
+>   load a graph into Vermeer and run one of the nine supported algorithms; no token entry is needed.
+> - **Native Dashboard Access**: In easy mode, open `http://<reachable-node-ip>:<NodePort>/` using the Master HTTP NodePort:
+>
+>   ```bash
+>   kubectl -n hugegraph get svc hugegraph-vermeer-master \
+>     -o jsonpath='{.spec.ports[?(@.name=="http")].nodePort}{"\n"}'
+>   kubectl get nodes -o wide
+>   ```
+>
+>   Sign in with the password from Secret `<release>-vermeer-admin` under **Admin credential**.
+>   Strict mode defaults to ClusterIP; use `kubectl -n hugegraph port-forward svc/hugegraph-vermeer-master 6688:6688` for local access.
+>   Master/Worker RPC and Worker HTTP remain internal.
+> - For image settings, credentials, storage and recovery, see the [Vermeer deployment guide](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/vermeer.md).
+
+### PD metadata namespace {#metadata-namespace}
+
+The top-level `metadataCluster` parameter (default `hg-test`) specifies the PD metadata cluster prefix. The Chart injects this value into Server `HG_SERVER_CLUSTER` and Store `PD_CLUSTER`, ensuring Store correctly locates the Schema initialized by Server when processing Vermeer graph scans.
+
+> [!IMPORTANT]
+> `metadataCluster` is a metadata namespace prefix, not a Raft group name. Modifying it **does not** automatically migrate existing graph data. Always preserve the original cluster prefix when enabling Vermeer; if graph load tasks fail with `Schema missing` or `no such vertex label`, check that the namespace prefix matches across all components. Refer to the [Metadata Namespace Operations Guide](./hugegraph-helm-operations.md#metadata-namespace) for details.
+Standard older releases using `hg-test` need no namespace-adoption step. For a custom legacy prefix, follow
+[metadata namespace adoption](./hugegraph-helm-operations.md#metadata-namespace) before upgrading.
+
+### Server service identity and graph space
+
+Both `server.serviceId` and `server.graphSpace` default to `DEFAULT`. To register the Server with a specific service name or graph space in PD:
+
+For configuration-only changes, keep the installed Chart version and values.
+Find the version with `helm list` and replace the placeholder below:
+
+```bash
+helm list -n hugegraph
+CHART=oci://ghcr.io/hugegraph/hugegraph-helm
+CHART_VERSION='<installed-chart-version>'
+helm upgrade hugegraph "$CHART" --version "$CHART_VERSION" -n hugegraph --reuse-values \
+  --set-string server.serviceId=analytics \
+  --set-string server.graphSpace=team_a \
+  --set-string server.testGraphAlias=team_a-demo
+```
+
+A non-default graph space must be created through the PD API before starting its assigned Server. `server.testGraphAlias` specifies the Gremlin binding checked
+by `helm test` (case-sensitive) and does not auto-infer from `graphSpace`. Do not re-declare service ID or graph space in `server.extraEnv`.
+
+## 3 Internal images and storage
+
+[Complete examples](https://github.com/apache/hugegraph/tree/master/helm/hugegraph/examples) cover private registries, dynamic storage, seven local PVs,
+GitOps credentials, API-only deployment and a hostless HTTP Ingress.
+
+Set `global.imageRegistry` to prefix unqualified image repositories; an explicit registry in a component repository takes precedence.
+The default mirror inventory is only `hugegraph/pd`, `hugegraph/store`, `hugegraph/server` and `hugegraph/hubble`, at the configured tags/digests.
+Store's PD wait init container and the Helm test reuse Store and Server images respectively, which already contain `curl`.
+No separate curl image or runtime package installation is required. Explicit `store.waitImage` / `server.waitImage` overrides remain supported.
+
+Enabled SeaTunnel additionally needs its configured `apache/seatunnel` image; enabled Vermeer needs `hugegraph/vermeer`, which defaults to `latest`.
+Vermeer reuses that image for Master, Worker and service-token initialization. Mirror every enabled image and explicit helper override.
+For a custom Vermeer image, also update `vermeer.image.digest`, or explicitly clear it when selecting by tag; a nonempty digest takes priority.
+A release installed while the Chart still pinned Vermeer by digest keeps that digest under `--reuse-values`;
+see [image compatibility](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/vermeer.md#image-compatibility) to move it to `latest`.
+
+### Storage configuration
+
+For storage, empty `storageClassName` inherits the cluster default, while `"-"` explicitly selects no StorageClass.
+Local PVs require prepared host directories, matching capacities, `nodeAffinity` and a `kubernetes.io/no-provisioner` StorageClass;
+`WaitForFirstConsumer` binds with the Pod's scheduling constraints. See the complete seven-volume example before creating resources.
+For a new temporary installation, set `persistence.enabled=false` to use `emptyDir`; component storage flags override it.
+The chart never replaces a failed PVC with temporary storage and rejects PD/Store storage-mode changes on initialized releases.
+
+Vermeer uses separate Master and Worker claims, even in its single-Pod mode: two additional volumes in standalone,
+or one Master volume plus one per Worker in cluster mode. With the default base topology this means 9 or 11 volumes respectively.
+The small HugeGraph preset plus standalone Vermeer needs 5. The seven-volume local example covers only the base installation.
+SeaTunnel checkpoints remain temporary local files.
+
+### Offline installation and internal repositories
+
+Select the latest version, download that Chart and move the `.tgz` into your network.
+Install it directly or upload it to an existing OCI or HTTP repository.
+In air-gapped environments, override the image registry with `--set global.imageRegistry=...`,
+see [values-internal-registry.yaml](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/examples/values-internal-registry.yaml).
+
+```bash
+CHART=oci://ghcr.io/hugegraph/hugegraph-helm
+CHART_VERSION=$(helm show chart "$CHART" --devel | sed -n 's/^version: //p')
+helm pull "$CHART" --version "$CHART_VERSION"
+```
+
+```bash {tab="Install archive"}
+# Override the image registry in air-gapped clusters (or use -f values-internal-registry.yaml)
+helm install hugegraph "./hugegraph-helm-${CHART_VERSION}.tgz" -n hugegraph \
+  --set global.imageRegistry=registry.example.com \
+  --create-namespace --wait --timeout 15m
+```
+
+```bash {tab="Internal OCI"}
+helm registry login registry.example.com
+helm push "./hugegraph-helm-${CHART_VERSION}.tgz" oci://registry.example.com/charts
+helm install hugegraph oci://registry.example.com/charts/hugegraph-helm \
+  --version "$CHART_VERSION" -n hugegraph \
+  --set global.imageRegistry=registry.example.com \
+  --create-namespace --wait --timeout 15m
+```
+
+```bash {tab="Internal HTTP"}
+# Upload the same .tgz using your repository's upload mechanism and update index.yaml.
+# For a static HTTP repository, use helm repo index. Native helm push only supports OCI.
+helm repo add hugegraph-internal https://charts.example.com
+helm repo update hugegraph-internal
+helm install hugegraph hugegraph-internal/hugegraph-helm \
+  --version "$CHART_VERSION" -n hugegraph \
+  --set global.imageRegistry=registry.example.com \
+  --create-namespace --wait --timeout 15m
+```
+
+Replace the example registry addresses with your own.
+The archive contains no container images: mirror all configured container images separately, then override their addresses.
+
+## 4 Authentication and secrets
+
+Normal Helm installations generate and reuse three credentials: `<release>-admin` (`password`), `<release>-auth-token` (`token_secret`)
+and `<release>-pd-auth` (`secret-key`). PD REST requires the shared PD secret, supplied to the PD container as `HG_PD_AUTH_SECRET_KEY`;
+Server's storage wait and Hubble read the same credential. It is not a separate user password that must be invented for each Pod.
+
+For GitOps, use fixed encrypted values or pre-created Secrets through `pd.auth.existingSecret`, `server.auth.admin.existingSecret`
+and `server.auth.token.existingSecret`. `existingSecret` wins over inline values and is not managed by the chart.
+The admin password must be printable ASCII without spaces, colons or backslashes; the PD secret must be printable ASCII without surrounding whitespace
+or backslashes; the JWT signing key must be at least 32 bytes. Offline renderers cannot reuse live generated Secrets through `lookup`.
+
+The admin Secret is an **initial** credential. Updating it does not rotate an existing account.
+Change the password through `PUT /graphspaces/DEFAULT/auth/users/admin` with `{"user_password":"<new-password>"}` using the existing credential,
+update the Secret/source to that same password, then restart the Server Deployment to clear every replica's auth cache.
+
+Hubble is enabled by default and its current login requires Server authentication. Set `hubble.enabled=false` for API-only access;
+optionally also set `server.auth.enabled=false` for an unauthenticated API. Inactive credential settings may remain in your values file.
+
+Enabled optional engines always require native login, including in easy mode. Newly generated administrator passwords use 6 random alphanumeric
+characters in easy mode or 16 in strict mode. SeaTunnel uses HTTP Basic, while Vermeer uses Secret `<release>-vermeer-admin` and its
+**Admin credential** login. Upgrades retain existing passwords, including when changing mode; mode changes do not rotate them automatically.
+Vermeer password sources are `vermeer.auth.admin.password` or `vermeer.auth.admin.existingSecret/key`;
+only Master reads that password. Access native administration according to the final Service type:
+NodePort connects via the node IP and assigned port, while ClusterIP uses port-forwarding. Hubble service credentials are automatic.
+
+> [!DETAILS]- Advanced: Vermeer deployment credentials and GitOps
+> For GitOps, preserve stable administrator credentials and the separate internal service identity.
+> The service signing factor uses `vermeer.auth.value` or `vermeer.auth.existingSecret/key`; Hubble generates its service token automatically.
+> Ordinary Hubble use and native password login do not require retrieving that token.
+> Changing an external native administrator Secret needs a Master restart only. Service-factor rotation requires Master and Hubble,
+> not Workers. Worker Schema reads reuse the deployment administrator unless `vermeer.hugegraphCredentials.existingSecret/key`
+> supplies protected username/password JSON for an existing account with the required Schema permissions. No account is created automatically.
+
+
+## 5 Upgrade and verification
+
+Use native Helm value reuse to preserve an existing deployment's UI, entry, storage and credentials:
+
+```bash
+helm get values hugegraph -n hugegraph --all
+# Follow the latest version for testing; use --version with a reviewed stable version for production.
+helm upgrade hugegraph "$CHART" --devel -n hugegraph \
+  --reuse-values --wait --timeout 15m
+helm test hugegraph -n hugegraph --logs --timeout 5m
+```
+
+Existing explicit helper images also remain under `--reuse-values`;
+add `--set-string store.waitImage= --set-string server.waitImage=` to reuse component images.
+Adopt new defaults deliberately with `--reset-values` and a reviewed file retaining your image, credential, storage and topology settings.
+Do not treat PD membership, storage or credential changes as ordinary independent overrides; consult the lifecycle reference.
+
+PD, Store and Server images built from current master run as UID/GID `10001`. The chart gives the PD and Store pods `fsGroup: 10001` (with
+`fsGroupChangePolicy: OnRootMismatch`) unless their `podSecurityContext` sets `fsGroup`, also when `--reuse-values` keeps an older release's empty value,
+so they can write PVCs created by older images, which ran as root.
+
+Switch PD and Store to images built from this version in the same rollout that first applies `fsGroup`, so the kubelet changes the volume ownership right
+before the `10001` image starts. Do not run images that still run as root with this chart first, for example a `latest` that has not moved to this version:
+files they create stay owned by root, and `OnRootMismatch` checks only the volume root, so it does not fix them later. Pin `pd.image` and `store.image` to a
+build from this version rather than relying on `latest`. A non-empty `image.digest` wins over `image.tag`, and `--reuse-values` keeps an existing digest,
+so a release pinned by digest must change the digest, not only the tag.
+
+If a release already ran root images with `fsGroup` set, roll out the first `10001` image together with a one-time recursive ownership change. Set the
+images in the same command, so the recursive change runs for the `10001` image rather than for a pinned root image. The example clears any reused digest so
+the tag applies; a release pinned by digest sets `pd.image.digest` and `store.image.digest` to the digests of this version's images instead:
+
+```bash
+helm upgrade hugegraph "$CHART" --devel -n hugegraph --reuse-values \
+  --set pd.image.tag=<this-version> \
+  --set store.image.tag=<this-version> \
+  --set-string pd.image.digest= \
+  --set-string store.image.digest= \
+  --set pd.podSecurityContext.fsGroupChangePolicy=Always \
+  --set store.podSecurityContext.fsGroupChangePolicy=Always \
+  --wait --timeout 15m
+```
+
+Before switching the policy back, check that every PD and Store Pod runs the `10001` image you set, not an older root image:
+
+```bash
+kubectl get pods -n hugegraph \
+  -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.spec.containers[*].image}{"\n"}{end}'
+```
+
+`--reuse-values` keeps `Always`, which walks the whole volume on every Pod start, so set the policy back once those Pods are running:
+
+```bash
+helm upgrade hugegraph "$CHART" --devel -n hugegraph --reuse-values \
+  --set pd.podSecurityContext.fsGroupChangePolicy=OnRootMismatch \
+  --set store.podSecurityContext.fsGroupChangePolicy=OnRootMismatch \
+  --wait --timeout 15m
+```
+
+Volumes whose CSI driver ignores `fsGroup` (for example many NFS drivers) and `hostPath` volumes need a one-time `chown -R 10001:10001` instead.
+
+`server.storageWaitTimeoutSeconds` defaults to 300 and is passed as `WAIT_STORAGE_TIMEOUT_S`. An unspecified startup probe threshold is derived
+from that wait plus 150 seconds; an explicit threshold is preserved and must cover the storage wait plus at least 120 seconds of Server startup.
+A contradictory budget fails rendering with the relevant parameter names. Storage wait timeout is not a JVM memory setting.
+
+The default `helm test` hook checks connectivity and reads. After installation or recovery, also test a new UI login and your application's
+read/write queries.
+For scheduling, NetworkPolicy, rolling updates and recovery, see [Kubernetes operations](./hugegraph-helm-operations.md).
+
+## 6 Deploy and Use SeaTunnel (Optional Engine) {#6-start-seatunnel}
+
+With `seatunnel.enabled=true`, the release also runs a SeaTunnel Zeta engine and its Web UI.
+The default `apache/seatunnel:3.0.0` image already includes the HugeGraph Source and Sink connectors, so no custom image or plugin is needed.
+
+```text
+hugegraph-helm/
+  examples/
+    values-seatunnel-standalone.yaml # Standalone preset (1 Hybrid node, lightweight for local/dev use)
+    values-seatunnel-cluster.yaml    # Cluster preset (multiple Hybrid nodes for distributed parallelism)
+    seatunnel/
+      hugegraph-sink.conf            # Import sample: batch inserts test vertices into HugeGraph
+      hugegraph-source.conf          # Export sample: reads graph data from HugeGraph to stdout/logs
+      clone/                         # Full graph migration configs
+        copy-schema.py               # Automated Schema synchronization script
+        person.conf, knows.conf, ... # One migration job per vertex or edge label
+```
+
+```mermaid
+flowchart TB
+    A["External Data Source / Remote Graph"] --> ST
+    subgraph Release["Same Helm Release"]
+        ST["SeaTunnel Zeta<br/>Hybrid Node"] -->|Read / Write| HG["HugeGraph<br/>Server + PD + Store"]
+    end
+    U["Operators"] -->|Web UI / REST (HTTP Basic)| ST
+```
+
+### 6.1 Choose Standalone or Cluster Mode
+
+Every SeaTunnel node is a hybrid node that both schedules and runs jobs.
+`standalone` starts one node; `cluster` starts `seatunnel.replicas` nodes (default 2) that share the work.
+
+The SeaTunnel mode is independent of the HugeGraph topology. From the directory that holds the pulled chart, combine the presets:
+
+```bash {tab="SeaTunnel Standalone"}
+helm install hugegraph ./hugegraph-helm -n hugegraph --create-namespace \
+  -f ./hugegraph-helm/values-single.yaml \
+  -f ./hugegraph-helm/examples/values-seatunnel-standalone.yaml \
+  --wait --timeout 30m
+```
+
+```bash {tab="SeaTunnel Cluster"}
+helm install hugegraph ./hugegraph-helm -n hugegraph --create-namespace \
+  -f ./hugegraph-helm/values-single.yaml \
+  -f ./hugegraph-helm/examples/values-seatunnel-cluster.yaml \
+  --wait --timeout 30m
+```
+
+> [!TIP]
+> To add SeaTunnel to an existing release, set `seatunnel.enabled: true` and its mode, then run `helm upgrade`.
+> This adds the SeaTunnel resources and leaves the PD, Store, Server and Hubble Pod templates unchanged.
+> The SeaTunnel image is large: in air-gapped clusters, mirror it to your registry first.
+
+### 6.2 Access Web UI and Authentication
+
+SeaTunnel inherits the global `mode` setting when `seatunnel.service.type: null`: easy defaults to NodePort, strict to ClusterIP.
+An explicit `ClusterIP` stays private; explicit `NodePort`, including in strict mode, exposes HTTP/UI with the same required login.
+Clear an older explicit `ClusterIP` override to `null` to inherit easy mode. Omit `seatunnel.service.nodePort` or use `null` for automatic allocation.
+The `standalone` / `cluster` topology does not change this access choice:
+
+```bash {tab="NodePort (easy mode)"}
+kubectl -n hugegraph get svc hugegraph-seatunnel \
+  -o jsonpath='{.spec.ports[?(@.name=="http")].nodePort}{"\n"}'
+kubectl get nodes -o wide
+# Open browser: http://<NodeIP>:<NodePort>/#/overview
+```
+
+```bash {tab="Port-forward (General)"}
+kubectl -n hugegraph port-forward svc/hugegraph-seatunnel 8081:8080
+# Open locally: http://127.0.0.1:8081/#/overview
+```
+
+The Web dashboard and REST APIs require independent HTTP Basic authentication in both modes, distinct from HugeGraph Server credentials.
+The username is `admin`; newly generated passwords use 6 random alphanumeric characters in easy mode or 16 in strict mode.
+Upgrades and mode changes retain the existing password. Read it from the release Secret:
+
+```bash
+kubectl -n hugegraph get secret hugegraph-seatunnel-auth \
+  -o jsonpath='{.data.password}' | base64 --decode
+```
+
+> [!WARNING]
+> Port `5801` is reserved for internal Zeta communication and CLI commands; it does not use HTTP Basic auth and remains private.
+> External access uses only the authenticated HTTP Service through its assigned NodePort; the application still listens on `8080`.
+
+### 6.3 Run Pre-configured Example Jobs
+
+The Chart mounts sample jobs inside the SeaTunnel Pod, pre-configured with environment variables referencing the in-release Server address, graph name, and credentials:
+
+1. **Prepare Graph**: Ensure an empty target graph exists via Hubble or REST API (default `DEFAULT/graph_a`).
+2. **Run Import Job**: Ingest 10 sample vertices under the `seatunnel_demo_person` label:
+
+   ```bash
+   kubectl -n hugegraph exec sts/hugegraph-seatunnel -- \
+     /opt/seatunnel/bin/seatunnel.sh --master cluster \
+     --config /opt/seatunnel/config/hugegraph-sink.conf
+   ```
+
+3. **Verify with Export Job**: Run the Source sample job to read back the same vertices and print them to standard logs:
+
+   ```bash
+   kubectl -n hugegraph exec sts/hugegraph-seatunnel -- \
+     /opt/seatunnel/bin/seatunnel.sh --master cluster \
+     --config /opt/seatunnel/config/hugegraph-source.conf
+   ```
+{.steps}
+
+Inspect job status and DAG progress in real time on the Web dashboard. To use custom graphs or credentials, override environment variables under `seatunnel.env` or mount external configurations via `seatunnel.config`.
+
+### 6.4 Full Migration and Topology Switches
+
+- **Topology Switch**: Switch between standalone and cluster modes by updating values and running `helm upgrade`. Since the engine process restarts, complete all running batch jobs before switching.
+- **Full Graph Migration**: Follow the sequence **Schema metadata → Vertices → Edges**. See `examples/seatunnel/clone/` for automated migration scripts and configs. When migrating fields with `DATE` types, explicitly specify matching server timezones (e.g. `timeZone = "UTC"`) in the Sink config to prevent timezone shift. See the [SeaTunnel Source migration guide](/docs/quickstart/toolchain/export-migration/hugegraph-seatunnel-source/) for details.
+
+---
+
+Backlinks:
+
+- [Docker Cluster](/docs/guides/hugegraph-docker-cluster/)
+- [Vermeer: Memory-First Computing Framework](/docs/quickstart/computing/hugegraph-vermeer/)
+- [Kubernetes Operations](/docs/quickstart/hugegraph/hugegraph-helm-operations/)
+- [Export and migrate with SeaTunnel Source](/docs/quickstart/toolchain/export-migration/hugegraph-seatunnel-source/)
+- [Import graph data with SeaTunnel Sink](/docs/quickstart/toolchain/import/hugegraph-seatunnel-connector/)
+
+
+================
+Source: https://hugegraph.apache.org/docs/quickstart/hugegraph/hugegraph-helm-operations/index.md
+================
+
+# Operate HugeGraph on Kubernetes
+
+LLMS index: [llms.txt](/llms.txt)
+
+---
+
+This guide accompanies [Helm deployment](./hugegraph-helm.md). Detailed lifecycle checks and recovery notes are maintained in the
+[operations reference](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md); all parameters are commented in `values.yaml`.
+Commands assume release/namespace `hugegraph`; substitute the actual workload names if overridden.
+
+## 1 Storage and private images
+
+The base installation needs seven persistent volumes. Dynamic storage requires a working provisioner; static local storage requires prepared directories
+and matching PVs on the named nodes. Use the [complete examples](https://github.com/apache/hugegraph/tree/master/helm/hugegraph/examples)
+for all seven local PVs, `WaitForFirstConsumer`, registry mirrors and GitOps Secrets.
+An initially Pending PVC with `WaitForFirstConsumer` can be normal; persistent Pending needs PVC/Pod events and PV matching checks.
+A bound claim with a missing directory or permission mismatch can fail mounting. Do not replace failed PVCs with temporary data directories.
+
+```bash
+kubectl -n hugegraph get pvc,pods
+kubectl -n hugegraph describe pvc <claim-name>
+kubectl -n hugegraph describe pod <pod-name>
+kubectl get pv,storageclass
+```
+
+For `ImagePullBackOff`, inspect Pod events and registry access/credentials. The default image inventory contains four component images;
+Store wait and Helm test reuse existing component images with `curl` already installed. Explicit helper-image overrides must also be mirrored.
+Enabled SeaTunnel adds its configured `apache/seatunnel` image. Enabled Vermeer adds `hugegraph/vermeer` (default tag `latest`),
+which Master, Worker and token initialization all reuse; see the
+[Vermeer deployment guide](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/vermeer.md#image-compatibility).
+Custom image overrides must also update `vermeer.image.digest`, or explicitly clear it to select by tag; digest takes priority.
+The base local-PV example omits Vermeer claims: standalone adds two,
+while cluster adds one Master claim plus one per Worker (four additional claims by default).
+
+## 2 Ports and health
+
+PD listens on REST 8620, gRPC 8686 and Raft 8610; Store on REST 8520, gRPC 8500 and Raft 8510; Server HTTP on 8080; Hubble HTTP on 8088.
+Client Services hide individual Pod addresses. NodePort is a separate allocated port on reachable nodes, not the application listener port.
+PD `/v1/ready` requires a Raft leader; `/v1/health` only confirms the listener. Store startup waits for a majority of ready PD peers.
+Server waits up to `server.storageWaitTimeoutSeconds` (default 300) before its application startup; adjust it for slow storage bootstrap.
+No local Helm rendering verifies live cluster reachability, volumes or JVM capacity.
+
+### Preserve the metadata namespace {#metadata-namespace}
+
+`metadataCluster: hg-test` sets the PD metadata namespace prefix (injected into Server `HG_SERVER_CLUSTER` and Store `PD_CLUSTER`).
+It is not a Raft group name; changing it will not automatically migrate existing metadata. **Never** arbitrarily change this prefix on an initialized cluster to enable Vermeer. If Server REST queries succeed but Vermeer scanning Store fails with `Schema missing` or `no such vertex label`, check that the namespace prefix matches across all components.
+
+If a legacy environment used a custom prefix, record it explicitly on the Server Deployment before upgrading:
+
+```bash
+kubectl -n hugegraph annotate deployment hugegraph-server \
+  hugegraph.apache.org/metadata-cluster='<verified-existing-namespace>'
+```
+
+and ensure `metadataCluster` matches this value in your values file. For Store nodes using `store.updateStrategy.type=OnDelete`, follow the [rolling upgrade procedure](#6-rolling-store-images-safely) to recreate Pods one by one so the new settings take effect.
+
+> [!DETAILS]- Optional Engines Operations: Probes, Credentials, and Topology Switching
+> - **Ports & Health**: SeaTunnel HTTP/UI runs on `8080`; Vermeer Master HTTP/gRPC listens on `6688/6689`, and Worker on `6788/6789`.
+>   Native HTTP/UI defaults to NodePort in easy mode and ClusterIP in strict mode; both require login.
+>   Internal RPC, Worker HTTP and SeaTunnel `5801` stay private.
+>   With `service.type: null`, the mode default applies; explicit `ClusterIP` stays private, while explicit `NodePort` exposes authenticated HTTP/UI.
+>   Use the assigned HTTP NodePort from Service `hugegraph-seatunnel` or `hugegraph-vermeer-master` with a reachable node IP.
+>   See [native access commands](/docs/quickstart/hugegraph/hugegraph-helm/#optional-engines); ClusterIP access can use port-forwarding.
+> - **Credentials & Sessions**: Generated admin passwords use 6 characters in easy mode or 16 in strict mode, retained across upgrades and mode changes.
+>   In Vermeer native UI, enter the password from Secret `<release>-vermeer-admin` into **Admin credential**; Hubble internal service tokens are auto-wired.
+> - **Topology Changes**: Ensure active computations and batch ingestion jobs are complete and in-memory graphs are unloaded before changing `seatunnel.mode`
+>   or `vermeer.mode`. Standalone and cluster use separate PVC claims, so mode changes do not migrate local files.
+> - See the [Vermeer Guide](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/vermeer.md) and
+>   [SeaTunnel Guide](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/seatunnel.md) for full recovery and configuration details.
+
+### Helm test coverage
+
+`helm test` validates graph binding on every Server Pod (`DEFAULT-hugegraph` by default, or configured via `server.testGraphAlias`), and requires
+currently visible associated indexes to be in `CREATED` state.
+Run it after index creation/rebuild jobs finish, with no schema changes during the test.
+On HStore, reading an unfinished index can cache its temporary status on other Pods; retries do not refresh that state.
+Indexed queries on those Pods may keep failing after the job succeeds; replace affected Server Pods only after the jobs finish.
+The hook does not fix cross-Server schema cache consistency. Its 150-second internal retry window allows transient elections to settle;
+Helm's `--timeout` does not change that window.
+It reads indexes by ID without refreshing the full index cache; it does not prove index query results or complete schema consistency.
+For existing data, use `--set-file server.testGremlin=assertions.groovy` during Helm upgrade to add read-only business assertions on every Pod.
+The script must use `assert` or throw on unexpected results; returning `false` alone does not fail the request.
+See [business query assertions](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md#business-query-assertions)
+for an example and coverage limits. Without a script, business assertions are reported as skipped.
+The default hook creates no schema or data. Custom scripts use the hook's Server credential (`admin` with auth enabled);
+read-only execution is not enforced, so supply trusted, read-only assertions.
+
+Server API responses negotiate compression through `Accept-Encoding`. Gzip-capable clients can request `gzip` or use `curl --compressed`;
+`identity` or no compression request keeps the response uncompressed. Build a new Server image from the updated source to include this behavior;
+updating the chart alone does not update an existing image.
+
+### PD REST authentication
+
+PD REST uses HTTP Basic auth: `hg`, `store`, `hubble` and `vermeer` share the PD REST Secret password.
+Server's `admin` account is not a PD REST account and receives 401. For the default release/Secret and a reachable PD REST address:
+
+```bash
+PD_SECRET=$(kubectl -n hugegraph get secret hugegraph-pd-auth \
+  -o jsonpath='{.data.secret-key}' | base64 --decode)
+curl --user "hg:${PD_SECRET}" "http://<pd-rest-address>:8620/v1/stores"
+```
+
+The HTTP example assumes a trusted internal network. For other access paths, use an HTTPS gateway or optionally forward the PD Service:
+`kubectl -n hugegraph port-forward service/hugegraph-pd-client 8620:8620`, then query `http://127.0.0.1:8620`.
+
+With `pd.auth.existingSecret` or a custom `pd.auth.key`, read the actual Secret and key. Do not use the Server admin password.
+Variables avoid literal passwords in shell history, but expanded credentials can briefly appear in process arguments.
+On shared terminals, use `curl --user hg` to prompt for the password or a private curl config with permissions `600`;
+the [credentials guide](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md#credentials)
+also covers password-update payloads. Keep credential files out of logs and version control.
+
+## 3 Scheduling
+
+The default `preferred` anti-affinity permits scheduling with fewer nodes than replicas. `values-cluster.yaml` sets required PD/Store anti-affinity,
+so it needs at least three schedulable nodes. Explicit affinity takes priority over presets.
+Local PV node affinity must match the workload's placement constraints; PV capacity declarations do not enforce filesystem quotas.
+Do not change a persisted PD/Store Raft hostname or port as an ordinary upgrade: those addresses are recorded identities.
+
+## 4 Partition sharding
+
+At first bootstrap, the chart seeds three shard replicas when there are at least three Stores, and one otherwise.
+PD persists the partition settings; changing chart values after initialization does not rewrite that metadata.
+Use the PD configuration API and a coordinated partition patrol for an existing cluster. An explicit shard count must be odd and no greater than Store replicas.
+See the [topology constraints](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md#topology-and-scheduling)
+before changing a live cluster; the chart does not migrate existing shard metadata.
+
+## 5 NetworkPolicy
+
+Easy mode and the ordinary cluster preset leave full base-service isolation disabled by default; strict enables it.
+SeaTunnel and Vermeer always require login. Their native policies allow external HTTP only when the final Service type is NodePort,
+while internal RPC, Worker HTTP and SeaTunnel member ports retain their release-caller restrictions, even with `networkPolicy.enabled=false`.
+The cluster network plugin must enforce NetworkPolicy for these resources to have an effect.
+The generated policies admit component traffic and DNS. For base services, external clients and Ingress controllers need suitable
+`networkPolicy.<component>.extraIngress` rules; external discovery addresses may need matching `extraEgress`.
+For base-service rules, an empty list can block outside traffic and native Kubernetes rules include `{}` to allow all;
+there is no separate source-acknowledgement gate. Use your actual source addresses/selectors, considering NodePort SNAT and controller behavior.
+
+```yaml
+networkPolicy:
+  enabled: true
+  server:
+    extraIngress:
+      - from:
+          - ipBlock:
+              cidr: 10.20.0.0/16
+        ports:
+          - protocol: TCP
+            port: 8080
+  hubble:
+    extraIngress:
+      - from:
+          - ipBlock:
+              cidr: 10.20.0.0/16
+        ports:
+          - protocol: TCP
+            port: 8088
+```
+
+Native-engine `extraIngress` accepts explicit internal Pod/namespace selectors only; IP blocks and unrestricted rules are rejected.
+NodePort HTTP access is admitted by the generated policy without an `extraIngress` rule.
+The base-service example above applies to Server. External data destinations can use engine `extraEgress`;
+strict mode additionally enforces egress isolation.
+
+## 6 Rolling Store images safely
+
+Use `store.updateStrategy.type=OnDelete` for a controlled maintenance rollout, as the cluster preset does.
+Delete one Store Pod at a time. Before replacing the next, verify the previous Pod is Ready, has a fresh Store heartbeat and each shard group has its
+full membership and exactly one leader, read from the PD leader. PD's `Up` status alone does not prove completed shard recovery.
+PDBs limit voluntary eviction, not StatefulSet controller disruption. Stop on missing members or leaders.
+The [operations reference](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md#rolling-store-updates-and-recovery)
+summarizes these rollout conditions;
+it does not provide a complete per-group diagnostic or disk-loss recovery procedure.
+
+A single Store replacement can cause request errors or timeouts while Raft leadership and client routes converge, even with full replicas.
+There is no zero-error guarantee. Observe application errors as well as shard recovery before continuing; do not blindly retry writes.
+
+### PD patrol and leader balance
+
+Partition patrol repairs shard membership; leader balance is a separate manual task and is not scheduled automatically.
+Before either task, identify the PD leader through authenticated `/v1/members` (`data.pdLeader.restUrl`) and confirm its `/v1/ready` reports `isLeader: true`.
+The GET tasks `/v1/task/patrolPartitions` and `/v1/task/balanceLeaders` change cluster state; target that confirmed leader with PD REST credentials.
+Wait for membership recovery and split/move tasks to finish before balancing leaders; Stores must have fresh heartbeats and groups full, healthy membership.
+A busy task returns body `status: 1001`. A follower may return empty success, and leader transfers are asynchronous:
+HTTP 200 or a transfer plan does not prove completion. Recheck `/v1/partitions`, `/v1/stores` and application errors before further maintenance.
+Follow the [task procedure](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md#pd-patrol-and-leader-balance)
+for the separate patrol and balance steps; do not loop task requests while maintenance is busy.
+
+## 7 Disaster recovery
+
+Preserve existing volumes, claim identities and PD membership. Do not delete RocksDB lock files to recover a deployment, or replace persisted membership
+with freshly generated nodes. A new empty PVC does not restore the data from a lost Store disk.
+Local disks cannot migrate their files automatically when a node fails. Take backups outside these PVs and test recovery separately.
+The chart does not implement backup or automatic recovery. The
+[recovery notes](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md#rolling-store-updates-and-recovery)
+describe constraints, not a complete recovery sequence.
+Before destructive changes, establish and validate a recovery plan for the deployed version and remaining replicas or backups.
+
+## 8 Scaling
+
+Server replicas are routinely mutable; an HPA also needs CPU requests. Store growth is a coordinated storage/shard operation.
+PD growth/shrink and Store shrink cannot be handled as ordinary replica changes, because persistent Raft/shard membership must be updated first.
+Chart upgrade checks reject unsupported identity/membership changes on initialized StatefulSets; fresh installs do not query StatefulSets for upgrade checks.
+Scale through the documented lifecycle procedure rather than `kubectl scale`, which can leave Hubble's Store metrics configuration stale.
+
+## 9 Running Hubble outside the cluster
+
+Direct mode only needs an externally reachable Server URL. PD discovery also needs externally reachable PD gRPC, and Server addresses registered with PD
+must be reachable from that external Hubble. Set `server.advertiseUrl` to a shared reachable Server URL when needed; it affects all discovery clients,
+including in-cluster Hubble. In-chart Hubble already uses internal service discovery and needs no public PD entry point.
+HTTP is supported directly; TLS termination remains optional. Hubble remains single-replica and its current login requires Server authentication.
+
+## 10 When Gremlin fails with Could not rebind
+
+A Server can become Ready and serve REST while Gremlin binding failed during a PD rollout. Run `helm test hugegraph -n hugegraph --logs --timeout 5m`;
+the hook checks authenticated graph-bound Gremlin on every Server Pod. Once PD is stable, replace the failing Server Pod and verify again.
+A test that only calls `/versions` does not prove graph binding; also check fresh Hubble login and a graph query.
+
+For `ERROR: missing required env 'HG_PD_AUTH_SECRET_KEY'`, inspect the PD Pod's Secret reference and the corresponding key, not the Secret value in logs.
+The chart normally injects this shared PD REST credential automatically. Custom containers/manifests must provide the same value to PD and its clients.
+In GitOps, create the external Secret before workload reconciliation; with ordinary Helm, retain the chart-generated release Secret.
+
+---
+
+Backlinks:
+
+- [Helm Deployment](/docs/quickstart/hugegraph/hugegraph-helm/)
 
 
 ================

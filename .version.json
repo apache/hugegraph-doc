@@ -6,7 +6,7 @@
     "pages": 100,
     "removed": 4,
     "scopedLinks": 0,
-    "treeSha256": "85f2f209301263b6d6b11eb752a35b68040bacdf814aa82799bc9ea9b3be32f3"
+    "treeSha256": "d11065d54a99b270852fe0e4e604545f60fb754f504f9c99622533c138aaf61b"
   },
   "githubBranch": "master",
   "historicalNoindexPages": 0,
@@ -25,7 +25,7 @@
   "nonEquivalentHreflangRemoved": 0,
   "publishPath": "",
   "ref": "master",
-  "sha": "988afe59e7d87d7f2717336b8c3a09c200acd81a",
+  "sha": "8c24e8723337d0d703c1462afd375cdae428459e",
   "urlScoping": {
     "compareConfigs": 236,
     "files": 335,

@@ -163,14 +163,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/gremlin
 {
 	"gremlin": "g.V('1:marko')",
 	"bindings": {},
-	"language": "gremlin-groovy",
-	"aliases": {}
+	"language": "gremlin-groovy"
 }
 ```
 
 注意：
 
-> 异步请求不能自行传入 `aliases` 字段；Server 会自动绑定 `graph`（当前图对象）和 `g`（当前遍历源），并把 URL 中的图名作为 `graph` 的别名。因此脚本可以使用 `graph` 或 `g`，也可以使用当前请求路径中的图名。
+> 异步请求不能传入 `aliases` 字段。目标图由 URL 指定，Server 会为该图绑定 `graph` 和 `g`。
 
 ##### Response Status
 
@@ -198,8 +197,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/gremlin
 {
 	"gremlin": "g.E().hasLabel('created').limit(1)",
 	"bindings": {},
-	"language": "gremlin-groovy",
-	"aliases": {}
+	"language": "gremlin-groovy"
 }
 ```
 

@@ -13,21 +13,6 @@ weight: 7
 >
 > Standard Server configuration writes authentication-proxy audit records to `audit-*.log`. Retain these files and restrict read access. `auth.audit_log_rate` controls the maximum per-user log output rate rather than serving as a dedicated audit-log on/off switch.
 
-Starting with 1.8.0, the default Groovy script mode (`policy`) checks Gremlin queries and jobs, schema templates and Store scan filters.
-Keep authentication and authorization enabled. Use the REST management APIs for accounts and roles.
-Test existing scripts, serializers and plugins before upgrading. Remove any JVM option that installs a SecurityManager.
-
-With authentication enabled, `policy` checks `EXECUTE` on the target graph's `GREMLIN` resource before running scripts or bytecode.
-This includes constant expressions. For synchronous queries on a multi-graph Server, use `aliases` to specify the graphs or traversal sources.
-Each target requires an execution grant. Without aliases, synchronous queries require execution rights on every registered graph.
-For asynchronous Gremlin jobs, the request URL selects the graph. Omit `aliases` and grant task permissions on that graph as well.
-Grant read and write access to graph data separately.
-
-If migration requires the previous behavior, set `-Dhugegraph.script.security.mode=legacy` on each affected Server and Store JVM and restart it.
-This disables the new script checks. Restrict network access and keep the Server security check enabled (`-s true`) on Java 17–23.
-Java 24 and later cannot install `HugeSecurityManager`. Keep `policy` mode on those runtimes.
-Remove the override and restart each process after migration.
-
 > [!WARNING]
 > **Vulnerability reporting scope**
 >
@@ -63,3 +48,41 @@ The general vulnerability-handling process is:
 ### [HugeGraph-Toolchain](https://github.com/apache/hugegraph-toolchain) repository (Hubble/Loader/Client/Tools/..)
 
 - [CVE-2024-27347](https://www.cve.org/CVERecord?id=CVE-2024-27347): HugeGraph-Hubble - SSRF in Hubble connection page
+
+## Upgrade Gremlin scripts for 1.8.0 {#groovy-script-policies}
+
+Server and Store now enable Groovy script policies (`policy`) by default for Gremlin queries,
+jobs, schema templates, and Store scan filters. Build and run on **Java 17**.
+Remove any JVM option that installs a SecurityManager, because startup fails if one is present.
+
+Test existing queries, serializers, and plugins in a test environment before upgrading production.
+Count vertices in `DEFAULT-hugegraph` with synchronous `POST /gremlin` by binding `g` to its traversal source:
+
+```json
+{"gremlin":"g.V().count()","aliases":{"g":"__g_DEFAULT-hugegraph"}}
+```
+
+| Existing code | `policy`-compatible action |
+| --- | --- |
+| `graph.traversal().V()` | Use `g.V()`. |
+| `graph.addVertex(...)` | Use `g.addV('person').property('name', 'alice').iterate()` with a matching schema; pass an ID if required. |
+| `graph.authManager()` | Use the REST management APIs, even as an administrator. |
+| Trailing `tx().commit()` | Omit outside a Session; use a Session for explicit commit or rollback. |
+| Threads or custom Java calls | Run them in your client application. |
+
+- **Permissions and aliases:** With auth enabled, scripts and bytecode need `EXECUTE` on the graph's `GREMLIN`
+  resource, including constants; missing it returns HTTP 403 or `FORBIDDEN`. Grant data access separately.
+  Omitting `aliases` on a synchronous query requires `EXECUTE` on every registered graph.
+- **Sessions:** With auth enabled, resend `aliases` on every Session request, including commit and rollback.
+- **Async jobs:** Send `{"gremlin":"g.V().count()"}` to `POST /graphspaces/{space}/graphs/{graph}/jobs/gremlin`
+  without `aliases`. The URL selects the target, where `graph` is the graph and `g` is its traversal source.
+  Grant `EXECUTE` and task submission permission, then poll
+  `GET /graphspaces/{space}/graphs/{graph}/tasks/{task_id}` for `task_status` and `task_result`.
+  HTTP 201 confirms submission only.
+
+**Temporary rollback:** Add `-Dhugegraph.script.security.mode=legacy` to each affected Server and Store JVM,
+keep existing JVM flags, and restart. This removes the new policy checks and restores the old authorization behavior.
+Keep `-s true` on Server and restrict network access. After migration, remove the override and restart each process.
+
+For platform flag placement, timeouts, serializers, Cypher plugins, Store filters, and forwarding details, see the
+[Groovy script policies guide](https://github.com/apache/hugegraph/blob/master/docs/security/groovy-script-policies.md).

@@ -44,6 +44,6 @@ weight: 1
 
 #### Feature Changes
 - Support TinkerPop 3.8 steps including `discard()`, `mergeV()`, `mergeE()`, and date steps (`datetime()`, `dateAdd()`, `dateDiff()`)
-- Enable Groovy script policies by default on Server and Store. See the [upgrade guidance](/docs/guides/security/).
-- Support Groovy 4.0.25 on Java 17 and retain HugeSecurityManager in legacy mode.
+- Enable Groovy script policies (`policy`) by default on Server and Store; see the [upgrade guide](/docs/guides/security/#groovy-script-policies).
+- Support Groovy 4.0.25 on Java 17; retain `HugeSecurityManager` only in `legacy` mode.
 - Improve count query visibility inside uncommitted transactions

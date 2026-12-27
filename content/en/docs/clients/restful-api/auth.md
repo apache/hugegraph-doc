@@ -59,7 +59,7 @@ requests before the role was granted, listing users, querying by ID or querying 
 (`auth.cache_expire`, 600 seconds by default).
 
 In standalone mode only `admin` can create users. Other users need the `READ` permission on at least one resource of the graph that stores the authentication
-data. Without it, listing users, querying by ID and querying roles return `403`, even for their own ID.
+data. Without it, listing users, querying by ID, querying roles and modifying a user return `403`, even for their own account.
 
 Users are shared by all graphspaces. In PD mode the user ID is the user name, as in the examples below. In standalone mode the ID has a generated prefix, such
 as `-27:boss`. Use the `id` from the response. Optional fields appear only when they have a value. The examples leave out the default values that PD mode sets

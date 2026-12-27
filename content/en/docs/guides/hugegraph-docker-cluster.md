@@ -142,23 +142,27 @@ The default startup order is:
 
 Verify the cluster: PD `/v1/health` and `/v1/ready` probes require no authentication. Store registration and partition queries are protected PD REST management APIs: use Basic username `hg` and `HG_PD_AUTH_SECRET_KEY` from `.env`.
 
-In this topology PD and Store are only on the internal `hg-backend` network and publish no host port, so run their checks inside the containers:
+In this topology PD and Store are only on the internal `hg-backend` network and publish no host port, so run their checks inside the containers. The block stops at the first check that fails, names the node and returns an error:
 
 ```bash
-set -a; . ./.env; set +a
-curl -fsS http://localhost:8080/versions        # Server
-ha() { docker compose -f docker-compose-3pd-3store-3server.yml "$@"; }
-for node in pd0 pd1 pd2; do
-  ha exec -T "$node" curl -fsS http://localhost:8620/v1/ready; echo      # PD readiness
-done
-for node in store0 store1 store2; do
-  ha exec -T "$node" curl -fsS http://localhost:8520/v1/health           # Store health check
-done
-ha exec -T pd0 curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?Load .env first}" \
-  http://localhost:8620/v1/stores          # Authenticated Store registration query
-ha exec -T pd0 curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?Load .env first}" \
-  http://localhost:8620/v1/partitions      # Authenticated partition query
-curl -fsS http://localhost:8088/about           # Hubble
+(
+  set -a; . ./.env; set +a
+  ha() { docker compose -f docker-compose-3pd-3store-3server.yml "$@"; }
+  fail() { echo "$1: check failed" >&2; exit 1; }
+  curl -fsS http://localhost:8080/versions || fail server0        # Server
+  for node in pd0 pd1 pd2; do
+    ha exec -T "$node" curl -fsS http://localhost:8620/v1/ready || fail "$node"      # PD readiness
+    echo
+  done
+  for node in store0 store1 store2; do
+    ha exec -T "$node" curl -fsS http://localhost:8520/v1/health || fail "$node"     # Store health check
+  done
+  ha exec -T pd0 curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?Load .env first}" \
+    http://localhost:8620/v1/stores || fail "pd0 stores"          # Authenticated Store registration query
+  ha exec -T pd0 curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?Load .env first}" \
+    http://localhost:8620/v1/partitions || fail "pd0 partitions"  # Authenticated partition query
+  curl -fsS http://localhost:8088/about || fail hubble            # Hubble
+)
 ```
 
 With authentication enabled, graph listing should reject anonymous access and accept the administrator:
@@ -174,6 +178,17 @@ curl -o /dev/null -w '%{http_code}\n' -u "admin:${HUGEGRAPH_ADMIN_PASSWORD}" \
 The other Server nodes listen on `8081` and `8082`.
 
 A new cluster keeps three replicas of each partition. PD stores the replica count on first start, so a cluster created with an earlier version of this file keeps one replica per partition. That version also used a single `hg-net` network and published the PD and Store ports. To switch to the current file, see [Update an existing HA deployment](https://github.com/apache/hugegraph/blob/master/docker/README.md#update-an-existing-ha-deployment).
+
+With images that you built yourself, build the PD, Store and Server images again (see the minimal HStore section) instead of pulling them, and keep `HUGEGRAPH_VERSION=local` on `up`. Without it Compose uses the `latest` images. Keep `HG_SERVER_STARTUP_TIMEOUT_S` too if your host needs it:
+
+```bash
+docker compose -f docker-compose-3pd-3store-3server.yml down
+# update the source, then build hugegraph/pd:local, hugegraph/store:local and hugegraph/server:local again
+docker compose -f docker-compose-3pd-3store-3server.yml pull hubble
+# if an image that ran as root wrote the volumes, change their owner now (see the linked section)
+HG_SERVER_STARTUP_TIMEOUT_S=300 HUGEGRAPH_VERSION=local \
+  docker compose -f docker-compose-3pd-3store-3server.yml up -d --wait
+```
 
 The Stores have no internet access here, so they cannot download the optional jemalloc library at startup and run with the default allocator. To use jemalloc, download the file for your architecture from the [`binary-1.5` branch](https://github.com/apache/hugegraph-doc/tree/binary-1.5/dist/server) and mount it into each Store as `/hugegraph-store/bin/libjemalloc.so` (x86_64) or `/hugegraph-store/bin/libjemalloc_aarch64.so` (ARM64). The start script checks the MD5 and does not load any other build.
 

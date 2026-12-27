@@ -144,23 +144,27 @@ HA Hubble bind-mount `conf/hubble/hstore-ha.local.properties`；必须在启动�
 
 验证集群正常：PD 的 `/v1/health` 和 `/v1/ready` 是无需认证的探针；查询 Store 注册和分区数据属于受保护的 PD REST 管理接口，需用用户名 `hg` 和 `.env` 中的 `HG_PD_AUTH_SECRET_KEY` 进行 Basic 认证。
 
-该拓扑中 PD 和 Store 只加入内部网络 `hg-backend`，不发布宿主机端口，因此需要在容器内检查 PD 和 Store：
+该拓扑中 PD 和 Store 只加入内部网络 `hg-backend`，不发布宿主机端口，因此需要在容器内检查 PD 和 Store。任一检查失败时，以下命令会立即停止、输出节点名称并返回错误：
 
 ```bash
-set -a; . ./.env; set +a
-curl -fsS http://localhost:8080/versions        # Server
-ha() { docker compose -f docker-compose-3pd-3store-3server.yml "$@"; }
-for node in pd0 pd1 pd2; do
-  ha exec -T "$node" curl -fsS http://localhost:8620/v1/ready; echo      # PD 就绪检查
-done
-for node in store0 store1 store2; do
-  ha exec -T "$node" curl -fsS http://localhost:8520/v1/health           # Store 健康检查
-done
-ha exec -T pd0 curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" \
-  http://localhost:8620/v1/stores          # 认证后查看已注册的 Store
-ha exec -T pd0 curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" \
-  http://localhost:8620/v1/partitions      # 认证后查看分区分配
-curl -fsS http://localhost:8088/about           # Hubble
+(
+  set -a; . ./.env; set +a
+  ha() { docker compose -f docker-compose-3pd-3store-3server.yml "$@"; }
+  fail() { echo "$1: check failed" >&2; exit 1; }
+  curl -fsS http://localhost:8080/versions || fail server0        # Server
+  for node in pd0 pd1 pd2; do
+    ha exec -T "$node" curl -fsS http://localhost:8620/v1/ready || fail "$node"      # PD 就绪检查
+    echo
+  done
+  for node in store0 store1 store2; do
+    ha exec -T "$node" curl -fsS http://localhost:8520/v1/health || fail "$node"     # Store 健康检查
+  done
+  ha exec -T pd0 curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" \
+    http://localhost:8620/v1/stores || fail "pd0 stores"          # 认证后查看已注册的 Store
+  ha exec -T pd0 curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" \
+    http://localhost:8620/v1/partitions || fail "pd0 partitions"  # 认证后查看分区分配
+  curl -fsS http://localhost:8088/about || fail hubble            # Hubble
+)
 ```
 
 开启鉴权后，图列表接口应拒绝匿名请求并接受管理员：
@@ -176,6 +180,17 @@ curl -o /dev/null -w '%{http_code}\n' -u "admin:${HUGEGRAPH_ADMIN_PASSWORD}" \
 另外两个 Server 分别在 `8081` 和 `8082` 上提供服务。
 
 新集群的每个分区保留 3 个副本。PD 在首次启动时保存副本数，因此用旧版文件创建的集群仍是每个分区 1 个副本。旧版文件还使用单个 `hg-net` 网络，并发布 PD 和 Store 端口。切换到当前文件的步骤见 [Update an existing HA deployment](https://github.com/apache/hugegraph/blob/master/docker/README.md#update-an-existing-ha-deployment)。
+
+如果使用自行构建的镜像，请重新构建 PD、Store 和 Server 镜像（见最小 HStore 一节），不要拉取，并在执行 `up` 时保留 `HUGEGRAPH_VERSION=local`，否则 Compose 会使用 `latest` 镜像。如果主机需要更长的启动时间，也请保留 `HG_SERVER_STARTUP_TIMEOUT_S`：
+
+```bash
+docker compose -f docker-compose-3pd-3store-3server.yml down
+# 更新源码，然后重新构建 hugegraph/pd:local、hugegraph/store:local 和 hugegraph/server:local
+docker compose -f docker-compose-3pd-3store-3server.yml pull hubble
+# 如果数据卷由以 root 运行的旧镜像写入，请在此时修改其属主（见上面链接的章节）
+HG_SERVER_STARTUP_TIMEOUT_S=300 HUGEGRAPH_VERSION=local \
+  docker compose -f docker-compose-3pd-3store-3server.yml up -d --wait
+```
 
 该拓扑中的 Store 不能访问外网，启动时无法下载可选的 jemalloc 库，因此使用默认内存分配器。如需使用 jemalloc，请从 [`binary-1.5` 分支](https://github.com/apache/hugegraph-doc/tree/binary-1.5/dist/server)下载对应架构的文件，并挂载到每个 Store 的 `/hugegraph-store/bin/libjemalloc.so`（x86_64）或 `/hugegraph-store/bin/libjemalloc_aarch64.so`（ARM64）。启动脚本会校验 MD5，不会加载其他构建的库。
 

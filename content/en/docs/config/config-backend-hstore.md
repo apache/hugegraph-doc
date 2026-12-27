@@ -252,7 +252,7 @@ yet, or registered as `Pending` because they are not in PD's `pd.initial-store-l
 ### 9 Legacy GraphID upgrade preflight
 
 Some 1.7 Store batch writes use the reserved `FFFE` prefix when a graph has no ID mapping. Allocating a real GraphID does not move those rows,
-so newer reads can miss old data; Raft replay can also trigger allocation. This does not affect every 1.7 database.
+so newer reads can miss old data. Raft replay can also trigger allocation. Only some 1.7 databases need conversion.
 
 > [!NOTE]
 > [Apache HugeGraph #3473](https://github.com/apache/hugegraph/pull/3473) proposes a startup guard and a separate offline checker.
@@ -295,13 +295,16 @@ It does not automatically apply Spring environment, JSON or profile overrides. F
 For Topling, prepare the verified runtime assets first, set `TOPLINGDB_ROCKSDB_PROVIDER=topling`,
 and retain `rocksdb.provider=topling` in effective configuration.
 The checker shares the Store launcher's runtime selector, and the selected JNI JAR precedes the bundled standard RocksDB classes.
-Missing or unverified assets fail the check; do not switch providers to treat that failure as a pass.
+Missing or unverified assets fail the check. If the check needs a custom Topling configuration, set
+`TOPLINGDB_EASY_MIGRATE_CONF` to its absolute path. The default is `conf/toplingdb.yaml` in the checker distribution.
+Do not switch providers to treat an asset failure as a pass.
 
 Check every stopped Store. Active DB locks cause refusal; a separate read-only process also cannot see a running Store's unflushed memtables.
 The scope includes configured data roots, retained DB versions, each partition's latest local snapshot and other recorded storage locations.
 It seeks `FFFE` per column family and validates GraphID metadata instead of scanning every business row
 or invoking the normal opener that can prune old versions. It does not inspect unapplied Raft log entries.
-A missing root or a partition recorded in metadata with no matching DB causes the offline check to return exit 2.
+A missing root, a partition in metadata with no matching DB, or an incomplete RocksDB directory causes exit 2.
+For example, a checkpoint with `CURRENT` must have a `LOCK` file for the offline check.
 The checker and Store both refuse to proceed if any configured root is inaccessible or is a file. This includes secondary roots.
 Check mounts and permissions before retrying. Startup can clean up stale locations, so it cannot substitute for the offline check.
 
@@ -329,7 +332,8 @@ Resolve uncertain ownership or mixed data first. Overwritten or deleted values r
 
 ##### Logical migration with HugeGraph-Tools
 
-Leave the originals stopped. Start an isolated 1.7 copy from the verified backup with application writes disabled.
+Leave the originals stopped. Restore the verified backup to an isolated host or container with no access to the original data or Raft paths,
+PD or Store services. Start the 1.7 copy with application writes disabled. A pending deletion recorded in the copy can target an original path.
 Repeat the baseline reads on that copy. Compare the results with independent input records or backups to confirm all expected data is readable.
 An export cannot recover rows the source no longer returns. If you cannot confirm completeness, stop and recover a trusted source before exporting.
 Use a new, empty 1.8 target with its own PD, Store paths and identities.
@@ -343,7 +347,8 @@ bin/hugegraph --url http://old-1.7:8080 --graph hugegraph backup \
   --huge-types all --format json --compress false --thread-num 1
 ```
 
-Even after exit 0, stop if the logs show failed, timed-out or skipped shards.
+Even after exit 0, inspect the `*_failed_shards`, `*_timeout_shards` and `*_limit_exceed_shards` files under `--log`.
+Stop if any of them lists a shard.
 Before restoring, compare the files visible to the restore process with the export inventory.
 Check vertex and edge counts against independent records, including any expected zero counts.
 Verify separate recovery for authentication, system state and TTL semantics. Other graph spaces need a graph-space-aware procedure.
@@ -357,6 +362,8 @@ bin/hugegraph --url http://new-1.8:8080 --graph hugegraph graph-mode-set --graph
   --huge-types all --thread-num 1
 ```
 
+Review restore output for failed files or tasks, including messages containing `occurs exception`.
+Even after exit 0, compare restored vertex and edge counts with the export inventory before continuing.
 On failure, keep traffic off, retain the backup and logs and retry with a fresh empty target. A partial restore can leave `RESTORING` active.
 Keep traffic paused. After the acceptance checks below pass, return the target to `NONE` before reopening it.
 
@@ -372,19 +379,24 @@ one proven historical owner of `FFFE`, all voters present, matching completed sn
 A valid mapped partition can remain unchanged alongside another partition containing only legacy rows.
 An affected partition must have **no mapped rows, GraphID mapping, allocator slot or cursor**.
 
-Use the converter's `--check` on all stopped Store roots together. If it reports data beyond the snapshot, stop.
+Use the converter's `--check` on all stopped Store roots in one invocation. Do not use one invocation per replica.
+It supports a single standard RocksDB `storage` root per Store, with `db`, `raft` and `hgstore-metadata`.
+Follow the converter design for its other layout limits. If the check reports data beyond the snapshot, stop.
 
 The check stops at the first error. If it reports `Missing owner for a nonempty partition`, later roots may still have unchecked deletion records.
 Keep all Stores stopped. Before any restart, repeat `--check` with each unchecked root first, including **all** roots each time.
 If a deletion is pending or another error occurs, inspect the paths offline. Do not start the Store to investigate.
 A deletion check alone does not establish eligibility for conversion.
 
-Stage sibling copies only after a successful eligibility check and backup verification.
-Keep services stopped, verify every staged root against the PD inventory and switch only the complete set. Recheck before startup.
-If staging fails or the source changes, preserve both sets and start over from a verified source. Never start a partial set.
+After a successful eligibility check and backup verification, run `--stage` once with the same complete root set.
+Require exit 0, the final `All roots staged` message and a complete set of sibling roots with no `INCOMPLETE` marker.
+A missing marker alone does not establish success. If staging fails or the source changes, keep services stopped, quarantine
+every staged output outside Store discovery paths, and start over from an unchanged, verified source.
+Compare every staged root with the PD inventory and switch only the complete set. Recheck before startup.
 
 Check every target directory before switching. If a check fails before the first rename, leave the original directories in place.
-For a partial switch, undo only the renames confirmed to belong to this attempt.
+For a partial switch, keep services stopped and undo only the renames confirmed to belong to this attempt.
+On each affected volume, move any activated `storage` to a fresh quarantine path before renaming `storage.1.7` back to `storage`.
 An existing `storage.1.7` may be from an earlier upgrade. If in doubt, restore the independent cold backup.
 
 ##### Acceptance and rollback

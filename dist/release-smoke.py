@@ -369,7 +369,9 @@ def stage_vermeer(source, supervisor, supervisor_license, arch, destination):
         shutil.copytree(source / "release-docs/licenses", root / "licenses", symlinks=True)
         license_path = root / "licenses/LICENSE-supervisord.txt"
         license_text = Path(supervisor_license).read_bytes()
-        if license_path.is_file() and not license_path.is_symlink():
+        # Compare the stored name: a case-insensitive lookup also finds other spellings.
+        if (license_path.name in os.listdir(license_path.parent) and
+                license_path.is_file() and not license_path.is_symlink()):
             # The release documents may already include this license. Never replace different text.
             require(license_path.read_bytes() == license_text, f"Conflicting supervisor license: {license_path.name}")
         else:

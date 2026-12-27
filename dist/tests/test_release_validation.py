@@ -835,6 +835,43 @@ class ReleaseValidationTest(unittest.TestCase):
         self.assertEqual(supplied.read_bytes(), b"MIT")
         self.assertEqual(list(self.root.iterdir()), [source])
 
+    def test_vermeer_stage_requires_exact_supervisor_license_name(self):
+        source = self.vermeer_fixture()
+        exact = source / "release-docs/licenses/LICENSE-supervisord.txt"
+        variant = exact.with_name("LICENSE-Supervisord.txt")
+        variant.write_bytes(b"MIT")
+
+        def archived_licenses():
+            archive = self.stage(source)
+            with tarfile.open(archive) as stream:
+                names = [Path(name).name for name in stream.getnames()]
+            archive.unlink()
+            return [name for name in names if name.lower() == exact.name.lower()]
+
+        if exact.exists():  # This filesystem ignores case.
+            with self.assertRaisesRegex(FileExistsError, "(?i)LICENSE-supervisord"):
+                archived_licenses()
+        else:
+            self.assertEqual(sorted(archived_licenses()), [variant.name, exact.name])
+
+        # Repeat with case-insensitive lookup of the real entries, so every filesystem covers it.
+        def ignoring_case(method):
+            def call(path, *args, **kwargs):
+                if path.parent.name == "licenses":
+                    path = next((item for item in path.parent.iterdir()
+                                 if item.name.lower() == path.name.lower()), path)
+                return method(path, *args, **kwargs)
+            return call
+
+        with patch.object(Path, "is_file", ignoring_case(Path.is_file)), \
+                patch.object(Path, "open", ignoring_case(Path.open)):
+            with self.assertRaisesRegex(FileExistsError, "(?i)LICENSE-supervisord"):
+                archived_licenses()
+            self.assertEqual(variant.read_bytes(), b"MIT")
+            self.assertEqual(list(self.root.iterdir()), [source])
+            variant.rename(exact)
+            self.assertEqual(archived_licenses(), [exact.name])
+
     def test_vermeer_binary_keeps_common_content_checks(self):
         binary = self.stage(self.vermeer_fixture())
         with tarfile.open(binary) as stream:

@@ -194,7 +194,12 @@ HG_SERVER_STARTUP_TIMEOUT_S=300 HUGEGRAPH_VERSION=local \
   docker compose -f docker-compose-3pd-3store-3server.yml up -d --wait
 ```
 
-该拓扑中的 Store 不能访问外网，启动时无法下载可选的 jemalloc 库，因此使用默认内存分配器。如需使用 jemalloc，请从 [`binary-1.5` 分支](https://github.com/apache/hugegraph-doc/tree/binary-1.5/dist/server)下载对应架构的文件，并挂载到每个 Store 的 `/hugegraph-store/bin/libjemalloc.so`（x86_64）或 `/hugegraph-store/bin/libjemalloc_aarch64.so`（ARM64）。启动脚本会校验 MD5，不会加载其他构建的库。
+包含 [#3584](https://github.com/apache/hugegraph/pull/3584) 改动的 Store 镜像自带 Ubuntu 的 `libjemalloc2` 软件包。
+如果 `LD_PRELOAD` 已包含 `libjemalloc`，Store 会沿用该设置。否则，入口脚本会在镜像自带的库可读时预加载它。
+使用自带的库无需另外下载或挂载。仅将文件挂载到 `/hugegraph-store/bin` 无法覆盖预加载的库。
+
+未包含该软件包的旧版 Store 镜像在内部网络中无法获取 jemalloc 时，仍可使用默认内存分配器启动。
+如需使用镜像自带的库，请更新或重新构建 Store 镜像。
 
 ## 环境变量参考
 

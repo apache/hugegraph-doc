@@ -192,7 +192,12 @@ HG_SERVER_STARTUP_TIMEOUT_S=300 HUGEGRAPH_VERSION=local \
   docker compose -f docker-compose-3pd-3store-3server.yml up -d --wait
 ```
 
-The Stores have no internet access here, so they cannot download the optional jemalloc library at startup and run with the default allocator. To use jemalloc, download the file for your architecture from the [`binary-1.5` branch](https://github.com/apache/hugegraph-doc/tree/binary-1.5/dist/server) and mount it into each Store as `/hugegraph-store/bin/libjemalloc.so` (x86_64) or `/hugegraph-store/bin/libjemalloc_aarch64.so` (ARM64). The start script checks the MD5 and does not load any other build.
+Store images built with [#3584](https://github.com/apache/hugegraph/pull/3584) include Ubuntu's `libjemalloc2` package.
+If `LD_PRELOAD` already contains `libjemalloc`, Store keeps that setting. Otherwise, the entrypoint preloads the packaged library if it is readable.
+No separate download or mount is needed to use the bundled library. A file mounted under `/hugegraph-store/bin` alone cannot override the preload.
+
+Older Store images without the package can still start with the default allocator if jemalloc is unavailable on the internal network.
+Update or rebuild the Store image to use the bundled library.
 
 ## Environment Variable Reference
 

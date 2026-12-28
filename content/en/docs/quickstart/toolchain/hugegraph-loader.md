@@ -1024,6 +1024,8 @@ On a regular import, Loader rewrites the failure file and removes it if empty. A
 1. Use a separate mapping file path for each target graph from the first import. For example, `east.json` and `west.json` use
    `east/failure-data` and `west/failure-data` respectively. Changing only the graph name reuses the same directory. Back it up before editing.
    Correct only the data rows in each `.error` file. Keep the diagnostic lines and any `.header` files intact.
+   If you cannot match a multiline diagnostic in an older `.error` file to a data row, compare the original input with the graph before replay.
+   Failure mode cannot recover a row missing from the file.
 2. Before retrying any addition, count each occurrence in the original input and compare the expected total with the current graph value.
    Identical failed rows can share one entry. An interrupted replay can leave rows in the file even after Loader has applied them.
    If Loader reports an unknown `SUM` outcome, the addition may have taken effect without a new `.error` entry.

@@ -184,6 +184,7 @@ curl -o /dev/null -w '%{http_code}\n' -u "admin:${HUGEGRAPH_ADMIN_PASSWORD}" \
 如果使用自行构建的镜像，请重新构建 PD、Store 和 Server 镜像（见最小 HStore 一节），不要拉取，并在执行 `up` 时保留 `HUGEGRAPH_VERSION=local`，否则 Compose 会使用 `latest` 镜像。如果主机需要更长的启动时间，也请保留 `HG_SERVER_STARTUP_TIMEOUT_S`：
 
 ```bash
+cd "$(git rev-parse --show-toplevel)/docker"
 docker compose -f docker-compose-3pd-3store-3server.yml down
 # 更新源码，然后重新构建 hugegraph/pd:local、hugegraph/store:local 和 hugegraph/server:local
 cd "$(git rev-parse --show-toplevel)/docker"

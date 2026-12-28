@@ -182,6 +182,7 @@ A new cluster keeps three replicas of each partition. PD stores the replica coun
 With images that you built yourself, build the PD, Store and Server images again (see the minimal HStore section) instead of pulling them, and keep `HUGEGRAPH_VERSION=local` on `up`. Without it Compose uses the `latest` images. Keep `HG_SERVER_STARTUP_TIMEOUT_S` too if your host needs it:
 
 ```bash
+cd "$(git rev-parse --show-toplevel)/docker"
 docker compose -f docker-compose-3pd-3store-3server.yml down
 # update the source, then build hugegraph/pd:local, hugegraph/store:local and hugegraph/server:local again
 cd "$(git rev-parse --show-toplevel)/docker"

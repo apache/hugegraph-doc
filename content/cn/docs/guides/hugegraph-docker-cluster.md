@@ -194,7 +194,7 @@ HG_SERVER_STARTUP_TIMEOUT_S=300 HUGEGRAPH_VERSION=local \
   docker compose -f docker-compose-3pd-3store-3server.yml up -d --wait
 ```
 
-包含 [#3584](https://github.com/apache/hugegraph/pull/3584) 改动的 Store 镜像自带 Ubuntu 的 `libjemalloc2` 软件包。
+自 HugeGraph 1.8.0 起，Store 镜像自带 Ubuntu 的 `libjemalloc2` 软件包。
 如果 `LD_PRELOAD` 已包含 `libjemalloc`，Store 会沿用该设置。否则，入口脚本会在镜像自带的库可读时预加载它。
 使用自带的库无需另外下载或挂载。仅将文件挂载到 `/hugegraph-store/bin` 无法覆盖预加载的库。
 

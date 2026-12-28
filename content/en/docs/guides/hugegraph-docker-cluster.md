@@ -192,7 +192,7 @@ HG_SERVER_STARTUP_TIMEOUT_S=300 HUGEGRAPH_VERSION=local \
   docker compose -f docker-compose-3pd-3store-3server.yml up -d --wait
 ```
 
-Store images built with [#3584](https://github.com/apache/hugegraph/pull/3584) include Ubuntu's `libjemalloc2` package.
+Since HugeGraph 1.8.0, the Store image includes Ubuntu's `libjemalloc2` package.
 If `LD_PRELOAD` already contains `libjemalloc`, Store keeps that setting. Otherwise, the entrypoint preloads the packaged library if it is readable.
 No separate download or mount is needed to use the bundled library. A file mounted under `/hugegraph-store/bin` alone cannot override the preload.
 

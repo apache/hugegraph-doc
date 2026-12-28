@@ -1017,7 +1017,20 @@ For example, if the mapping file has an input source with id `1` holding a verte
 - 3.error: the failed lines of input source 3
 - 3.header: the header of input source 3
 
-> A `.error` file that turns out to be empty is deleted when the Loader exits, so only the input sources that really had failed lines leave a file behind. In incremental mode new failures are appended to the existing file, otherwise the file is rewritten from scratch.
+On a regular import, Loader rewrites the failure file and removes it if empty. An incremental import appends new failures to the existing file.
+
+**Retry failed rows with the standalone Loader (1.8)**
+
+1. Keep a separate `failure-data` directory for each target graph. Back it up elsewhere before editing.
+   Correct only the data rows in each `.error` file. Keep the diagnostic lines and any `.header` files intact.
+2. Use the original mapping and graph with `--failure-mode true`. Turn off `--incremental-mode`. Replay leaves the source checkpoint unchanged.
+   For a live replay, omit `--clear-all-data`, `--max-read-lines`, `--start-file` and `--end-file`.
+   For a limited preview, add `--dry-run true --max-read-lines 1`. A preview leaves the graph and failure files unchanged.
+3. Check each input after a full replay. If all vertices in `1.error` now succeed but some edges still fail, Loader leaves `1.error` empty
+   and writes only the remaining failures to `3.error`. Keep the empty file so the next replay skips input `1`.
+
+Identical failed rows share one log entry. An interrupted replay may already have written some rows.
+Before retrying a `SUM` update, compare the graph with the original input and each failure file to avoid missing or double-counting values.
 
 ##### 3.4.3 logs directory file description
 

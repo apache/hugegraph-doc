@@ -1021,16 +1021,25 @@ On a regular import, Loader rewrites the failure file and removes it if empty. A
 
 **Retry failed rows with the standalone Loader (1.8)**
 
-1. Keep a separate `failure-data` directory for each target graph. Back it up elsewhere before editing.
+1. Use a separate mapping file path for each target graph from the first import. For example, `east.json` and `west.json` use
+   `east/failure-data` and `west/failure-data` respectively. Changing only the graph name reuses the same directory. Back it up before editing.
    Correct only the data rows in each `.error` file. Keep the diagnostic lines and any `.header` files intact.
-2. Use the original mapping and graph with `--failure-mode true`. Turn off `--incremental-mode`. Replay leaves the source checkpoint unchanged.
+2. Before retrying any addition, count each occurrence in the original input and compare the expected total with the current graph value.
+   Identical failed rows can share one entry. An interrupted replay can leave rows in the file even after Loader has applied them.
+   If Loader reports an unknown `SUM` outcome, the addition may have taken effect without a new `.error` entry.
+   For example, if two identical rows each add 3 to an initial value of 10 and the graph shows 16, do not replay either row.
+   Retry only additions you can confirm are missing.
+3. Use the original mapping and graph with `--failure-mode true`. Turn off `--incremental-mode`. Replay leaves the source checkpoint unchanged.
    For a live replay, omit `--clear-all-data`, `--max-read-lines`, `--start-file` and `--end-file`.
    For a limited preview, add `--dry-run true --max-read-lines 1`. A preview leaves the graph and failure files unchanged.
-3. Check each input after a full replay. If all vertices in `1.error` now succeed but some edges still fail, Loader leaves `1.error` empty
-   and writes only the remaining failures to `3.error`. Keep the empty file so the next replay skips input `1`.
 
-Identical failed rows share one log entry. An interrupted replay may already have written some rows.
-Before retrying a `SUM` update, compare the graph with the original input and each failure file to avoid missing or double-counting values.
+Check each file after replay. If you enable `--use-prefilter true` or set `--vertex-edge-limit`, Loader keeps the original failure files
+even if some writes succeed.
+Skipping an input or any of its vertex or edge mappings also preserves that input's file.
+
+When a live replay finishes without filters or skipped mappings, each fully processed input keeps only the rows that still failed.
+If all vertices succeed but some edges still fail, Loader leaves `1.error` empty and keeps the failed edges in `3.error`.
+Keep the empty file so the next replay skips input `1`.
 
 ##### 3.4.3 logs directory file description
 

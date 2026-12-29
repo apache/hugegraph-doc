@@ -48,3 +48,11 @@ A quoted label may contain `key=value` text that is not an argument.
 {{< tabs label="Choose group=foo here" group="lang" >}}
 {{< tab label="Pick value=zzz" value="java" >}}quoted java{{< /tab >}}
 {{< /tabs >}}
+
+{{< tabs label="Example >}} text" group="lang" >}}
+{{< tab label="Say %}} here" value="java" >}}quoted delimiter{{< /tab >}}
+{{< /tabs >}}
+
+{{< tabs label=`Raw %}} text` group="lang" >}}
+{{< tab label=`Raw >}} text` value="java" >}}raw delimiter{{< /tab >}}
+{{< /tabs >}}

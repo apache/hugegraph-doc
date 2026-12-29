@@ -12,7 +12,7 @@ const root = path.resolve(__dirname, '../..');
 // ordinal, Print and Markdown templates.
 function build() {
   const destination = fs.mkdtempSync(path.join(os.tmpdir(), 'hg-tabs-ranks-'));
-  const result = spawnSync('hugo', [
+  const result = spawnSync(process.env.HUGO_BIN || 'hugo', [
     '--config', 'hugo.yaml,tests/ui-ai/fixtures/tabs.yaml',
     '--destination', destination, '--quiet',
   ], {
@@ -47,6 +47,8 @@ const docsGroups = [
   // label="Choose group=foo here" group="lang": the real group is lang, and
   // the tab's value=zzz inside its label is not its value.
   ['8', ['lang-5-java']],
+  ['9', ['lang-6-java']],
+  ['10', ['lang-7-java']],
 ];
 
 test('tab group ranks follow the source in HTML, Print, Book Print and Markdown', () => {
@@ -71,7 +73,8 @@ test('tab group ranks follow the source in HTML, Print, Book Print and Markdown'
     assert.deepEqual(groups(read('manual/index.html')), [['0', ['lang-java']], ['1', ['lang-2-java']]]);
 
     const markdown = read('docs/tabs-ranks/index.md');
-    for (const text of ['**Java**', '**Go**', 'first java', 'nested java', 'stepped java', 'ungrouped', 'quoted java']) {
+    for (const text of ['**Java**', '**Go**', 'first java', 'nested java', 'stepped java', 'ungrouped', 'quoted java',
+      'quoted delimiter', 'raw delimiter']) {
       assert.ok(markdown.includes(text), text);
     }
     assert.doesNotMatch(markdown, /td-tabs|lang-2-java/);

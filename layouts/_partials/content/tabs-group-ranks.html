@@ -24,7 +24,9 @@
        render order instead, which runs `{{% %}}` bodies first and nested
        bodies before their parent; there the deep-link id could land on a
        later group. */ -}}
-{{- $pattern := `(?s)\{\{([<%])\s*(/\*.*?\*/)?\s*(/)?\s*([A-Za-z0-9_./-]*)(.*?)\s*[>%]\}\}` -}}
+{{- /* Consume quoted arguments as units: only an unquoted delimiter
+       closes the shortcode. \x60 is the raw-string quote. */ -}}
+{{- $pattern := `(?s)\{\{([<%])\s*(/\*.*?\*/)?\s*(/)?\s*([A-Za-z0-9_./-]*)((?:"(?:[^"\\]|\\.)*"|\x60[^\x60]*\x60|[^"\x60])*?)\s*[>%]\}\}` -}}
 {{- $tokens := slice -}}
 {{- range findRESubmatch $pattern .RawContent -}}
   {{- if or (index . 2) (not (index . 4)) }}{{ continue }}{{ end -}}

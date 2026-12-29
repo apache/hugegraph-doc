@@ -124,14 +124,7 @@ test('route lookup strips the native version and language root from the permalin
   // Native peers come first; the reviewed route map only fills Docs gaps.
   assert.match(versionOptions, /partialCached "content\/version-targets\.html"/);
   assert.match(versionOptions, /#hg-version-fallback/);
-  // Native fallback/equivalent roots derive from .Home.RelPermalink ($href)
-  // so subpath baseURL prefixes (e.g. /project/) are preserved.
-  assert.match(versionOptions, /\$root = strings\.TrimSuffix "\/" \$href/);
-  assert.match(
-    versionOptions,
-    /if \$lang \}\}\{\{ \$root = strings\.TrimSuffix \(printf "\/%s" \$lang\) \$root \}\}\{\{ end/,
-  );
-  assert.doesNotMatch(versionOptions, /cond \(eq \$versionID "latest"\) "" \(printf "\/%s" \$versionID\)/);
+  // version-manifest.test.cjs verifies real mounted fallback and peer URLs.
 });
 
 test('palette executor and all anchors use the same target semantics', () => {

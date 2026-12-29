@@ -55,9 +55,9 @@ test('wrapper output keeps Palette choices and native version links identical', 
   try {
     // Latest-only is the wrapper default; --versions renders 1.7 natively
     // beside latest at /1.7/ in the same Hugo process.
-    for (const [args, versions] of [
-      [[], ['latest']],
-      [['--versions', '1.7'], ['latest', '1.7']],
+    for (const [args, versions, mount] of [
+      [[], ['latest'], ''],
+      [['--versions', '1.7', '--baseURL', 'https://example.org/project/'], ['latest', '1.7'], 'project/'],
     ]) {
       const site = fs.mkdtempSync(path.join(os.tmpdir(), 'hg-version-manifest-'));
       try {
@@ -70,12 +70,35 @@ test('wrapper output keeps Palette choices and native version links identical', 
             timeout: 300_000,
             env: {
               ...process.env,
+              HG_DOC_HISTORICAL_ORIGIN: undefined,
+              HG_DOC_SITE_ORIGIN: undefined,
               HG_DOC_STAGE_DIR: stages,
               HUGO_DATADIR: fixtureData,
             },
           },
         );
         assert.equal(build.status, 0, build.stderr);
+        if (mount) {
+          for (const locale of ['', 'cn/']) {
+            const rootPath = `/${mount}${locale}`;
+            for (const [file, route] of [
+              ['index.html', 'docs/quickstart/'],
+              ['index.md', 'docs/quickstart/'],
+              ['community/index.html', 'docs/contribution-guidelines/committer-guidelines/'],
+              ['community/index.md', 'docs/contribution-guidelines/committer-guidelines/'],
+              ['docs/download/download/index.html', 'docs/changelog/hugegraph-1.7.0-release-notes/'],
+            ]) {
+              const text = fs.readFileSync(path.join(site, locale, file), 'utf8');
+              assert.ok(text.includes(rootPath + route), `${locale}${file} lost the deployment prefix`);
+            }
+          }
+          const { action, anchors } = pageContract(site, 'cn/docs/changelog/hugegraph-1.8.0-release-notes/index.html');
+          const fallback = action.options.find(option => option.id === '1.7');
+          assert.equal(fallback.fallback, true);
+          assert.equal(fallback.equivalent, false);
+          assert.equal(fallback.url, '/project/1.7/cn/docs/#hg-version-fallback');
+          assert.equal(nativeOptions(anchors).get('1.7').href, fallback.url);
+        }
         for (const version of versions) {
           const prefix = version === 'latest' ? '' : `${version}/`;
           for (const relative of [
@@ -131,7 +154,7 @@ test('wrapper output keeps Palette choices and native version links identical', 
             assert.match(
               direct.url,
               new RegExp(
-                `^(?:https://hugegraph\\.apache\\.org)?/${prefix.replace('.', '\\.')}` +
+                `^(?:https://hugegraph\\.apache\\.org)?/${mount}${prefix.replace('.', '\\.')}` +
                   `${locale}docs/introduction/$`,
               ),
             );
@@ -148,7 +171,7 @@ test('wrapper output keeps Palette choices and native version links identical', 
             assert.equal(
               archived.url,
               versions.includes('1.7')
-                ? `/1.7/${locale}docs/introduction/`
+                ? `/${mount}1.7/${locale}docs/introduction/`
                 : `https://hugegraph.apache.org/versions/1.7/${locale}docs/introduction/`,
             );
             for (const option of action.options) {

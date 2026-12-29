@@ -113,17 +113,12 @@ Write these options in the properties file for the graph specified by `auth.grap
 
 | config option | default value | description |
 |---------------|---------------|-------------|
+| auth.audit_log_rate | 1000 | Maximum permission-check audit records per user per second; positive values are rounded up, and `0` disables these records. |
 | auth.cache_capacity | 10240 | Maximum entries per authentication cache; a non-negative integer. |
 | auth.cache_expire | 600 | Authentication client and Server cache expiration in seconds; a non-negative integer. |
 | auth.token_expire | 86400 | JWT lifetime in seconds; a non-negative integer. |
 | auth.token_secret | 32 random bytes encoded as Base64 | Authentication graph setting; the default is not written back to the file. Explicitly set the same strong random value on every node to validate tokens across restarts or nodes. HS256 requires at least 32 UTF-8 bytes. |
 {.td-table--wide}
-
-### Audit log rate {#audit-log-rate}
-
-`auth.audit_log_rate` limits permission-check audit records per user per second. The default is `1000`; `0` disables these records.
-
-Positive values are rounded up to the next integer. For example, `0.5` becomes `1` record/second and `10.5` becomes `11` records/second.
 
 ### Basic Config Options
 

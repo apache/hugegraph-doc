@@ -174,4 +174,18 @@ g.E().has('weight', P.within(1.0)).count()
 g.E().has('weight', P.lt(1.5d)).count()
 ```
 
+### 全局 has() 查询的索引要求
+
+索引规则取决于遍历的起点。全局 `g.V()` 或 `g.E()` 扫描中，`has()` 使用的每个用户属性都需要建立索引（例如数值属性上的 `.range()` 范围索引）。从已知顶点出发并沿其边扩展的遍历（如 `g.V(vertexId).outE('DocEdge').has('tag', 'x')`）会通过该顶点解析候选边，因此不需要为 `tag` 建立索引。没有适用的索引、主键查询或已知起点时，即使只有一个元素匹配，HugeGraph 也会抛出 `NoIndexException`。
+
+以下示例假设 `DocEdge` 具有未建索引的 `tag` 属性：
+
+```groovy
+// 全局扫描：`tag` 谓词需要为 `tag` 建立索引
+g.E().hasLabel('DocEdge').has('tag', 'x').count()
+
+// 已知顶点：同一谓词在该顶点的边上执行
+g.V('doc-a').outE('DocEdge').has('tag', 'x').count()
+```
+
 更多对比请参考 [Cypher 与 Gremlin 特性对比矩阵](/cn/docs/language/cypher-compatibility/) 及 [PropertyKey REST API](/cn/docs/clients/restful-api/propertykey/)。

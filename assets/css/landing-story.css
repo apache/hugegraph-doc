@@ -68,11 +68,11 @@
   transform:translateY(1px) scale(.98)
 }
 
-.hg-landing .btn svg {
+.hg-landing .btn .fa-arrow-right {
   transition:transform .3s var(--ease)
 }
 
-.hg-landing .btn:hover .ic-go {
+.hg-landing .btn:hover .fa-arrow-right {
   transform:translateX(4px)
 }
 
@@ -239,11 +239,24 @@
   .hg-landing .hg-sky { display: none; }
 }
 
+/* One heading: the product name is the display line, the tagline supports it.
+   The copy column is a size container so the name fits on one line at every width. */
+.hg-landing .hero-copy {
+  container-type:inline-size
+}
+
 .hg-landing .hero-brand {
-  margin:0 0 clamp(12px,1.4vw,20px);
-  color:#e2e9ff;
-  font:650 clamp(1.5rem,2.25vw,2.125rem)/1.15 var(--display);
-  letter-spacing:-.025em;
+  display:block
+}
+
+.hg-landing .hero-tagline {
+  display:block;
+  margin-top:.4em;
+  color:#dfe7ff;
+  font-size:max(min(1.3125rem,.75em),.5em);
+  font-weight:600;
+  line-height:1.2;
+  letter-spacing:-.018em
 }
 
 .hg-landing .hero-grid {
@@ -251,12 +264,6 @@
   grid-template-columns:minmax(0,.58fr) minmax(0,1fr);
   gap:24px;
   align-items:center
-}
-
-.hg-landing .hero h1 {
-  font-weight:600;
-  font-size:clamp(2.35rem,3.5vw,3.4rem);
-  line-height:1.06
 }
 
 .hg-landing .hero .lede {
@@ -274,12 +281,17 @@
   margin-top:34px
 }
 
-.hg-landing .hero-copy > * {
+.hg-landing .hero-copy > :not(h1),
+.hg-landing .hero h1 > span {
   animation:hg-rise-in .9s var(--ease) both
 }
 
+.hg-landing .hero h1 > .hero-tagline {
+  animation-delay:.05s
+}
+
 .hg-landing .hero-copy > .lede {
-  animation-delay:.08s
+  animation-delay:.1s
 }
 
 .hg-landing .hero-copy > .cta-row {
@@ -561,16 +573,52 @@ syntax:"<number>";inherits:true;initial-value:1
 
 .hg-landing.js .hgs-fallback,
 .hg-landing:not(.js) :is(button.hgs-lab, .copy-btn, .still) { display: none; }
+/* Without the script the layer links sit where the layer buttons will be: the compact two-column legend under the
+   plates, or the column beside them when the stack is wide enough for it (the script's own 712 px rule). */
 .hg-landing:not(.js) .hgs-labels {
-  position: static;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px 18px;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: -16px;
+  opacity: 1;
   pointer-events: auto;
 }
-.hg-landing:not(.js) .hgs-fallback { text-decoration: underline; text-underline-offset: 4px; }
-.hg-landing:not(.js) .hgs-scene { margin-inline: auto; }
+.hg-landing:not(.js) .hgs-fallback {
+  padding: 7px 9px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px rgba(228, 239, 255, .4);
+  font: 600 .75rem/1.3 var(--body);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.hg-landing:not(.js) .hgs-fallback:nth-of-type(1) { --i: 3; }
+.hg-landing:not(.js) .hgs-fallback:nth-of-type(2) { --i: 2; }
+.hg-landing:not(.js) .hgs-fallback:nth-of-type(3) { --i: 1; }
+.hg-landing:not(.js) .hgs-fallback:nth-of-type(4) { --i: 0; }
+@media (min-width: 1024px) {
+  @container hgstack (max-width: 711px) {
+    .hg-landing:not(.js) .hgs-inner {
+      --u: calc(min(100cqw, 505px, 100dvh - var(--nav-h) - 64px) / 600);
+      width: calc(600 * var(--u));
+      margin-inline: auto;
+    }
+  }
+  @container hgstack (min-width: 712px) {
+    .hg-landing:not(.js) .hgs-labels { position: absolute; inset: 0; display: block; margin: 0; pointer-events: none; }
+    .hg-landing:not(.js) .hgs-fallback {
+      position: absolute;
+      left: calc(var(--cx) + var(--S) * .7071 + 4 * var(--u) + 30px);
+      top: calc(var(--cy) - var(--i) * var(--rise) - 11px);
+      padding: 0;
+      box-shadow: none;
+      font: 650 max(14px, calc(17 * var(--u)))/1.35 var(--hgs-display, inherit);
+      white-space: nowrap;
+      pointer-events: auto;
+    }
+  }
+}
 .hg-landing:not(.js) .panel { display: block; }
 
 .hg-landing .hgs-lab {
@@ -880,14 +928,18 @@ syntax:"<number>";inherits:true;initial-value:1
   padding-bottom:24px
 }
 
-.hg-landing.live .hero-stack {
+/* Before the script runs the hero already has the animated hero's geometry, so the upgrade at the top moves nothing. */
+.hg-landing:is(.held, :not(.js)) .hero { padding-bottom:24px }
+
+.hg-landing:is(.live, .held, :not(.js)) .hero-stack {
   --stack-size:min(100%,calc((100dvh - var(--nav-h) - 64px) * 1.32))
 }
 
-.hg-landing.live #hg-stack[data-labels="none"] {
+.hg-landing:is(.live, .held) #hg-stack[data-labels="none"] {
   --stack-size:min(100%,calc((100dvh - var(--nav-h) - 64px) * 1))
 }
 
+.hg-landing.live .explore-hint { transition: opacity .3s ease-out; }
 .hg-landing.live .diving .explore-hint { opacity: 0; }
 
 .hg-landing.live .diving .hero {
@@ -1331,9 +1383,11 @@ syntax:"<number>";inherits:true;initial-value:1
 .hg-landing .cmd code::before { content: "$ "; color: #b6bcff; }
 .hg-landing .copy-btn {
   flex: none;
-  display: inline-flex;
+  display: inline-grid;
+  grid-template-columns: auto auto;
+  place-content: center;
   align-items: center;
-  gap: 8px;
+  gap: 0 8px;
   height: 44px;
   padding: 0 18px;
   border-radius: var(--r-pill);
@@ -1345,6 +1399,9 @@ syntax:"<number>";inherits:true;initial-value:1
 .hg-landing .copy-btn:focus-visible { outline-color: #fff; }
 .hg-landing .copy-btn:hover { background: var(--btn2-hover); }
 .hg-landing .copy-btn:active { transform: scale(.97); }
+/* the hidden second row reserves the width of the "Copied" label, so the button does not resize when its label changes */
+.hg-landing .copy-btn::after { content: attr(data-copied); content: attr(data-copied) / ""; grid-column: 2; height: 0; overflow: hidden; visibility: hidden; }
+.hg-landing #copy-label { text-align: center; }
 .hg-landing .copy-btn .ic-done,
 .hg-landing .copy-btn.done .ic-copy { display: none; }
 .hg-landing .copy-btn.done .ic-done { display: block; }
@@ -1412,32 +1469,28 @@ syntax:"<number>";inherits:true;initial-value:1
   padding-top:calc(var(--nav-h) + 32px)
 }
 
-.hg-landing .hero h1 {
-  font-size:clamp(2.1rem,6vw,3.2rem)
-}
-
 .hg-landing .hero-stack {
   width:100%;
   max-width:760px;
   margin:0 auto
 }
 
-.hg-landing.live .hero {
+.hg-landing:is(.live, .held, :not(.js)) .hero {
   align-items:flex-start;
   padding-top:calc(var(--nav-h) + 20px);
   padding-bottom:12px
 }
 
-.hg-landing.live .hero .lede {
+.hg-landing:is(.live, .held, :not(.js)) .hero .lede {
   margin-top:14px;
   font-size:1.06rem
 }
 
-.hg-landing.live .cta-row {
+.hg-landing:is(.live, .held, :not(.js)) .cta-row {
   margin-top:22px
 }
 
-.hg-landing.live #hg-stack[data-labels="none"] {
+.hg-landing:is(.live, .held) #hg-stack[data-labels="none"] {
   --stack-size:min(100%,calc((100dvh - var(--nav-h) - 318px) * 1))
 }
 
@@ -1503,11 +1556,20 @@ syntax:"<number>";inherits:true;initial-value:1
   grid-template-columns: minmax(0, 1fr) min(60%, 720px);
   gap: 24px;
 }
-.hg-landing .hero h1 { font-size: clamp(2.35rem, 3.5vw, 3.4rem); font-weight: 700; line-height: 1.08; }
+.hg-landing .hero h1 {
+  font-size: clamp(1.75rem, 3.6vw, 3.25rem); /* browsers without container units */
+  /* Sized against the copy column so the name fits on one line; if a wider fallback face or a larger root size
+     does not fit, it wraps between the two words instead of overflowing. */
+  font-size: clamp(min(1.75rem, 10cqi), 11.2cqi - 6px, 3.5rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -.035em;
+}
 .hg-landing .hero .lede { max-width: 29em; color: #e6edff; }
 .hg-landing .btn-primary { background: #fff; color: #3321bb; }
 .hg-landing .btn-primary:hover { background: #e9eeff; color: #251597; }
 .hg-landing .btn-ghost { color: #fff; }
+.hg-landing .hero :focus-visible { outline-color: #fff; }
 .hg-landing .story-guide { display: inline-flex; align-items: center; gap: .6rem; }
 .hg-landing .story-guide { margin-top: 24px; font-weight: 600; color: var(--accent); text-decoration: underline; text-underline-offset: 5px; }
 .hg-landing .explore-hint { position: absolute; left: 56%; bottom: 28px; display: flex; align-items: center; gap: 10px; font-size: .9rem; color: #edf2ff; }
@@ -1615,6 +1677,16 @@ syntax:"<number>";inherits:true;initial-value:1
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+  /* While the stage behind it is still the hero, the scrolled header keeps its over-hero colours. The story sets
+     .nav-over-hero only in that state; without the class the rule above applies unchanged. */
+  @media (forced-colors: none) {
+    .td-home:has(.hg-landing.live.nav-over-hero) > .td-site-header.td-scrolled {
+      --hg-home-nav-ink: initial;
+      --hg-home-nav-search: initial;
+      --hg-home-nav-hover: initial;
+      background: transparent;
+    }
+  }
 }
 
 /* The native shell owns menu, language, appearance, search and their focus. */
@@ -1629,7 +1701,7 @@ syntax:"<number>";inherits:true;initial-value:1
 
 /* Keep a compact desktop legend from enlarging the plates when it moves below them. */
 @media (min-width: 1024px) {
-  .hg-landing.live #hg-stack[data-labels="none"] { --stack-size: min(100%, 505px, calc(100dvh - var(--nav-h) - 64px)); }
+  .hg-landing:is(.live, .held) #hg-stack[data-labels="none"] { --stack-size: min(100%, 505px, calc(100dvh - var(--nav-h) - 64px)); }
 }
 
 /* Geometry can select the compact legend on desktop as well as mobile. */
@@ -1644,12 +1716,14 @@ syntax:"<number>";inherits:true;initial-value:1
 
 @media (max-width: 1023px) {
   .hg-landing .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .hg-landing .hero h1 { max-width: 24ch; font-size: clamp(2rem, 5.5vw, 3.15rem); }
+  /* One column: the name is capped lower so the first screen keeps the stack and its legend where they were. */
+  .hg-landing .hero h1 { font-size: clamp(min(1.75rem, 10cqi), 11.2cqi - 6px, 2.875rem); }
   .hg-landing .hero .lede { max-width: 40em; font-size: 1rem; line-height: 1.5; margin-top: 12px; }
   .hg-landing .cta-row { margin-top: 18px; }
-  .hg-landing.live .hero { padding-top: calc(var(--nav-h) + 24px); }
-  .hg-landing.live .hero-stack { --stack-size: min(100%, max(230px, calc(100dvh - 450px))); max-width: 620px; }
-  .hg-landing.live #hg-stack[data-labels="none"] { --stack-size: min(100%, max(230px, calc(100dvh - 450px))); }
+  .hg-landing:is(.live, .held, :not(.js)) .hero { padding-top: calc(var(--nav-h) + 24px); }
+  .hg-landing:is(.live, .held, :not(.js)) .hero-stack { --stack-size: min(100%, max(230px, calc(100dvh - 450px))); max-width: 620px; }
+  .hg-landing:not(.js) #hg-stack { --stack-size: min(100%, max(230px, calc(100dvh - 450px))); }
+  .hg-landing:is(.live, .held) #hg-stack[data-labels="none"] { --stack-size: min(100%, max(230px, calc(100dvh - 450px))); }
   .hg-landing .explore-hint { display: none; }
   .hg-landing .panel .copy { max-width: 100%; }
   .hg-landing.live .veil { -webkit-mask-image: linear-gradient(180deg, transparent 24%, #000 58%); mask-image: linear-gradient(180deg, transparent 24%, #000 58%); }
@@ -1657,20 +1731,19 @@ syntax:"<number>";inherits:true;initial-value:1
 @media (max-width: 479px) {
   .td-home:has(.hg-landing) .hg-ask-ai-launcher { bottom: max(16px, env(safe-area-inset-bottom)); }
   .hg-landing .btn { height: 46px; padding-inline: 18px; font-size: .875rem; }
-  .hg-landing .hero h1 { font-size: 2rem; }
   .hg-landing .hero .lede { text-wrap: balance; }
-  .hg-landing.live .hero { padding-top: calc(var(--nav-h) + 20px); }
+  .hg-landing:is(.live, .held, :not(.js)) .hero { padding-top: calc(var(--nav-h) + 20px); }
 }
 /* Short screens keep an actual diagram instead of a near-zero computed size.
    Two columns leave the complete headline and primary action reachable. */
 @media (min-width: 640px) and (max-height: 540px) {
   .hg-landing .hero-grid { grid-template-columns: minmax(0, .95fr) minmax(0, 1.1fr); align-items: center; }
-  .hg-landing.live .hero { align-items: center; padding-top: calc(var(--nav-h) + 12px); padding-bottom: 8px; }
-  .hg-landing .hero h1 { font-size: clamp(1.5rem, 3.1vw, 2rem); }
+  .hg-landing:is(.live, .held, :not(.js)) .hero { align-items: center; padding-top: calc(var(--nav-h) + 12px); padding-bottom: 8px; }
+  .hg-landing .hero h1 { font-size: clamp(1.5rem, 3.1vw, 2rem); font-size: clamp(1.5rem, 9cqi, 2.25rem); }
   .hg-landing .hero .lede { font-size: .8rem; line-height: 1.4; margin-top: 10px; }
   .hg-landing .cta-row { margin-top: 12px; gap: 8px; }
   .hg-landing .btn { height: 40px; padding-inline: 14px; font-size: .8rem; }
-  .hg-landing.live #hg-stack[data-labels="none"] { --stack-size: min(100%, max(220px, calc(100dvh - 135px))); }
+  .hg-landing:is(.live, .held) #hg-stack[data-labels="none"], .hg-landing:not(.js) #hg-stack { --stack-size: min(100%, max(220px, calc(100dvh - 135px))); }
   .hg-landing #hg-stack[data-labels="none"] .hgs-labels { margin-top: -26px; }
   .hg-landing #hg-stack[data-labels="none"] .hgs-lab { padding: 4px 6px; }
   .hg-landing #hg-stack[data-labels="none"] .hgs-lab-name { font-size: .625rem; }
@@ -1681,12 +1754,11 @@ syntax:"<number>";inherits:true;initial-value:1
 }
 /* Short portrait phones still expose every layer button before scrolling. */
 @media (max-width: 639px) and (max-height: 640px) {
-  .hg-landing.live .hero { padding-top: calc(var(--nav-h) + 8px); padding-bottom: 8px; }
-  .hg-landing .hero h1 { font-size: 1.65rem; }
+  .hg-landing:is(.live, .held, :not(.js)) .hero { padding-top: calc(var(--nav-h) + 8px); padding-bottom: 8px; }
   .hg-landing .hero .lede { font-size: .875rem; line-height: 1.4; margin-top: 10px; }
   .hg-landing .cta-row { margin-top: 12px; }
   .hg-landing .btn { height: 40px; }
-  .hg-landing.live #hg-stack[data-labels="none"] { --stack-size: 200px; }
+  .hg-landing:is(.live, .held) #hg-stack[data-labels="none"], .hg-landing:not(.js) #hg-stack { --stack-size: 200px; }
   .hg-landing #hg-stack[data-labels="none"] .hgs-labels {
     width: calc(100vw - 2 * var(--pad));
     margin-left: calc((100% - (100vw - 2 * var(--pad))) / 2);
@@ -1700,9 +1772,8 @@ syntax:"<number>";inherits:true;initial-value:1
   .hg-landing .hero { min-height: 100svh; }
 }
 @media (max-width:1023px) and (max-height:640px) {
-  .hg-landing .hero-brand { margin-bottom:8px; font-size:1.375rem; }
-  .hg-landing.live .hero .lede { margin-top:8px; }
-  .hg-landing.live .cta-row { margin-top:12px; }
+  .hg-landing:is(.live, .held, :not(.js)) .hero .lede { margin-top:8px; }
+  .hg-landing:is(.live, .held, :not(.js)) .cta-row { margin-top:12px; }
 }
 @media print {
   .hg-landing :is(.story, .stage, #components, #capabilities, #quickstart, #community) { background: #fff; }
@@ -1711,7 +1782,7 @@ syntax:"<number>";inherits:true;initial-value:1
   .hg-landing, .hg-landing .landing-content { --ink: #111 !important; --ink-2: #333 !important; --well: #fff !important; background: #fff !important; color: #111 !important; }
   .hg-landing.live .story, .hg-landing.live .stage { position: static; height: auto; overflow: visible; background: #fff; }
   .hg-landing.live .hero, .hg-landing .hero { position: relative; inset: auto; min-height: 0; height: auto; padding-block: 24px; visibility: visible !important; }
-  .hg-landing .hero-brand { color: inherit; }
+  .hg-landing .hero-tagline { color: inherit; }
   .hg-landing .hero-copy { opacity: 1 !important; visibility: visible !important; transform: none !important; }
   .hg-landing.live .stage-in { position: static; }
   .hg-landing :is(.hero-stack, .explore-hint, .story-transition, .still, .copy-btn, #world, #veil, #readout) { display: none !important; }
@@ -1722,4 +1793,24 @@ syntax:"<number>";inherits:true;initial-value:1
   .hg-landing .reveal { opacity: 1 !important; transform: none !important; }
   .hg-landing .panel .copy { max-width: none; }
   .hg-landing.live .panel, .hg-landing .panel { position: static; display: block; padding-block: 18px; opacity: 1 !important; visibility: visible !important; transform: none !important; break-inside: avoid; }
+}
+
+/* Beat hand-over. Scroll picks the beat. Under plain scrolling inside the story render() sets .stage-in.timed and the swap is
+   timed and interruptible: the leaving copy clears in 120 ms and only then leaves the page, the arriving copy rises to rest
+   after it. Transitions, not keyframes, so a reversal never flashes. Without .timed (story entry, layer shortcuts, jumps,
+   the static-to-live switch) every change is frame-exact. Screen and full motion only: the static story and print never
+   see these rules. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .hg-landing.live .panel .copy { opacity: 0; transform: translateY(10px); }
+  .hg-landing.live .panel.on .copy { opacity: 1; transform: none; }
+  .hg-landing.live .stage-in.timed .panel { transition: opacity .12s linear, visibility 0s linear .12s; }
+  .hg-landing.live .stage-in.timed .panel.on { transition: none; }
+  .hg-landing.live .stage-in.timed .panel .copy { transition: opacity 0s linear .12s, transform 0s linear .12s; }
+  /* a plain ease-out: the page's expo --ease would spend the rise in its first 100 ms and read as a cut */
+  .hg-landing.live .stage-in.timed .panel.on .copy { transition: opacity .36s cubic-bezier(.22,.61,.36,1) .14s, transform .36s cubic-bezier(.22,.61,.36,1) .14s; }
+}
+/* Desktop: the four beats share one grid cell, so the tallest defines the block and every heading starts on the same line. */
+@media screen and (min-width: 1024px) {
+  .hg-landing.live .stage-in { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; padding-top: var(--nav-h); }
+  .hg-landing.live .panel { position: relative; inset: auto; grid-area: 1 / 1; align-self: start; transform: translateY(var(--dy, 0px)); }
 }

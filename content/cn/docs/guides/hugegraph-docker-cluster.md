@@ -47,7 +47,9 @@ HG_PD_AUTH_SECRET_KEY='<24 字节随机值，例如 openssl rand -hex 24>'
 
 `HUGEGRAPH_ADMIN_PASSWORD` 非空时会以 `PASSWORD` 启用 Server 鉴权，Hubble 通过 Server API 自动识别该模式；该密码只在首次初始化内置 `admin` 账号。不设置或设为空值则关闭鉴权，这只适用于可信的本地环境。
 
-当前主线 Compose 会把 `HUGEGRAPH_AUTH_TOKEN_SECRET` 传给 `HG_SERVER_AUTH_TOKEN_SECRET`。同一密钥可让主线多 Server 副本验证相同 token，并在容器重建后继续验证已签发 token；HA Compose 还要求显式提供该密钥。`hugegraph/hugegraph:1.7.0` 单机镜像的 Docker 入口脚本只根据 `PASSWORD` 开启鉴权，不读取 `HG_SERVER_AUTH_TOKEN_SECRET`，因此不要把 `.env` 中该变量视为该镜像的固定 JWT 配置。若在 1.7.0 中需要固定 JWT secret，请在其认证图配置 `conf/graphs/hugegraph.properties` 中显式设置 `auth.token_secret`，并确保该配置随容器替换保留；认证图路径及密钥生成说明见[鉴权配置指南](/cn/docs/config/config-authentication/)。
+当前主线 Compose 会把 `HUGEGRAPH_AUTH_TOKEN_SECRET` 传给 `HG_SERVER_AUTH_TOKEN_SECRET`。同一密钥可让主线多 Server 副本验证相同 token，并在容器重建后继续验证已签发 token；HA Compose 还要求显式提供该密钥。
+
+`hugegraph/hugegraph:1.7.0` 单机镜像的 Docker 入口脚本只根据 `PASSWORD` 开启鉴权，不读取 `HG_SERVER_AUTH_TOKEN_SECRET`，因此不要把 `.env` 中该变量视为该镜像的固定 JWT 配置。若在 1.7.0 中需要固定 JWT secret，请在其认证图配置 `conf/graphs/hugegraph.properties` 中显式设置 `auth.token_secret`，并确保该配置随容器替换保留；认证图路径及密钥生成说明见[鉴权配置指南](/cn/docs/config/config-authentication/)。
 
 之后修改 `HUGEGRAPH_ADMIN_PASSWORD` 不会轮换已有密码，请使用用户 API 修改。
 
@@ -129,6 +131,10 @@ HUGEGRAPH_VERSION=local \
   docker compose -f docker-compose-3pd-3store-3server.yml up -d --wait
 ```
 
+如果主机负载较高，Server 在默认的 120 秒内未就绪，可以在上述命令的 `HUGEGRAPH_VERSION=local` 前加上 `HG_SERVER_STARTUP_TIMEOUT_S=300`。
+这样可将每个 Server 等待 REST 服务就绪的时间延长到 300 秒。后端初始化还需要额外时间。
+保留 `--wait`，并检查各项服务的健康状态。
+
 HA Hubble bind-mount `conf/hubble/hstore-ha.local.properties`；必须在启动前生成。该文件与最小 HStore 使用的 `hstore.local.properties` 分开生成，但两者从同一 `.env` 读取同一个 `HG_PD_AUTH_SECRET_KEY`。
 
 默认内置的启动顺序：
@@ -138,19 +144,27 @@ HA Hubble bind-mount `conf/hubble/hstore-ha.local.properties`；必须在启动�
 
 验证集群正常：PD 的 `/v1/health` 和 `/v1/ready` 是无需认证的探针；查询 Store 注册和分区数据属于受保护的 PD REST 管理接口，需用用户名 `hg` 和 `.env` 中的 `HG_PD_AUTH_SECRET_KEY` 进行 Basic 认证。
 
+该拓扑中 PD 和 Store 只加入内部网络 `hg-backend`，不发布宿主机端口，因此需要在容器内检查 PD 和 Store。任一检查失败时，以下命令会立即停止、输出节点名称并返回错误：
+
 ```bash
-set -a; . ./.env; set +a
-curl -fsS http://localhost:8620/v1/health      # PD 健康检查
-curl -fsS http://localhost:8520/v1/health      # Store 健康检查
-curl -fsS http://localhost:8080/versions        # Server
-for port in 8620 8621 8622; do
-  curl -fsS "http://localhost:${port}/v1/ready" | grep -q '"ready":true' || exit 1
-done
-curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" \
-  http://localhost:8620/v1/stores          # 认证后查看已注册的 Store
-curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" \
-  http://localhost:8620/v1/partitions      # 认证后查看分区分配
-curl -fsS http://localhost:8088/about           # Hubble
+(
+  set -a; . ./.env; set +a
+  ha() { docker compose -f docker-compose-3pd-3store-3server.yml "$@"; }
+  fail() { echo "$1: check failed" >&2; exit 1; }
+  curl -fsS http://localhost:8080/versions || fail server0        # Server
+  for node in pd0 pd1 pd2; do
+    ha exec -T "$node" curl -fsS http://localhost:8620/v1/ready || fail "$node"      # PD 就绪检查
+    echo
+  done
+  for node in store0 store1 store2; do
+    ha exec -T "$node" curl -fsS http://localhost:8520/v1/health || fail "$node"     # Store 健康检查
+  done
+  ha exec -T pd0 curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" \
+    http://localhost:8620/v1/stores || fail "pd0 stores"          # 认证后查看已注册的 Store
+  ha exec -T pd0 curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" \
+    http://localhost:8620/v1/partitions || fail "pd0 partitions"  # 认证后查看分区分配
+  curl -fsS http://localhost:8088/about || fail hubble            # Hubble
+)
 ```
 
 开启鉴权后，图列表接口应拒绝匿名请求并接受管理员：
@@ -163,7 +177,29 @@ curl -o /dev/null -w '%{http_code}\n' -u "admin:${HUGEGRAPH_ADMIN_PASSWORD}" \
   http://localhost:8080/graphspaces/DEFAULT/graphs                      # 期望 200
 ```
 
-另外两个 Server 分别在 `8081` 和 `8082` 上提供服务，其余 PD 和 Store 节点分别在 `8621`/`8622` 和 `8521`/`8522`。
+另外两个 Server 分别在 `8081` 和 `8082` 上提供服务。
+
+新集群的每个分区保留 3 个副本。PD 在首次启动时保存副本数，因此用旧版文件创建的集群仍是每个分区 1 个副本。旧版文件还使用单个 `hg-net` 网络，并发布 PD 和 Store 端口。切换到当前文件的步骤见 [Update an existing HA deployment](https://github.com/apache/hugegraph/blob/master/docker/README.md#update-an-existing-ha-deployment)。
+
+如果使用自行构建的镜像，请重新构建 PD、Store 和 Server 镜像（见最小 HStore 一节），不要拉取，并在执行 `up` 时保留 `HUGEGRAPH_VERSION=local`，否则 Compose 会使用 `latest` 镜像。如果主机需要更长的启动时间，也请保留 `HG_SERVER_STARTUP_TIMEOUT_S`：
+
+```bash
+cd "$(git rev-parse --show-toplevel)/docker"
+docker compose -f docker-compose-3pd-3store-3server.yml down
+# 更新源码，然后重新构建 hugegraph/pd:local、hugegraph/store:local 和 hugegraph/server:local
+cd "$(git rev-parse --show-toplevel)/docker"
+docker compose -f docker-compose-3pd-3store-3server.yml pull hubble
+# 如果数据卷由以 root 运行的旧镜像写入，请在此时修改其属主（见上面链接的章节）
+HG_SERVER_STARTUP_TIMEOUT_S=300 HUGEGRAPH_VERSION=local \
+  docker compose -f docker-compose-3pd-3store-3server.yml up -d --wait
+```
+
+自 HugeGraph 1.8.0 起，Store 镜像自带 Ubuntu 的 `libjemalloc2` 软件包。
+如果 `LD_PRELOAD` 已包含 `libjemalloc`，Store 会沿用该设置。否则，入口脚本会在镜像自带的库可读时预加载它。
+使用自带的库无需另外下载或挂载。仅将文件挂载到 `/hugegraph-store/bin` 无法覆盖预加载的库。
+
+未包含该软件包的旧版 Store 镜像在内部网络中无法获取 jemalloc 时，仍可使用默认内存分配器启动。
+如需使用镜像自带的库，请更新或重新构建 Store 镜像。
 
 ## 环境变量参考
 
@@ -203,6 +239,7 @@ curl -o /dev/null -w '%{http_code}\n' -u "admin:${HUGEGRAPH_ADMIN_PASSWORD}" \
 
 RocksDB 缓存使用堆外内存。未设置 `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE` 时，系统将优先根据容器内存限制（cgroup）自动计算；未配置容器限制时则按宿主机内存推导。
 由于默认 Docker Compose 未限制容器内存，各 Store 均会以宿主机整机容量估算；若单机部署多个 Store，建议显式配置容器内存限制，或直接为该变量指定字节数。
+
 此外，Store 启动脚本默认会根据系统空闲内存分配 JVM 堆与直接内存（上限各 2 GiB）。建议结合容器规格，通过 `JAVA_OPTS` 显式约束 JVM 内存（例如容器为 4 GiB 时配置 `JAVA_OPTS="-Xmx1g -XX:MaxDirectMemorySize=512m"`）。详细推导公式见 [HStore 配置参考](/cn/docs/quickstart/hugegraph/hugegraph-hstore/#rocksdb-memory-budget)。
 
 ### Server 变量
@@ -276,25 +313,12 @@ RocksDB 缓存使用堆外内存。未设置 `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE
 
 | 服务 | 宿主机端口 | 容器端口 | 用途 |
 |------|-----------|----------|------|
-| pd0 | 8620 | 8620 | REST API |
-| pd0 | 8686 | 8686 | gRPC |
-| pd1 | 8621 | 8620 | REST API |
-| pd1 | 8687 | 8686 | gRPC |
-| pd2 | 8622 | 8620 | REST API |
-| pd2 | 8688 | 8686 | gRPC |
-| store0 | 8500 | 8500 | gRPC |
-| store0 | 8510 | 8510 | Raft |
-| store0 | 8520 | 8520 | REST API |
-| store1 | 8501 | 8500 | gRPC |
-| store1 | 8511 | 8510 | Raft |
-| store1 | 8521 | 8520 | REST API |
-| store2 | 8502 | 8500 | gRPC |
-| store2 | 8512 | 8510 | Raft |
-| store2 | 8522 | 8520 | REST API |
 | server0 | 8080 | 8080 | Graph API |
 | server1 | 8081 | 8080 | Graph API |
 | server2 | 8082 | 8080 | Graph API |
 | hubble | 8088 | 8088 | Hubble 界面，默认绑定 `127.0.0.1` |
+
+该拓扑中的 PD 和 Store 不发布宿主机端口。在内部网络 `hg-backend` 上，每个 PD 节点使用 `8620`（REST API）和 `8686`（gRPC），每个 Store 节点使用 `8500`（gRPC）、`8510`（Raft）和 `8520`（REST API）。
 
 单机拓扑只发布 `8080` 和 `8088`；最小 HStore 拓扑发布 `8620`（PD REST）、`8520`（Store REST）、`8080` 和 `8088`。PD Raft 使用网络内的 `8610`，所有拓扑都不对外发布。
 
@@ -308,7 +332,8 @@ RocksDB 缓存使用堆外内存。未设置 `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE
 
    ```bash
    set -a; . ./.env; set +a
-   curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" http://localhost:8620/v1/stores
+   docker compose -f docker-compose-3pd-3store-3server.yml exec -T pd0 \
+     curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" http://localhost:8620/v1/stores
    ```
 
    3 个 Store 都显示 `"state":"Up"` 后，PD 才能为集群完成分区分配。
@@ -328,21 +353,50 @@ RocksDB 缓存使用堆外内存。未设置 `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE
    作为 bind mount 的宿主机目录必须对 UID `10001` 可写；旧镜像写入过的目录需要执行 `sudo chown -R 10001:10001 <dir>`，因为其中的文件仍归 root 所有。在 Kubernetes 上，Pod 安全上下文需要 `fsGroup: 10001`，Helm Chart 已为 PD 和 Store 设置，参见
    [Helm 升级和验证](/cn/docs/quickstart/hugegraph/hugegraph-helm/#5-升级和验证)。
 
-**查看运行时日志**：使用 `docker logs <container-name>`（如 `docker logs hg-pd0`）可直接查看日志，无需进入容器。基于当前 master 构建的 PD、Store 以及两个 Server 镜像（`hugegraph/hugegraph` 和 HStore 的
-`hugegraph/server`）都设置了 `STDOUT_MODE=true`，服务日志会输出到容器 stdout。对 Server 而言，Hadoop、ZooKeeper、SOFA、Netty 和 Commons 的 WARN 及以上日志也会输出到 stdout；Hadoop、Netty 和 Commons 的
-INFO 日志以及审计日志、慢查询日志仍只写入文件，ZooKeeper 和 SOFA 不输出 WARN 以下的日志。`/hugegraph-server/logs` 中包含 `hugegraph-server.log`、JVM
-崩溃日志（`hs_err_pid*.log`）和内存溢出时的堆转储（`heapdump_*/java_pid*.hprof`，每次启动一个目录，Server 及其启动的 JVM 分别写入各自的文件，除非某个 JVM 复用了同一次启动中先前的 PID；如果无法创建该目录，转储会直接写入
-`/hugegraph-server/logs`）。两个镜像都声明了 `VOLUME /hugegraph-server`，因此 `docker restart` 和 Compose 重新创建容器都会保留这些文件；`docker compose down` 会留下这个匿名卷，下一次 `up` 不会再挂载它，之后执行
-`down -v` 也不会删除它（请在 `down` 之前用 `docker inspect` 记下卷名，再用 `docker volume rm <name>` 删除；`docker volume prune` 会同时删除 Docker
-主机上所有其他未使用的匿名卷），所以请使用具名卷或绑定挂载来保留这些文件。Kubernetes 每次重启都会新建容器，因此需要在 `/hugegraph-server/logs` 挂载 `emptyDir` 或 PersistentVolumeClaim。请为每个 Pod 使用单独的卷，或在共享 PVC 上为每个
-Pod 使用单独的目录（`subPathExpr: $(POD_NAME)`，并通过 Downward API 从 `metadata.name` 传入 `POD_NAME`；Helm Chart 两者都没有设置）：崩溃文件的名字各不相同，但日志文件本身的名字是固定的。只有当存储支持多个节点同时读写挂载（通常是
-`ReadWriteMany`）时，不同节点上的 Pod 才能共享同一个 PVC；`ReadWriteOnce` 的 PVC 只能被一个节点读写挂载，否则请为每个 Pod 使用单独的 PVC。Helm Chart 目前还不会挂载日志卷。堆转储可能和 JVM 堆一样大，而且每次启动都会使用新目录，因此反复内存溢出的
-Server 会把卷写满；请按需要保留的转储数量规划卷大小，并确保不超过 `ephemeral-storage` 限制或 `emptyDir` 的 `sizeLimit`（被驱逐时 `emptyDir` 会连同转储一起删除），也不要使用 `medium: Memory`。存活探针失败后，容器最早可能在转储开始后约
-`(failureThreshold - 1) × periodSeconds + timeoutSeconds` 被重启，kubelet 最多再等待 `terminationGracePeriodSeconds`
-就会终止它；请让这段时间长于写入一次堆转储所需的时间，否则在写转储的过程中重启会留下不完整的文件。启动脚本从不删除转储或 `heapdump_*` 目录，因为 computer 任务的 JVM 可能在 Server 退出后仍在使用它；每次启动到 Java 阶段都会留下一个目录，除非发生内存溢出否则为空。在该次启动的
-HugeGraph JVM 都已退出后可以删除旧目录，但不要动正在运行的 Server 最新的那个目录。要对所有 JVM 关闭堆转储，请在容器的环境变量中设置 `JAVA_TOOL_OPTIONS=-XX:-HeapDumpOnOutOfMemoryError`（可以使用 `docker run -e`，或在
-Compose 中 Server 服务的 `environment:` 里添加，自带的 Compose 文件没有设置它，或在 Kubernetes 中使用 `env`；只在宿主机 shell 中导出不会生效），这样会保留镜像默认的 `JAVA_OPTS`；把该参数加到 `JAVA_OPTS` 中只对 Server
-自身的 JVM 生效，而且会替换镜像默认值（`-XX:+UseContainerSupport -XX:MaxRAMPercentage=50 ...`），需要把这些参数一并写上。
+**先从容器外查看日志。** 使用 `docker logs <container-name>`，例如 `docker logs hg-pd0`。
+当前源码构建的 PD、Store 和两个 Server 镜像均设置 `STDOUT_MODE=true`，服务日志输出到 stdout。
+部分 Server 诊断仍需查文件：
+
+| 输出 | 查看位置 |
+| --- | --- |
+| 服务日志；Hadoop、ZooKeeper、SOFA、Netty、Commons 的 WARN 及以上日志 | 容器 stdout |
+| Hadoop、Netty、Commons 的 INFO；审计日志、慢查询日志 | Server 日志文件 |
+| Server 文件日志、JVM 崩溃日志和堆转储 | `/hugegraph-server/logs` |
+{.wide .expand}
+
+ZooKeeper 和 SOFA 不输出 WARN 以下的日志。转储命名、覆盖参数和安全清理方法见
+[Server 启动诊断](/cn/docs/quickstart/hugegraph/hugegraph-server/#515-启动脚本的参数)。
+
+**Docker 中优先使用具名卷。** 两个 Server 镜像都声明 `VOLUME /hugegraph-server`。
+重启或 Compose 重建会保留对应卷；但 `docker compose down` 会留下匿名卷，后续 `up` 不会重新挂载它。
+使用具名卷或绑定挂载，避免诊断文件留在难以找到的卷中。
+
+要删除旧匿名卷，先在 `down` 前用 `docker inspect` 记下卷名，再用 `docker volume rm <name>` 删除该卷。
+后续执行的 `down -v` 无法识别已经脱离容器的旧卷。
+
+**为每个 Kubernetes Pod 准备日志位置。** 在 `/hugegraph-server/logs` 挂载 `emptyDir` 或 PVC；当前 Helm Chart 不会自动添加日志卷。
+日志文件名固定，因此每个 Pod 应使用独立卷，或在共享卷中使用各自的目录。
+
+共享目录可用 `subPathExpr: $(POD_NAME)`，同时通过 Downward API 的 `metadata.name` 传入 `POD_NAME`；Chart 没有自动配置这两项。
+跨节点共享还要求存储支持多节点读写，通常为 `ReadWriteMany`。
+`ReadWriteOnce` 只允许一个节点读写挂载，否则应给每个 Pod 单独的 PVC。
+
+**为转储预留空间和写入时间。** 一份堆转储可能和 JVM 堆一样大，反复失败还会留下多个启动目录。
+卷容量应覆盖需要保留的转储，并满足 `ephemeral-storage` 和 `emptyDir.sizeLimit` 限制，不要使用内存型 `emptyDir`。
+Pod 被驱逐时，`emptyDir` 中的诊断文件也会丢失。存活探针和终止宽限时间应足够写完转储，否则可能只留下不完整文件。
+
+要对 Server 及其子 JVM 关闭转储，在容器内设置 `JAVA_TOOL_OPTIONS=-XX:-HeapDumpOnOutOfMemoryError`：
+可使用 `docker run -e`、Compose `environment:` 或 Kubernetes `env`。
+仅在宿主机 shell 导出不会生效，自带 Compose 也不会自动转发它；这种方式会保留镜像默认的 `JAVA_OPTS`。
+把开关放进 `JAVA_OPTS` 则只影响 Server，并替换其默认值，因此必须保留需要的容器内存参数。
+
+> [!DETAILS]- 探针时限与清理
+>
+> 存活探针失败后，约经过 `(failureThreshold - 1) × periodSeconds + timeoutSeconds` 即可能触发重启，
+> kubelet 最多再等待 `terminationGracePeriodSeconds` 就会终止进程。请让这些时间足够写完转储。
+>
+> 启动脚本不会删除 `heapdump_*` 目录，因为子 JVM 可能在 Server 退出后继续使用它。
+> 只有该次启动的所有 JVM 退出后才能清理旧目录，不要删除运行中 Server 最新的目录。
 
 > **版本范围**：上文描述的是基于当前 master 构建的镜像。1.7.0 及更早的镜像都没有设置 `STDOUT_MODE`，包括上文使用的单机镜像 `hugegraph/hugegraph:1.7.0`：`docker logs`
 > 只能看到入口脚本的输出，服务日志仍在容器内的 `logs/` 中（Server 为 `logs/hugegraph-server.log`）。

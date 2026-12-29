@@ -404,7 +404,7 @@ Property key-value pairs consist of the property name and value in JSON format. 
 | P.gte(number)                      | Vertices with property value greater than or equal to `number`   |
 | P.between(number1,number2)         | Vertices with property value greater than or equal to `number1` and less than `number2`  |
 | P.inside(number1,number2)          | Vertices with property value greater than `number1` and less than `number2`    |
-| P.outside(number1,number2)         | Vertices with property value less than `number1` and greater than `number2`    |
+| P.outside(number1,number2)         | Vertices with a property value strictly below `number1` or strictly above `number2` |
 | P.within(value1,value2,value3,...) | Vertices with property value equal to any of the given `values`     |
 
 **Query all vertices with age 29 and label person**

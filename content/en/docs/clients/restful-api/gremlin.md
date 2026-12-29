@@ -165,14 +165,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/gremlin
 {
 	"gremlin": "g.V('1:marko')",
 	"bindings": {},
-	"language": "gremlin-groovy",
-	"aliases": {}
+	"language": "gremlin-groovy"
 }
 ```
 
 Note:
 
-> Asynchronous requests cannot supply `aliases`. Server automatically binds `graph` to the current graph and `g` to its traversal source, and adds the URL graph name as an alias for `graph`. Scripts can use `graph`, `g`, or that graph name.
+> Asynchronous requests cannot supply `aliases`. The URL selects the graph; Server binds `graph` and `g` for that graph.
 
 ##### Response Status
 
@@ -200,8 +199,7 @@ Note:
 {
 	"gremlin": "g.E().hasLabel('created').limit(1)",
 	"bindings": {},
-	"language": "gremlin-groovy",
-	"aliases": {}
+	"language": "gremlin-groovy"
 }
 ```
 

@@ -1,3 +1,4 @@
+import datetime as dt
 import hashlib
 import importlib.util
 import json
@@ -232,7 +233,48 @@ print(json.dumps([person["asf_id"] for person in result["roles"]["pmc"]]))
                 roster._read_json(path)
 
     def test_checked_in_bundle_validates(self):
-        self.assertEqual([], roster.validate_bundle(90))
+        # The refresh is manual. Keep the real clock and surface the CLI warning in CI.
+        result = subprocess.run(
+            [sys.executable, "scripts/community_roster.py", "validate", "--warn-after-days", "90"],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        if result.stdout:
+            self.assertRegex(
+                result.stdout,
+                r"\A::warning file=data/community/roster\.json::"
+                r"community roster is \d+ days old \(threshold: 90\)\n\Z",
+            )
+            print("\n" + result.stdout, end="", flush=True)
+
+    def test_roster_age_warning_boundary(self):
+        retrieved = self.roster_timestamp()
+        with mock.patch.object(roster.dt, "datetime", wraps=dt.datetime) as clock:
+            clock.now.return_value = retrieved + dt.timedelta(days=90)
+            self.assertEqual([], roster.validate_bundle(90))
+
+            clock.now.return_value = retrieved + dt.timedelta(days=90, seconds=1)
+            with mock.patch.object(sys, "argv", ["community_roster.py", "validate"]), \
+                 mock.patch("builtins.print") as output:
+                self.assertEqual(0, roster.main())
+            output.assert_called_once_with(
+                "::warning file=data/community/roster.json::"
+                "community roster is 90 days old (threshold: 90)"
+            )
+
+    def test_future_roster_timestamp_is_an_error(self):
+        retrieved = self.roster_timestamp()
+        with mock.patch.object(roster.dt, "datetime", wraps=dt.datetime) as clock:
+            clock.now.return_value = retrieved - dt.timedelta(minutes=6)
+            with self.assertRaisesRegex(roster.RosterError, "in the future"):
+                roster.validate_bundle(90)
+
+    @staticmethod
+    def roster_timestamp():
+        value = json.loads(roster.ROSTER_PATH.read_text())["retrieved_at"]
+        return dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
 
     def test_unmapped_profile_must_be_exact_phonebook_url(self):
         with tempfile.TemporaryDirectory(prefix="community-profile-test-") as directory:

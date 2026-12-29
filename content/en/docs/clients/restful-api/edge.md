@@ -453,7 +453,7 @@ Key-value pairs of properties consist of the property name and value in JSON for
 | P.gte(number)                      | Edges with property value greater than or equal to number                        |
 | P.between(number1,number2)         | Edges with property value greater than or equal to number1 and less than number2 |
 | P.inside(number1,number2)          | Edges with property value greater than number1 and less than number2             |
-| P.outside(number1,number2)         | Edges with property value less than number1 and greater than number2             |
+| P.outside(number1,number2)         | Edges with a property value strictly below `number1` or strictly above `number2` |
 | P.within(value1,value2,value3,...) | Edges with property value equal to any of the given values                       |
 | P.textcontains(value)              | Edges with property value containing the given value (string type)               |
 | P.contains(value)                  | Edges with property value containing the given value (collection type)           |

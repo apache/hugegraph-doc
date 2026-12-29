@@ -76,8 +76,10 @@
         </div>
         <div class="wrap hero-grid">
           <div class="hero-copy">
-            <p class="hero-brand">Apache HugeGraph</p>
-            <h1>{{ $data.hero.title }}</h1>
+            <h1>
+              <span class="hero-brand">Apache HugeGraph</span>
+              <span class="hero-tagline">{{ $data.hero.title }}</span>
+            </h1>
             <p class="lede">{{ $data.hero.body }}</p>
             <div class="cta-row">
               <a class="btn btn-primary" href="{{ $data.hero.primary.url | relURL }}">
@@ -389,8 +391,8 @@
     <section class="section quick" id="quickstart" aria-labelledby="quickstart-title">
       <div class="wrap">
         <h2 id="quickstart-title" class="reveal">{{ $data.quickstart.title }}</h2>
-        <p class="sub">{{ $data.quickstart.body }}</p>
-        <div class="cmd reveal">
+        <p class="sub reveal" style="--i:1">{{ $data.quickstart.body }}</p>
+        <div class="cmd reveal" style="--i:2">
           <code id="cmd" tabindex="0">{{ $data.quickstart.command }}</code>
           <button class="copy-btn" id="copy" type="button"
                   data-copy="{{ $data.quickstart.copy }}"
@@ -415,7 +417,7 @@
       <div class="wrap">
         <div>
           <h2 id="community-title" class="reveal">{{ $data.community.title }}</h2>
-          <p class="sub">{{ $data.community.body }}</p>
+          <p class="sub reveal" style="--i:1">{{ $data.community.body }}</p>
         </div>
         <ul class="doors">
           {{ range $data.community.items }}

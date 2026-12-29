@@ -129,6 +129,10 @@ HUGEGRAPH_VERSION=local \
   docker compose -f docker-compose-3pd-3store-3server.yml up -d --wait
 ```
 
+If Server needs more than the default 120 seconds to become ready on a busy host, add `HG_SERVER_STARTUP_TIMEOUT_S=300` before `HUGEGRAPH_VERSION=local`.
+This example gives each Server up to 300 seconds for REST readiness. Allow extra time for backend initialization.
+Keep `--wait` and check the health of each service.
+
 HA Hubble bind-mounts `conf/hubble/hstore-ha.local.properties`; generate this before startup. It is separate from the minimal topology's `hstore.local.properties`, but both use the same `HG_PD_AUTH_SECRET_KEY` from `.env`.
 
 The default startup order is:
@@ -138,19 +142,27 @@ The default startup order is:
 
 Verify the cluster: PD `/v1/health` and `/v1/ready` probes require no authentication. Store registration and partition queries are protected PD REST management APIs: use Basic username `hg` and `HG_PD_AUTH_SECRET_KEY` from `.env`.
 
+In this topology PD and Store are only on the internal `hg-backend` network and publish no host port, so run their checks inside the containers. The block stops at the first check that fails, names the node and returns an error:
+
 ```bash
-set -a; . ./.env; set +a
-curl -fsS http://localhost:8620/v1/health      # PD health check
-curl -fsS http://localhost:8520/v1/health      # Store health check
-curl -fsS http://localhost:8080/versions        # Server
-for port in 8620 8621 8622; do
-  curl -fsS "http://localhost:${port}/v1/ready" | grep -q '"ready":true' || exit 1
-done
-curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?Load .env first}" \
-  http://localhost:8620/v1/stores          # Authenticated Store registration query
-curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?Load .env first}" \
-  http://localhost:8620/v1/partitions      # Authenticated partition query
-curl -fsS http://localhost:8088/about           # Hubble
+(
+  set -a; . ./.env; set +a
+  ha() { docker compose -f docker-compose-3pd-3store-3server.yml "$@"; }
+  fail() { echo "$1: check failed" >&2; exit 1; }
+  curl -fsS http://localhost:8080/versions || fail server0        # Server
+  for node in pd0 pd1 pd2; do
+    ha exec -T "$node" curl -fsS http://localhost:8620/v1/ready || fail "$node"      # PD readiness
+    echo
+  done
+  for node in store0 store1 store2; do
+    ha exec -T "$node" curl -fsS http://localhost:8520/v1/health || fail "$node"     # Store health check
+  done
+  ha exec -T pd0 curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?Load .env first}" \
+    http://localhost:8620/v1/stores || fail "pd0 stores"          # Authenticated Store registration query
+  ha exec -T pd0 curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?Load .env first}" \
+    http://localhost:8620/v1/partitions || fail "pd0 partitions"  # Authenticated partition query
+  curl -fsS http://localhost:8088/about || fail hubble            # Hubble
+)
 ```
 
 With authentication enabled, graph listing should reject anonymous access and accept the administrator:
@@ -163,7 +175,29 @@ curl -o /dev/null -w '%{http_code}\n' -u "admin:${HUGEGRAPH_ADMIN_PASSWORD}" \
   http://localhost:8080/graphspaces/DEFAULT/graphs                      # Expect 200
 ```
 
-The other Server nodes listen on `8081` and `8082`; the remaining PD and Store nodes use `8621`/`8622` and `8521`/`8522`.
+The other Server nodes listen on `8081` and `8082`.
+
+A new cluster keeps three replicas of each partition. PD stores the replica count on first start, so a cluster created with an earlier version of this file keeps one replica per partition. That version also used a single `hg-net` network and published the PD and Store ports. To switch to the current file, see [Update an existing HA deployment](https://github.com/apache/hugegraph/blob/master/docker/README.md#update-an-existing-ha-deployment).
+
+With images that you built yourself, build the PD, Store and Server images again (see the minimal HStore section) instead of pulling them, and keep `HUGEGRAPH_VERSION=local` on `up`. Without it Compose uses the `latest` images. Keep `HG_SERVER_STARTUP_TIMEOUT_S` too if your host needs it:
+
+```bash
+cd "$(git rev-parse --show-toplevel)/docker"
+docker compose -f docker-compose-3pd-3store-3server.yml down
+# update the source, then build hugegraph/pd:local, hugegraph/store:local and hugegraph/server:local again
+cd "$(git rev-parse --show-toplevel)/docker"
+docker compose -f docker-compose-3pd-3store-3server.yml pull hubble
+# if an image that ran as root wrote the volumes, change their owner now (see the linked section)
+HG_SERVER_STARTUP_TIMEOUT_S=300 HUGEGRAPH_VERSION=local \
+  docker compose -f docker-compose-3pd-3store-3server.yml up -d --wait
+```
+
+Since HugeGraph 1.8.0, the Store image includes Ubuntu's `libjemalloc2` package.
+If `LD_PRELOAD` already contains `libjemalloc`, Store keeps that setting. Otherwise, the entrypoint preloads the packaged library if it is readable.
+No separate download or mount is needed to use the bundled library. A file mounted under `/hugegraph-store/bin` alone cannot override the preload.
+
+Older Store images without the package can still start with the default allocator if jemalloc is unavailable on the internal network.
+Update or rebuild the Store image to use the bundled library.
 
 ## Environment Variable Reference
 
@@ -203,6 +237,7 @@ The following tables describe current master entrypoints and Compose files, not 
 
 RocksDB caches use off-heap memory. When `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE` is unset, the system sizes the cache automatically from the container memory limit (cgroup), or falls back to the host memory if no container limit is configured.
 Because the default Docker Compose file does not set a memory limit, each Store sizes its budget using the host's full capacity. When deploying multiple Stores on a single host, specify a container memory limit or set this variable directly to an explicit byte value.
+
 Additionally, the Store startup script sizes the JVM heap and direct memory based on host free memory by default (up to 2 GiB each). Constrain JVM memory explicitly via `JAVA_OPTS` to match your container budget (for example, `JAVA_OPTS="-Xmx1g -XX:MaxDirectMemorySize=512m"` for a 4 GiB container). See the [HStore configuration reference](/docs/quickstart/hugegraph/hugegraph-hstore/#rocksdb-memory-budget) for the detailed calculation rules.
 
 
@@ -282,25 +317,12 @@ Published ports in the three-node cluster:
 
 | Service | Host port | Container port | Purpose |
 |------|-----------|----------|------|
-| pd0 | 8620 | 8620 | REST API |
-| pd0 | 8686 | 8686 | gRPC |
-| pd1 | 8621 | 8620 | REST API |
-| pd1 | 8687 | 8686 | gRPC |
-| pd2 | 8622 | 8620 | REST API |
-| pd2 | 8688 | 8686 | gRPC |
-| store0 | 8500 | 8500 | gRPC |
-| store0 | 8510 | 8510 | Raft |
-| store0 | 8520 | 8520 | REST API |
-| store1 | 8501 | 8500 | gRPC |
-| store1 | 8511 | 8510 | Raft |
-| store1 | 8521 | 8520 | REST API |
-| store2 | 8502 | 8500 | gRPC |
-| store2 | 8512 | 8510 | Raft |
-| store2 | 8522 | 8520 | REST API |
 | server0 | 8080 | 8080 | Graph API |
 | server1 | 8081 | 8080 | Graph API |
 | server2 | 8082 | 8080 | Graph API |
 | hubble | 8088 | 8088 | Hubble UI, bound to `127.0.0.1` by default |
+
+PD and Store publish no host port in this topology. On the internal `hg-backend` network, every PD node uses `8620` (REST API) and `8686` (gRPC), and every Store node uses `8500` (gRPC), `8510` (Raft) and `8520` (REST API).
 
 Standalone publishes only `8080` and `8088`; minimal HStore publishes `8620` (PD REST), `8520` (Store REST), `8080`, and `8088`. PD Raft uses internal port `8610`, unpublished in all topologies.
 
@@ -314,7 +336,8 @@ Standalone publishes only `8080` and `8088`; minimal HStore publishes `8620` (PD
 
    ```bash
    set -a; . ./.env; set +a
-   curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?Load .env first}" http://localhost:8620/v1/stores
+   docker compose -f docker-compose-3pd-3store-3server.yml exec -T pd0 \
+     curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?Load .env first}" http://localhost:8620/v1/stores
    ```
 
    PD can complete partition allocation once all three Stores report `"state":"Up"`.
@@ -337,30 +360,48 @@ Standalone publishes only `8080` and `8088`; minimal HStore publishes `8620` (PD
    the pod security context needs `fsGroup: 10001`, which the Helm chart sets for PD and Store; see [Helm upgrade and
    verification](/docs/quickstart/hugegraph/hugegraph-helm/#5-upgrade-and-verification).
 
-**Runtime logs**: `docker logs <container-name>` (for example, `docker logs hg-pd0`) shows logs without entering containers. In images built from current
-master, the PD, Store and both Server images (`hugegraph/hugegraph` and the HStore `hugegraph/server`) set `STDOUT_MODE=true` and send service logs to stdout.
-For the Server, WARN and above from Hadoop, ZooKeeper, SOFA, Netty and Commons also reaches stdout; INFO from Hadoop, Netty and Commons and the audit and
-slow-query logs stay in files, and ZooKeeper and SOFA log nothing below WARN. `/hugegraph-server/logs` holds `hugegraph-server.log`, JVM crash logs
-(`hs_err_pid*.log`) and out-of-memory heap dumps (`heapdump_*/java_pid*.hprof`, one directory per start, so the Server and the JVMs it starts get separate files
-unless a JVM reuses an earlier PID from that start; if the directory cannot be created, dumps go to `/hugegraph-server/logs` itself). Both images declare
-`VOLUME /hugegraph-server`, so `docker restart` and a Compose recreate keep them; `docker compose down` leaves that anonymous volume behind unattached, and a
-later `down -v` does not remove it (note the volume name from `docker inspect` before `down` and delete it with `docker volume rm <name>`; `docker volume prune`
-would also delete every other unused anonymous volume on the Docker host), so use a named volume or bind mount to keep them reachable. Kubernetes starts a new
-container on every restart, so mount an `emptyDir` or a PersistentVolumeClaim at `/hugegraph-server/logs`. Give each pod its own volume, or a per-pod directory
-on a shared PVC (`subPathExpr: $(POD_NAME)`, with `POD_NAME` passed in from `metadata.name` through the Downward API; the Helm chart sets neither): crash files
-get distinct names, but the log files themselves have fixed names. Pods on different nodes can share one PVC only if its storage supports read-write mounts from
-several nodes (typically `ReadWriteMany`); a `ReadWriteOnce` claim is writable from one node only, so otherwise give each pod its own PVC. The Helm chart does
-not mount a logs volume yet. A heap dump can be as large as the JVM heap, and every start uses a new directory, so a Server that keeps running out of memory
-fills the volume; size it for the dumps you want to keep, keep it within any `ephemeral-storage` limit or `emptyDir` `sizeLimit` (eviction deletes the
-`emptyDir` with the dump), and do not use `medium: Memory`. A failing liveness probe can restart the container as soon as about
-`(failureThreshold - 1) × periodSeconds + timeoutSeconds` after a dump starts, and the kubelet kills it at most `terminationGracePeriodSeconds` after that; make
-that time longer than writing a heap dump takes, or a restart in the middle of a dump leaves a truncated file. The launcher never deletes dumps or `heapdump_*`
-directories, because a computer-job JVM can go on using one after its Server exits; each start that reaches Java leaves one, empty unless something ran out of
-memory. Delete old ones once no HugeGraph JVM from that launch is running, never the newest one of a running Server. To turn dumps off for every JVM, set
-`JAVA_TOOL_OPTIONS=-XX:-HeapDumpOnOutOfMemoryError` in the container's environment (`docker run -e`, an `environment:` entry on the Server service in Compose,
-which the shipped Compose files do not set, or `env` in Kubernetes; exporting it in the host shell has no effect), which keeps the image's default `JAVA_OPTS`;
-putting the flag in `JAVA_OPTS` affects the Server JVM only and replaces that default (`-XX:+UseContainerSupport -XX:MaxRAMPercentage=50 ...`), so repeat those
-flags.
+**Find logs without entering the container.** Use `docker logs <container-name>`, for example `docker logs hg-pd0`.
+Current source-built PD, Store and both Server images set `STDOUT_MODE=true` for service logs.
+Some Server diagnostics remain in files:
+
+| Output | Where to look |
+| --- | --- |
+| Service logs; Hadoop, ZooKeeper, SOFA, Netty and Commons WARN or above | Container stdout |
+| Hadoop, Netty and Commons INFO; audit and slow-query logs | Server log files |
+| Server file log, JVM crash logs and heap dumps | `/hugegraph-server/logs` |
+{.wide .expand}
+
+ZooKeeper and SOFA do not emit logs below WARN. For dump names, override options and safe cleanup, see
+[Server startup diagnostics](/docs/quickstart/hugegraph/hugegraph-server/#515-startup-script-options).
+
+**Keep Docker diagnostics attached.** Both Server images declare `VOLUME /hugegraph-server`.
+A restart or Compose recreate retains its volume, but `docker compose down` leaves an anonymous volume unattached to a later `up`.
+Prefer a named volume or bind mount. If removing an old anonymous volume, record its name with `docker inspect` before `down`,
+then remove that specific volume with `docker volume rm <name>`; a later `down -v` cannot identify the detached volume.
+
+**Give each Kubernetes Pod a log location.** Mount an `emptyDir` or PVC at `/hugegraph-server/logs`; the current Helm chart does not add one.
+Use a separate volume per Pod, or separate directories on a shared volume, because log file names are fixed.
+For shared directories, `subPathExpr: $(POD_NAME)` requires `POD_NAME` from the Downward API's `metadata.name`;
+the chart supplies neither setting. Sharing across nodes also requires a storage access mode that supports it, typically `ReadWriteMany`.
+A `ReadWriteOnce` claim permits read-write mounts from one node, so otherwise use one PVC per Pod.
+
+**Budget for dumps and restarts.** A dump can be as large as the JVM heap, and repeated failures leave multiple launch directories.
+Size storage for the dumps you retain; respect `ephemeral-storage` and `emptyDir.sizeLimit`, and avoid memory-backed `emptyDir`.
+Eviction removes `emptyDir` and its diagnostics. Allow enough liveness-probe and termination time for a dump to finish, or it may be truncated.
+
+To disable dumps for Server and child JVMs, set `JAVA_TOOL_OPTIONS=-XX:-HeapDumpOnOutOfMemoryError` inside the container environment:
+use `docker run -e`, Compose `environment:` or Kubernetes `env`. Exporting it only in the host shell is insufficient;
+the shipped Compose files do not forward it automatically. This preserves the image's default `JAVA_OPTS`.
+Setting the flag in `JAVA_OPTS` changes only Server and replaces its defaults, so retain the required container-memory options.
+
+> [!DETAILS]- Probe timing and cleanup
+>
+> A failing liveness probe can restart a container after approximately
+> `(failureThreshold - 1) × periodSeconds + timeoutSeconds`, followed by up to `terminationGracePeriodSeconds` before termination.
+> Allow more time than writing a dump needs.
+>
+> The launcher does not delete `heapdump_*` directories: a child JVM may still use one after Server exits.
+> Remove an old directory only after all JVMs from that launch have exited; keep the newest one of a running Server.
 
 > **Version scope**: the paragraph above describes current master images. No 1.7.0 or older image sets
 > `STDOUT_MODE`, including the standalone `hugegraph/hugegraph:1.7.0` used above: `docker logs` shows only entrypoint output, and service logs stay in `logs/`

@@ -368,7 +368,8 @@ test("manual candidates with changed stage inputs build while trusted events rej
   const tree = name => {
     const root = path.join(directory, name);
     for (const file of ["scripts/version_cache.py", "scripts/versioning.py", "scripts/oink_module.py",
-      "scripts/hugo_build.py", "go.mod", "go.sum", "versions.json", "toolchain.json", "data/docs_nav.json"]) {
+      "scripts/markdown_blocks.py", "scripts/hugo_build.py", "go.mod", "go.sum", "versions.json",
+      "toolchain.json", "data/docs_nav.json"]) {
       fs.mkdirSync(path.dirname(path.join(root, file)), {recursive: true});
       fs.copyFileSync(path.join(repository, file), path.join(root, file));
     }

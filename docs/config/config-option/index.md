@@ -109,7 +109,7 @@ Write these options in the properties file for the graph specified by `auth.grap
 
 | config option | default value | description |
 |---------------|---------------|-------------|
-| auth.audit_log_rate | 1000.0 | Maximum audit records per user per second. Non-negative values are truncated to integers: `1.9` becomes `1`; `0` or values below `1` suppress audit logging. Use a positive integer to retain audit records. |
+| auth.audit_log_rate | 1000 | Maximum permission-check audit records per user per second; positive values are rounded up, and `0` disables these records. |
 | auth.cache_capacity | 10240 | Maximum entries per authentication cache; a non-negative integer. |
 | auth.cache_expire | 600 | Authentication client and Server cache expiration in seconds; a non-negative integer. |
 | auth.token_expire | 86400 | JWT lifetime in seconds; a non-negative integer. |

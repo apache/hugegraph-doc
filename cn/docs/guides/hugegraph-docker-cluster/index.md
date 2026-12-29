@@ -131,6 +131,10 @@ HUGEGRAPH_VERSION=local \
   docker compose -f docker-compose-3pd-3store-3server.yml up -d --wait
 ```
 
+如果主机负载较高，Server 在默认的 120 秒内未就绪，可以在上述命令的 `HUGEGRAPH_VERSION=local` 前加上 `HG_SERVER_STARTUP_TIMEOUT_S=300`。
+这样可将每个 Server 等待 REST 服务就绪的时间延长到 300 秒。后端初始化还需要额外时间。
+保留 `--wait`，并检查各项服务的健康状态。
+
 HA Hubble bind-mount `conf/hubble/hstore-ha.local.properties`；必须在启动前生成。该文件与最小 HStore 使用的 `hstore.local.properties` 分开生成，但两者从同一 `.env` 读取同一个 `HG_PD_AUTH_SECRET_KEY`。
 
 默认内置的启动顺序：
@@ -140,19 +144,27 @@ HA Hubble bind-mount `conf/hubble/hstore-ha.local.properties`；必须在启动�
 
 验证集群正常：PD 的 `/v1/health` 和 `/v1/ready` 是无需认证的探针；查询 Store 注册和分区数据属于受保护的 PD REST 管理接口，需用用户名 `hg` 和 `.env` 中的 `HG_PD_AUTH_SECRET_KEY` 进行 Basic 认证。
 
+该拓扑中 PD 和 Store 只加入内部网络 `hg-backend`，不发布宿主机端口，因此需要在容器内检查 PD 和 Store。任一检查失败时，以下命令会立即停止、输出节点名称并返回错误：
+
 ```bash
-set -a; . ./.env; set +a
-curl -fsS http://localhost:8620/v1/health      # PD 健康检查
-curl -fsS http://localhost:8520/v1/health      # Store 健康检查
-curl -fsS http://localhost:8080/versions        # Server
-for port in 8620 8621 8622; do
-  curl -fsS "http://localhost:${port}/v1/ready" | grep -q '"ready":true' || exit 1
-done
-curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" \
-  http://localhost:8620/v1/stores          # 认证后查看已注册的 Store
-curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" \
-  http://localhost:8620/v1/partitions      # 认证后查看分区分配
-curl -fsS http://localhost:8088/about           # Hubble
+(
+  set -a; . ./.env; set +a
+  ha() { docker compose -f docker-compose-3pd-3store-3server.yml "$@"; }
+  fail() { echo "$1: check failed" >&2; exit 1; }
+  curl -fsS http://localhost:8080/versions || fail server0        # Server
+  for node in pd0 pd1 pd2; do
+    ha exec -T "$node" curl -fsS http://localhost:8620/v1/ready || fail "$node"      # PD 就绪检查
+    echo
+  done
+  for node in store0 store1 store2; do
+    ha exec -T "$node" curl -fsS http://localhost:8520/v1/health || fail "$node"     # Store 健康检查
+  done
+  ha exec -T pd0 curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" \
+    http://localhost:8620/v1/stores || fail "pd0 stores"          # 认证后查看已注册的 Store
+  ha exec -T pd0 curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" \
+    http://localhost:8620/v1/partitions || fail "pd0 partitions"  # 认证后查看分区分配
+  curl -fsS http://localhost:8088/about || fail hubble            # Hubble
+)
 ```
 
 开启鉴权后，图列表接口应拒绝匿名请求并接受管理员：
@@ -165,7 +177,29 @@ curl -o /dev/null -w '%{http_code}\n' -u "admin:${HUGEGRAPH_ADMIN_PASSWORD}" \
   http://localhost:8080/graphspaces/DEFAULT/graphs                      # 期望 200
 ```
 
-另外两个 Server 分别在 `8081` 和 `8082` 上提供服务，其余 PD 和 Store 节点分别在 `8621`/`8622` 和 `8521`/`8522`。
+另外两个 Server 分别在 `8081` 和 `8082` 上提供服务。
+
+新集群的每个分区保留 3 个副本。PD 在首次启动时保存副本数，因此用旧版文件创建的集群仍是每个分区 1 个副本。旧版文件还使用单个 `hg-net` 网络，并发布 PD 和 Store 端口。切换到当前文件的步骤见 [Update an existing HA deployment](https://github.com/apache/hugegraph/blob/master/docker/README.md#update-an-existing-ha-deployment)。
+
+如果使用自行构建的镜像，请重新构建 PD、Store 和 Server 镜像（见最小 HStore 一节），不要拉取，并在执行 `up` 时保留 `HUGEGRAPH_VERSION=local`，否则 Compose 会使用 `latest` 镜像。如果主机需要更长的启动时间，也请保留 `HG_SERVER_STARTUP_TIMEOUT_S`：
+
+```bash
+cd "$(git rev-parse --show-toplevel)/docker"
+docker compose -f docker-compose-3pd-3store-3server.yml down
+# 更新源码，然后重新构建 hugegraph/pd:local、hugegraph/store:local 和 hugegraph/server:local
+cd "$(git rev-parse --show-toplevel)/docker"
+docker compose -f docker-compose-3pd-3store-3server.yml pull hubble
+# 如果数据卷由以 root 运行的旧镜像写入，请在此时修改其属主（见上面链接的章节）
+HG_SERVER_STARTUP_TIMEOUT_S=300 HUGEGRAPH_VERSION=local \
+  docker compose -f docker-compose-3pd-3store-3server.yml up -d --wait
+```
+
+自 HugeGraph 1.8.0 起，Store 镜像自带 Ubuntu 的 `libjemalloc2` 软件包。
+如果 `LD_PRELOAD` 已包含 `libjemalloc`，Store 会沿用该设置。否则，入口脚本会在镜像自带的库可读时预加载它。
+使用自带的库无需另外下载或挂载。仅将文件挂载到 `/hugegraph-store/bin` 无法覆盖预加载的库。
+
+未包含该软件包的旧版 Store 镜像在内部网络中无法获取 jemalloc 时，仍可使用默认内存分配器启动。
+如需使用镜像自带的库，请更新或重新构建 Store 镜像。
 
 ## 环境变量参考
 
@@ -279,25 +313,12 @@ RocksDB 缓存使用堆外内存。未设置 `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE
 
 | 服务 | 宿主机端口 | 容器端口 | 用途 |
 |------|-----------|----------|------|
-| pd0 | 8620 | 8620 | REST API |
-| pd0 | 8686 | 8686 | gRPC |
-| pd1 | 8621 | 8620 | REST API |
-| pd1 | 8687 | 8686 | gRPC |
-| pd2 | 8622 | 8620 | REST API |
-| pd2 | 8688 | 8686 | gRPC |
-| store0 | 8500 | 8500 | gRPC |
-| store0 | 8510 | 8510 | Raft |
-| store0 | 8520 | 8520 | REST API |
-| store1 | 8501 | 8500 | gRPC |
-| store1 | 8511 | 8510 | Raft |
-| store1 | 8521 | 8520 | REST API |
-| store2 | 8502 | 8500 | gRPC |
-| store2 | 8512 | 8510 | Raft |
-| store2 | 8522 | 8520 | REST API |
 | server0 | 8080 | 8080 | Graph API |
 | server1 | 8081 | 8080 | Graph API |
 | server2 | 8082 | 8080 | Graph API |
 | hubble | 8088 | 8088 | Hubble 界面，默认绑定 `127.0.0.1` |
+
+该拓扑中的 PD 和 Store 不发布宿主机端口。在内部网络 `hg-backend` 上，每个 PD 节点使用 `8620`（REST API）和 `8686`（gRPC），每个 Store 节点使用 `8500`（gRPC）、`8510`（Raft）和 `8520`（REST API）。
 
 单机拓扑只发布 `8080` 和 `8088`；最小 HStore 拓扑发布 `8620`（PD REST）、`8520`（Store REST）、`8080` 和 `8088`。PD Raft 使用网络内的 `8610`，所有拓扑都不对外发布。
 
@@ -311,7 +332,8 @@ RocksDB 缓存使用堆外内存。未设置 `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE
 
    ```bash
    set -a; . ./.env; set +a
-   curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" http://localhost:8620/v1/stores
+   docker compose -f docker-compose-3pd-3store-3server.yml exec -T pd0 \
+     curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" http://localhost:8620/v1/stores
    ```
 
    3 个 Store 都显示 `"state":"Up"` 后，PD 才能为集群完成分区分配。

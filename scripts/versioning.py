@@ -3150,9 +3150,9 @@ HISTORICAL_ALIAS_RE = re.compile(r"(?m)^\s*-\s*['\"]?(/(?:cn/)?docs/[^'\"\s]*)")
 HISTORICAL_CHANGELOG_RE = re.compile(
     r"/(?:cn/)?docs/changelog/hugegraph-0\.[^/]+-release-notes"
 )
-MARKDOWN_FENCE_LINE_RE = re.compile(
-    r"^[ \t]*(?:>[ \t]*|(?:[-+*]|\d{1,9}[.)])[ \t]+)*(?P<marker>`{3,}|~{3,})(?P<info>.*)$"
-)
+MARKDOWN_QUOTE_RE = re.compile(r"^ {0,3}> ?")
+MARKDOWN_LIST_RE = re.compile(r"^ {0,3}(?:[-+*]|\d{1,9}[.)])(?P<gap> +|$)")
+MARKDOWN_FENCE_LINE_RE = re.compile(r"^ *(?P<marker>`{3,}|~{3,})(?P<info>.*)$")
 MARKDOWN_PROTECTED_RE = re.compile(
     r"<!--.*?-->|(?<!`)(?P<ticks>`+)(?!`)(?:(?!\n[ \t]*\n).)+?(?<!`)(?P=ticks)(?!`)", re.DOTALL
 )
@@ -3161,9 +3161,8 @@ MARKDOWN_PROTECTED_RE = re.compile(
 def markdown_rewrite_segments(source: str) -> list[tuple[str, bool]]:
     """Split Markdown into (text, rewritable) pieces that concatenate to source.
 
-    YAML front matter, fenced code blocks (backtick or tilde, also inside
-    lists and quotes) and inline code spans are protected; an unterminated
-    fence protects the rest of the file as CommonMark does.
+    Protect front matter, fenced code and inline code spans. An unclosed
+    fence lasts until its list item, block quote or document ends.
     """
     pieces: list[tuple[str, bool]] = []
     position = 0
@@ -3184,21 +3183,52 @@ def markdown_rewrite_segments(source: str) -> list[tuple[str, bool]]:
         pieces.append((text[cursor:], True))
 
     fence: str | None = None
+    # Each container requires a list continuation indent or a quote marker
+    # (None). Only expand tabs for matching. Preserve the original line bytes.
+    containers: list[int | None] = []
     for line in source[position:].splitlines(keepends=True):
-        body = line.rstrip("\r\n")
+        body = line.rstrip("\r\n").expandtabs(4)
+        for level, indent in enumerate(containers):
+            if indent is None:
+                quote = MARKDOWN_QUOTE_RE.match(body)
+                if quote:
+                    body = body[quote.end():]
+                    continue
+            elif not body.strip(" ") or body.startswith(" " * indent):
+                body = body[indent:]
+                continue
+            # A sibling or dedented line belongs to the enclosing block.
+            # Reprocess it below, including when it opens another fence.
+            del containers[level:]
+            fence = None
+            break
         if fence is not None:
             pieces.append((line, False))
-            if re.fullmatch(
-                rf"[ \t]*(?:>[ \t]*)*{re.escape(fence[0])}{{{len(fence)},}}[ \t]*",
-                body,
-            ):
+            if re.fullmatch(rf" {{0,3}}{re.escape(fence[0])}{{{len(fence)},}} *", body):
                 fence = None
             continue
+        while body:
+            if quote := MARKDOWN_QUOTE_RE.match(body):
+                containers.append(None)
+                body = body[quote.end():]
+            elif item := MARKDOWN_LIST_RE.match(body):
+                # CommonMark counts 1–4 spaces after a marker. Excess
+                # spaces indent the content and an empty item counts one.
+                gap = len(item["gap"])
+                width = item.start("gap") + (gap if 1 <= gap <= 4 and item.end() < len(body) else 1)
+                containers.append(width)
+                body = body[width:]
+            else:
+                break
         opening = MARKDOWN_FENCE_LINE_RE.match(body)
         if opening and not (
             opening["marker"][0] == "`" and "`" in opening["info"]
         ):
             flush()
+            # Some release examples are indented code after a lazy list
+            # continuation. Preserve them only within their four-column block.
+            if opening.start("marker") >= 4:
+                containers.append(4)
             fence = opening["marker"]
             pieces.append((line, False))
             continue

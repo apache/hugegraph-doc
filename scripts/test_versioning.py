@@ -2758,6 +2758,37 @@ class HistoricalLinkProtectionTest(unittest.TestCase):
             ))
             self.assertEqual(versioning.normalize_historical_links(root, "1.7"), 0)
 
+    def test_unclosed_fence_ends_with_its_list_item_or_quote(self) -> None:
+        code = '<a href="/docs/config/">example</a>'
+        link = '<a href="/docs/config/">outside</a>'
+        for opening, indent, boundary in (
+            ("- ```text", "  ", "\n"),
+            ("- ```text", "  ", "- "),
+            ("10) ~~~", "    ", "\n"),
+            ("-\t```", "\t", "\n"),
+            ("- item\n\n    ```", "    ", "\n"),
+            ("1. item\ncontinued paragraph\n\n    ```text\n", "    ", "\n"),
+            ("- - ~~~", "    ", "\n  "),
+            ("> ```", "> ", ""),
+            ("> 1. ~~~", ">    ", ">\n> "),
+            ("- > ```", "  > ", "\n  "),
+            ("- ```", "  ", f"\n~~~\n{code}\n~~~\n"),
+        ):
+            with self.subTest(opening=opening, boundary=boundary), tempfile.TemporaryDirectory() as temp_name:
+                root = Path(temp_name)
+                self._assembly(root)
+                protected = f"{opening}\n{indent}{code}\n{boundary}"
+                page = _write_page(root, "content/en/docs/page.md", protected + link)
+                self.assertEqual(versioning.normalize_historical_links(root, "1.7"), 1)
+                self.assertEqual(page.read_text(), protected + link.replace("/docs/", "/1.7/docs/"))
+                self.assertEqual(versioning.normalize_historical_links(root, "1.7"), 0)
+
+    def test_unclosed_top_level_fence_ignores_container_markers_in_code(self) -> None:
+        source = '  ```text\n- item\n> ```\n\n<a href="/docs/config/">example</a>\n'
+        pieces = versioning.markdown_rewrite_segments(source)
+        self.assertEqual("".join(text for text, _ in pieces), source)
+        self.assertFalse(any(rewritable for _, rewritable in pieces))
+
     def test_raw_html_attributes_gain_the_release_prefix(self) -> None:
         with tempfile.TemporaryDirectory() as temp_name:
             root = Path(temp_name)

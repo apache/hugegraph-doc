@@ -44,7 +44,7 @@ class BuildVersionsTest(unittest.TestCase):
             site_origin="https://example.com/", historical_origin=None, force_restage=False,
             workers=2, stage_only=False, skip_validation=False, asf_profile=None, asf_whoami=None,
             plan=self.root / "plan.json", resolved_manifest=self.root / "resolved.json",
-            navigation_root=self.root / "navigation")
+            navigation_root=build_versions.versioning.ROOT)
 
     def stage_one(self, restored, *, run=None, validate=None):
         with mock.patch.object(build_versions.version_cache, "restore", return_value=restored) as restore, \
@@ -92,6 +92,25 @@ class BuildVersionsTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 build_versions.stage_version(self.entry, self.args)
         record.assert_not_called()
+
+    def test_staging_tool_change_during_build_is_not_cached(self):
+        tools = self.root / "tools"
+        (tools / "scripts").mkdir(parents=True)
+        script = tools / "scripts/versioning.py"
+        script.write_text("original")
+        self.args.navigation_root = self.root / "frozen"
+        (self.args.navigation_root / "scripts").mkdir(parents=True)
+        (self.args.navigation_root / "scripts/versioning.py").write_text("original")
+        with mock.patch.object(build_versions.versioning, "ROOT", tools), \
+             mock.patch.object(build_versions.version_cache, "restore", return_value=False), \
+             mock.patch.object(build_versions.version_cache, "record") as record, \
+             mock.patch.object(build_versions.versioning, "validate_stage"), \
+             mock.patch.object(build_versions.subprocess, "run",
+                               side_effect=lambda *a, **kw: script.write_text("edited")) as run:
+            with self.assertRaisesRegex(ValueError, "staging tools changed"):
+                build_versions.stage_version(self.entry, self.args)
+            run.assert_called_once()
+            record.assert_not_called()
 
     def test_forced_restage_does_not_restore(self):
         self.args.force_restage = True
@@ -180,6 +199,24 @@ class BuildVersionsTest(unittest.TestCase):
         _, staged, run = self.run_execute([LATEST, archived("1.7")])
         staged.assert_called_once()
         run.assert_not_called()
+
+    def test_archive_snapshot_under_a_symlinked_temp_root(self):
+        real = self.root / "real"
+        real.mkdir()
+        alias = self.root / "alias"
+        alias.symlink_to(real, target_is_directory=True)
+
+        def stage(entry, args):
+            self.assertEqual(args.navigation_root.parent, real)
+            self.assertTrue((args.navigation_root / "content/cn/docs/_nav/start.md").is_file())
+            return "staged"
+
+        self.args.stage_only = True
+        for tmp in (real, alias):
+            with self.subTest(tmp=tmp), mock.patch.object(tempfile, "tempdir", str(tmp)):
+                self.args.stages = self.root / f"stages-{tmp.name}"
+                self.run_execute([LATEST, archived("1.7")], stage=stage)
+                self.assertEqual(list(real.iterdir()), [])
 
     def test_skip_validation_only_builds(self):
         self.args.skip_validation = True

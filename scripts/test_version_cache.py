@@ -341,6 +341,47 @@ class VersionCacheTests(unittest.TestCase):
         self.assertEqual(cache.snapshot(slot), before)
         self.assertTrue(cache.reusable(self.bundle, entry))
 
+    def test_failed_record_accepts_matching_peer_during_rollback(self):
+        entry = self.save()
+        slot = cache.version_directory(self.bundle, entry)
+        peer = self.root / "peer"
+        shutil.copytree(slot, peer)
+        (slot / "receipt.json").write_text("invalid")
+        rename = pathlib.Path.rename
+
+        def peer_wins(source, target):
+            if target == slot:
+                if source.name == "version":
+                    raise OSError("cannot publish")
+                rename(peer, slot)
+            return rename(source, target)
+
+        with mock.patch.object(pathlib.Path, "rename", peer_wins):
+            cache.record(self.bundle, entry, self.stage())
+        self.assertTrue(cache.reusable(self.bundle, entry))
+        self.assertFalse(peer.exists())
+        self.assertEqual(list(slot.parent.iterdir()), [slot])
+
+    def test_double_rename_failure_preserves_previous_slot_for_recovery(self):
+        entry = self.save()
+        slot = cache.version_directory(self.bundle, entry)
+        before = cache.snapshot(slot)
+        replacement = self.stage("replacement")
+        (replacement / "content/en/docs/index.md").write_text("replacement")
+        rename = pathlib.Path.rename
+
+        def cannot_publish_or_restore(source, target):
+            if target == slot:
+                raise OSError("disk failure")
+            return rename(source, target)
+
+        with mock.patch.object(pathlib.Path, "rename", cannot_publish_or_restore):
+            with self.assertRaisesRegex(OSError, "previous slot retained") as error:
+                cache.record(self.bundle, entry, replacement)
+        backup, = slot.parent.glob("record-*/replaced")
+        self.assertIn(str(backup), str(error.exception))
+        self.assertEqual(cache.snapshot(backup), before)
+
     def test_losing_restore_never_removes_the_winner(self):
         entry = self.save()
         output = self.root / "winner"

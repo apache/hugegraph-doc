@@ -38,13 +38,16 @@ import versioning
 
 
 SCHEMA = 4
-STAGE_INPUTS = (
+STAGE_TOOLS = (
     "scripts/versioning.py",
     "scripts/oink_module.py",
     "go.mod",
     "go.sum",
     "versions.json",
     "toolchain.json",
+)
+STAGE_INPUTS = (
+    *STAGE_TOOLS,
     "data/docs_nav.json",
     *versioning.SHELL_CONTENT_DIRS,
     *(path for path in versioning.SHELL_CONTENT if path.endswith("docs/SUMMARY.md")),
@@ -177,8 +180,10 @@ def record(cache_dir, entry, stage):
     if reusable(cache_dir, entry, expected_digest=tree_digest):
         return
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="record-", dir=destination.parent) as temporary:
-        staging = pathlib.Path(temporary) / "version"
+    temporary = pathlib.Path(tempfile.mkdtemp(prefix="record-", dir=destination.parent))
+    keep_backup = False
+    try:
+        staging = temporary / "version"
         staging.mkdir()
         shutil.copytree(stage, staging / "stage", symlinks=True)
         if stage_digest(staging / "stage", entry) != tree_digest:
@@ -187,7 +192,7 @@ def record(cache_dir, entry, stage):
             "stageKey": entry["stageKey"], "treeDigest": tree_digest}))
         if reusable(cache_dir, entry, expected_digest=tree_digest):
             return
-        replaced = pathlib.Path(temporary) / "replaced"
+        replaced = temporary / "replaced"
         try:
             destination.rename(replaced)
         except FileNotFoundError:
@@ -199,8 +204,17 @@ def record(cache_dir, entry, stage):
                 return
             # A peer may already have installed its own non-empty slot.
             if replaced.exists() and not destination.exists():
-                replaced.rename(destination)
+                try:
+                    replaced.rename(destination)
+                except OSError as error:
+                    if reusable(cache_dir, entry, expected_digest=tree_digest):
+                        return
+                    keep_backup = True
+                    raise OSError(f"cache rollback failed; previous slot retained at {replaced}") from error
             raise
+    finally:
+        if not keep_backup:
+            shutil.rmtree(temporary)
 
 
 def restore(cache_dir, entry, output):

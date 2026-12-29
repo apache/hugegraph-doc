@@ -65,6 +65,11 @@ def stage_version(entry, args):
         cwd=versioning.ROOT, check=True,
     )
     versioning.validate_stage(output, entry, entry["sha"])
+    # The child uses the working tree's scripts and locks, unlike the frozen
+    # navigation files. Never put a changed tool's output under the old key.
+    for name in version_cache.STAGE_TOOLS:
+        if version_cache.snapshot(versioning.ROOT / name) != version_cache.snapshot(args.navigation_root / name):
+            raise ValueError(f"staging tools changed during the build: {name}")
     try:
         version_cache.record(args.cache_dir, entry, output)
     except (OSError, ValueError) as error:
@@ -170,7 +175,8 @@ def execute(args):
     require_disjoint_directories(args)
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="hg-stage-inputs-") as directory:
-        args.navigation_root = Path(directory)
+        # The system temp root itself may be an alias (e.g. /var on macOS).
+        args.navigation_root = Path(directory).resolve()
         if any(entry["archived"] for entry in entries):
             freeze_stage_inputs(versioning.ROOT, args.navigation_root, manifest, entries)
         results = stage_all(args, manifest, entries)

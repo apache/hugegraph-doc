@@ -104,6 +104,10 @@ any other historical origin uses `<origin><id>/...`. `scripts/hugo.sh` passes `-
 `HG_DOC_HISTORICAL_ORIGIN` is set or `--all-versions` mounts every release, so local previews never link a local `/<id>/` that returns 404. The output
 validator accepts same-host `/versions/<id>/` only for versions the build did not render.
 
+Both ASF hosts serve the site at the domain root. Previews with a `baseURL` path prefix exercise version and language switching, search and aliases.
+Root-relative URLs written in raw HTML, including some archived images, and Apache redirect rules still assume a domain-root deployment. The output
+validator checks those files in the artifact. For subdirectory-only hosting, also check the actual HTTP paths of embedded assets.
+
 Archived article bodies (`.td-content`) must not link into latest or another archive's Docs; shared `/blog/`, `/community/`, `/about/` and the security
 guide are the reviewed exceptions. Emitted Markdown pages and RSS feeds get the same destination checks: every internal target must exist, archives stay
 in their edition and Docs targets keep their language.
@@ -223,7 +227,8 @@ and a short interaction GIF; keep the full captures as diagnostic evidence rathe
 
 Every build renders every selected version again. The stage cache stores migrated release content under `<version>/<stageKey>/` so worktrees with
 different inputs can share the cache. Keys cover the release SHA, `versioning.py`, `oink_module.py`, the locks, `versions.json`, `toolchain.json`,
-Docs navigation and the Python version. Both workers read one snapshot of the navigation inputs checked against the plan. WebP tools validate
+Docs navigation and the Python version. Both workers read one snapshot of the navigation inputs checked against the plan. A fresh stage rechecks
+the working tree's tools and locks against the snapshot before saving. If they changed, rerun with a fresh plan. WebP tools validate
 site assets and do not participate in staging. Editing tests, `update_oink.py` or templates keeps stages reusable.
 Restored stages are validated again; invalid receipts rebuild. Resume reuses only this existing validated cache path. Quick mode cannot certify missing
 historical or browser checks. Have an independent agent review the final combined diff for correctness, security, performance,

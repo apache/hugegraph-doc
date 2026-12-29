@@ -78,6 +78,12 @@ test('wrapper output keeps Palette choices and native version links identical', 
           },
         );
         assert.equal(build.status, 0, build.stderr);
+        // A custom destination must have the same latest-only sitemap set
+        // as a publication build, even when native archives are mounted.
+        const sitemaps = fs.readdirSync(site, { recursive: true })
+          .filter(file => path.basename(file) === 'sitemap.xml')
+          .map(file => file.split(path.sep).join('/')).sort();
+        assert.deepEqual(sitemaps, ['cn/sitemap.xml', 'en/sitemap.xml', 'sitemap.xml']);
         if (mount) {
           for (const locale of ['', 'cn/']) {
             const rootPath = `/${mount}${locale}`;

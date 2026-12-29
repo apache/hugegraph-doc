@@ -2206,7 +2206,10 @@ class VersionUrlTest(unittest.TestCase):
                     },
                 }
                 for version, branch in (("1.7", "release-1.7.0"), ("1.0", "release-1.0.0"))
-            ],
+            ] + [{
+                "target": {"path": "/_sitemap.xml", "sites": {"matrix": {"versions": ["1.7", "1.0"]}}},
+                "build": {"render": "never"},
+            }],
         )
         self.assertEqual(
             config["versions"],

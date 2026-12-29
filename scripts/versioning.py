@@ -2700,6 +2700,15 @@ def matrix_config(
             for language in ("en", "cn")
         },
     }
+    # Hugo renders an empty sitemap per archived language even when OINK
+    # excludes it from the index. Target Hugo's virtual sitemap page so the
+    # wrapper and publication builds agree for every destination.
+    archives = [entry["id"] for entry in entries if entry["archived"]]
+    if archives:
+        config["cascade"].append({
+            "target": {"path": "/_sitemap.xml", "sites": {"matrix": {"versions": archives}}},
+            "build": {"render": "never"},
+        })
     return config
 
 
@@ -2909,11 +2918,6 @@ def build_site(args: argparse.Namespace) -> None:
         run_hugo(command, cwd=ROOT, env=hugo_environment(go_executable))
         hugo_seconds = round(time.monotonic() - started, 3)
     error_documents = write_error_documents(output, manifest)
-    # OINK excludes archived URLs from the root index, but Hugo still writes
-    # an empty language sitemap for each archive. Keep only latest's files.
-    for version in selected[1:]:
-        for language in ("en", "cn"):
-            (output / by_id[version]["publishPath"] / language / "sitemap.xml").unlink(missing_ok=True)
     finalize_publication(output, args)
     metadata_dir = output / "build-metadata"
     metadata_dir.mkdir()

@@ -2793,6 +2793,32 @@ class HistoricalLinkProtectionTest(unittest.TestCase):
         self.assertEqual("".join(text for text, _ in pieces), source)
         self.assertFalse(any(rewritable for _, rewritable in pieces))
 
+    def test_indented_examples_and_prose_after_block_markers(self) -> None:
+        link = '<a href="/docs/config/">sample</a>'
+        for prefix, prose in (
+            ("a\n3. item\n\n", False),
+            ("a\n2) item\n\n", False),
+            ("a\n+\n\n", False),
+            ("a\n1.\n\n", False),
+            ("a\n1. item\n\n", True),
+            ("1. first\n3. next\n\n", True),
+            ("3. item\n\n", True),
+            ("paragraph\n", True),
+            ("Title\n=====\n", False),
+            ("Title\n-\n", False),
+            ("***\n", False),
+            ("- - -\n", False),
+            ("Note[^1].\n\n[^1]: first paragraph\n\n", True),
+            ("Term\n: definition\n\n", True),
+        ):
+            with self.subTest(prefix=prefix), tempfile.TemporaryDirectory() as temp_name:
+                root = Path(temp_name)
+                self._assembly(root)
+                page = _write_page(root, "content/en/docs/page.md", prefix + "    " + link)
+                self.assertEqual(versioning.normalize_historical_links(root, "1.7"), int(prose))
+                expected = link.replace("/docs/", "/1.7/docs/") if prose else link
+                self.assertEqual(page.read_text(), prefix + "    " + expected)
+
     def test_raw_html_attributes_gain_the_release_prefix(self) -> None:
         with tempfile.TemporaryDirectory() as temp_name:
             root = Path(temp_name)

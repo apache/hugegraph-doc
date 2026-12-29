@@ -844,9 +844,9 @@ def archived_content_link_errors(
 MARKDOWN_DESTINATION_RE = re.compile(
     r"\]\(\s*<?(?P<url>[^\s)<>]+)>?(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*\)"
 )
-# "[comment]: <> (...)" is the Markdown comment idiom: an empty destination.
+# Footnote definitions contain prose. The Markdown comment idiom "[comment]: <> (...)" has an empty destination.
 MARKDOWN_REFERENCE_RE = re.compile(
-    r"^\s{0,3}\[[^\]]+\]:\s*(?:<(?P<angle>[^<>\n]*)>|(?P<url>[^\s<>]+))"
+    r"^\s{0,3}\[(?!\^)[^\]]+\]:\s*(?:<(?P<angle>[^<>\n]*)>|(?P<url>[^\s<>]+))"
 )
 MARKDOWN_HTML_URL_RE = re.compile(
     r"""[\s<](?:href|src)=(?P<quote>["']?)(?P<url>[^\s"'<>`]+)(?P=quote)""",

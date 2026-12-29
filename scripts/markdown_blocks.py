@@ -21,9 +21,27 @@ import re
 
 
 _QUOTE = re.compile(r"^ {0,3}> ?")
-_LIST = re.compile(r"^ {0,3}(?:[-+*]|\d{1,9}[.)])(?P<gap> +|$)")
+_LIST = re.compile(r"^ {0,3}(?:[-+*]|(?P<number>[0-9]{1,9})[.)])(?P<gap> +|$)")
 _FENCE = re.compile(r"^ {0,3}(?P<marker>`{3,}|~{3,})(?P<info>.*)$")
 _HEADING = re.compile(r"^ {0,3}#{1,6}(?: |$)")
+_SETEXT = re.compile(r"^ {0,3}(?:=+|-+) *$")
+_THEMATIC = re.compile(r"^ {0,3}(?P<rule>[-*_])(?: *(?P=rule)){2,} *$")
+_FOOTNOTE = re.compile(r"^ {0,3}\[\^[^\]]+\]: ?")
+_DEFINITION = re.compile(r"^: +")
+
+
+def _item_width(body: str, paragraph: bool) -> int:
+    """Return the continuation indent, or zero for a literal list marker."""
+    item = _LIST.match(body)
+    if not item:
+        return 0
+    empty = item.end() == len(body)
+    # Only nonempty items (ordered lists starting at one) interrupt prose.
+    # A sibling starts after the previous item has closed its paragraph.
+    if paragraph and (empty or (item["number"] and int(item["number"]) != 1)):
+        return 0
+    gap = len(item["gap"])
+    return item.start("gap") + (gap if 1 <= gap <= 4 and not empty else 1)
 
 
 def markdown_lines(text: str) -> Iterator[tuple[str, bool]]:
@@ -32,6 +50,8 @@ def markdown_lines(text: str) -> Iterator[tuple[str, bool]]:
     containers: list[int | None] = []
     fence = None
     paragraph = False
+    empty_item = False
+    term = False
     for line in text.splitlines(keepends=True):
         body = line.rstrip("\r\n").expandtabs(4)
         for level, indent in enumerate(containers):
@@ -39,13 +59,18 @@ def markdown_lines(text: str) -> Iterator[tuple[str, bool]]:
                 if quote := _QUOTE.match(body):
                     body = body[quote.end():]
                     continue
+            elif empty_item and level == len(containers) - 1 and not body.strip(" "):
+                containers.pop()
+                break
             elif not body.strip(" ") or body.startswith(" " * indent):
                 body = body[indent:]
                 continue
             # An unindented continuation of a paragraph still belongs to
             # its item. The next indented fence uses that same item width.
             if paragraph and body.strip(" ") and not (
-                _QUOTE.match(body) or _LIST.match(body) or _FENCE.match(body) or _HEADING.match(body)
+                _QUOTE.match(body) or _LIST.match(body) or _FENCE.match(body)
+                or _HEADING.match(body) or _THEMATIC.match(body)
+                or _FOOTNOTE.match(body) or (term and _DEFINITION.match(body))
             ):
                 break
             # On leaving a container, process this line in the enclosing one.
@@ -54,6 +79,7 @@ def markdown_lines(text: str) -> Iterator[tuple[str, bool]]:
             paragraph = False
             break
 
+        empty_item = False
         if fence is not None:
             if re.fullmatch(rf" {{0,3}}{re.escape(fence[0])}{{{len(fence)},}} *", body):
                 fence = None
@@ -61,16 +87,24 @@ def markdown_lines(text: str) -> Iterator[tuple[str, bool]]:
             continue
 
         while body:
+            # A thematic break takes precedence over a list of empty items.
+            if _THEMATIC.match(body) or (paragraph and _SETEXT.match(body)):
+                body = ""
+                term = False
+                break
             if quote := _QUOTE.match(body):
                 containers.append(None)
                 body = body[quote.end():]
-            elif item := _LIST.match(body):
-                # After the marker, 1–4 spaces count toward the item width.
-                # For an empty item or indented code only one space counts.
-                gap = len(item["gap"])
-                width = item.start("gap") + (gap if 1 <= gap <= 4 and item.end() < len(body) else 1)
+            elif width := _item_width(body, paragraph):
                 containers.append(width)
                 body = body[width:]
+                empty_item = not body.strip(" ")
+            elif note := _FOOTNOTE.match(body):
+                containers.append(4)
+                body = body[note.end():]
+            elif term and (definition := _DEFINITION.match(body)):
+                containers.append(definition.end())
+                body = body[definition.end():]
             else:
                 break
             paragraph = False
@@ -79,10 +113,14 @@ def markdown_lines(text: str) -> Iterator[tuple[str, bool]]:
         if opening and not (opening["marker"][0] == "`" and "`" in opening["info"]):
             fence = opening["marker"]
             paragraph = False
+            term = False
             yield line, True
         elif not paragraph and body.startswith("    "):
             # Indented code cannot interrupt a paragraph.
+            term = False
             yield line, True
         else:
             paragraph = bool(body.strip(" ")) and not _HEADING.match(body)
+            if body.strip(" "):
+                term = paragraph
             yield line, False

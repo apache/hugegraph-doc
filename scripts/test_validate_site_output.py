@@ -587,6 +587,17 @@ class SiteOutputSecurityTest(unittest.TestCase):
                 self.assertEqual(VALIDATOR.markdown_link_urls(source), ["/outside/"])
         self.assertEqual(VALIDATOR.markdown_link_urls("```text\n> ```\n[code](/example/)"), [])
 
+    def test_indented_export_links_follow_paragraph_and_list_boundaries(self) -> None:
+        example = '    ~~~text\n    <a href="/docs/code/">example</a>\n    ~~~\n'
+        for boundary in ("Title\n=====", "Title\n---", "***", "_ _ _", "- - -", "a\n3. item\n"):
+            with self.subTest(boundary=boundary):
+                source = boundary + "\n" + example + "\n[real](/docs/real/)"
+                self.assertEqual(VALIDATOR.markdown_link_urls(source), ["/docs/real/"])
+        for prefix in ("a\n1. item", "1. item\n3. sibling", "Note[^a].\n\n[^a]: note", "Term\n: definition"):
+            with self.subTest(prefix=prefix):
+                source = prefix + "\n\n    [real](/docs/real/)"
+                self.assertEqual(VALIDATOR.markdown_link_urls(source), ["/docs/real/"])
+
     def test_text_links_use_the_mount_only_for_public_urls(self) -> None:
         with tempfile.TemporaryDirectory() as temp_name:
             root = pathlib.Path(temp_name).resolve()

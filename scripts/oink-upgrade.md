@@ -105,8 +105,8 @@ any other historical origin uses `<origin><id>/...`. `scripts/hugo.sh` passes `-
 validator accepts same-host `/versions/<id>/` only for versions the build did not render.
 
 Both ASF hosts serve the site at the domain root. Previews with a `baseURL` path prefix exercise version and language switching, search and aliases.
-Root-relative URLs written in raw HTML, including some archived images, and Apache redirect rules still assume a domain-root deployment. The output
-validator checks those files in the artifact. For subdirectory-only hosting, also check the actual HTTP paths of embedded assets.
+Root-relative URLs in raw HTML and Markdown links to asset files can still point to the host root. Apache redirect rules also assume a domain-root
+deployment. The output validator checks that the files exist in the artifact. For subdirectory-only hosting, check embedded assets and their links over HTTP.
 
 Archived article bodies (`.td-content`) must not link into latest or another archive's Docs; shared `/blog/`, `/community/`, `/about/` and the security
 guide are the reviewed exceptions. Emitted Markdown pages and RSS feeds get the same destination checks: every internal target must exist, archives stay
@@ -289,6 +289,9 @@ the reverted shell's root `.htaccess` and its validator. Rehearse the rollback o
 ```apache
 RedirectMatch 302 "^/(1\.7|1\.5|1\.3|1\.0)(/.*)?$" "/versions/$1$2"
 ```
+
+If both a stage cache write and its rollback fail, the error gives the path to the previous slot under `record-*/replaced`. Once all builds using
+that cache have stopped, rebuild the affected release and verify its receipt before removing the specific `record-*` directory named in the error.
 
 Keep evidence through acceptance. When it is no longer needed, remove the detached baseline with `git worktree remove /path/to/upgrade-evidence/before-source`
 before deleting the external work directory. Retain release/rollback commit IDs and workflow links in the PR or upgrade report.

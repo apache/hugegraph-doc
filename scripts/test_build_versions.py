@@ -94,23 +94,27 @@ class BuildVersionsTest(unittest.TestCase):
         record.assert_not_called()
 
     def test_staging_tool_change_during_build_is_not_cached(self):
-        tools = self.root / "tools"
-        (tools / "scripts").mkdir(parents=True)
-        script = tools / "scripts/versioning.py"
-        script.write_text("original")
-        self.args.navigation_root = self.root / "frozen"
-        (self.args.navigation_root / "scripts").mkdir(parents=True)
-        (self.args.navigation_root / "scripts/versioning.py").write_text("original")
-        with mock.patch.object(build_versions.versioning, "ROOT", tools), \
-             mock.patch.object(build_versions.version_cache, "restore", return_value=False), \
-             mock.patch.object(build_versions.version_cache, "record") as record, \
-             mock.patch.object(build_versions.versioning, "validate_stage"), \
-             mock.patch.object(build_versions.subprocess, "run",
-                               side_effect=lambda *a, **kw: script.write_text("edited")) as run:
-            with self.assertRaisesRegex(ValueError, "staging tools changed"):
-                build_versions.stage_version(self.entry, self.args)
-            run.assert_called_once()
-            record.assert_not_called()
+        # Keep the expected inputs independent of the list checked by the worker.
+        for name in ("scripts/versioning.py", "scripts/oink_module.py", "go.mod", "go.sum",
+                     "versions.json", "toolchain.json"):
+            root = self.root / Path(name).name
+            tools = root / "tools"
+            self.args.navigation_root = root / "frozen"
+            for tree in (tools, self.args.navigation_root):
+                (tree / name).parent.mkdir(parents=True)
+                (tree / name).write_text("original")
+            with self.subTest(name=name), \
+                 mock.patch.object(build_versions.versioning, "ROOT", tools), \
+                 mock.patch.object(build_versions.version_cache, "restore", return_value=False), \
+                 mock.patch.object(build_versions.version_cache, "record") as record, \
+                 mock.patch.object(build_versions.versioning, "validate_stage"), \
+                 mock.patch.object(build_versions.subprocess, "run",
+                                   side_effect=lambda *a, **kw: (tools / name).write_text("edited")) as run:
+                with self.assertRaisesRegex(ValueError, "staging tools changed") as error:
+                    build_versions.stage_version(self.entry, self.args)
+                self.assertIn(name, str(error.exception))
+                run.assert_called_once()
+                record.assert_not_called()
 
     def test_forced_restage_does_not_restore(self):
         self.args.force_restage = True

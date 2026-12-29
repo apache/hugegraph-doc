@@ -217,23 +217,36 @@ this run's fresh `$BACKUP_DIR` so the freshly saved `schema.json` from section 2
       kubectl -n hugegraph cp "$pod:$EXPORT_STAGE/$kind/." "$BACKUP_DIR/$kind/"
     done
   done < "$EXPORT_JOBS/pods"
+
+  python3 - "$BACKUP_DIR" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+schema = json.loads((root / "schema.json").read_text(encoding="utf-8"))
+for kind, key in (("vertices", "vertexlabels"), ("edges", "edgelabels")):
+    parent = root / kind
+    folders = {p.name: p for p in parent.iterdir() if p.is_dir()} if parent.is_dir() else {}
+    for label in schema[key]:
+        name = label["name"]
+        if name not in folders:
+            sys.exit(f"Missing label directory: {kind}/{name}")
+        files = [p for p in folders[name].iterdir() if p.suffix == ".json"]
+        rows = 0
+        for path in files:
+            with path.open("rb") as stream:
+                rows += sum(1 for _ in stream)
+        print(f"{kind}/{name}: {len(files)} files, {rows} rows")
+PY
 )
 ```
 
-Only an explicit `absent` skips a directory. If the Pod list changes or a probe or copy fails, stop and repeat the backup in a fresh directory.
-Check the files and line counts before archiving. Once verified, remove only `$EXPORT_STAGE` from each Pod.
+A Pod may have no output for a label. After collecting from all Pods, the Python 3 check requires a directory for every vertex and edge label in
+`schema.json`. Keep empty directories for labels with zero records. Section 4 needs those paths to run the restore jobs.
 
-```bash
-find "$BACKUP_DIR" -name '*.json' ! -name 'schema.json' | wc -l
-for dir in "$BACKUP_DIR"/vertices/*/ "$BACKUP_DIR"/edges/*/; do
-  [ -d "$dir" ] || continue
-  printf '%s %s\n' "$(basename "$dir")" "$(cat "$dir"*.json 2>/dev/null | wc -l)"
-done
-```
-
-> [!TIP]
-> **Keep empty label directories.** A label with zero records produces an empty directory. Section 4 runs one restore job per label, and removing an empty
-> directory causes that label's restore job to fail with a missing path error.
+If the Pod list changes or any command fails, stop and repeat the backup in a fresh directory. Compare the reported row counts with the source counts
+from the same write pause before archiving. Once verified, remove only `$EXPORT_STAGE` from each Pod.
 
 ## 4 Restore into an empty graph {#4-restore-into-an-empty-graph}
 
@@ -523,39 +536,68 @@ schema_dir=$(mktemp -d) && \
 
 ### 5.2 Compare vertex and edge counts per label {#5-2-verify-counts}
 
-Count vertices and edges grouped by label on both graphs; every label pair must match exactly:
+Run all four queries. Once they succeed, verify that each vertex and edge label has the same count in both graphs.
 
 ```bash
-for graph in graph_a graph_b; do
-  curl -fsS -u "$HG_USERNAME:$HG_PASSWORD" -H 'Content-Type: application/json' \
-    "$HG_URL/gremlin" -d "{\"gremlin\":\"graph.traversal().V().groupCount().by(label())\",
-                          \"aliases\":{\"graph\":\"DEFAULT-$graph\"}}"
-  curl -fsS -u "$HG_USERNAME:$HG_PASSWORD" -H 'Content-Type: application/json' \
-    "$HG_URL/gremlin" -d "{\"gremlin\":\"graph.traversal().E().groupCount().by(label())\",
-                          \"aliases\":{\"graph\":\"DEFAULT-$graph\"}}"
-done
+(
+  set -euo pipefail
+  for graph in graph_a graph_b; do
+    curl -fsS -u "$HG_USERNAME:$HG_PASSWORD" -H 'Content-Type: application/json' \
+      "$HG_URL/gremlin" -d "{\"gremlin\":\"g.V().groupCount().by(label())\",
+                            \"aliases\":{\"g\":\"__g_DEFAULT-$graph\"}}"
+    curl -fsS -u "$HG_USERNAME:$HG_PASSWORD" -H 'Content-Type: application/json' \
+      "$HG_URL/gremlin" -d "{\"gremlin\":\"g.E().groupCount().by(label())\",
+                            \"aliases\":{\"g\":\"__g_DEFAULT-$graph\"}}"
+  done
+)
 ```
 
-### 5.3 Diff sampled element properties and endpoints {#5-3-verify-samples}
+### 5.3 Compare element properties and endpoints {#5-3-verify-samples}
 
-Compare sampled vertices and edges to check all properties and endpoints. For small graphs, comparing the first 40 elements works directly; for large graphs where
-storage scan order may differ, select a set of known IDs from `graph_a` and look up those same IDs on both graphs:
+Use this check when each graph has at most 40 vertices and 40 edges. It compares the properties and edge endpoints returned by `elementMap()`,
+regardless of scan order. The query requests one extra element so the comparison stops if either graph exceeds the limit.
 
 ```bash
-set -o pipefail
-fetch-element-map() {
-  curl -fsS -u "$HG_USERNAME:$HG_PASSWORD" -H 'Content-Type: application/json' \
-    "$HG_URL/gremlin" -d "{\"gremlin\":\"graph.traversal().$1().elementMap().limit(40)\",
-                          \"aliases\":{\"graph\":\"DEFAULT-$2\"}}" \
-  | python3 -c 'import json,sys; print(json.dumps(sorted(json.load(sys.stdin)["result"]["data"],
-                                                        key=lambda e: str(e.get("id") or e.get("ID"))), sort_keys=True))' \
-  > "$3"
+(
+  set -euo pipefail
+  fetch-element-map() {
+    curl -fsS -u "$HG_USERNAME:$HG_PASSWORD" -H 'Content-Type: application/json' \
+      "$HG_URL/gremlin" -d "{\"gremlin\":\"g.$1().limit(41).elementMap()\",
+                            \"aliases\":{\"g\":\"__g_DEFAULT-$2\"}}" \
+    | python3 -c '
+import json
+import sys
+
+rows = json.load(sys.stdin)["result"]["data"]
+if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+    sys.exit("Expected a list of element maps")
+if len(rows) > 40:
+    sys.exit("More than 40 elements. Compare known IDs instead.")
+for line in sorted(json.dumps(row, sort_keys=True) for row in rows):
+    print(line)'
+  }
+  for step in V E; do
+    source=$(fetch-element-map "$step" graph_a)
+    target=$(fetch-element-map "$step" graph_b)
+    diff -u <(printf '%s\n' "$source") <(printf '%s\n' "$target")
+  done
+  echo "Vertex and edge maps match"
+)
+```
+
+For larger graphs, choose known vertex and edge IDs from the backup. Send this JSON body to `POST /gremlin` for each selected vertex.
+Use the ID type from the source graph. A `CUSTOMIZE_NUMBER` ID takes a JSON number even when the archive stores `~id` as a string.
+Keep string IDs in quotes.
+
+Repeat with `__g_DEFAULT-graph_b` and compare the maps. For edges, use `g.E(selectedId).elementMap()` with the archived edge ID.
+Each lookup must return one element. This checks only the selected IDs.
+
+```json
+{
+  "gremlin": "g.V(selectedId).elementMap()",
+  "bindings": {"selectedId": "1:marko"},
+  "aliases": {"g": "__g_DEFAULT-graph_a"}
 }
-for step in V E; do
-  fetch-element-map "$step" graph_a "/tmp/${step}_a.txt" && \
-    fetch-element-map "$step" graph_b "/tmp/${step}_b.txt" && \
-    diff "/tmp/${step}_a.txt" "/tmp/${step}_b.txt" && echo "$step equal"
-done
 ```
 
 ### 5.4 Verify indexed queries {#5-4-verify-indexes}

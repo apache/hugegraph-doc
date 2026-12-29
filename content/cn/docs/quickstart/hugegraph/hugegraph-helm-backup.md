@@ -204,21 +204,36 @@ sink {
       kubectl -n hugegraph cp "$pod:$EXPORT_STAGE/$kind/." "$BACKUP_DIR/$kind/"
     done
   done < "$EXPORT_JOBS/pods"
+
+  python3 - "$BACKUP_DIR" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+schema = json.loads((root / "schema.json").read_text(encoding="utf-8"))
+for kind, key in (("vertices", "vertexlabels"), ("edges", "edgelabels")):
+    parent = root / kind
+    folders = {p.name: p for p in parent.iterdir() if p.is_dir()} if parent.is_dir() else {}
+    for label in schema[key]:
+        name = label["name"]
+        if name not in folders:
+            sys.exit(f"Missing label directory: {kind}/{name}")
+        files = [p for p in folders[name].iterdir() if p.suffix == ".json"]
+        rows = 0
+        for path in files:
+            with path.open("rb") as stream:
+                rows += sum(1 for _ in stream)
+        print(f"{kind}/{name}: {len(files)} files, {rows} rows")
+PY
 )
 ```
 
-仅在明确返回 `absent` 时跳过该目录。若 Pod 清单发生变化、探测或复制失败，请停止操作并使用新目录重新备份。归档前检查文件与记录行数。确认备份完整后，仅清理各 Pod 上的 `$EXPORT_STAGE`。
+单个 Pod 可以没有某个标签的输出。汇总所有 Pod 的文件后，Python 3 脚本会逐一检查 `schema.json` 中每个顶点标签和边标签的目录。
+记录数为零的标签也要保留空目录，第 4 节的恢复作业需要这些输入路径。
 
-```bash
-find "$BACKUP_DIR" -name '*.json' ! -name 'schema.json' | wc -l
-for dir in "$BACKUP_DIR"/vertices/*/ "$BACKUP_DIR"/edges/*/; do
-  [ -d "$dir" ] || continue
-  printf '%s %s\n' "$(basename "$dir")" "$(cat "$dir"*.json 2>/dev/null | wc -l)"
-done
-```
-
-> [!TIP]
-> **请保留空标签目录。** 源图中数据量为 0 的标签会在备份目录下生成一个空目录。第 4 节恢复时会为每个标签执行一次导入作业，删除空目录会导致对应标签的恢复作业报路径不存在。
+若 Pod 清单发生变化或任一命令失败，请停止操作并使用新目录重新备份。归档前，将脚本输出的各标签行数与同一次暂停写入期间的源图计数逐一核对。
+确认无误后，仅清理各 Pod 上的 `$EXPORT_STAGE`。
 
 ## 4 恢复到空图 {#4-restore-into-an-empty-graph}
 
@@ -495,38 +510,67 @@ schema_dir=$(mktemp -d) && \
 
 ### 5.2 比对各标签顶点与边计数 {#5-2-verify-counts}
 
-按标签统计两张图的顶点与边数量，每一组标签的计数都必须完全一致：
+四次查询全部成功后，逐一确认两张图中各顶点标签和边标签的计数相同。
 
 ```bash
-for graph in graph_a graph_b; do
-  curl -fsS -u "$HG_USERNAME:$HG_PASSWORD" -H 'Content-Type: application/json' \
-    "$HG_URL/gremlin" -d "{\"gremlin\":\"graph.traversal().V().groupCount().by(label())\",
-                          \"aliases\":{\"graph\":\"DEFAULT-$graph\"}}"
-  curl -fsS -u "$HG_USERNAME:$HG_PASSWORD" -H 'Content-Type: application/json' \
-    "$HG_URL/gremlin" -d "{\"gremlin\":\"graph.traversal().E().groupCount().by(label())\",
-                          \"aliases\":{\"graph\":\"DEFAULT-$graph\"}}"
-done
+(
+  set -euo pipefail
+  for graph in graph_a graph_b; do
+    curl -fsS -u "$HG_USERNAME:$HG_PASSWORD" -H 'Content-Type: application/json' \
+      "$HG_URL/gremlin" -d "{\"gremlin\":\"g.V().groupCount().by(label())\",
+                            \"aliases\":{\"g\":\"__g_DEFAULT-$graph\"}}"
+    curl -fsS -u "$HG_USERNAME:$HG_PASSWORD" -H 'Content-Type: application/json' \
+      "$HG_URL/gremlin" -d "{\"gremlin\":\"g.E().groupCount().by(label())\",
+                            \"aliases\":{\"g\":\"__g_DEFAULT-$graph\"}}"
+  done
+)
 ```
 
-### 5.3 抽样比对元素属性与边端点 {#5-3-verify-samples}
+### 5.3 比对元素属性与边端点 {#5-3-verify-samples}
 
-对顶点和边分别抽取样本并对比全部属性及端点信息。小规模图可直接比对前 40 条记录；对于大规模图，由于底层存储扫描顺序可能不同，建议先从源图 `graph_a` 中选出一批已知 ID，再到两张图上按相同 ID 分别查询比对：
+两张图各自不超过 40 个顶点和 40 条边时，可用以下命令比对 `elementMap()` 返回的属性和边端点。比对不依赖扫描顺序。
+查询多取一条，任一图的顶点或边超过 40 条时就停止比对。
 
 ```bash
-set -o pipefail
-fetch-element-map() {
-  curl -fsS -u "$HG_USERNAME:$HG_PASSWORD" -H 'Content-Type: application/json' \
-    "$HG_URL/gremlin" -d "{\"gremlin\":\"graph.traversal().$1().elementMap().limit(40)\",
-                          \"aliases\":{\"graph\":\"DEFAULT-$2\"}}" \
-  | python3 -c 'import json,sys; print(json.dumps(sorted(json.load(sys.stdin)["result"]["data"],
-                                                        key=lambda e: str(e.get("id") or e.get("ID"))), sort_keys=True))' \
-  > "$3"
+(
+  set -euo pipefail
+  fetch-element-map() {
+    curl -fsS -u "$HG_USERNAME:$HG_PASSWORD" -H 'Content-Type: application/json' \
+      "$HG_URL/gremlin" -d "{\"gremlin\":\"g.$1().limit(41).elementMap()\",
+                            \"aliases\":{\"g\":\"__g_DEFAULT-$2\"}}" \
+    | python3 -c '
+import json
+import sys
+
+rows = json.load(sys.stdin)["result"]["data"]
+if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+    sys.exit("Expected a list of element maps")
+if len(rows) > 40:
+    sys.exit("More than 40 elements. Compare known IDs instead.")
+for line in sorted(json.dumps(row, sort_keys=True) for row in rows):
+    print(line)'
+  }
+  for step in V E; do
+    source=$(fetch-element-map "$step" graph_a)
+    target=$(fetch-element-map "$step" graph_b)
+    diff -u <(printf '%s\n' "$source") <(printf '%s\n' "$target")
+  done
+  echo "Vertex and edge maps match"
+)
+```
+
+图较大时，从备份中选取一组顶点和边的 ID。对每个顶点，向 `POST /gremlin` 发送以下请求体。请按源图中的 ID 类型替换示例值。
+即使归档将 `~id` 保存为字符串，`CUSTOMIZE_NUMBER` 的 ID 仍要传 JSON 数字。字符串 ID 保留引号。
+
+将别名改为 `__g_DEFAULT-graph_b`，查询同一个 ID 并比对结果。查边时使用 `g.E(selectedId).elementMap()` 和备份中的边 ID。
+每次查询都应恰好返回一个元素。此方法只验证选中的 ID。
+
+```json
+{
+  "gremlin": "g.V(selectedId).elementMap()",
+  "bindings": {"selectedId": "1:marko"},
+  "aliases": {"g": "__g_DEFAULT-graph_a"}
 }
-for step in V E; do
-  fetch-element-map "$step" graph_a "/tmp/${step}_a.txt" && \
-    fetch-element-map "$step" graph_b "/tmp/${step}_b.txt" && \
-    diff "/tmp/${step}_a.txt" "/tmp/${step}_b.txt" && echo "$step equal"
-done
 ```
 
 ### 5.4 验证索引查询 {#5-4-verify-indexes}

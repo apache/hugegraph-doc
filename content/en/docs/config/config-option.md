@@ -121,19 +121,9 @@ Write these options in the properties file for the graph specified by `auth.grap
 
 ### Audit log rate {#audit-log-rate}
 
-Set `auth.audit_log_rate` (default `1000.0`) in the graph's properties file, such as `conf/graphs/<graph-name>.properties`.
-The rate applies to permission-check records per user and per graph, including when multiple graphs share an authentication graph.
+`auth.audit_log_rate` limits permission-check audit records per user per second. The default is `1000`; `0` disables these records.
 
-At `0`, the proxy stops recording permission-check decisions. Authentication and authorization continue to run, and login records can still appear.
-
-Apache HugeGraph 1.7.0 and builds without the [fractional audit rate fix](https://github.com/hugegraph/hugegraph/pull/397) truncate a positive rate
-below `1` to zero. For example, `0.5` suppresses permission-check records.
-
-For values of `1` or above, the record limit is the integer part of the rate, capped at `Integer.MAX_VALUE`. For example, `1.9` sets a limit of one record.
-The timer checks once a second and resets the count when it reaches the limit. A partial count carries forward.
-
-In builds that include the fix, a positive rate below `1` can log the first record immediately. At `0.5`, subsequent records are at least two seconds apart
-while the user's limiter remains cached. The in-memory state resets when the cache entry is removed or the server restarts.
+Positive values are rounded up to the next integer. For example, `0.5` becomes `1` record/second and `10.5` becomes `11` records/second.
 
 ### Basic Config Options
 

@@ -368,8 +368,15 @@ def stage_vermeer(source, supervisor, supervisor_license, arch, destination):
             shutil.copyfile(source / "release-docs" / item, root / item)
         shutil.copytree(source / "release-docs/licenses", root / "licenses", symlinks=True)
         license_path = root / "licenses/LICENSE-supervisord.txt"
-        with Path(supervisor_license).open("rb") as license_file, license_path.open("xb") as out:
-            shutil.copyfileobj(license_file, out)
+        license_text = Path(supervisor_license).read_bytes()
+        # Compare the stored name: a case-insensitive lookup also finds other spellings.
+        if (license_path.name in os.listdir(license_path.parent) and
+                license_path.is_file() and not license_path.is_symlink()):
+            # The release documents may already include this license. Never replace different text.
+            require(license_path.read_bytes() == license_text, f"Conflicting supervisor license: {license_path.name}")
+        else:
+            with license_path.open("xb") as out:
+                out.write(license_text)
         shutil.copytree(source / "config", root / "config", symlinks=True,
                         ignore=shutil.ignore_patterns("afs_client.conf"))
         # Supervisor invokes the launcher directly. The source has comments before the shebang.

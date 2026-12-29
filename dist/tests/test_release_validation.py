@@ -780,6 +780,98 @@ class ReleaseValidationTest(unittest.TestCase):
             self.stage(source)
         self.assertFalse(list(self.root.glob("*.tar.gz")))
 
+    def test_vermeer_stage_keeps_identical_supervisor_license(self):
+        for arch in ("amd64", "arm64"):
+            with self.subTest(arch=arch):
+                source = self.vermeer_fixture(arch)
+                included = source / "release-docs/licenses/LICENSE-supervisord.txt"
+                # The original layout has no included copy, so staging adds the supplied text.
+                added = self.stage(source, arch).rename(self.root / f"{arch}-added.tar.gz")
+                self.assertFalse(included.exists())
+                included.write_bytes(b"MIT")
+                kept = self.stage(source, arch)
+                self.assertEqual(added.read_bytes(), kept.read_bytes())
+                self.assertEqual(included.read_bytes(), b"MIT")
+                with tarfile.open(kept) as stream:
+                    names = [name for name in stream.getnames() if name.endswith("/LICENSE-supervisord.txt")]
+                    self.assertEqual(len(names), 1)
+                    self.assertEqual(stream.extractfile(names[0]).read(), b"MIT")
+
+    def test_vermeer_stage_rejects_other_included_supervisor_licenses(self):
+        source = self.vermeer_fixture()
+        supplied = source / "supervisord-license"
+        included = source / "release-docs/licenses/LICENSE-supervisord.txt"
+        cases = (("different", b"BSD", b"MIT", "Conflicting supervisor license"),
+                 ("newline", b"MIT\n", b"MIT", "Conflicting supervisor license"),
+                 ("empty included", b"", b"MIT", "Conflicting supervisor license"),
+                 ("empty supplied", b"MIT", b"", "Conflicting supervisor license"),
+                 ("both empty", b"", b"", "Empty staging input"))
+        for name, included_text, supplied_text, message in cases:
+            with self.subTest(name=name):
+                included.write_bytes(included_text)
+                supplied.write_bytes(supplied_text)
+                with self.assertRaisesRegex(RuntimeError, message):
+                    self.stage(source)
+                self.assertEqual(included.read_bytes(), included_text)
+                self.assertEqual(supplied.read_bytes(), supplied_text)
+                self.assertEqual(list(self.root.iterdir()), [source])
+        included.write_bytes(b"MIT")
+        supplied.unlink()
+        with self.assertRaises(FileNotFoundError):
+            self.stage(source)
+        supplied.write_bytes(b"MIT")
+        included.unlink()
+        for target in (supplied, source / "missing"):
+            with self.subTest(link=target.name):
+                included.symlink_to(target)
+                with self.assertRaises(FileExistsError):
+                    self.stage(source)
+                self.assertTrue(included.is_symlink())
+                included.unlink()
+        self.assertFalse((source / "missing").exists())
+        included.mkdir()
+        with self.assertRaises(FileExistsError):
+            self.stage(source)
+        self.assertEqual(supplied.read_bytes(), b"MIT")
+        self.assertEqual(list(self.root.iterdir()), [source])
+
+    def test_vermeer_stage_requires_exact_supervisor_license_name(self):
+        source = self.vermeer_fixture()
+        exact = source / "release-docs/licenses/LICENSE-supervisord.txt"
+        variant = exact.with_name("LICENSE-Supervisord.txt")
+        variant.write_bytes(b"MIT")
+
+        def archived_licenses():
+            archive = self.stage(source)
+            with tarfile.open(archive) as stream:
+                names = [Path(name).name for name in stream.getnames()]
+            archive.unlink()
+            return [name for name in names if name.lower() == exact.name.lower()]
+
+        if exact.exists():  # This filesystem ignores case.
+            with self.assertRaisesRegex(FileExistsError, "(?i)LICENSE-supervisord"):
+                archived_licenses()
+        else:
+            self.assertEqual(sorted(archived_licenses()), [variant.name, exact.name])
+
+        # Repeat with case-insensitive lookup of the real entries, so every filesystem covers it.
+        def ignoring_case(method):
+            def call(path, *args, **kwargs):
+                if path.parent.name == "licenses":
+                    path = next((item for item in path.parent.iterdir()
+                                 if item.name.lower() == path.name.lower()), path)
+                return method(path, *args, **kwargs)
+            return call
+
+        with patch.object(Path, "is_file", ignoring_case(Path.is_file)), \
+                patch.object(Path, "open", ignoring_case(Path.open)):
+            with self.assertRaisesRegex(FileExistsError, "(?i)LICENSE-supervisord"):
+                archived_licenses()
+            self.assertEqual(variant.read_bytes(), b"MIT")
+            self.assertEqual(list(self.root.iterdir()), [source])
+            variant.rename(exact)
+            self.assertEqual(archived_licenses(), [exact.name])
+
     def test_vermeer_binary_keeps_common_content_checks(self):
         binary = self.stage(self.vermeer_fixture())
         with tarfile.open(binary) as stream:

@@ -95,8 +95,8 @@ class BuildVersionsTest(unittest.TestCase):
 
     def test_staging_tool_change_during_build_is_not_cached(self):
         # Keep the expected inputs independent of the list checked by the worker.
-        for name in ("scripts/versioning.py", "scripts/oink_module.py", "go.mod", "go.sum",
-                     "versions.json", "toolchain.json"):
+        for name in ("scripts/versioning.py", "scripts/markdown_blocks.py", "scripts/oink_module.py",
+                     "go.mod", "go.sum", "versions.json", "toolchain.json"):
             root = self.root / Path(name).name
             tools = root / "tools"
             self.args.navigation_root = root / "frozen"

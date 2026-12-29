@@ -40,6 +40,7 @@ import versioning
 SCHEMA = 4
 STAGE_TOOLS = (
     "scripts/versioning.py",
+    "scripts/markdown_blocks.py",
     "scripts/oink_module.py",
     "go.mod",
     "go.sum",

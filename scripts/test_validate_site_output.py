@@ -577,6 +577,16 @@ class SiteOutputSecurityTest(unittest.TestCase):
         )
         self.assertEqual(VALIDATOR.markdown_link_urls(text), [target] * 4)
 
+    def test_exported_markdown_checks_links_after_unclosed_container_fences(self) -> None:
+        for source in (
+            "- ```text\n  [sample](/example/)\n\n[real](/outside/)",
+            "1. item\ncontinued\n\n    ~~~\n   [sample](/example/)\n\n[real](/outside/)",
+            "> - ```text\n>   [sample](/example/)\n>\n> [real](/outside/)",
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(VALIDATOR.markdown_link_urls(source), ["/outside/"])
+        self.assertEqual(VALIDATOR.markdown_link_urls("```text\n> ```\n[code](/example/)"), [])
+
     def test_text_links_use_the_mount_only_for_public_urls(self) -> None:
         with tempfile.TemporaryDirectory() as temp_name:
             root = pathlib.Path(temp_name).resolve()

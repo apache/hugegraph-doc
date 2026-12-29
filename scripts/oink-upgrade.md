@@ -226,9 +226,9 @@ field destinations, six themes, mobile layouts, native components, keyboard beha
 and a short interaction GIF; keep the full captures as diagnostic evidence rather than putting every screenshot into a PR.
 
 Every build renders every selected version again. The stage cache stores migrated release content under `<version>/<stageKey>/` so worktrees with
-different inputs can share the cache. Keys cover the release SHA, `versioning.py`, `oink_module.py`, the locks, `versions.json`, `toolchain.json`,
-Docs navigation and the Python version. Both workers read one snapshot of the navigation inputs checked against the plan. A fresh stage rechecks
-the working tree's tools and locks against the snapshot before saving. If they changed, rerun with a fresh plan. WebP tools validate
+different inputs can share the cache. Keys cover the release SHA, `versioning.py`, `markdown_blocks.py`, `oink_module.py`, the locks, `versions.json`,
+`toolchain.json`, Docs navigation and the Python version. Both workers use the same verified navigation snapshot. A fresh stage rechecks
+the working tree's tools and locks against that snapshot before saving. If they changed, rerun with a fresh plan. WebP tools validate
 site assets and do not participate in staging. Editing tests, `update_oink.py` or templates keeps stages reusable.
 Restored stages are validated again; invalid receipts rebuild. Resume reuses only this existing validated cache path. Quick mode cannot certify missing
 historical or browser checks. Have an independent agent review the final combined diff for correctness, security, performance,

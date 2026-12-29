@@ -27,8 +27,17 @@ import math
 import pathlib
 import posixpath
 import re
+import sys
 import urllib.parse
 import xml.etree.ElementTree as ET
+
+
+# Share the archive migration's Markdown boundaries from any working directory.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
+try:
+    from markdown_blocks import markdown_lines
+finally:
+    sys.path.pop(0)
 
 
 REQUIRED_FILES = (
@@ -844,7 +853,6 @@ MARKDOWN_HTML_URL_RE = re.compile(
     re.IGNORECASE,
 )
 MARKDOWN_AUTOLINK_RE = re.compile(r"<(?P<url>https?://[^\s<>]+)>", re.IGNORECASE)
-MARKDOWN_FENCE_RE = re.compile(r"^[ \t]*(?:>[ \t]*|(?:[-+*]|\d{1,9}[.)])[ \t]+)*(?P<marker>`{3,}|~{3,})")
 MARKDOWN_CODE_SPAN_RE = re.compile(r"(?P<ticks>`+)(?:(?!(?P=ticks)).)+?(?P=ticks)")
 
 
@@ -852,19 +860,10 @@ def markdown_link_urls(text: str) -> list[str]:
     """Return link destinations outside fenced code and inline code spans."""
 
     urls: list[str] = []
-    fence: str | None = None
-    for line in text.splitlines():
-        opening = MARKDOWN_FENCE_RE.match(line)
-        if fence is not None:
-            if opening and opening["marker"][0] == fence[0] and len(
-                opening["marker"]
-            ) >= len(fence) and not line[opening.end():].strip():
-                fence = None
+    for line, code in markdown_lines(text):
+        if code:
             continue
-        if opening:
-            fence = opening["marker"]
-            continue
-        line = MARKDOWN_CODE_SPAN_RE.sub("", line)
+        line = MARKDOWN_CODE_SPAN_RE.sub("", line.rstrip("\r\n"))
         # Remove inline destinations first so angle-delimited Markdown
         # links are not counted a second time as standalone autolinks.
         urls.extend(match["url"] for match in MARKDOWN_DESTINATION_RE.finditer(line))

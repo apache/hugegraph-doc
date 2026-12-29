@@ -45,6 +45,7 @@ class VersionCacheTests(unittest.TestCase):
         self.write("content/cn/docs/SUMMARY.md", "summary")
         self.write("data/docs_nav.json", "{}")
         self.write("scripts/versioning.py", "code")
+        self.write("scripts/markdown_blocks.py", "code")
         self.write("scripts/oink_module.py", "code")
         self.write("go.mod", "module x")
         self.write("go.sum", "sum")
@@ -76,8 +77,8 @@ class VersionCacheTests(unittest.TestCase):
             self.assertNotIn(path, cache.STAGE_INPUTS)
 
     def test_stage_inputs_invalidate(self):
-        for path in ("scripts/versioning.py", "scripts/oink_module.py", "go.mod", "go.sum",
-                     "versions.json", "toolchain.json", "data/docs_nav.json",
+        for path in ("scripts/versioning.py", "scripts/markdown_blocks.py", "scripts/oink_module.py",
+                     "go.mod", "go.sum", "versions.json", "toolchain.json", "data/docs_nav.json",
                      "content/en/docs/_nav/intro.md", "content/cn/docs/_nav/new/page.md",
                      "content/en/docs/SUMMARY.md", "content/cn/docs/SUMMARY.md"):
             with self.subTest(path=path):

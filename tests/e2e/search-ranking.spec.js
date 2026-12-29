@@ -155,14 +155,29 @@ for (const [version, locale, query] of SCOPED_SEARCH_CASES) {
       return rows;
     };
     const count = Math.min(await (await search()).count(), 3);
+    expect(count).toBeGreaterThan(0);
     expect([...indexes]).toEqual([expect.stringMatching(
       new RegExp(`^/offline-search-index\\.${version.replace(".", "\\.")}\\.${locale}\\.[0-9a-f]+\\.json$`))]);
     const records = await (await request.get([...indexes][0])).json();
     expect(records.length).toBeGreaterThan(0);
     for (const record of records) expect(record.ref.startsWith(prefix), record.ref).toBe(true);
+    // The palette renders options without hrefs. Use the search engine's
+    // actual destination, including the ID of a repeated section heading.
+    const results = await page.evaluate(({ records, query }) =>
+      window.OinkSearchEngine.create(records, 10).query(query).map(({ doc, heading, ref }) => ({
+        title: doc.title + (heading ? " › " + heading : ""), ref: ref || doc.ref,
+      })), { records, query });
     for (let rank = 0; rank < count; rank += 1) {
-      await (await search()).nth(rank).click();
-      await expect(page).toHaveURL((url) => url.pathname.startsWith(prefix + "docs/"));
+      const row = (await search()).nth(rank);
+      const title = await row.locator(".td-shell-search__item-title").textContent();
+      const matches = results.filter(result => result.title === title);
+      expect(matches, title).toHaveLength(1);
+      const target = new URL(matches[0].ref, page.url());
+      expect(target.origin).toBe(new URL(page.url()).origin);
+      expect(target.pathname.startsWith(prefix + "docs/"), title).toBe(true);
+      await row.click();
+      await expect(page).toHaveURL(target.href);
+      await expect(page.locator("#td-shell-search")).toBeHidden();
     }
   });
 }

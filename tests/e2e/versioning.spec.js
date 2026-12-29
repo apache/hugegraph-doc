@@ -1,7 +1,13 @@
 const { test, expect } = require("./artifact-test");
+const { ai, aiRequest } = require("../ui-ai/site-ai.cjs");
 
 const VERSION_IDS = ["latest", "1.7", "1.5", "1.3", "1.0"];
 const EXPECTED_IDS = (process.env.EXPECTED_VERSIONS || VERSION_IDS.join(",")).split(",");
+// OINK lists native versions first, then configured external versions.
+const MENU_IDS = [
+  ...VERSION_IDS.filter(id => EXPECTED_IDS.includes(id)),
+  ...VERSION_IDS.filter(id => !EXPECTED_IDS.includes(id)),
+];
 // Unmounted archives follow versioning.version_root_url: production keeps the
 // published /versions/<id>/ form, any other historical origin is native.
 const HISTORICAL_ORIGIN = new URL(process.env.HISTORICAL_ORIGIN || "https://hugegraph.apache.org/");
@@ -41,7 +47,7 @@ for (const locale of ["en", "cn"]) {
     await page.goto(locale === "cn" ? "/cn/docs/" : "/docs/");
     const manifest = await actionManifest(page);
     const action = manifest.actions.find((item) => item.id === "switch_version");
-    expect(action.options.map((item) => item.id)).toEqual(VERSION_IDS);
+    expect(action.options.map((item) => item.id)).toEqual(MENU_IDS);
     const prefix = locale === "cn" ? "/cn" : "";
     for (const version of VERSION_IDS.slice(1)) {
       const option = action.options.find((item) => item.id === version);
@@ -86,7 +92,7 @@ for (const version of VERSION_IDS.slice(1)) {
       await expect(page.locator(".td-page-notice--primary")).toBeVisible();
       const manifest = await actionManifest(page);
       const action = manifest.actions.find((item) => item.id === "switch_version");
-      expect(action.options.map((item) => item.id)).toEqual(VERSION_IDS);
+      expect(action.options.map((item) => item.id)).toEqual(MENU_IDS);
     });
   }
 }
@@ -210,6 +216,11 @@ for (const version of VERSION_IDS.slice(1)) {
   test(`${version} legacy /versions/ URLs redirect temporarily to the native root`, async ({ request }) => {
     test.skip(!EXPECTED_IDS.includes(version), "latest-only staging artifact");
     for (const [legacy, target] of [
+      [`/versions/${version}/en/`, `/${version}/docs/`],
+      [`/versions/${version}/%69mg/logo.svg?s=a%2Fb`, "/img/logo.svg?s=a%2Fb"],
+      [`/versions/${version}/images/docs/graphs/tinkerpop-modern.png`, "/images/docs/graphs/tinkerpop-modern.png"],
+      [`/versions/${version}/webfonts/fa-solid-900.woff2`, "/webfonts/fa-solid-900.woff2"],
+      [`/versions/${version}/docs/images/test.png`, `/${version}/docs/images/test.png`],
       [`/versions/${version}/docs/?q=1`, `/${version}/docs/?q=1`],
       [`/versions/${version}/cn/docs/`, `/${version}/cn/docs/`],
       [`/versions/${version}`, `/${version}`],
@@ -579,12 +590,6 @@ for (const locale of ["en", "cn"]) {
 // Each version and language root renders its own Kapa source group; older
 // releases without an index keep a localized local notice, even after consent
 // was granted elsewhere and inside Duo View panes.
-const KAPA_WEBSITE_ID = "0b277570-4740-451e-96fa-1e4ac1ac5e88";
-const KAPA_SOURCE_GROUPS = {
-  latest: { en: "32769e2a-abfc-42f6-891f-09af6c123eb2", cn: "ddce6795-32c8-40ac-8b27-73d73facd042" },
-  "1.7": { en: "01c70391-63ab-40bb-b043-ca38f6549fd2", cn: "16ffb5cd-1502-4e5b-bcbb-d4df0eb75505" },
-  "1.5": { en: "afcbb285-13d8-4668-bac3-93f559389a5f", cn: "48626579-051f-49a1-a16e-5bf2cabc59d0" },
-};
 const KAPA_UNAVAILABLE = {
   en: version => `Ask AI has no documentation index for ${version} yet. Please use local search.`,
   cn: version => `${version} 版本尚未建立 AI 文档索引，请先使用本地搜索。`,
@@ -600,8 +605,27 @@ const KAPA_MOCK_BUNDLE = `
   queued.forEach(function (args) { window.Kapa.apply(null, Array.from(args)); });
 })();`;
 
-async function aiConfig(scope) {
-  return scope.locator("#hg-ai-config").evaluate(node => JSON.parse(node.textContent));
+async function checkAIConfig(scope, version, locale) {
+  if (!ai.enabled) {
+    await expect(scope.locator(
+      '#hg-ai-config, [data-hg-ask-ai], [data-hg-ai-consent], script[src*="kapa-adapter"], script[data-hg-kapa-widget]'
+    )).toHaveCount(0);
+    expect(await scope.evaluate(() => typeof window.Kapa)).toBe("undefined");
+    return;
+  }
+  const configNode = scope.locator("#hg-ai-config");
+  await expect(configNode).toHaveCount(1);
+  const config = await configNode.evaluate(node => JSON.parse(node.textContent));
+  const unavailable = KAPA_UNAVAILABLE[locale](version);
+  const group = ai.source_groups[version]?.[locale] || "";
+  expect({
+    websiteId: config.websiteId, version: config.version, locale: config.locale,
+    sourceGroupId: config.sourceGroupId, unavailable: config.labels.unavailable,
+  }).toEqual({
+    websiteId: ai.website_id, version, locale: locale === "cn" ? "zh" : "en",
+    sourceGroupId: group, unavailable,
+  });
+  if (!group) expect(config.labels.version).toBe(unavailable);
 }
 
 for (const version of VERSION_IDS) {
@@ -610,27 +634,16 @@ for (const version of VERSION_IDS) {
       test.skip(!EXPECTED_IDS.includes(version), "latest-only staging artifact");
       test.setTimeout(60_000);
       const external = [];
-      await page.route(/https:\/\/[^/]*(?:kapa\.ai|hcaptcha\.com)\//, route => {
+      await page.route(aiRequest, route => {
         external.push(route.request().url());
         return route.request().url().startsWith("https://widget.kapa.ai/kapa-widget.bundle.js")
           ? route.fulfill({ status: 200, contentType: "text/javascript", body: KAPA_MOCK_BUNDLE })
           : route.abort();
       });
-      await page.addInitScript(key => localStorage.setItem(key, "granted"), `hg-ai-consent:v2:${KAPA_WEBSITE_ID}`);
+      await page.addInitScript(key => localStorage.setItem(key, "granted"), `hg-ai-consent:v2:${ai.website_id}`);
       const route = `${version === "latest" ? "" : `/${version}`}${localePrefix(locale)}/docs/`;
       await page.goto(route);
-      const groups = KAPA_SOURCE_GROUPS[version];
-      const group = groups ? groups[locale] : "";
-      const unavailable = KAPA_UNAVAILABLE[locale](version);
-      const config = await aiConfig(page);
-      expect({
-        websiteId: config.websiteId, version: config.version, locale: config.locale,
-        sourceGroupId: config.sourceGroupId, unavailable: config.labels.unavailable,
-      }).toEqual({
-        websiteId: KAPA_WEBSITE_ID, version, locale: locale === "cn" ? "zh" : "en",
-        sourceGroupId: group, unavailable,
-      });
-      if (!groups) expect(config.labels.version).toBe(unavailable);
+      await checkAIConfig(page, version, locale);
       // Remembered consent never loads AI before an explicit request.
       await page.waitForLoadState("load");
       expect(external).toEqual([]);
@@ -643,10 +656,7 @@ for (const version of VERSION_IDS) {
       for (const [index, paneLocale] of [locale, locale === "en" ? "cn" : "en"].entries()) {
         const frame = await (await frames.nth(index).elementHandle()).contentFrame();
         await frame.waitForFunction(() => window.OinkComparePane === true);
-        const pane = await aiConfig(frame);
-        expect([pane.version, pane.sourceGroupId, pane.labels.unavailable]).toEqual([
-          version, groups ? groups[paneLocale] : "", KAPA_UNAVAILABLE[paneLocale](version),
-        ]);
+        await checkAIConfig(frame, version, paneLocale);
         expect(await frame.evaluate(() => document.querySelector(".hg-ask-ai-launcher")?.dataset.hgAiBound)).toBeUndefined();
         await expect(frame.locator("script[data-hg-kapa-widget]")).toHaveCount(0);
       }
@@ -654,9 +664,18 @@ for (const version of VERSION_IDS) {
       await expect(dialog).toHaveCount(0);
       expect(external).toEqual([]);
 
+      if (!ai.enabled) {
+        await page.locator("[data-td-shell-search-open]").first().click();
+        await page.locator("#td-shell-search .td-shell-search__input").fill("server");
+        await expect(page.getByRole("option").first()).toBeVisible();
+        await checkAIConfig(page, version, locale);
+        expect(external).toEqual([]);
+        return;
+      }
       await page.locator(".hg-ask-ai-launcher").click();
       await expect(page.locator("[data-hg-ai-consent]")).toBeHidden();
-      if (groups) {
+      const group = ai.source_groups[version]?.[locale];
+      if (group) {
         await expect.poll(() => external.length).toBe(1);
         const script = page.locator("script[data-hg-kapa-widget]");
         await expect(script).toHaveAttribute("data-source-group-ids-include", group);
@@ -664,8 +683,9 @@ for (const version of VERSION_IDS) {
         await expect.poll(() => page.evaluate(() => window.__kapaCalls || [])).toContainEqual(["setSourceGroupIDs", [group]]);
         const calls = await page.evaluate(() => window.__kapaCalls.filter(([method]) => method === "setSourceGroupIDs"));
         expect(calls).toEqual([["setSourceGroupIDs", [group]]]);
+        expect(external).toEqual([expect.stringMatching(/^https:\/\/widget\.kapa\.ai\/kapa-widget\.bundle\.js(?:\?|$)/)]);
       } else {
-        await expect(page.locator("[data-hg-ai-status]")).toHaveText(unavailable);
+        await expect(page.locator("[data-hg-ai-status]")).toHaveText(KAPA_UNAVAILABLE[locale](version));
         await expect(page.locator("script[data-hg-kapa-widget]")).toHaveCount(0);
         expect(await page.evaluate(() => typeof window.Kapa)).toBe("undefined");
         expect(external).toEqual([]);

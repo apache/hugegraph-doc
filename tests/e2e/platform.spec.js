@@ -1,4 +1,5 @@
 const { test, expect } = require("./artifact-test");
+const { ai, aiRequest } = require("../ui-ai/site-ai.cjs");
 
 const preferenceOrigin = "https://hugegraph.apache.org";
 
@@ -191,12 +192,11 @@ for (const route of ["/docs/", "/cn/docs/"]) {
   test(`disabled AI emits no UI or third-party request at ${route}`, async ({ page }) => {
     expect(process.env.AI_DISABLED_SITE_ROOT, "Build the AI-disabled fixture").toBeTruthy();
     // Consent granted while AI was enabled must not revive it.
-    await page.addInitScript(() => localStorage.setItem("hg-ai-consent:v2:0b277570-4740-451e-96fa-1e4ac1ac5e88", "granted"));
+    await page.addInitScript(key => localStorage.setItem(key, "granted"), "hg-ai-consent:v2:" + ai.website_id);
     const requests = [];
-    page.on("request", (request) => {
-      if (/kapa\.ai|hcaptcha\.com|kapa-widget-proxy/.test(request.url())) {
-        requests.push(request.url());
-      }
+    await page.route(aiRequest, route => {
+      requests.push(route.request().url());
+      return route.abort();
     });
     await page.goto("http://127.0.0.1:4175" + route);
     await page.locator("[data-td-shell-search-open]").first().click();
@@ -211,12 +211,12 @@ for (const route of ["/docs/", "/cn/docs/"]) {
 
 test("enabled AI makes no third-party request before consent", async ({ page }) => {
   const kapaRequests = [];
-  page.on("request", (request) => {
-    if (/kapa\.ai|hcaptcha\.com|kapa-widget-proxy/.test(request.url())) {
-      kapaRequests.push(request.url());
-    }
+  await page.route(aiRequest, route => {
+    kapaRequests.push(route.request().url());
+    return route.abort();
   });
-  await page.goto("/docs/");
+  if (!ai.enabled) expect(process.env.AI_SITE_ROOT, "Build the enabled AI fixture").toBeTruthy();
+  await page.goto(ai.enabled ? "/docs/" : "http://127.0.0.1:4174/docs/");
   await page.locator("[data-td-shell-search-open]").first().click();
   await page.locator("#td-shell-search .td-shell-search__input").fill("server");
   await expect(page.locator('[role="option"]').first()).toBeVisible();

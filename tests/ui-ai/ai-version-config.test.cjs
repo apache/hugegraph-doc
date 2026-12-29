@@ -123,11 +123,8 @@ for (const version of ['latest', '1.7']) {
 
 // The same partial inside the real site configuration and theme, with native
 // Hugo versions: every version and language root must render its own groups.
-const SITE_GROUPS = {
-  latest: { en: '32769e2a-abfc-42f6-891f-09af6c123eb2', cn: 'ddce6795-32c8-40ac-8b27-73d73facd042' },
-  '1.7': { en: '01c70391-63ab-40bb-b043-ca38f6549fd2', cn: '16ffb5cd-1502-4e5b-bcbb-d4df0eb75505' },
-  '1.5': { en: 'afcbb285-13d8-4668-bac3-93f559389a5f', cn: '48626579-051f-49a1-a16e-5bf2cabc59d0' },
-};
+const { ai, aiRequest } = require('./site-ai.cjs');
+const SITE_GROUPS = ai.source_groups;
 const NATIVE_VERSIONS = ['latest', '1.7', '1.5', '1.3', '1.0'];
 
 // Builds tiny Docs roots for every native version; `omitNav` leaves one
@@ -173,7 +170,15 @@ function buildNative(check, { omitNav = '' } = {}) {
   }
 }
 
-test('native multi-version site renders exact Kapa groups per version and language', () => {
+test('the AI request guard covers the adapter and every allowed CSP host', () => {
+  const csp = fs.readFileSync(path.join(root, '.htaccess'), 'utf8').match(/^SetEnv CSP_PROJECT_DOMAINS "(.*)"$/m)[1];
+  for (const origin of csp.split(/\s+/)) {
+    assert.match(origin.replace('*.', 'assets.') + '/resource', aiRequest);
+  }
+  assert.doesNotMatch('https://hugegraph.apache.org/js/kapa-adapter.js', aiRequest);
+});
+
+test('native versions respect the candidate AI mode and exact source groups', () => {
   buildNative((result, read) => {
     assert.equal(result.status, 0, result.stderr || result.stdout);
     for (const version of NATIVE_VERSIONS) {
@@ -181,8 +186,14 @@ test('native multi-version site renders exact Kapa groups per version and langua
         const route = `${version === 'latest' ? '' : `${version}/`}${locale === 'cn' ? 'cn/' : ''}docs/index.html`;
         const html = read(route);
         const match = html.match(/id="?hg-ai-config"?>([\s\S]*?)<\/script>/);
+        if (!ai.enabled) {
+          assert.equal(match, null, route);
+          assert.doesNotMatch(html, /data-hg-ask-ai|hg-ask-ai-launcher|kapa-adapter|data-hg-ai-consent/, route);
+          continue;
+        }
         assert.ok(match, route);
         const config = JSON.parse(match[1]);
+        assert.equal(config.websiteId, ai.website_id, route);
         const group = SITE_GROUPS[version]?.[locale] || '';
         assert.deepEqual([config.version, config.locale, config.sourceGroupId], [version, locale === 'cn' ? 'zh' : 'en', group], route);
         const unavailable = locale === 'cn'

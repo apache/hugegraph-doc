@@ -597,6 +597,12 @@ class SiteOutputSecurityTest(unittest.TestCase):
             with self.subTest(prefix=prefix):
                 source = prefix + "\n\n    [real](/docs/real/)"
                 self.assertEqual(VALIDATOR.markdown_link_urls(source), ["/docs/real/"])
+        for marker, continuation in (("- ", "  "), ("> ", "> ")):
+            with self.subTest(marker=marker):
+                link = continuation + "    [real](/docs/real/)"
+                # A Setext underline must belong to the same container as its title.
+                self.assertEqual(VALIDATOR.markdown_link_urls(marker + "Title\n===\n" + link), ["/docs/real/"])
+                self.assertEqual(VALIDATOR.markdown_link_urls(marker + "Title\n" + continuation + "===\n" + link), [])
 
     def test_text_links_use_the_mount_only_for_public_urls(self) -> None:
         with tempfile.TemporaryDirectory() as temp_name:

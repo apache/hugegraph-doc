@@ -54,6 +54,7 @@ def markdown_lines(text: str) -> Iterator[tuple[str, bool]]:
     term = False
     for line in text.splitlines(keepends=True):
         body = line.rstrip("\r\n").expandtabs(4)
+        lazy = False
         for level, indent in enumerate(containers):
             if indent is None:
                 if quote := _QUOTE.match(body):
@@ -72,6 +73,7 @@ def markdown_lines(text: str) -> Iterator[tuple[str, bool]]:
                 or _HEADING.match(body) or _THEMATIC.match(body)
                 or _FOOTNOTE.match(body) or (term and _DEFINITION.match(body))
             ):
+                lazy = True
                 break
             # On leaving a container, process this line in the enclosing one.
             del containers[level:]
@@ -80,6 +82,10 @@ def markdown_lines(text: str) -> Iterator[tuple[str, bool]]:
             break
 
         empty_item = False
+        if lazy:
+            # A lazy continuation is prose even if it looks like an underline.
+            yield line, False
+            continue
         if fence is not None:
             if re.fullmatch(rf" {{0,3}}{re.escape(fence[0])}{{{len(fence)},}} *", body):
                 fence = None

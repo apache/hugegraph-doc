@@ -88,9 +88,14 @@ Archived pages are `noindex, follow`, self-canonical and carry no hreflang; late
 (archive notice, noindex, release-branch edit links) are generated for the versions a build renders: a cascade naming an absent version would match every
 page. `client-go` remains a latest-only section.
 
-Old `/versions/<id>/…` URLs redirect with `RedirectMatch 302` in `.htaccess`; each archive's `legacyPublishPath` records its old prefix. Keep 302 until
-staging and production confirm every archived route, then change it to 301 in one reviewed commit (browsers cache 301 indefinitely). The validator checks
-that the published `.htaccess` equals the repository file and that the rule maps every legacy path.
+Old `/versions/<id>/…` URLs redirect to `/<id>/…` with `RedirectMatch 302` in `.htaccess`. Each archive's `legacyPublishPath` records its old prefix.
+Apache applies the first match. Keep the renamed language controller, shared assets (`img/`, `images/`, `webfonts/`, `css/`, `js/`, `third_party/`,
+`favicon.svg` and `robots.txt`) and the old English home alias (`en/` to `/<id>/docs/`) ahead of the general rule. Release-specific `docs/images/`
+stays in the archive. Fingerprinted bundles that changed contents have new names.
+
+Keep 302 until Staging and production confirm every archived route. In one reviewed commit, promote all migration rules in `.htaccess` to 301,
+update `LEGACY_REDIRECT_STATUS` in `scripts/versioning.py` and `legacyRedirects` in `dist/url-contract.json`, and update the Python and Playwright
+expectations. Recheck both the public URLs and their final destinations. Browsers may retain permanent redirects after a rollback.
 
 Archives a build does not mount follow one policy (`version_root_url` in `scripts/versioning.py`), shared by `params.versions`, the switch contract and
 `version-doc-link`. Mounted archives stay root-relative at `/<id>/`. An unmounted archive on the production historical origin keeps its
@@ -102,10 +107,6 @@ validator accepts same-host `/versions/<id>/` only for versions the build did no
 Archived article bodies (`.td-content`) must not link into latest or another archive's Docs; shared `/blog/`, `/community/`, `/about/` and the security
 guide are the reviewed exceptions. Emitted Markdown pages and RSS feeds get the same destination checks: every internal target must exist, archives stay
 in their edition and Docs targets keep their language.
-
-Archives now share the root `img/` files and `favicon.svg`, so a separate rule placed before the general one sends `/versions/<id>/img/...` and
-`/versions/<id>/favicon.svg` to the shared root copies. Apache applies the first matching `RedirectMatch`, so keep that order, and change both rules to 301
-together. The `legacyRedirects` section of `dist/url-contract.json` lists the legacy paths the validator and the e2e server check.
 
 ### Recorded 1.9.0 reconciliations
 
@@ -220,9 +221,10 @@ these fixture checks do not claim a production performance benefit. This include
 field destinations, six themes, mobile layouts, native components, keyboard behavior, Kapa/consent and ASF CSP. Review representative Before/After images
 and a short interaction GIF; keep the full captures as diagnostic evidence rather than putting every screenshot into a PR.
 
-Every build renders every selected version again; only archived stages (checked-out release content after link and navigation migration) are cached.
-A stage key covers the resolved release SHA, `versioning.py`, `oink_module.py`, the locks, `versions.json`, `toolchain.json`, the docs navigation data,
-Python and WebP versions. Editing tests, `update_oink.py` or templates does not discard stages, because templates are applied by the shared Hugo build.
+Every build renders every selected version again. The stage cache stores migrated release content under `<version>/<stageKey>/` so worktrees with
+different inputs can share the cache. Keys cover the release SHA, `versioning.py`, `oink_module.py`, the locks, `versions.json`, `toolchain.json`,
+Docs navigation and the Python version. Both workers read one snapshot of the navigation inputs checked against the plan. WebP tools validate
+site assets and do not participate in staging. Editing tests, `update_oink.py` or templates keeps stages reusable.
 Restored stages are validated again; invalid receipts rebuild. Resume reuses only this existing validated cache path. Quick mode cannot certify missing
 historical or browser checks. Have an independent agent review the final combined diff for correctness, security, performance,
 compatibility, native reuse and unnecessary complexity.
@@ -250,8 +252,10 @@ and staging afterwards would put an unstaged build in production. Run this one-t
 1. Pass ORG PR CI on the candidate branch.
 2. Land a small, reviewed, backward-compatible bridge on ASF `master` that can build the candidate in Staging only (for example a temporary staging job
    that runs the candidate's `build_versions.py` with trusted setup), without changing what a `master` push publishes.
-3. Run Staging for the candidate on `https://hugegraph-oink.staged.apache.org/` and accept the evidence listed below.
-4. Only then merge this upgrade into ASF `master`; the merge push publishes `asf-site`. Remove the bridge once this workflow is on `master`.
+3. Run full Staging for the candidate on `https://hugegraph-oink.staged.apache.org/`. Link the workflow run, candidate SHA and real-host evidence
+   listed below in the PR. Replay the published `asf-site` archive paths, including images, fonts and both languages, and account for retired bundles.
+4. The merging committer checks that the accepted Staging SHA still matches the PR head before approving and merging. Repeat Staging after
+   any candidate change. The merge push publishes `asf-site`. Remove the bridge once this workflow is on `master`.
 
 Once this workflow is on `master`, future OINK upgrade candidates use `staging-next` through `workflow_dispatch` directly. Pull requests and pushes
 must reproduce the stage keys from `prepare` (`--expected-plan`). A manual candidate may change stage inputs (`go.mod`, staging code or navigation
@@ -273,6 +277,13 @@ and compare Staging with retained Before evidence. Production rollback uses the 
 
 For uncommitted recovery, inspect `review.json`'s exact recovery command: it restores only the first lock/inventory backup and retains adaptations. Toolchain
 and source edits need their own focused restore/revert. A fresh `--resume` backup may already pin the target, which the report explicitly records.
+
+If reverting the native URL migration, protect bookmarks created after cutover. Remove the forward redirects and include the reverse rule below in
+the reverted shell's root `.htaccess` and its validator. Rehearse the rollback on Staging and verify each language and version without redirect loops.
+
+```apache
+RedirectMatch 302 "^/(1\.7|1\.5|1\.3|1\.0)(/.*)?$" "/versions/$1$2"
+```
 
 Keep evidence through acceptance. When it is no longer needed, remove the detached baseline with `git worktree remove /path/to/upgrade-evidence/before-source`
 before deleting the external work directory. Retain release/rollback commit IDs and workflow links in the PR or upgrade report.

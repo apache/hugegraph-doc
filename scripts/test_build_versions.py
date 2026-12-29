@@ -43,7 +43,8 @@ class BuildVersionsTest(unittest.TestCase):
             output=self.root / "site", cache_dir=self.root / "cache", stages=self.root / "stages",
             site_origin="https://example.com/", historical_origin=None, force_restage=False,
             workers=2, stage_only=False, skip_validation=False, asf_profile=None, asf_whoami=None,
-            plan=self.root / "plan.json", resolved_manifest=self.root / "resolved.json")
+            plan=self.root / "plan.json", resolved_manifest=self.root / "resolved.json",
+            navigation_root=self.root / "navigation")
 
     def stage_one(self, restored, *, run=None, validate=None):
         with mock.patch.object(build_versions.version_cache, "restore", return_value=restored) as restore, \
@@ -70,6 +71,7 @@ class BuildVersionsTest(unittest.TestCase):
         command = run.call_args.args[0]
         self.assertEqual(command[command.index("--sha") + 1], self.entry["sha"])
         self.assertEqual(command[command.index("--output") + 1], str(self.args.stages / "1.7"))
+        self.assertEqual(command[command.index("--navigation-root") + 1], str(self.args.navigation_root))
         check.assert_called_once()
         record.assert_called_once_with(self.args.cache_dir, self.entry, self.args.stages / "1.7")
 
@@ -137,8 +139,8 @@ class BuildVersionsTest(unittest.TestCase):
 
     def run_execute(self, entries, *, stage=None, ensure=None, reusable=True):
         manifest = {"repository": "https://example.org/docs.git", "versions": entries}
-        plan = [dict(e, stageKey="b" * 64) if e["archived"] else dict(e) for e in entries]
-        self.args.plan.write_text(json.dumps({"versions": plan}))
+        plan = build_versions.version_cache.make_plan(build_versions.versioning.ROOT, manifest)
+        self.args.plan.write_text(json.dumps(plan))
         with mock.patch.object(build_versions.versioning, "load_resolved_manifest", return_value=manifest), \
              mock.patch.object(build_versions.versioning, "prepare_output_directory",
                                side_effect=lambda path, label: path) as prepare, \
@@ -226,6 +228,40 @@ class BuildVersionsTest(unittest.TestCase):
                         build_versions.execute(self.args)
                     prepare.assert_not_called()
 
+    def test_tilde_expansion_cannot_hide_overlap_or_a_symlink(self):
+        with mock.patch.dict(build_versions.os.environ, {"HOME": str(self.root)}):
+            self.args.stages = Path("~/work/stages")
+            self.args.cache_dir = self.root / "work/stages/cache"
+            with self.assertRaisesRegex(ValueError, "must not overlap"):
+                build_versions.require_disjoint_directories(self.args)
+            self.args.cache_dir = Path("~/cache")
+            self.args.output = Path("~/cache/site")
+            with self.assertRaisesRegex(ValueError, "must not overlap"):
+                build_versions.require_disjoint_directories(self.args)
+            (self.root / "work").symlink_to(self.root, target_is_directory=True)
+            self.args.output = self.root / "out"
+            build_versions.require_disjoint_directories(self.args)
+            with self.assertRaisesRegex(SystemExit, "symbolic link"):
+                build_versions.versioning.prepare_output_directory(self.args.stages, "test")
+
+    def test_navigation_is_frozen_and_checked_against_the_plan(self):
+        source = self.root / "source"
+        manifest = {"repository": "example", "versions": [LATEST, archived("1.7")]}
+        for name in build_versions.version_cache.STAGE_INPUTS:
+            path = source / name
+            if name.endswith("/_nav"):
+                path /= "start.md"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("original")
+        entries = build_versions.version_cache.make_plan(source, manifest)["versions"]
+        frozen = self.root / "frozen"
+        build_versions.freeze_stage_inputs(source, frozen, manifest, entries)
+        nav = "content/cn/docs/_nav/start.md"
+        (source / nav).write_text("changed")
+        self.assertEqual((frozen / nav).read_text(), "original")
+        with self.assertRaisesRegex(ValueError, "stage inputs differ"):
+            build_versions.freeze_stage_inputs(source, self.root / "changed", manifest, entries)
+
     def test_hugo_cache_overlap_rejected_before_cleanup(self):
         self.args.plan.write_text(json.dumps({"versions": [LATEST]}))
         for hugo_cache in (self.root / "stages", self.root / "stages" / "hugo",
@@ -273,7 +309,8 @@ class BuildVersionsTest(unittest.TestCase):
         _, _, run = self.run_execute([LATEST, archived("1.7")], reusable=reusable)
         self.assertEqual(self.commands(run), ["build", "validate"])
         # Checked after staging and again after the site validated.
-        self.assertEqual(seen, [(self.args.cache_dir, "1.7", "b" * 64)] * 2)
+        key = json.loads(self.args.plan.read_text())["versions"][1]["stageKey"]
+        self.assertEqual(seen, [(self.args.cache_dir, "1.7", key)] * 2)
 
     def test_real_cache_receipts_gate_success(self):
         """An empty cache directory can never pass the completeness check."""

@@ -433,7 +433,9 @@ class SiteOutputSecurityTest(unittest.TestCase):
             "/docs/quickstart/",
             errors,
         )
-        for href in ("/cn/docs/", "../../../docs/quickstart/", "/docs"):
+        for href in ("/cn/docs/", "../../../docs/quickstart/", "/docs",
+                     "/blog/../docs/quickstart/", "/docs/guides/security/../auth/",
+                     "/_print/docs/", "/docs/a/index.xml", "/docs/foo.1", "/cn//docs/"):
             with self.subTest(href=href):
                 self.assertIn(
                     f"leaves its edition for latest Docs: {href}",
@@ -548,6 +550,10 @@ class SiteOutputSecurityTest(unittest.TestCase):
                 "docs/a/index.md", '<a href="/docs/missing/">q</a>',
                 "docs/a/index.md: broken internal link /docs/missing/",
             ),
+            "autolink": (
+                "docs/a/index.md", "<https://hugegraph.apache.org/docs/missing/>",
+                "docs/a/index.md: broken internal link https://hugegraph.apache.org/docs/missing/",
+            ),
             "built legacy": (
                 "docs/a/index.md", "[q](/versions/1.7/docs/a/)",
                 "docs/a/index.md: legacy /versions/ URL: /versions/1.7/docs/a/",
@@ -559,6 +565,35 @@ class SiteOutputSecurityTest(unittest.TestCase):
                 self.write_tree(root, {**pages, page: text + "\n"})
                 errors, _ = VALIDATOR.markdown_output_errors(root, base, ("1.7",), ("1.5", "1.3", "1.0"))
                 self.assertTrue(any(message in error for error in errors), errors)
+
+    def test_autolinks_skip_code_and_count_bracketed_destinations_once(self) -> None:
+        target = "https://hugegraph.apache.org/docs/guide/"
+        text = (
+            f"<{target}> [linked](<{target}>)\n[n]: <{target}>\n"
+            "`<https://hugegraph.apache.org/inline/>`\n"
+            "- ```html\n  <https://hugegraph.apache.org/code/>\n  ```\n"
+            "> 1. ~~~\n>    <https://hugegraph.apache.org/quote/>\n>    ~~~\n"
+            f"<{target}>"
+        )
+        self.assertEqual(VALIDATOR.markdown_link_urls(text), [target] * 4)
+
+    def test_text_links_use_the_mount_only_for_public_urls(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_name:
+            root = pathlib.Path(temp_name).resolve()
+            base = urllib.parse.urlsplit("https://example.org/project/")
+            self.write_tree(root, {
+                "1.7/docs/a/index.html": "a", "1.7/docs/b/index.html": "b",
+                "1.7/docs/a/index.md": "[local](/project/1.7/docs/a/) [relative](../b/)",
+                "1.7/docs/index.xml": (
+                    "<rss><channel><item><link>https://example.org/project/1.7/docs/a/</link>"
+                    "<description>&lt;a href='../b/'&gt;b&lt;/a&gt;</description></item></channel></rss>"
+                ),
+            })
+            self.assertEqual(VALIDATOR.markdown_output_errors(root, base, ("1.7",), ()), ([], 2))
+            self.assertEqual(VALIDATOR.feed_output_errors(root, base, ("1.7",), ()), ([], 2))
+            self.write_tree(root, {"docs/a/index.html": "latest", "1.7/docs/a/index.md": "[bad](/project/docs/a/)"})
+            errors, _ = VALIDATOR.markdown_output_errors(root, base, ("1.7",), ())
+            self.assertIn("leaves its edition", errors[0])
 
     def test_rss_feeds_validate_link_destinations(self) -> None:
         base = urllib.parse.urlsplit("https://hugegraph.apache.org/")
@@ -745,6 +780,10 @@ class SiteOutputSecurityTest(unittest.TestCase):
             self.assertEqual(
                 VALIDATOR.sitemap_errors(root, base, parts, ("1.7",), indexable), []
             )
+            write(root, "1.7/en/sitemap.xml", "urlset", [])
+            self.assertEqual(VALIDATOR.sitemap_errors(root, base, parts, ("1.7",), indexable),
+                             ["1.7/en/sitemap.xml: archived sitemap must not be published"])
+            (root / "1.7/en/sitemap.xml").unlink()
             write(root, "sitemap.xml", "urlset", ["docs/"])
             write(root, "en/sitemap.xml", "urlset", ["1.7/docs/"])
             write(root, "cn/sitemap.xml", "sitemapindex", ["cn/docs/"])
@@ -960,6 +999,12 @@ class SiteOutputSecurityTest(unittest.TestCase):
                 '<nav id="TableOfContents"></nav>',
                 encoding="utf-8",
             )
+            self.write_tree(root, {
+                "en/sitemap.xml": '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                                  '<url><loc>https://hugegraph.apache.org/1.5/</loc></url></urlset>',
+                "index.md": "[missing](/docs/missing/)",
+                "index.xml": "<rss><channel><link>/docs/missing/</link></channel></rss>",
+            })
             result = subprocess.run(
                 [
                     sys.executable,

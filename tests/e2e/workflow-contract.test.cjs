@@ -156,8 +156,9 @@ test("stage keys and the Hugo resource cache follow their own inputs", () => {
   for (const job of ["prepare", "build"]) {
     const body = jobBody(job);
     assert.match(body, /scripts\/version_cache\.py plan/);
-    assert.match(body, /--webp-version "\$\(cwebp -version\)"/);
-    // Staging never runs Hugo or Go, so their versions are not stage inputs.
+    assert.doesNotMatch(body, /--webp-version/);
+    assert.match(body, /apt-get install --yes --no-install-recommends webp/);
+    // WebP validates site inputs. Version staging does not use the encoder.
     assert.doesNotMatch(body, /--hugo-version|--go-version|--site-origin "\$SITE_ORIGIN" --historical-origin "\$HISTORICAL_ORIGIN" \\\n\s+--hugo/);
     assert.doesNotMatch(body, /--sass-version/);
   }
@@ -319,7 +320,6 @@ test("every event builds through one command and only staging adds ASF flags", (
   assert.doesNotMatch(stepBody(name), /\n        if:/);
   try {
     fs.writeFileSync(path.join(directory, "python3"), '#!/bin/sh\nprintf "%s\\n" "$@" >> "$RUNNER_TEMP/python.log"\nprintf -- "--\\n" >> "$RUNNER_TEMP/python.log"\n', {mode: 0o755});
-    fs.writeFileSync(path.join(directory, "cwebp"), '#!/bin/sh\necho 1.5.0\n', {mode: 0o755});
     for (const [prefix, event] of [["staging", "workflow_dispatch"], ["production", "workflow_dispatch"],
       ["production", "push"], ["production", "pull_request"]]) {
       fs.rmSync(path.join(directory, "python.log"), {force: true});
@@ -331,7 +331,7 @@ test("every event builds through one command and only staging adds ASF flags", (
         .map(call => call.replace(/\n--$/, "").split("\n"));
       assert.equal(calls.length, 2);
       assert.deepEqual(calls[0].slice(0, 2), ["scripts/version_cache.py", "plan"]);
-      assert.ok(calls[0].includes("1.5.0"));
+      assert.ok(!calls[0].includes("--webp-version"));
       // Trusted events must reproduce the prepared keys; manual candidates
       // plan their own because they never touch the shared stage cache.
       const expected = calls[0].indexOf("--expected-plan");
@@ -384,7 +384,6 @@ case "$1" in
 esac
 exit 97
 `, {mode: 0o755});
-  fs.writeFileSync(path.join(bin, "cwebp"), "#!/bin/sh\necho 1.5.0\n", {mode: 0o755});
   const run = (root, name, env) => spawnSync("bash", ["--noprofile", "--norc", "-p", "-e", "-o", "pipefail", "-c", stepScript(name)], {
     cwd: root, encoding: "utf8",
     env: {...process.env, BASH_ENV: "", PYTHONDONTWRITEBYTECODE: "1", PATH: `${bin}:${process.env.PATH}`, ...env}

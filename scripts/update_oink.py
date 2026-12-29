@@ -184,7 +184,8 @@ def release_environment():
         configured = env.get(name)
         executable = shutil.which(configured) if configured else None
         if executable:
-            env[name] = str(Path(executable).resolve())
+            # Resolving a venv's python symlink would bypass pyvenv.cfg.
+            env[name] = str(Path(executable).absolute())
     name = "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"
     if env.get(name):
         executable = Path(env[name]).expanduser().resolve()
@@ -714,10 +715,8 @@ def _validate(work, mode="full"):
     resolved = work / "resolved.json"
     latest = validation_snapshot(ROOT, work)
     run([*cli, "prepare", "--latest-sha", latest, "--output", resolved])
-    versions = json.loads((work / "toolchain.json").read_text())
     plan = work / "build-plan.json"
     run([py, "scripts/version_cache.py", "plan", "--resolved-manifest", resolved,
-         "--webp-version", versions["webp"],
          "--cache-dir", work / "version-cache", "--output", plan])
     # Stage archives on two workers, render every version in one Hugo process,
     # then validate the combined site once (the same pipeline as CI).
@@ -840,10 +839,13 @@ def _main():
         clash += f" and {len(changed_overrides)} same-name override changes" if changed_overrides else ""
         raise ValueError(f"{args.mode} checks passed; review required for {len(changed)} upstream files{clash} before acceptance. "
                          f"Inspect {work / 'report.md'} and review.json, then rerun with {report['resumeCommand']}")
+    if args.mode == "full":
+        if (same_name_overrides(ROOT, Path(module["Dir"])) != overrides
+                or snapshot(ROOT, Path(module["Dir"])) != current):
+            raise ValueError("OINK overrides or watched files changed during validation; review and rerun")
+        BASELINE.write_text(baseline_document(args.version, current, overrides))
     update_report(work, status=args.mode + "-passed",
                   acceptance="local full validation" if args.mode == "full" else "iteration only; full validation still required")
-    if args.mode == "full":
-        BASELINE.write_text(baseline_document(args.version, current, overrides))
     print(f"{args.mode.title()} checks passed: {args.version}. "
           f"{'Reviewed baseline updated.' if args.mode == 'full' else 'Reviewed baseline unchanged; rerun --mode full for acceptance.'} "
           f"Evidence: {work}. ASF Staging and publication remain separate release gates.")

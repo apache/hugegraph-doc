@@ -180,9 +180,20 @@ class DocumentParser(html.parser.HTMLParser):
         self.meta: list[dict[str, str]] = []
         self.toc_nav_labels: list[list[str]] = []
         self.version_links: list[dict[str, str]] = []
+        self.search_sources: dict[str, list[str]] = {"index": [], "body": []}
+        self.search_surface = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = {key.lower(): value or "" for key, value in attrs}
+        if values.get("id") == "td-shell-search":
+            self.search_surface = True
+            for kind, sources in self.search_sources.items():
+                # Keep duplicate attributes visible to the binding check.
+                sources.extend(value or "" for key, value in attrs if key == f"data-td-{kind}-src")
+        if "data-td-shell-search-open" in values or (
+            tag == "body" and "td-shell-chrome" in values.get("class", "").split()
+        ):
+            self.search_surface = True
         if tag.lower() == "nav" and "TableOfContents" in [
             value or "" for key, value in attrs if key.lower() == "id"
         ]:
@@ -393,6 +404,10 @@ def require_no_symlinked_output_components(
             fail(f"{label} must not contain a symbolic link: {candidate}")
         candidate = candidate.parent
     return absolute
+
+
+def paths_overlap(first: pathlib.Path, second: pathlib.Path) -> bool:
+    return first == second or first in second.parents or second in first.parents
 
 
 def prepare_output_directory(path: pathlib.Path, label: str) -> pathlib.Path:
@@ -694,12 +709,15 @@ class FrontMatter(tuple):
     end = property(lambda self: self[3])
 
 
-def yaml_frontmatter(source: str, path: object = "<memory>") -> FrontMatter | None:
+def yaml_frontmatter(
+    source: str, path: object = "<memory>", *, strict: bool = True
+) -> FrontMatter | None:
     """Locate the leading YAML front matter as Hugo reads it.
 
     Hugo skips a UTF-8 BOM and blank lines before the opening delimiter, and
     both delimiters must be complete ``---`` lines. Returns None when the
-    source has no leading YAML block; an unterminated block fails.
+    source has no leading YAML block. Only a probe for a second block in the
+    Markdown body may treat an unmatched horizontal rule as ordinary prose.
     """
     start = FRONTMATTER_LEAD_RE.match(source).end()
     opening = FRONTMATTER_OPENING_RE.match(source, start)
@@ -707,6 +725,8 @@ def yaml_frontmatter(source: str, path: object = "<memory>") -> FrontMatter | No
         return None
     closing = FRONTMATTER_CLOSING_RE.search(source, opening.end())
     if closing is None:
+        if not strict:
+            return None
         fail(f"unterminated YAML front matter: {path}")
     return FrontMatter((start, opening.end(), closing.start(), closing.end()))
 
@@ -742,6 +762,11 @@ def base_url(origin: str, publish_path: str) -> str:
     if not publish_path:
         return normalized_origin
     return urllib.parse.urljoin(normalized_origin, publish_path.rstrip("/") + "/")
+
+
+def deployment_prefix(site_origin: str) -> str:
+    """Public mount path without a trailing slash, empty for a domain root."""
+    return urllib.parse.urlsplit(site_origin).path.rstrip("/")
 
 
 def ensure_frontmatter(
@@ -1795,10 +1820,10 @@ def is_canonical_origin(origin: str) -> bool:
     """Return whether ``origin`` is the production site origin."""
     parts = urllib.parse.urlsplit(origin.rstrip("/") + "/")
     canonical = urllib.parse.urlsplit(CANONICAL_ORIGIN)
-    return (parts.scheme.lower(), parts.netloc.lower(), parts.path) == (
-        canonical.scheme,
-        canonical.netloc,
-        canonical.path,
+    return (
+        parts.scheme == canonical.scheme
+        and parts.netloc.lower() in {canonical.netloc, canonical.netloc + ":443"}
+        and parts.path == canonical.path
     )
 
 
@@ -1822,7 +1847,7 @@ def version_root_url(
     if not entry["archived"]:
         return origin.rstrip("/")
     if entry["id"] in mounted:
-        return "/" + entry["publishPath"]
+        return native_version_root(entry, origin)
     entry_origin = historical_origin if historical_origin is not None else origin
     path = entry["publishPath"]
     if is_canonical_origin(entry_origin):
@@ -1968,6 +1993,7 @@ def docs_alias_equivalence_edges(
         expected_base
     ).path.endswith(f"{prefix}/"):
         fail(f"route-map artifact baseURL is invalid for {version}: {expected_base!r}")
+    prefix = deployment_prefix(expected_base)
     aliases: dict[str, tuple[str, str, pathlib.Path]] = {}
     for language, docs_root in (
         ("en", root / "docs"),
@@ -2258,14 +2284,17 @@ def load_version_routes(
     return validate_version_routes(data, manifest)
 
 
-def _canonical_docs_target(document: DocumentParser, entry: dict) -> str | None:
+def _canonical_docs_target(
+    document: DocumentParser, entry: dict, site_origin: str = CANONICAL_ORIGIN
+) -> str | None:
     """Read canonical routing from an already parsed page."""
     if len(document.canonical) != 1:
         return None
     path = urllib.parse.urlsplit(document.canonical[0]).path
-    prefix = "/" + entry["publishPath"].strip("/") if entry["publishPath"] else ""
-    if prefix and (path == prefix or path.startswith(prefix + "/")):
-        path = path[len(prefix) :] or "/"
+    prefix = native_version_root(entry, site_origin)
+    if not path.startswith(prefix + "/"):
+        return None
+    path = path[len(prefix):]
     normalized = path.strip("/")
     if normalized == "docs" or normalized.startswith("docs/"):
         return normalized + "/"
@@ -2383,7 +2412,7 @@ def validate_artifact_alias_target(
         or any(segment in {".", ".."} for segment in segments)
     ):
         fail(f"alias target path is unsafe in {source}: {value}")
-    prefix = "/" + entry["publishPath"].strip("/") if entry["publishPath"] else ""
+    prefix = base.path.rstrip("/")
     if prefix and not (path == prefix or path.startswith(prefix + "/")):
         fail(f"alias target escapes version {entry['id']} in {source}: {value}")
     relative = path[len(prefix) :] if prefix else path
@@ -2412,17 +2441,18 @@ def validate_llms_full_outputs(
                 + ", ".join(leaked)
             )
         return
+    prefix = deployment_prefix(expected_base)
     contracts = {
         "en": (
             urllib.parse.urljoin(expected_base, "docs/index.md"),
             "LLMS index:",
-            "](/llms.txt)",
+            f"]({prefix}/llms.txt)",
             "LLMS 索引：",
         ),
         "cn": (
             urllib.parse.urljoin(expected_base, "cn/docs/index.md"),
             "LLMS 索引：",
-            "](/cn/llms.txt)",
+            f"]({prefix}/cn/llms.txt)",
             "LLMS index:",
         ),
     }
@@ -2727,6 +2757,16 @@ def resolved_go() -> str:
 LATEST_SOURCE_PATHS = ("content", "static")
 
 
+def require_no_ignored_sources(root: pathlib.Path) -> None:
+    """Git ignores do not apply to Hugo's live content and static mounts."""
+    ignored = run([
+        "git", "ls-files", "--others", "--ignored", "--exclude-standard",
+        "--", *LATEST_SOURCE_PATHS,
+    ], cwd=root)
+    if ignored:
+        fail("ignored files are outside the validation snapshot:\n" + ignored)
+
+
 def latest_source_tree(root: pathlib.Path, head: str) -> str:
     """Tree of ``head`` with the live latest sources, as validation snapshots it.
 
@@ -2779,6 +2819,7 @@ def require_latest_checkout(latest_sha: str, root: pathlib.Path = ROOT) -> None:
                 "CI builds require clean latest content and static trees:\n" + dirty
             )
         return
+    require_no_ignored_sources(root)
     if head == latest_sha:
         return
     lineage = subprocess.run(
@@ -2803,6 +2844,21 @@ def require_latest_checkout(latest_sha: str, root: pathlib.Path = ROOT) -> None:
         )
 
 
+def require_safe_build_output(
+    output: pathlib.Path, stages: pathlib.Path, archives: list[str]
+) -> None:
+    """Protect staged releases even when calling the build CLI directly."""
+    destination = output.expanduser().resolve()
+    source = stages.expanduser().resolve()
+    if source.is_relative_to(destination) or any(
+        paths_overlap(destination, (source / version).resolve()) for version in archives
+    ):
+        fail("site output and stage directory must not overlap")
+    cache = os.environ.get("HUGO_CACHEDIR")
+    if cache and paths_overlap(destination, pathlib.Path(cache).expanduser().resolve()):
+        fail("HUGO_CACHEDIR must not overlap the site output")
+
+
 def build_site(args: argparse.Namespace) -> None:
     """Build every selected version and language with one Hugo process."""
     manifest = load_resolved_manifest(args.resolved_manifest)
@@ -2813,7 +2869,7 @@ def build_site(args: argparse.Namespace) -> None:
     stages = {}
     stage_metadata = {}
     for version in selected[1:]:
-        stage = (args.stages / version).resolve()
+        stage = (args.stages.expanduser() / version).resolve()
         stage_metadata[version] = validate_stage(stage, by_id[version], by_id[version]["sha"])
         stages[version] = stage
     go_executable = resolved_go()
@@ -2824,6 +2880,9 @@ def build_site(args: argparse.Namespace) -> None:
             fail(f"OINK module verification failed: {error}")
     # Before any output: build metadata will name this commit.
     require_latest_checkout(by_id["latest"]["sha"])
+    require_safe_build_output(
+        args.output, args.stages, [key for key, item in by_id.items() if item["archived"]]
+    )
     output = prepare_output_directory(args.output, "site output")
     with tempfile.TemporaryDirectory(prefix="hugegraph-matrix-") as temp_name:
         work = pathlib.Path(temp_name)
@@ -2850,6 +2909,11 @@ def build_site(args: argparse.Namespace) -> None:
         run_hugo(command, cwd=ROOT, env=hugo_environment(go_executable))
         hugo_seconds = round(time.monotonic() - started, 3)
     error_documents = write_error_documents(output, manifest)
+    # OINK excludes archived URLs from the root index, but Hugo still writes
+    # an empty language sitemap for each archive. Keep only latest's files.
+    for version in selected[1:]:
+        for language in ("en", "cn"):
+            (output / by_id[version]["publishPath"] / language / "sitemap.xml").unlink(missing_ok=True)
     finalize_publication(output, args)
     metadata_dir = output / "build-metadata"
     metadata_dir.mkdir()
@@ -3065,21 +3129,28 @@ def stage_shared_links(assembly: pathlib.Path) -> int:
     return changed
 
 
-HISTORICAL_DOCS_LINK_RE = re.compile(
-    r"(?:(?P<markdown>\]\(\s*<?)|(?P<attribute>(?<![\w-])(?:href|src)=[\"']?))"
-    r"(?P<origin>https?://hugegraph\.apache\.org)?"
+HISTORICAL_DOCS_URL = (
+    r"(?P<origin>(?i:(?:https?:)?//hugegraph\.apache\.org))?"
     r"(?P<path>/(?:cn/)?docs(?:/[^\s)\"'<>#?]*)?)"
     r"(?P<rest>[#?][^\s)\"'<>]*)?(?=[\s)>\"']|$)"
+)
+HISTORICAL_DOCS_LINK_RE = re.compile(
+    r"(?:(?P<markdown>\]\(\s*<?)|(?P<attribute>(?<![\w-])(?i:href|src)\s*=\s*[\"']?))"
+    + HISTORICAL_DOCS_URL
+)
+HISTORICAL_SRCSET_RE = re.compile(
+    r"""(?<![\w-])(?P<attr>srcset\s*=\s*(?P<quote>["']))(?P<value>.*?)(?P=quote)""",
+    re.IGNORECASE | re.DOTALL,
 )
 HISTORICAL_ALIAS_RE = re.compile(r"(?m)^\s*-\s*['\"]?(/(?:cn/)?docs/[^'\"\s]*)")
 HISTORICAL_CHANGELOG_RE = re.compile(
     r"/(?:cn/)?docs/changelog/hugegraph-0\.[^/]+-release-notes"
 )
 MARKDOWN_FENCE_LINE_RE = re.compile(
-    r"^[ \t]*(?:>[ \t]?)*(?P<marker>`{3,}|~{3,})(?P<info>.*)$"
+    r"^[ \t]*(?:>[ \t]*|(?:[-+*]|\d{1,9}[.)])[ \t]+)*(?P<marker>`{3,}|~{3,})(?P<info>.*)$"
 )
-MARKDOWN_CODE_SPAN_RE = re.compile(
-    r"(?<!`)(?P<ticks>`+)(?!`)(?:(?!\n[ \t]*\n).)+?(?<!`)(?P=ticks)(?!`)", re.DOTALL
+MARKDOWN_PROTECTED_RE = re.compile(
+    r"<!--.*?-->|(?<!`)(?P<ticks>`+)(?!`)(?:(?!\n[ \t]*\n).)+?(?<!`)(?P=ticks)(?!`)", re.DOTALL
 )
 
 
@@ -3102,7 +3173,7 @@ def markdown_rewrite_segments(source: str) -> list[tuple[str, bool]]:
         text = "".join(pending)
         pending.clear()
         cursor = 0
-        for span in MARKDOWN_CODE_SPAN_RE.finditer(text):
+        for span in MARKDOWN_PROTECTED_RE.finditer(text):
             pieces.append((text[cursor : span.start()], True))
             pieces.append((span.group(), False))
             cursor = span.end()
@@ -3114,7 +3185,7 @@ def markdown_rewrite_segments(source: str) -> list[tuple[str, bool]]:
         if fence is not None:
             pieces.append((line, False))
             if re.fullmatch(
-                rf"[ \t]*(?:>[ \t]?)*{re.escape(fence[0])}{{{len(fence)},}}[ \t]*",
+                rf"[ \t]*(?:>[ \t]*)*{re.escape(fence[0])}{{{len(fence)},}}[ \t]*",
                 body,
             ):
                 fence = None
@@ -3187,17 +3258,25 @@ def normalize_historical_links(
 
     changed = 0
 
+    def html_url(match: re.Match) -> str:
+        nonlocal changed
+        changed += 1
+        return f"/{publish_path}" + (resolve(match["path"]) or match["path"]) + (match["rest"] or "")
+
+    def replace_srcset(match: re.Match) -> str:
+        remaining = match["value"]
+        result = match["attr"]
+        for url in srcset_urls(remaining):
+            before, _, remaining = remaining.partition(url)
+            candidate = re.fullmatch(HISTORICAL_DOCS_URL, url)
+            result += before + (html_url(candidate) if candidate else url)
+        return result + remaining + match["quote"]
+
     def replace(match: re.Match) -> str:
         nonlocal changed
-        target = resolve(match["path"])
         if match["attribute"]:
-            changed += 1
-            return (
-                match["attribute"]
-                + f"/{publish_path}"
-                + (target or match["path"])
-                + (match["rest"] or "")
-            )
+            return match["attribute"] + html_url(match)
+        target = resolve(match["path"])
         if target is None and not match["origin"]:
             return match[0]
         changed += 1
@@ -3206,7 +3285,8 @@ def normalize_historical_links(
     for path in sorted((assembly / "content").rglob("*.md")):
         source = path.read_text(encoding="utf-8")
         updated = "".join(
-            HISTORICAL_DOCS_LINK_RE.sub(replace, text) if rewritable else text
+            HISTORICAL_SRCSET_RE.sub(replace_srcset, HISTORICAL_DOCS_LINK_RE.sub(replace, text))
+            if rewritable else text
             for text, rewritable in markdown_rewrite_segments(source)
         )
         if updated != source:
@@ -3221,6 +3301,7 @@ def stage_version(
     *,
     module_dir: pathlib.Path,
     repository: str,
+    navigation_root: pathlib.Path = ROOT,
 ) -> dict:
     """Normalize one archived release's Docs into a Hugo content stage."""
     if not entry["archived"]:
@@ -3243,7 +3324,7 @@ def stage_version(
             target = assembly / relative
             if target.exists():
                 shutil.rmtree(target)
-            shutil.copytree(ROOT / relative, target)
+            shutil.copytree(navigation_root / relative, target)
             for path in target.rglob("*.md"):
                 source_map.pop(path.relative_to(assembly).as_posix(), None)
         for relative in SHELL_CONTENT:
@@ -3254,12 +3335,12 @@ def stage_version(
             legacy_html = target.with_suffix(".html")
             if legacy_html.exists():
                 legacy_html.unlink()
-            shutil.copy2(ROOT / relative, target)
+            shutil.copy2(navigation_root / relative, target)
             source_map.pop(relative, None)
         for language in ("en", "cn"):
             strip_menu_frontmatter(assembly / f"content/{language}/docs/_index.md")
         (assembly / "data").mkdir()
-        shutil.copy2(ROOT / "data/docs_nav.json", assembly / "data/docs_nav.json")
+        shutil.copy2(navigation_root / "data/docs_nav.json", assembly / "data/docs_nav.json")
         migration_report = assembly / ".oink06-migration.json"
         subprocess.run(
             [
@@ -3432,13 +3513,13 @@ def validate_stage_markdown(
             fail(f"staged page must start with YAML front matter: {relative}")
         frontmatter = source[bounds.body_start : bounds.body_end]
         rest = source[bounds.end :]
-        second = yaml_frontmatter(rest, path) if rest.strip() else None
+        second = yaml_frontmatter(rest, path, strict=False)
         if second is not None and STAGE_FRONTMATTER_KEY_RE.match(
             rest[second.body_start : second.body_end]
         ):
             fail(f"staged page has a second front matter block: {relative}")
         title = re.search(r"(?m)^title[ \t]*:[ \t]*(.*?)[ \t]*$", frontmatter)
-        if title is None or title.group(1).strip("'\"") == "":
+        if title is None or not title.group(1).strip("'\"").strip():
             fail(f"staged page has no title: {relative}")
         repository = re.findall(r"(?m)^repo[ \t]*:", frontmatter)
         if len(repository) != 1 or f"\n  branch: {branch}\n" not in frontmatter:
@@ -3453,7 +3534,12 @@ def validate_stage_markdown(
         elif f"\n    to: {original}\n" not in frontmatter:
             fail(f"staged page lost its release source path: {relative} -> {original}")
         expected_aliases = aliases_by_file.get(relative, [])
-        declared = re.findall(r"(?m)^  - (/(?:cn/)?docs/\S*)$", frontmatter)
+        declared = [
+            match["route"] for match in re.finditer(
+                r"""(?m)^  - (?P<quote>["']?)(?P<route>/(?:cn/)?docs/[^\s'"]*)(?P=quote)[ \t]*$""",
+                frontmatter,
+            )
+        ]
         for alias in expected_aliases:
             if declared.count(alias) != 1:
                 fail(f"staged page lacks legacy alias {alias}: {relative}")
@@ -3495,18 +3581,19 @@ def legacy_redirect_rule(manifest: dict) -> str:
     )
 
 
-def legacy_static_redirect_rule(manifest: dict) -> str:
-    """Retired per-release static images now live once at the site root.
+def legacy_redirect_exceptions(manifest: dict) -> str:
+    """Shared assets and retired language aliases need specific targets.
 
-    Native archives share latest's ``/img/`` and ``/favicon.svg``; this rule
-    must precede the general /versions/ rule, which would send them to an
-    absent ``/<id>/img/`` path.
+    The local language controller kept its fingerprint when renamed. Nested
+    Docs images are release-specific and still use the general rule.
     """
-    legacy = legacy_publish_patterns(manifest)
-    return (
-        f'RedirectMatch {LEGACY_REDIRECT_STATUS} '
-        f'"^/versions/(?:{"|".join(legacy)})/(img/.+|favicon\\.svg)$" "/$1"'
-    )
+    versions = "|".join(legacy_publish_patterns(manifest))
+    start = f'RedirectMatch {LEGACY_REDIRECT_STATUS} "^/versions/'
+    return "\n".join((
+        start + f"(?:{versions})/" + r'js/(language-preference\.min\.[0-9a-f]{64}\.js)$" "/js/hg-$1"',
+        start + f"(?:{versions})/" + r'((?:img|images|webfonts|css|js|third_party)/.+|favicon\.svg|robots\.txt)$" "/$1"',
+        start + f"({versions})/" + r'en(?:/index\.html|/)?$" "/$1/docs/"',
+    ))
 
 
 HTACCESS_REDIRECT_RE = re.compile(
@@ -3547,7 +3634,7 @@ def apply_htaccess_redirects(
 def htaccess_contract(manifest: dict) -> str:
     return (
         'RedirectMatch 404 "(?i)(?:^|/)\\.git(?:/|$)"\n'
-        + legacy_static_redirect_rule(manifest) + "\n"
+        + legacy_redirect_exceptions(manifest) + "\n"
         + legacy_redirect_rule(manifest) + "\n"
         "ErrorDocument 404 /404.html\n"
         'SetEnv CSP_PROJECT_DOMAINS "https://widget.kapa.ai https://proxy.kapa.ai https://kapa-widget-proxy-la7dkmplpq-uc.a.run.app https://hcaptcha.com https://*.hcaptcha.com"\n'
@@ -3640,9 +3727,9 @@ LATEST_ONLY_OUTPUTS = (
 )
 
 
-def native_version_root(entry: dict) -> str:
-    """Return the URL prefix of one native version, empty for latest."""
-    return "/" + entry["publishPath"] if entry["archived"] else ""
+def native_version_root(entry: dict, site_origin: str = CANONICAL_ORIGIN) -> str:
+    """Return the public path prefix of one native version."""
+    return deployment_prefix(site_origin) + ("/" + entry["publishPath"] if entry["publishPath"] else "")
 
 
 def native_version_switch_options(
@@ -3687,7 +3774,7 @@ def native_version_switch_options(
     native_ids = {entry["id"] for entry in native}
     options = []
     for entry in native:
-        root = native_version_root(entry)
+        root = native_version_root(entry, site_origin)
         equivalent = fallback = False
         if logical_id is not None:
             target = resolved_logical_target(route_map, logical_id, entry["id"])
@@ -3761,11 +3848,6 @@ def refresh_target_from_file(path: pathlib.Path) -> str | None:
     return refresh_target(document)
 
 
-SEARCH_SOURCE_ATTRIBUTE_RE = re.compile(
-    r"\bdata-td-(?P<kind>index|body)-src=[\"']?(?P<url>[^\"'\s>]+)"
-)
-
-
 def page_edition(
     relative: str, entries: list[dict]
 ) -> tuple[dict, str]:
@@ -3780,14 +3862,8 @@ def page_edition(
     return current, "cn" if rest.startswith("cn/") else "en"
 
 
-SEARCH_SURFACE_RE = re.compile(
-    r"\bdata-td-shell-search-open\b|\bid=[\"']?td-shell-search[\"'\s>]"
-    r"|<body\b[^>]*\btd-shell-chrome\b"
-)
-
-
 def search_binding_required(
-    relative: str, text: str, entries: list[dict]
+    relative: str, document: DocumentParser, entries: list[dict]
 ) -> bool:
     """Whether a rendered HTML page must load its edition's search index.
 
@@ -3807,18 +3883,18 @@ def search_binding_required(
         or local.startswith(("_print/", "cn/_print/"))
     ):
         return False
-    document = DocumentParser()
-    document.feed(text)
     if refresh_target(document) is not None:
         return False
     if local in {"index.html", "cn/index.html"} or local.startswith(
         ("docs/", "cn/docs/")
     ):
         return True
-    return SEARCH_SURFACE_RE.search(text) is not None
+    return document.search_surface
 
 
-def validate_native_search(site: pathlib.Path, entries: list[dict]) -> int:
+def native_search_bindings(
+    site: pathlib.Path, entries: list[dict], site_origin: str = CANONICAL_ORIGIN
+) -> dict[tuple[str, str, str], str]:
     """Each (version, language) has one fresh index bound to its own pages.
 
     Index entries carry a title and a ref inside their exact edition and
@@ -3828,6 +3904,7 @@ def validate_native_search(site: pathlib.Path, entries: list[dict]) -> int:
     expected = {
         (entry["id"], language) for entry in entries for language in ("en", "cn")
     }
+    prefix = deployment_prefix(site_origin)
     by_id = {entry["id"]: entry for entry in entries}
     archived_roots = tuple(
         native_version_root(item) + "/" for item in entries if item["archived"]
@@ -3860,7 +3937,7 @@ def validate_native_search(site: pathlib.Path, entries: list[dict]) -> int:
         language_root = edition_language_root(entry, language)
         refs: set[str] = set()
         for kind, path in (("index", indexes[0]), *(("body", body) for body in bodies)):
-            bound[(kind, version, language)] = "/" + path.name
+            bound[(kind, version, language)] = prefix + "/" + path.name
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
             except json.JSONDecodeError as error:
@@ -3883,6 +3960,9 @@ def validate_native_search(site: pathlib.Path, entries: list[dict]) -> int:
                 if "/_nav/" in ref.lower():
                     fail(f"private Docs navigation route leaked into search: {ref}")
                 ref_path = urllib.parse.urlsplit(ref).path
+                if not ref_path.startswith(prefix + "/"):
+                    fail(f"search ref leaves site base in {path.name}: {ref}")
+                ref_path = ref_path[len(prefix):]
                 if root and not ref_path.startswith(root + "/"):
                     fail(f"search ref leaves version {version} in {path.name}: {ref}")
                 if not root and ref_path.startswith(archived_roots):
@@ -3890,28 +3970,41 @@ def validate_native_search(site: pathlib.Path, entries: list[dict]) -> int:
                 in_chinese = ref_path.startswith(edition_language_root(entry, "cn"))
                 if (language == "cn") != in_chinese or not ref_path.startswith(language_root):
                     fail(f"search ref leaves language {language} in {path.name}: {ref}")
-                if not target_exists(site, ref.split("#", 1)[0]):
+                if not target_exists(site, ref_path):
                     fail(f"search ref target is missing in {path.name}: {ref}")
+    return bound
+
+
+def validate_search_binding(
+    relative: str, document: DocumentParser, entries: list[dict],
+    bound: dict[tuple[str, str, str], str],
+) -> None:
+    """Use the same parsed HTML as the language and version switch checks."""
+    attributes = document.search_sources
+    if not attributes["index"] and not attributes["body"]:
+        if not search_binding_required(relative, document, entries):
+            return
+        fail(f"HTML shell page has no native search index binding: {relative}")
+    current, language = page_edition(relative, entries)
+    for kind in ("index", "body"):
+        expected_url = bound.get((kind, current["id"], language))
+        observed = attributes[kind]
+        if observed != ([expected_url] if expected_url else []):
+            fail(
+                f"search {kind} binding mismatch in {relative}: "
+                f"{observed!r} != {expected_url!r}"
+            )
+
+
+def validate_native_search(
+    site: pathlib.Path, entries: list[dict], site_origin: str = CANONICAL_ORIGIN
+) -> int:
+    """Validate search independently of other site contracts."""
+    bound = native_search_bindings(site, entries, site_origin)
     for page in sorted(site.rglob("*.html")):
-        text = page.read_text(encoding="utf-8")
-        attributes = {
-            kind: [match["url"] for match in SEARCH_SOURCE_ATTRIBUTE_RE.finditer(text) if match["kind"] == kind]
-            for kind in ("index", "body")
-        }
-        relative = page.relative_to(site).as_posix()
-        if not attributes["index"] and not attributes["body"]:
-            if not search_binding_required(relative, text, entries):
-                continue
-            fail(f"HTML shell page has no native search index binding: {relative}")
-        current, language = page_edition(relative, entries)
-        for kind in ("index", "body"):
-            expected_url = bound.get((kind, current["id"], language))
-            observed = attributes[kind]
-            if observed != ([expected_url] if expected_url else []):
-                fail(
-                    f"search {kind} binding mismatch in {relative}: "
-                    f"{observed!r} != {expected_url!r}"
-                )
+        document = DocumentParser()
+        document.feed(page.read_text(encoding="utf-8"))
+        validate_search_binding(page.relative_to(site).as_posix(), document, entries, bound)
     return sum(1 for kind, *_ in bound if kind == "index")
 
 
@@ -4049,6 +4142,7 @@ def validate_language_switch_contract(
     current: dict,
     local_path: str,
     archived_roots: tuple[str, ...],
+    site_origin: str = CANONICAL_ORIGIN,
 ) -> None:
     """Require one exact language switch that stays inside the page's edition.
 
@@ -4091,6 +4185,10 @@ def validate_language_switch_contract(
             fail(f"language switch metadata mismatch in {relative}: {language}")
         if not isinstance(url, str) or not url.startswith("/") or url.startswith("//"):
             fail(f"language switch URL is not edition-relative in {relative}: {url!r}")
+        prefix = deployment_prefix(site_origin)
+        if not url.startswith(prefix + "/"):
+            fail(f"language switch leaves site base in {relative}: {url!r}")
+        url = url[len(prefix):]
         path = urllib.parse.urlsplit(url).path
         inside = path.startswith(edition_root) or path == edition_root.rstrip("/")
         if language == "en-US":
@@ -4117,7 +4215,8 @@ def validate_language_switch_contract(
 
 
 def validate_archive_notice(
-    text: str, relative: str, current: dict, archived_roots: tuple[str, ...]
+    text: str, relative: str, current: dict, archived_roots: tuple[str, ...],
+    site_origin: str = CANONICAL_ORIGIN,
 ) -> None:
     """Archived shell pages carry one banner linking back into latest."""
     notices = list(ARCHIVE_NOTICE_RE.finditer(text))
@@ -4131,8 +4230,8 @@ def validate_archive_notice(
     links = LATEST_NOTICE_LINK_RE.findall(body)
     if current["name"] not in re.sub(r"<[^>]+>", "", body) or len(links) != 1:
         fail(f"archive notice does not name {current['id']} and latest: {relative}")
-    target = urllib.parse.urlsplit(html.unescape(links[0])).path
-    if not target.startswith("/") or target.startswith(archived_roots):
+    target = resolve_site_path(html.unescape(links[0]), site_origin)
+    if target is None or target.startswith(archived_roots):
         fail(f"archive notice does not link to latest in {relative}: {links[0]}")
 
 
@@ -4144,6 +4243,7 @@ def validate_switch_page(
     site_origin: str = CANONICAL_ORIGIN,
     manifest: dict | None = None,
     historical_origin: str | None = None,
+    search_bindings: dict[tuple[str, str, str], str] | None = None,
 ) -> int:
     """Validate one rendered page's shell contracts; return 1 when checked.
 
@@ -4166,6 +4266,8 @@ def validate_switch_page(
     manifests = list(ACTION_MANIFEST_RE.finditer(text))
     document = DocumentParser()
     document.feed(text)
+    if search_bindings is not None:
+        validate_search_binding(relative, document, entries, search_bindings)
     redirect = refresh_target(document)
     is_error_document = rest.endswith("404.html")
     if not manifests:
@@ -4203,15 +4305,15 @@ def validate_switch_page(
     if is_print:
         local_path = local_path.replace("_print/", "", 1)
     validate_language_switch_contract(
-        action_data, relative, site, current, local_path, archived_roots
+        action_data, relative, site, current, local_path, archived_roots, site_origin
     )
     if not is_print and not is_error_document:
-        validate_archive_notice(text, relative, current, archived_roots)
+        validate_archive_notice(text, relative, current, archived_roots, site_origin)
     expected = native_version_switch_options(
         entries,
         route_map,
         current,
-        _canonical_docs_target(document, current),
+        _canonical_docs_target(document, current, site_origin),
         local_path,
         site,
         manifest=manifest,
@@ -4230,7 +4332,7 @@ def validate_switch_page(
 
 
 def resolve_site_path(value: str, site_origin: str) -> str | None:
-    """Return the same-origin path of a rendered URL, else None."""
+    """Map a same-origin URL under the configured mount to its artifact path."""
     parts = urllib.parse.urlsplit(value)
     origin = urllib.parse.urlsplit(site_origin)
     if parts.scheme or parts.netloc:
@@ -4239,9 +4341,10 @@ def resolve_site_path(value: str, site_origin: str) -> str | None:
             origin.netloc.lower(),
         ):
             return None
-    if parts.query or parts.fragment or not parts.path.startswith("/"):
+    prefix = deployment_prefix(site_origin)
+    if parts.query or parts.fragment or not parts.path.startswith(prefix + "/"):
         return None
-    return parts.path
+    return parts.path[len(prefix):]
 
 
 def page_actions(path: pathlib.Path, relative: str) -> dict[str, dict]:
@@ -4389,7 +4492,7 @@ def validate_latest_docs_navigation(root: pathlib.Path = ROOT) -> dict:
 
 
 def validate_legacy_redirects(manifest: dict, template: str) -> int:
-    """Retired /versions/ URLs keep paths; shared images go to the root copy."""
+    """Verify both shared assets and version-specific paths for every release."""
     rules = htaccess_redirects(template)
     if not rules or any(
         target is not None and status != LEGACY_REDIRECT_STATUS
@@ -4409,7 +4512,18 @@ def validate_legacy_redirects(manifest: dict, template: str) -> int:
             legacy + "/img/logo.svg": "/img/logo.svg",
             legacy + "/img/social/card.png": "/img/social/card.png",
             legacy + "/favicon.svg": "/favicon.svg",
+            legacy + "/robots.txt": "/robots.txt",
+            legacy + "/images/docs/graphs/tinkerpop-modern.png": "/images/docs/graphs/tinkerpop-modern.png",
+            legacy + "/docs/images/test.png": native + "/docs/images/test.png",
+            legacy + "/webfonts/fa-solid-900.woff2": "/webfonts/fa-solid-900.woff2",
+            legacy + "/third_party/mermaid/test.js": "/third_party/mermaid/test.js",
+            legacy + "/js/chunks/test.js": "/js/chunks/test.js",
+            legacy + "/css/test.css": "/css/test.css",
+            legacy + "/en/": native + "/docs/",
+            legacy + "/en/index.html": native + "/docs/",
         }
+        controller = "language-preference.min." + "a" * 64 + ".js"
+        cases[legacy + "/js/" + controller] = "/js/hg-" + controller
         for source, location in cases.items():
             observed = apply_htaccess_redirects(rules, source)
             if observed != (LEGACY_REDIRECT_STATUS, location):
@@ -4435,13 +4549,15 @@ def validate_site(args: argparse.Namespace) -> None:
     if not metadata_path.is_file():
         fail(f"missing build metadata: {metadata_path}")
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-    if metadata.get("schemaVersion") != 2 or metadata.get("hugoProcesses") != 1:
+    if (not isinstance(metadata, dict) or metadata.get("schemaVersion") != 2
+            or metadata.get("hugoProcesses") != 1):
         fail("build metadata does not describe a single native Hugo build")
-    built = {item.get("id"): item for item in metadata.get("versions", [])}
-    if list(built) != selected:
-        fail(f"built versions {list(built)!r} != selected {selected!r}")
-    for entry in entries:
-        item = built[entry["id"]]
+    built = metadata.get("versions")
+    if not isinstance(built, list) or not all(isinstance(item, dict) for item in built):
+        fail("build metadata has no valid versions list")
+    if [item.get("id") for item in built] != selected:
+        fail(f"built versions do not match selected {selected!r}")
+    for entry, item in zip(entries, built):
         require_metadata_matches(entry, item, metadata_path)
         if item.get("baseURL") != base_url(args.site_origin, entry["publishPath"]):
             fail(f"build metadata baseURL mismatch for {entry['id']}")
@@ -4486,7 +4602,8 @@ def validate_site(args: argparse.Namespace) -> None:
             check=True,
         )
     with timed_stage("version-contracts"):
-        searches = validate_native_search(site, entries)
+        bindings = native_search_bindings(site, entries, args.site_origin)
+        searches = sum(1 for kind, *_ in bindings if kind == "index")
         contract_routes = validate_url_contract(site, entries, manifest, template)
         route_map = load_version_routes(manifest=manifest)
         validate_aggregate_version_routes(site, route_map, set(selected), manifest)
@@ -4501,6 +4618,7 @@ def validate_site(args: argparse.Namespace) -> None:
             site_origin=args.site_origin,
             manifest=manifest,
             historical_origin=historical_origin,
+            search_bindings=bindings,
         )
         if workers == 2:
             with ProcessPoolExecutor(max_workers=2) as executor:
@@ -4527,28 +4645,37 @@ def built_base_urls(site: pathlib.Path, manifest: dict) -> dict[str, str]:
     versions = metadata.get("versions") if isinstance(metadata, dict) else None
     if not isinstance(versions, list):
         fail(f"route-map build metadata has no versions list: {metadata_path}")
-    built = {
-        item.get("id"): item for item in versions if isinstance(item, dict)
-    }
-    if list(built) != list(manifest_version_ids(manifest)):
+    built = [item.get("id") if isinstance(item, dict) else None for item in versions]
+    if built != list(manifest_version_ids(manifest)):
         fail(
             "route-map generation needs a complete build of "
             + ", ".join(manifest_version_ids(manifest))
             + f"; found {', '.join(map(str, built))}"
         )
     result = {}
-    for entry in manifest["versions"]:
-        item = built[entry["id"]]
+    # The latest entry defines the shared site origin, including any mount.
+    for entry, item in zip(manifest["versions"], versions):
         value = item.get("baseURL")
         if item.get("publishPath") != entry["publishPath"] or not isinstance(value, str):
             fail(f"route-map build metadata is invalid for {entry['id']}")
-        parts = urllib.parse.urlsplit(value)
+        require_safe_url_syntax(value)
+        try:
+            parts = urllib.parse.urlsplit(value)
+            require_safe_http_authority(parts, value)
+            parts.port  # Reject a malformed or out-of-range port.
+        except ValueError as error:
+            fail(f"route-map baseURL is invalid for {entry['id']}: {error}")
         if (
             parts.scheme not in {"http", "https"}
             or not parts.netloc
             or parts.query
             or parts.fragment
-            or value != base_url(f"{parts.scheme}://{parts.netloc}/", entry["publishPath"])
+            or not parts.path.endswith("/")
+            or "//" in parts.path
+            or any(segment in {".", ".."} for segment in parts.path.split("/"))
+            or "%" in parts.path
+            or any(char.isspace() for char in value)
+            or value != base_url(result.get("latest", value), entry["publishPath"])
         ):
             fail(f"route-map baseURL is invalid for {entry['id']}: {value!r}")
         result[entry["id"]] = value
@@ -4588,6 +4715,7 @@ def stage_command(args: argparse.Namespace) -> None:
         args.output,
         module_dir=pathlib.Path(module["Dir"]),
         repository=manifest["repository"],
+        navigation_root=args.navigation_root,
     )
 
 
@@ -4606,6 +4734,7 @@ def parser() -> argparse.ArgumentParser:
     stage_parser = commands.add_parser("stage")
     stage_parser.add_argument("--version", required=True)
     stage_parser.add_argument("--sha", required=True)
+    stage_parser.add_argument("--navigation-root", type=pathlib.Path, default=ROOT)
     stage_parser.add_argument("--output", type=pathlib.Path, required=True)
     stage_parser.set_defaults(func=stage_command)
 

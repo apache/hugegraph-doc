@@ -17,6 +17,7 @@
 import copy
 import json
 import pathlib
+import shutil
 import tempfile
 import unittest
 from unittest import mock
@@ -48,7 +49,6 @@ class VersionCacheTests(unittest.TestCase):
         self.write("go.mod", "module x")
         self.write("go.sum", "sum")
         self.write("toolchain.json", "{}")
-        self.webp = "1.3.2"
 
     def write(self, name, value):
         path = self.root / name
@@ -57,7 +57,7 @@ class VersionCacheTests(unittest.TestCase):
         return path
 
     def plan(self):
-        return cache.make_plan(self.root, self.manifest, self.bundle, webp_version=self.webp)
+        return cache.make_plan(self.root, self.manifest, self.bundle)
 
     def stage(self, name="stage", version="1.7", sha="b" * 40):
         self.write(f"{name}/{versioning.STAGE_METADATA}", json.dumps({"id": version, "sha": sha}))
@@ -97,11 +97,8 @@ class VersionCacheTests(unittest.TestCase):
                 self.write(path, "changed " + path)
                 self.assertEqual(before, self.plan())
 
-    def test_python_and_webp_versions_invalidate(self):
+    def test_python_version_invalidates(self):
         before = self.plan()
-        self.webp = "1.4.0"
-        self.assertNotEqual(before["cacheKey"], self.plan()["cacheKey"])
-        self.webp = "1.3.2"
         with mock.patch.object(cache.platform, "python_version", return_value="3.99.0"):
             after = self.plan()
         self.assertNotEqual(before["cacheKey"], after["cacheKey"])
@@ -151,20 +148,31 @@ class VersionCacheTests(unittest.TestCase):
             cache.restore(self.bundle, entry, self.root / "restored")
         self.assertFalse(cache.restore(self.bundle, self.plan()["versions"][2], self.root / "other"))
 
+    def test_cache_cli_copy_cannot_recurse_into_its_input(self):
+        entry = self.save()
+        stage = self.root / "stage"
+        with self.assertRaisesRegex(ValueError, "must not overlap"):
+            cache.record(stage / "cache", entry, stage)
+        with self.assertRaisesRegex(ValueError, "must not overlap"):
+            cache.restore(self.bundle, entry, cache.version_directory(self.bundle, entry) / "stage/output")
+        self.assertFalse((stage / "cache").exists())
+        self.assertTrue(cache.reusable(self.bundle, entry))
+
     def test_corruption_and_receipt_mismatch_are_misses(self):
         entry = self.save()
-        cached = self.bundle / "1.7/stage/content/en/docs/index.md"
+        slot = cache.version_directory(self.bundle, entry)
+        cached = slot / "stage/content/en/docs/index.md"
         cached.write_text("corrupt")
         self.assertFalse(cache.reusable(self.bundle, entry))
         cached.write_text("page")
         self.assertTrue(cache.reusable(self.bundle, entry))
         self.assertFalse(cache.reusable(self.bundle, dict(entry, stageKey="wrong")))
-        (self.bundle / "1.7/receipt.json").write_text("invalid json")
+        (slot / "receipt.json").write_text("invalid json")
         self.assertFalse(cache.reusable(self.bundle, entry))
 
     def test_stage_without_metadata_is_a_miss_and_not_recorded(self):
         entry = self.save()
-        (self.bundle / "1.7/stage" / versioning.STAGE_METADATA).unlink()
+        (cache.version_directory(self.bundle, entry) / "stage" / versioning.STAGE_METADATA).unlink()
         self.assertFalse(cache.reusable(self.bundle, entry))
         bare = self.root / "bare"
         bare.mkdir()
@@ -179,11 +187,14 @@ class VersionCacheTests(unittest.TestCase):
 
     def test_symlink_and_traversal_rejected(self):
         entry = self.save()
-        (self.bundle / "1.7/stage/link").symlink_to(self.root / "hugo.yaml")
+        (cache.version_directory(self.bundle, entry) / "stage/link").symlink_to(self.root / "hugo.yaml")
         self.assertFalse(cache.reusable(self.bundle, entry))
         for version in ("../outside", "/tmp/outside", "..", "."):
             with self.subTest(version=version), self.assertRaises(ValueError):
-                cache.version_directory(self.bundle, version)
+                cache.version_directory(self.bundle, dict(entry, id=version))
+        for key in ("", "x" * 64, "../outside", "a" * 63, None):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "stage key"):
+                cache.record(self.bundle, dict(entry, stageKey=key), self.stage())
 
     def test_plan_treats_symlink_cache_slot_as_miss_without_touching_target(self):
         entry = self.save()
@@ -226,7 +237,7 @@ class VersionCacheTests(unittest.TestCase):
         expected = self.plan()
         self.manifest["include"] = [self.manifest["versions"][1]]
         cache.verify_expected_plan(self.plan(), expected)
-        self.webp = "different"
+        self.write("content/en/docs/SUMMARY.md", "changed")
         with self.assertRaisesRegex(ValueError, "stage inputs differ"):
             cache.verify_expected_plan(self.plan(), expected)
         with self.assertRaises(ValueError):
@@ -250,7 +261,9 @@ class VersionCacheTests(unittest.TestCase):
         copytree.assert_not_called()
 
         # Replacing a corrupt slot moves it aside instead of deleting destination in place.
-        destination = self.bundle / "1.7"
+        destination = cache.version_directory(self.bundle, entry)
+        peer = self.root / "peer"
+        shutil.copytree(destination, peer)
         (destination / "receipt.json").write_text("corrupt")
         removed = []
         real_rmtree = cache.shutil.rmtree
@@ -270,13 +283,80 @@ class VersionCacheTests(unittest.TestCase):
 
         def raced_rename(path_self, target):
             if target == destination:
-                real_rename(path_self, target)
+                real_rename(peer, target)
                 raise FileExistsError("peer already populated destination")
             return real_rename(path_self, target)
 
         with mock.patch.object(pathlib.Path, "rename", raced_rename):
             cache.record(self.bundle, entry, stage)
         self.assertTrue(cache.reusable(self.bundle, entry))
+        self.assertFalse(peer.exists())
+
+    def test_different_keys_for_one_release_remain_independently_restorable(self):
+        first = self.save()
+        self.write("data/docs_nav.json", "changed")
+        second = self.plan()["versions"][1]
+        stage = self.stage("other-stage")
+        (stage / "content/en/docs/index.md").write_text("other")
+        cache.record(self.bundle, second, stage)
+        for name, entry, expected in [("one", first, "page"), ("two", second, "other")]:
+            output = self.root / name
+            self.assertTrue(cache.reusable(self.bundle, entry))
+            self.assertTrue(cache.restore(self.bundle, entry, output))
+            self.assertEqual((output / "content/en/docs/index.md").read_text(), expected)
+
+    def test_record_rejects_changed_copy_and_keeps_prior_slot(self):
+        entry = self.save()
+        stage = self.stage("replacement")
+        (stage / "content/en/docs/index.md").write_text("replacement")
+        old = cache.reusable_digest(self.bundle, entry)
+        copytree = shutil.copytree
+
+        def changed_copy(source, target, **kwargs):
+            with mock.patch.object(shutil, "copytree", copytree):
+                copytree(source, target, **kwargs)
+            (target / "content/en/docs/index.md").write_text("changed during copy")
+
+        with mock.patch.object(shutil, "copytree", side_effect=changed_copy):
+            with self.assertRaisesRegex(ValueError, "stage changed"):
+                cache.record(self.bundle, entry, stage)
+        self.assertEqual(cache.reusable_digest(self.bundle, entry), old)
+
+    def test_record_propagates_publish_failure_and_restores_old_slot(self):
+        entry = self.save()
+        slot = cache.version_directory(self.bundle, entry)
+        before = cache.snapshot(slot)
+        stage = self.stage("replacement")
+        (stage / "content/en/docs/index.md").write_text("replacement")
+        rename = pathlib.Path.rename
+
+        def fail_publish(source, target):
+            if source.name == "version" and target == slot:
+                raise OSError("cannot publish")
+            return rename(source, target)
+
+        with mock.patch.object(pathlib.Path, "rename", fail_publish):
+            with self.assertRaisesRegex(OSError, "cannot publish"):
+                cache.record(self.bundle, entry, stage)
+        self.assertEqual(cache.snapshot(slot), before)
+        self.assertTrue(cache.reusable(self.bundle, entry))
+
+    def test_losing_restore_never_removes_the_winner(self):
+        entry = self.save()
+        output = self.root / "winner"
+        copytree = shutil.copytree
+
+        def race(source, target, **kwargs):
+            with mock.patch.object(shutil, "copytree", copytree):
+                self.assertTrue(cache.restore(self.bundle, entry, output))
+                (output / "peer-marker").touch()
+                return copytree(source, target, **kwargs)
+
+        with mock.patch.object(shutil, "copytree", side_effect=race):
+            self.assertFalse(cache.restore(self.bundle, entry, output))
+        self.assertTrue((output / "peer-marker").is_file())
+        self.assertEqual((output / "content/en/docs/index.md").read_text(), "page")
+        self.assertEqual(list(self.root.glob("restore-*")), [])
 
     def test_record_replaces_self_consistent_receipt_with_different_digest(self):
         entry = self.save()
@@ -285,7 +365,7 @@ class VersionCacheTests(unittest.TestCase):
         cache.record(self.bundle, entry, refreshed)
         self.assertTrue(cache.reusable(self.bundle, entry))
         self.assertEqual(
-            (self.bundle / "1.7/stage/content/en/docs/index.md").read_text(),
+            (cache.version_directory(self.bundle, entry) / "stage/content/en/docs/index.md").read_text(),
             "refreshed page",
         )
 

@@ -25,6 +25,7 @@ import html.parser
 import json
 import math
 import pathlib
+import posixpath
 import re
 import urllib.parse
 import xml.etree.ElementTree as ET
@@ -574,7 +575,7 @@ def error_document_paths(root: pathlib.Path | None = None) -> set[str]:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError(f"cannot parse version manifest {manifest_path}: {exc}") from exc
-    versions = manifest.get("versions")
+    versions = manifest.get("versions") if isinstance(manifest, dict) else None
     if not isinstance(versions, list):
         raise ValueError(f"version manifest {manifest_path} has no versions list")
 
@@ -719,15 +720,20 @@ ARCHIVE_SHARED_LATEST_ROUTES = (
     "/docs/guides/security/",
     "/cn/docs/guides/security/",
 )
-PAGE_TARGET_SUFFIXES = {"", ".html", ".htm", ".md"}
+PAGE_TARGET_SUFFIXES = {"", ".html", ".htm", ".md", ".xml"}
 
 
 def is_page_target(path: str) -> bool:
     """Whether a URL path names a page rather than a shared static asset."""
 
-    return path.endswith("/") or (
-        pathlib.PurePosixPath(path).suffix.lower() in PAGE_TARGET_SUFFIXES
-    )
+    suffix = pathlib.PurePosixPath(path).suffix.lower()
+    return path.endswith("/") or suffix in PAGE_TARGET_SUFFIXES or suffix[1:].isdigit()
+
+
+def normalized_page_path(path: str) -> str:
+    """Classify the effective Docs route, including its printable form."""
+    normalized = posixpath.normpath("/" + path.lstrip("/"))
+    return normalized + "/" if normalized != "/" and path.endswith("/") else normalized
 
 
 def is_shared_latest_route(path: str) -> bool:
@@ -753,9 +759,11 @@ def edition_link_error(
     Docs targets keep the source language.
     """
 
+    path = normalized_page_path(path)
     if not is_page_target(path):
         return None
     target_edition, local = split_version_path(path.lstrip("/"), versions)
+    local = re.sub(r"^(cn/)?_print/", r"\1", local)
     if not DOCS_LOCAL_RE.match(local):
         return None
     if edition and target_edition != edition and not (
@@ -801,11 +809,7 @@ def archived_content_link_errors(
             if netloc != CANONICAL_NETLOC:
                 continue
             # Staging: production's latest Docs are another edition too.
-            if (
-                DOCS_LOCAL_RE.match(path.lstrip("/"))
-                and is_page_target(path)
-                and not is_shared_latest_route(path)
-            ):
+            if edition_link_error(page_name, edition, "", url, path, (), check_language=False):
                 errors.append(
                     f"{page_name}: archived {edition} link leaves its edition "
                     f"for production latest Docs: {url}"
@@ -814,7 +818,8 @@ def archived_content_link_errors(
         if not netloc and not path.startswith("/"):
             if not path:
                 continue
-            path = urllib.parse.urljoin(page_path, path)
+            path = urllib.parse.urljoin(base_parts.path.rstrip("/") + page_path, path)
+        path = artifact_path(base_parts, path)
         if netloc and unbuilt_version_target(path, unbuilt_versions):
             continue
         # Historical content may fall back to the other language's page
@@ -838,7 +843,8 @@ MARKDOWN_HTML_URL_RE = re.compile(
     r"""[\s<](?:href|src)=(?P<quote>["']?)(?P<url>[^\s"'<>`]+)(?P=quote)""",
     re.IGNORECASE,
 )
-MARKDOWN_FENCE_RE = re.compile(r"^\s{0,3}(?:>\s?)*(?P<marker>`{3,}|~{3,})")
+MARKDOWN_AUTOLINK_RE = re.compile(r"<(?P<url>https?://[^\s<>]+)>", re.IGNORECASE)
+MARKDOWN_FENCE_RE = re.compile(r"^[ \t]*(?:>[ \t]*|(?:[-+*]|\d{1,9}[.)])[ \t]+)*(?P<marker>`{3,}|~{3,})")
 MARKDOWN_CODE_SPAN_RE = re.compile(r"(?P<ticks>`+)(?:(?!(?P=ticks)).)+?(?P=ticks)")
 
 
@@ -852,18 +858,23 @@ def markdown_link_urls(text: str) -> list[str]:
         if fence is not None:
             if opening and opening["marker"][0] == fence[0] and len(
                 opening["marker"]
-            ) >= len(fence) and not line.strip().lstrip(">").strip().strip(fence[0]):
+            ) >= len(fence) and not line[opening.end():].strip():
                 fence = None
             continue
         if opening:
             fence = opening["marker"]
             continue
         line = MARKDOWN_CODE_SPAN_RE.sub("", line)
+        # Remove inline destinations first so angle-delimited Markdown
+        # links are not counted a second time as standalone autolinks.
         urls.extend(match["url"] for match in MARKDOWN_DESTINATION_RE.finditer(line))
+        line = MARKDOWN_DESTINATION_RE.sub("", line)
         urls.extend(match["url"] for match in MARKDOWN_HTML_URL_RE.finditer(line))
         reference = MARKDOWN_REFERENCE_RE.match(line)
         if reference and (reference["url"] or reference["angle"]):
             urls.append(reference["url"] or reference["angle"])
+            line = line[reference.end():]
+        urls.extend(match["url"] for match in MARKDOWN_AUTOLINK_RE.finditer(line))
     return urls
 
 
@@ -907,9 +918,7 @@ def text_output_link_errors(
         if (
             netloc == CANONICAL_NETLOC
             and edition
-            and DOCS_LOCAL_RE.match(path.lstrip("/"))
-            and is_page_target(path)
-            and not is_shared_latest_route(path)
+            and edition_link_error(source_name, edition, "", url, path, (), check_language=False)
         ):
             return [
                 f"{source_name}: archived {edition} link leaves its edition for "
@@ -921,6 +930,7 @@ def text_output_link_errors(
         if not path:
             return []
         path = urllib.parse.urljoin(source_path, path)
+    path = artifact_path(base_parts, path)
     if "/_nav/" in path.lower():
         return [f"{source_name}: private Docs navigation route: {url}"]
     if netloc and unbuilt_version_target(path, unbuilt_versions):
@@ -976,7 +986,7 @@ def markdown_output_errors(
             checked += 1
             errors.extend(
                 text_output_link_errors(
-                    name, "/" + name, url, root, base_parts, versions,
+                    name, base_parts.path.rstrip("/") + "/" + name, url, root, base_parts, versions,
                     unbuilt_versions, edition, language,
                     check_language=not edition,
                 )
@@ -1018,7 +1028,7 @@ def feed_output_errors(
                 )
             )
 
-        feed_path = "/" + name
+        feed_path = base_parts.path.rstrip("/") + "/" + name
         for node in document.iter():
             tag = node.tag.rpartition("}")[2]
             if node.get("href"):
@@ -1215,8 +1225,9 @@ def document_security_errors(
 
 
 class DocumentParser(html.parser.HTMLParser):
-    def __init__(self) -> None:
+    def __init__(self, base_path: str = "") -> None:
         super().__init__(convert_charrefs=True)
+        self.base_path = base_path.rstrip("/")
         self.urls: list[tuple[str, str]] = []
         self.navigation_urls: list[tuple[str, str, str]] = []
         self.canonical: list[str] = []
@@ -1633,7 +1644,7 @@ class DocumentParser(html.parser.HTMLParser):
         if self._component_source == "data-td-markmap-config":
             source = payload.get("src")
             if (set(payload) != {"src"} or not isinstance(source, str) or not re.fullmatch(
-                    r"/(?:[0-9]+\.[0-9]+/)?third_party/markmap/markmap(?:\.[0-9a-f]+)?\.js", source)):
+                    re.escape(self.base_path) + r"/(?:[0-9]+\.[0-9]+/)?third_party/markmap/markmap(?:\.[0-9a-f]+)?\.js", source)):
                 self.authored_violations.append("Markmap engine must be the local native ESM entry")
             else:
                 self.resources.append(("script", "src", source))
@@ -1802,7 +1813,7 @@ class DocumentParser(html.parser.HTMLParser):
     def _check_component_html(self, value: str) -> None:
         if "data-hg-authored-content" in value.lower():
             self.authored_violations.append("ECharts HTML cannot contain authored-content markers")
-        fragment = DocumentParser()
+        fragment = DocumentParser(self.base_path)
         fragment.feed('<template data-hg-authored-content="start"></template>' + value +
                       '<template data-hg-authored-content="end"></template>')
         self.authored_violations.extend(fragment.authored_violations)
@@ -1844,6 +1855,14 @@ def page_url_path(root: pathlib.Path, page: pathlib.Path) -> str:
     return "/" + relative
 
 
+def artifact_path(base_parts: urllib.parse.SplitResult, path: str) -> str:
+    """Strip the deployment directory once, on a complete segment boundary."""
+    prefix = base_parts.path.rstrip("/")
+    if prefix and (path == prefix or path.startswith(prefix + "/")):
+        return path[len(prefix):] or "/"
+    return path
+
+
 def internal_output_target(
     root: pathlib.Path, base_parts: urllib.parse.SplitResult, url: str
 ) -> pathlib.Path | None:
@@ -1852,7 +1871,7 @@ def internal_output_target(
         raise ValueError(f"forbidden URL scheme: {url}")
     if parts.netloc and parts.netloc != base_parts.netloc:
         return None
-    return output_path(root, parts.path or "/")
+    return output_path(root, artifact_path(base_parts, parts.path or "/"))
 
 
 def css_internal_output_target(
@@ -1990,7 +2009,7 @@ def parse_and_check_page_security(
     base_parts: urllib.parse.SplitResult,
     error_paths: set[str],
 ) -> tuple[DocumentParser | None, list[str]]:
-    parser = DocumentParser()
+    parser = DocumentParser(base_parts.path)
     try:
         parser.feed(page.read_text(encoding="utf-8"))
     except (OSError, UnicodeError) as exc:
@@ -2080,9 +2099,7 @@ def full_page_result(
                     regular_path = regular_path.removesuffix("index.html")
                 expected_canonical = urllib.parse.urljoin(base, regular_path)
             elif alias_target:
-                expected_canonical = urllib.parse.urljoin(
-                    base, alias_target.lstrip("/")
-                )
+                expected_canonical = urllib.parse.urljoin(base, alias_target)
             else:
                 expected_canonical = urllib.parse.urljoin(
                     base, page_url_path(root, page).lstrip("/")
@@ -2278,8 +2295,9 @@ def full_page_result(
         resolved_path = parts.path
         if not parts.netloc and not parts.path.startswith("/"):
             resolved_path = urllib.parse.urljoin(
-                page_url_path(root, page), parts.path
+                base_parts.path.rstrip("/") + page_url_path(root, page), parts.path
             )
+        resolved_path = artifact_path(base_parts, resolved_path)
         if parts.netloc and unbuilt_version_target(resolved_path, unbuilt_versions):
             # A partial build links to configured versions it did not render,
             # on production through their published /versions/<id>/ form.
@@ -2417,9 +2435,10 @@ def language_switch_errors(
             errors.append(f"{page_name}: language switch leaves the site: {url}")
             continue
         path = parts.path
-        base_path = base_parts.path.rstrip("/")
-        if base_path and (path == base_path or path.startswith(base_path + "/")):
-            path = path[len(base_path):] or "/"
+        if not path.startswith(base_parts.path.rstrip("/") + "/"):
+            errors.append(f"{page_name}: language switch leaves the site: {url}")
+            continue
+        path = artifact_path(base_parts, path)
         chinese_root = f"{edition}/cn/"
         if language == "zh-CN":
             inside = path.startswith(chinese_root)
@@ -2498,6 +2517,9 @@ def sitemap_errors(
     """Require the latest-only sitemap index and complete language members."""
 
     errors = []
+    for version in versions:
+        for sitemap in sorted((root / version).rglob("sitemap.xml")):
+            errors.append(f"{sitemap.relative_to(root)}: archived sitemap must not be published")
     index_path = root / "sitemap.xml"
     if index_path.is_file():
         members, error = sitemap_locations(index_path, "sitemapindex")
@@ -2526,7 +2548,7 @@ def sitemap_errors(
             if not location.startswith(base):
                 errors.append(f"{sitemap_name}: location escapes base: {location}")
                 continue
-            location_path = urllib.parse.urlsplit(location).path
+            location_path = artifact_path(base_parts, urllib.parse.urlsplit(location).path)
             if split_version_path(location_path.lstrip("/"), versions)[0]:
                 errors.append(f"{sitemap_name}: archived noindex location: {location}")
             local_path = "/" + location[len(base):]
@@ -2548,7 +2570,7 @@ def sitemap_errors(
             errors.append(f"{sitemap_name}: indexable page is missing: {url}")
         for url in sorted(set(locations) - expected):
             if url.startswith(base) and not split_version_path(
-                urllib.parse.urlsplit(url).path.lstrip("/"), versions
+                artifact_path(base_parts, urllib.parse.urlsplit(url).path).lstrip("/"), versions
             )[0]:
                 errors.append(f"{sitemap_name}: location is not an indexable page: {url}")
     return errors
@@ -2772,7 +2794,7 @@ def main() -> int:
                 errors.append(f"{llms_name}: URL escapes base: {url}")
                 continue
             url_version, url_local = split_version_path(
-                urllib.parse.urlsplit(url).path.lstrip("/"), versions
+                artifact_path(base_parts, urllib.parse.urlsplit(url).path).lstrip("/"), versions
             )
             # Version lists and shared sections may leave; Docs entries may not.
             if url_version != llms_version and url_local.startswith(

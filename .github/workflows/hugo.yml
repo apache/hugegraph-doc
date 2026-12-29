@@ -199,7 +199,6 @@ jobs:
           # can change without discarding cached archived sources.
           python3 scripts/version_cache.py plan \
             --resolved-manifest resolved-versions.json \
-            --webp-version "$(cwebp -version)" \
             --cache-dir "$RUNNER_TEMP/stage-cache" --output cache-plan.json
           echo "key=$(jq -r .cacheKey cache-plan.json)" >> "$GITHUB_OUTPUT"
           echo "prefix=$(jq -r .cachePrefix cache-plan.json)" >> "$GITHUB_OUTPUT"
@@ -293,7 +292,7 @@ jobs:
       - name: Restore archived stage cache
         id: stage-cache
         continue-on-error: true
-        # Manual candidates never read or write shared caches.
+        # Manual candidates never read or write the shared stage cache.
         if: github.event_name != 'workflow_dispatch'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
@@ -324,7 +323,6 @@ jobs:
           fi
           python3 scripts/version_cache.py plan \
             --resolved-manifest resolved/resolved-versions.json \
-            --webp-version "$(cwebp -version)" \
             --cache-dir "$RUNNER_TEMP/stage-cache" --output "$RUNNER_TEMP/cache-plan.json" \
             "${expected[@]}"
           extra=()

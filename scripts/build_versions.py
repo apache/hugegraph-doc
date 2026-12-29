@@ -27,8 +27,10 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 import version_cache
@@ -58,7 +60,8 @@ def stage_version(entry, args):
                 return "restored"
     subprocess.run(
         [sys.executable, str(versioning.ROOT / "scripts/versioning.py"), "stage",
-         "--version", entry["id"], "--sha", entry["sha"], "--output", str(output)],
+         "--version", entry["id"], "--sha", entry["sha"], "--output", str(output),
+         "--navigation-root", str(args.navigation_root)],
         cwd=versioning.ROOT, check=True,
     )
     versioning.validate_stage(output, entry, entry["sha"])
@@ -88,6 +91,21 @@ def selected_entries(manifest, plan):
     return entries
 
 
+def freeze_stage_inputs(source, destination, manifest, entries):
+    """All workers must read the same navigation bytes that the planner hashed."""
+    for name in version_cache.STAGE_INPUTS:
+        path = version_cache.safe_path(source / name)
+        target = destination / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if path.is_dir():
+            shutil.copytree(path, target, symlinks=True)
+        else:
+            shutil.copy2(path, target)
+    version_cache.verify_expected_plan(
+        version_cache.make_plan(destination, manifest), {"versions": entries}
+    )
+
+
 def stage_all(args, manifest, entries):
     archived = [entry for entry in entries if entry["archived"]]
     args.stages = versioning.prepare_output_directory(args.stages, "stage directory")
@@ -110,22 +128,23 @@ def stage_all(args, manifest, entries):
     return results
 
 
-def overlaps(first, second):
-    return first == second or first in second.parents or second in first.parents
-
-
 def require_disjoint_directories(args):
     """Fail before any cleanup when removable trees could hit a cache."""
-    stages, cache = args.stages.resolve(), args.cache_dir.resolve()
-    paths = [stages, cache] + ([args.output.resolve()] if args.output else [])
+    # Keep the unresolved paths for prepare_output_directory's symlink check.
+    args.stages = args.stages.expanduser().absolute()
+    args.cache_dir = args.cache_dir.expanduser().absolute()
+    paths = [args.stages.resolve(), args.cache_dir.resolve()]
+    if args.output:
+        args.output = args.output.expanduser().absolute()
+        paths.append(args.output.resolve())
     for index, first in enumerate(paths):
         for second in paths[index + 1:]:
-            if overlaps(first, second):
+            if versioning.paths_overlap(first, second):
                 raise ValueError("stage, cache and output directories must not overlap")
     configured = os.environ.get("HUGO_CACHEDIR")
     if configured:
         hugo_cache = Path(configured).expanduser().resolve()
-        if any(overlaps(hugo_cache, path) for path in paths):
+        if any(versioning.paths_overlap(hugo_cache, path) for path in paths):
             raise ValueError(
                 "HUGO_CACHEDIR must not overlap the stage, cache or output directories")
 
@@ -150,7 +169,11 @@ def execute(args):
     entries = selected_entries(manifest, json.loads(args.plan.read_text()))
     require_disjoint_directories(args)
     started = time.monotonic()
-    results = stage_all(args, manifest, entries)
+    with tempfile.TemporaryDirectory(prefix="hg-stage-inputs-") as directory:
+        args.navigation_root = Path(directory)
+        if any(entry["archived"] for entry in entries):
+            freeze_stage_inputs(versioning.ROOT, args.navigation_root, manifest, entries)
+        results = stage_all(args, manifest, entries)
     print(f"timing stages: {time.monotonic() - started:.3f}s "
           f"({', '.join(f'{k}={v}' for k, v in sorted(results.items())) or 'latest only'})",
           flush=True)

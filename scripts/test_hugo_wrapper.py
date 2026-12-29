@@ -63,6 +63,7 @@ fi
         self._write_executable(
             "hugo",
             """#!/bin/sh
+set -e
 printf '{"tool":"hugo","args":[' >> "$HG_WRAPPER_TEST_LOG"
 first=1
 config=
@@ -134,14 +135,24 @@ exit "${HG_WRAPPER_HUGO_EXIT:-0}"
             timeout=10,
         )
 
-    def calls(self, log: pathlib.Path | None = None) -> list[dict]:
+    def calls(self, log: pathlib.Path | None = None, *, polling: bool = False) -> list[dict]:
         log = log or self.log
         if not log.exists():
             return []
-        return [
-            json.loads(line)
-            for line in log.read_text(encoding="utf-8").splitlines()
-        ]
+        data = log.read_bytes()
+        if polling:
+            data = data.rpartition(b"\n")[0]
+        return [json.loads(line) for line in data.splitlines()]
+
+    def test_poll_skips_only_the_pending_log_record(self) -> None:
+        self.log.write_bytes(b'{"tool":"python3"}\n{"tool":"hu')
+        self.assertEqual(self.calls(polling=True), [{"tool": "python3"}])
+        with self.assertRaises(json.JSONDecodeError):
+            self.calls()
+
+    def test_hugo_shim_rejects_a_missing_stage_marker(self) -> None:
+        result = self.invoke_wrapper("build", environment_overrides={"HG_WRAPPER_EXPECT_STAGES": "1"})
+        self.assertNotEqual(result.returncode, 0)
 
     def run_wrapper(
         self, *args: str, environment_overrides: dict[str, str] | None = None, unset: tuple[str, ...] = ()
@@ -276,7 +287,7 @@ exit "${HG_WRAPPER_HUGO_EXIT:-0}"
         )
         try:
             deadline = time.monotonic() + 10
-            while not any(call["tool"] == "hugo" for call in self.calls(first_log)):
+            while not any(call["tool"] == "hugo" for call in self.calls(first_log, polling=True)):
                 self.assertIsNone(first.poll(), "first invocation exited before Hugo started")
                 self.assertLess(time.monotonic(), deadline, "first invocation did not reach Hugo")
                 time.sleep(0.05)
@@ -313,7 +324,7 @@ exit "${HG_WRAPPER_HUGO_EXIT:-0}"
         )
         try:
             deadline = time.monotonic() + 10
-            while not any(call["tool"] == "hugo" for call in self.calls(log)):
+            while not any(call["tool"] == "hugo" for call in self.calls(log, polling=True)):
                 self.assertIsNone(server.poll(), "server exited before Hugo started")
                 self.assertLess(time.monotonic(), deadline, "server did not reach Hugo")
                 time.sleep(0.05)
@@ -334,6 +345,16 @@ exit "${HG_WRAPPER_HUGO_EXIT:-0}"
         config = self.python_commands(calls)[-1]
         self.assertEqual(config[config.index("--select") + 1], "1.0,latest")
         self.assertNotIn("--versions=1.0,latest", calls[-1]["args"])
+
+    def test_whitespace_is_trimmed_before_inserting_latest(self) -> None:
+        for raw, expected in (("1.7, latest ", "1.7,latest"), (" 1.7 , 1.5 ", "latest,1.7,1.5"),
+                              ("latest, latest", "latest,latest")):
+            with self.subTest(raw=raw):
+                self.log.unlink(missing_ok=True)
+                calls = self.run_wrapper("build", "--versions", raw)
+                prepare = self.python_commands(calls)[0]
+                self.assertEqual(prepare[prepare.index("--select") + 1], expected)
+        self.assertNotEqual(self.invoke_wrapper("build", "--versions", " , ").returncode, 0)
 
     def test_all_versions_selects_every_manifest_version(self) -> None:
         manifest = json.loads((ROOT / "versions.json").read_text(encoding="utf-8"))

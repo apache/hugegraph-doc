@@ -13,7 +13,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import re
 import shlex
-from urllib.parse import urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 # Apache backreferences ($1) in a RedirectMatch target.
 BACKREFERENCE = re.compile(r"\$(\d)")
@@ -43,7 +43,10 @@ class ArtifactHandler(SimpleHTTPRequestHandler):
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".svg": "image/svg+xml"}
 
     def send_head(self):
-        path = urlsplit(self.path).path
+        request = urlsplit(self.path)
+        # mod_alias matches the decoded path. Keep the query opaque and
+        # re-encode captures before writing the Location header.
+        path = unquote(request.path)
         # Apache applies RedirectMatch rules in file order; the first match wins.
         for status, pattern, target in self.rules:
             match = pattern.search(path)
@@ -53,7 +56,8 @@ class ArtifactHandler(SimpleHTTPRequestHandler):
                 self.send_error(status)
                 return None
             location = BACKREFERENCE.sub(lambda ref: match.group(int(ref[1])) or "", target)
-            query = urlsplit(self.path).query
+            location = quote(location, safe="/!$&'()*+,-.:;=@_~")
+            query = request.query
             self.send_response(status)
             self.send_header("Location", location + (f"?{query}" if query else ""))
             self.send_header("Content-Length", "0")

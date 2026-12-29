@@ -120,6 +120,16 @@ trap 'exit 143' TERM
 if [ -n "$versions" ]; then
   if [ "$versions" = all ]; then
     versions=$("$python_bin" -c 'import json; print(",".join(v["id"] for v in json.load(open("versions.json"))["versions"]))')
+  else
+    # Match selected_version_ids before inserting latest. Leave duplicate
+    # entries intact so the manifest validator can reject them.
+    versions=$("$python_bin" -c '
+import sys
+items = [part.strip() for part in sys.argv[1].split(",") if part.strip()]
+if not items:
+    sys.exit("scripts/hugo.sh: --versions needs a comma-separated list")
+print(",".join(items))
+' "$versions")
   fi
   case ",$versions," in
     *,latest,*) ;;

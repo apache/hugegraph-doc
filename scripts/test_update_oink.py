@@ -397,7 +397,7 @@ class UpgradeInventoryTest(unittest.TestCase):
             argv = versions.args[0]
             self.assertEqual(argv[argv.index("--stages") + 1], work / "stages")
             self.assertEqual(argv[argv.index("--output") + 1], work / "site")
-            self.assertEqual(plan[plan.index("--webp-version") + 1], "1.6.0")
+            self.assertNotIn("--webp-version", plan)
             self.assertFalse(any("aggregate" in map(str, call.args[0]) for call in calls))
             configs = [call.args[0] for call in calls if "config" in call.args[0]]
             self.assertEqual(len(configs), 2)
@@ -729,6 +729,13 @@ class CollisionAndToolTest(unittest.TestCase):
                 report = json.loads((base / "artifacts/review.json").read_text())
                 self.assertEqual(report["overrideChanges"], [f"unreviewed same-name override: {watched}"])
                 with patch("sys.argv", ["update", "v1.9.0", "--resume", "--accept-reviewed",
+                                        "--work-dir", str(base / "artifacts")]), \
+                     patch.object(update_oink, "validate", side_effect=lambda *_: (root / watched).unlink()), \
+                     self.assertRaisesRegex(ValueError, "changed during validation"):
+                    update_oink.main()
+                self.assertEqual(json.loads(path.read_text()), baseline)
+                (root / watched).write_text("local controller")
+                with patch("sys.argv", ["update", "v1.9.0", "--resume", "--accept-reviewed",
                                         "--work-dir", str(base / "artifacts")]):
                     update_oink.main()
             accepted = json.loads(path.read_text())
@@ -750,6 +757,14 @@ class CollisionAndToolTest(unittest.TestCase):
             env = update_oink.release_environment()
         self.assertEqual((env["HUGO_BIN"], env["GO_BIN"], env["PYTHON_BIN"]),
                          ("/tools/hugo-x", "/tools/go-x", "/tools/python-x"))
+
+    def test_release_environment_preserves_venv_entry_point(self):
+        with tempfile.TemporaryDirectory() as directory:
+            python = Path(directory) / "bin/python"
+            python.parent.mkdir()
+            python.symlink_to(sys.executable)
+            with patch.dict(os.environ, {"PYTHON_BIN": str(python)}):
+                self.assertEqual(update_oink.release_environment()["PYTHON_BIN"], str(python))
 
     def test_watch_covers_native_version_and_search_interfaces(self):
         for path in ("assets/js/language-preference.js", "layouts/_partials/seo-alternates.html",

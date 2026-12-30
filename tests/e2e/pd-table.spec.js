@@ -29,6 +29,29 @@ async function expectConfigurationCatalog(page, route, wideCount, ordinaryCount,
     expect(field.description).toBeTruthy();
     expect(field.font).toBeGreaterThanOrEqual(14);
   }
+  if (route.endsWith('/config-backend-hstore/')) {
+    const chinese = route.startsWith('/cn/');
+    const routeLabels = chinese
+      ? ['独立 backend=rocksdb', 'HStore 无 0xFFFE 旧行', '符合条件且父卷集中挂载', '符合条件且磁盘分处多机', '有数据副本缺少本地分区注册', '归属不明或不满足条件']
+      : ['Standalone backend=rocksdb', 'HStore with no 0xFFFE rows', 'Eligible, co-mounted volumes', 'Eligible, separate hosts', 'Populated voter missing registration', 'Uncertain or ineligible source'];
+    const routeTable = page.locator('.td-content table:not(.td-table--wide)').filter({
+      has: page.getByRole('cell', { name: routeLabels[0], exact: true })
+    });
+    await expect(routeTable).toHaveCount(1);
+    await expect(routeTable.locator('tbody tr > td:first-child')).toHaveText(routeLabels);
+    await expect(routeTable.locator('tbody tr > td:nth-child(2)')).toContainText(chinese
+      ? [/跳过下列 HStore 命令/, /通过常规离线检查/, /--check.*--stage/, /--report.*--plan.*--stage-local.*--verify/, /--pd/, /立即停止.*保留原始数据/]
+      : [/Skip these HStore commands/, /stock preflight/, /--check.*--stage/, /--report.*--plan.*--stage-local.*--verify/, /--pd/, /Stop\. Preserve originals/]);
+    const exits = chinese ? ['退出 0', '退出 2', '其他非零退出'] : ['Exit 0', 'Exit 2', 'Other nonzero exit'];
+    const exitTable = page.locator('.td-content table:not(.td-table--wide)').filter({
+      has: page.getByRole('cell', { name: exits[0], exact: true })
+    });
+    await expect(exitTable).toHaveCount(1);
+    await expect(exitTable.locator('tbody tr > td:first-child')).toHaveText(exits);
+    await expect(exitTable.locator('tbody tr > td:nth-child(2)')).toContainText(chinese
+      ? [/未发现不兼容前缀或无效映射.*保留备份/, /活动锁.*不得继续升级/, /同样按拒绝处理/]
+      : [/No incompatible prefix or invalid mapping.*retain backups/, /active locks.*recheck before upgrading/, /refuse the upgrade/]);
+  }
   for (const table of await tables.all()) {
     const wrapper = table.locator('..');
     await wrapper.scrollIntoViewIfNeeded();
@@ -147,7 +170,7 @@ for (const language of ['en', 'cn']) {
           }, { preset, theme });
           const prefix = language === 'cn' ? '/cn' : '';
           for (const [route, wideCount, ordinaryCount, fieldsCount] of [
-            ['config-backend-hbase', 4, 2, 0], ['config-backend-hstore', 2, 3, 0], ['config-option', 13, 0, 3]
+            ['config-backend-hbase', 4, 2, 0], ['config-backend-hstore', 2, 5, 0], ['config-option', 13, 0, 3]
           ]) {
             await expectConfigurationCatalog(page, `${prefix}/docs/config/${route}/`, wideCount, ordinaryCount, false, fieldsCount);
           }

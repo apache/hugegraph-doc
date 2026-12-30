@@ -1310,8 +1310,11 @@ Wrong credentials return `401`.
 The token to invalidate is taken from the request header, no request body is needed.
 
 Once all Servers are upgraded to a version that supports shared logout records and use the same authentication data and token configuration,
-a successful logout ends the current login for subsequent HTTP requests across those Servers. Other logins for the same account stay active.
-Already open WebSocket connections stay open.
+a successful logout ends the current login for subsequent HTTP requests. Other Servers may take a short time to follow.
+The auth Server that handles logout drops its cached check for this login right away.
+Other auth Servers can reuse a successful check for up to 30 seconds from lookup start,
+or less if `auth.cache_expire` is shorter. Continued use does not extend that window, and storage lag may add delay.
+Other logins for the same account stay active. Already open WebSocket connections stay open.
 
 ##### Params
 

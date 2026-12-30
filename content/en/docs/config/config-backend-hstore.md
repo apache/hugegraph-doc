@@ -412,10 +412,16 @@ Start matched 1.8 PDs, Stores, then Servers with original identities. Do not ini
 IDs, endpoints, properties, indexes, queries, PD sync and follower recovery against the baseline. On a rehearsal copy, test a first write, snapshots and cold
 restart.
 
-On failure before the first rename, leave originals in place. On a partial rename before startup, keep services stopped and undo only renames confirmed for this
-attempt by moving any activated `storage` to a fresh quarantine path before renaming `storage.1.7` back (existing `storage.1.7` may come from an earlier
-upgrade; when in doubt, restore the cold backup). After any new process starts, rollback requires the full matching cold backup; reconcile post-cutover writes
-separately.
+If any rename or check fails, keep traffic fenced. Choose rollback by whether **any 1.8 process has started**.
+
+- **Before the first rename**, leave originals in place.
+- **After some or all renames, before startup**, including a failed installed-root check, keep every service stopped. Reverse only this attempt's recorded
+  moves. Where a staged root was activated, move it to a fresh quarantine path first. Restore the matching `storage.1.7` to `storage` on each affected
+  volume. Leave untouched volumes alone. If any path or backup is uncertain, restore the complete matching cold backup.
+- **After startup**, stop the new services and restore the complete matching cold backup, including PD, all Stores, configuration and binaries.
+  Reconcile any post-cutover writes separately. Renaming directories alone cannot undo persisted changes.
+
+Verify the complete original inventory and baseline before reopening traffic.
 
 #### Last-resort logical migration
 

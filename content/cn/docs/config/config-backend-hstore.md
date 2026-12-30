@@ -240,8 +240,10 @@ test -x bin/upgrade-graph-id.sh && test -x bin/hugegraph-store-check.sh
 PD 负责管理 HStore 的分区范围、位置和投票副本。Server 侧 `usePD`（`rest-server.properties`，默认 `false`）控制启动时是否从 PD 加载元数据、图配置和内部系统图。
 它不会关闭 PD 或 Store 复制，`usePD=true` 本身也不意味着一定存在竞争注册。更改 `usePD` 无法证明旧数据归属。如果同一分区库中既登记系统图又登记业务图，工具会拒绝转换。
 
-停机前须依据部署和写入历史（含已删除图和 `DEFAULT/~sys_graph/g` 等系统图）确认所有受影响记录仅归属一个已证实的历史图，并核实完整后端图名（如 `DEFAULT/hugegraph/g`）。
-拦截流量、停写、禁用自动重启、记录基线后停止 Server。趁 1.7 PD 和全部投票副本健康时完成并核对所有投票副本的新快照（已启用接口时 `curl -fsS http://127.0.0.1:8520/test/snapshot` 为异步请求）。
+申请快照前先保存写入和删除历史，包含已删除图和 `DEFAULT/~sys_graph/g` 等系统图。新快照可能清理旧日志。
+确认所有受影响记录只属于一张图，核实完整后端图名（如 `DEFAULT/hugegraph/g`）。归属存疑即停。
+拦截流量、停写、禁用自动重启，记录读基线、路径和投票副本清单后停止 Server。趁 1.7 PD 和全部投票副本健康时，逐一请求新快照。
+已启用接口时，`curl -fsS http://127.0.0.1:8520/test/snapshot` 为异步请求。等待快照发布，按分区核对索引、任期和投票成员。
 停止所有 Store，确认每台 Store JVM 进程已实际退出（仅执行停止脚本不足以证明 JVM 退出），最后停止 PD。
 保留 PD、各 Store 卷（数据、WAL、Raft 日志、快照）、配置与二进制文件的不可变冷备份，并为备份、完整暂存目录、日志、快照与 compaction 预留空间。
 
@@ -362,11 +364,18 @@ bin/hugegraph-store-check.sh --check --config /srv/hg/conf --data-path "$root"
 只有 1.7 源完整、可读且历史归属明确时才考虑导出。保持原集群停机。**启动任何备份副本前，先证明日志可以安全重放**。
 如果快照后的 `MERGE` 已写入数据库，或无法确认重放是否安全，切勿启动副本。环境隔离也无法防止重复累加。
 
-将一致备份还原到无法访问原数据、Raft、PD 和 Store 路径的隔离主机或容器，避免待删除记录指向原路径。导出前重新查询隔离副本，逐项比对独立基线的数量、ID 和值，有差异即停。
-使用 HugeGraph-Tools 执行 `backup`/`restore` 导入全新空 1.8 集群（仅限 `DEFAULT` 图空间，恢复期间设为 `RESTORING`，验收后改回 `NONE`，刻意不使用 `restore --clean`）。
-全程保持停写。每次使用全新导出目录，备份和恢复分别使用不同的空 `--log` 目录。
+将一致备份还原到隔离主机或容器，禁止访问原路径和原 PD、Store 服务。待删除记录可能指向原路径。
+全程保持停写。导出前重新查询隔离副本，逐项比对独立基线的数量、ID 和值，有差异即停。
 
-**先保存并检查导出日志，再恢复**，避免恢复时清空分片记录。即使退出 0，出现 `Failed to write shard` 或 `Failed to serialize shards`，
-`*_failed_shards`、`*_timeout_shards`、`*_limit_exceed_shards` 有记录，或恢复输出含 `occurs exception`，均应停止。
-对照导出清单和基线核对顶点和边的数量、ID 和数据。失败时保持停流，下一次使用全新空目标。部分恢复可能停留在 `RESTORING`。
+以下仅适用于 `DEFAULT` 图空间。使用兼容的 HugeGraph-Tools 和拥有独立 PD 与存储的全新空 1.8 目标。
+每次使用全新导出目录，备份和恢复分别使用不同的空 `--log` 目录。不要使用 `restore --clean`。
+
+1. **导出。** 先保存并检查 `backup` 输出，防止恢复时清空分片日志。即使退出 0，只要出现 `Failed to write shard`、`Failed to serialize shards`，
+   或 `*_failed_shards`、`*_timeout_shards`、`*_limit_exceed_shards` 中有分片记录，立即停止。
+2. **进入 `RESTORING` 前**，逐项核对恢复进程实际可读的文件与完整导出清单。根据独立记录核对顶点数和边数，预期为零也要核实。
+   缺文件、多文件或数量不符都要停止。
+3. **恢复并验收。** 设置 `RESTORING` 以保留 Schema ID。即使退出 0，若文件或任务失败，或输出含 `occurs exception`，也要停止。
+   对照导出清单和基线核对恢复后的数量、ID 和数据，重启后复核应用查询。全部通过才改回 `NONE`。
+
+恢复失败不会自动撤销已提交的写入，目标可能停留在 `RESTORING`。保持停流，保留日志和备份，下一次使用全新空目标。
 认证数据、系统/OLAP 状态、其他图空间和 TTL `ttl_start_time` 须另行处理。

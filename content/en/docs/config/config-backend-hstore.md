@@ -283,12 +283,13 @@ whether Server loads metadata, graph configs, and its internal system graph from
 does not imply competing registrations by itself. Changing the flag cannot prove ownership.
 The converter refuses a partition DB registered to both the system and a business graph.
 
-Before downtime, confirm from deployment and writer history (including deleted graphs and system graphs such as `DEFAULT/~sys_graph/g`) that every affected row
-had one proven historical owner—verify the full backend name (for example `DEFAULT/hugegraph/g`). Fence clients, stop writers, disable automatic restarts,
-record a baseline, and stop Server. While 1.7 PD and all voters are still healthy, complete and verify a snapshot on every voter (where enabled,
-`curl -fsS http://127.0.0.1:8520/test/snapshot` is asynchronous). Stop all Stores, verify every Store JVM process has actually exited (running the shutdown
-script alone does not prove JVM exit), then stop PD. Keep an immutable cold backup of PD, every Store volume (data, WAL, Raft logs, snapshots), configs, and
-binaries, budgeting space for the backup, full staged root, logs, snapshots, and compaction.
+Before requesting snapshots, preserve writer and deletion history, including deleted graphs and system graphs such as `DEFAULT/~sys_graph/g`. A new
+snapshot can discard older log evidence. Confirm one historical owner and its full backend name (for example `DEFAULT/hugegraph/g`). If uncertain, stop.
+Fence clients, stop writers, disable automatic restarts, record the read baseline, paths and voters, then stop Server. With 1.7 PD and all voters healthy,
+request snapshots on every voter. Where enabled, `curl -fsS http://127.0.0.1:8520/test/snapshot` is asynchronous. Wait for publication and compare the
+index, term and voters for each partition.
+Stop all Stores. Verify every Store JVM has exited, even if the shutdown script reported success. Then stop PD. Keep a matching immutable cold backup of
+PD, Store volumes (data, WAL, Raft logs, snapshots), configs and binaries. Budget space for backups, staged roots, logs, snapshots and compaction.
 
 If 1.8 has already opened the data, keep that state as evidence and stop. Do not boot an already-stopped 1.7 source or copy whose Raft tail is unverified—not
 even to refresh snapshots or inspect pending deletions—because a post-snapshot `MERGE` may already be in the live DB and starting 1.7 can apply it again.
@@ -421,12 +422,18 @@ separately.
 Use this route only for a complete, readable 1.7 source with known ownership. Keep the originals stopped. **Before starting any backup copy**, prove replay
 is safe. Do not start a copy if a post-snapshot `MERGE` has already reached the DB or if replay safety is uncertain. Isolation cannot prevent double counting.
 
-Restore the matching backup to an isolated host or container without access to the original data, Raft, PD or Store paths. Pending deletions can target those
-paths. Before export, compare fresh reads from the isolated copy with independent baseline counts, IDs and values. Stop on any discrepancy. Use
-HugeGraph-Tools `backup`/`restore` into a fresh empty 1.8 cluster (`DEFAULT` graph space only, `RESTORING` during restore, `NONE` after acceptance, omitting
-`restore --clean`). Keep writers stopped. Use a fresh export directory and separate empty `--log` directories for backup and restore on every attempt.
+Restore the matching backup to an isolated host or container with no access to original paths, PD or Store services. Pending deletions can target original
+paths. Keep writers stopped. Before export, compare fresh reads with independent baseline counts, IDs and values. Stop on any discrepancy.
 
-Preserve and check backup output **before** restore, which can clear shard logs. Even on exit 0, stop on `Failed to write shard`, `Failed to serialize shards`,
-nonempty `*_failed_shards`, `*_timeout_shards` or `*_limit_exceed_shards`, or `occurs exception` during restore. Compare vertex and edge counts, IDs and data
-with the export inventory and baseline. On failure keep traffic off and use a new empty target for another attempt. A partial restore can leave `RESTORING`
-active. Handle auth, system/OLAP state, other graph spaces and TTL `ttl_start_time` separately.
+For `DEFAULT` graph space, use compatible HugeGraph-Tools and an empty 1.8 target with independent PD and storage. Each attempt needs a fresh export directory
+and separate empty `--log` directories for backup and restore. Omit `restore --clean`.
+
+1. **Export.** Save and inspect `backup` output before restore can clear shard logs. Even on exit 0, stop on `Failed to write shard`,
+   `Failed to serialize shards` or entries in `*_failed_shards`, `*_timeout_shards` or `*_limit_exceed_shards`.
+2. **Before setting `RESTORING`**, compare the files readable by the restore process with the complete export inventory. Verify vertex and edge counts against
+   independent expectations, including expected zero counts. Stop on any missing or extra file or count mismatch.
+3. **Restore and verify.** Set `RESTORING` to preserve schema IDs. Stop on failed files, failed tasks or `occurs exception`, even on exit 0.
+   Compare restored counts, IDs and data with the export and baseline. Repeat application queries after restart. Return to `NONE` only after acceptance.
+
+Restore does not undo committed writes. On failure keep traffic off, preserve logs and backup, and use a new empty target for another attempt. A partial
+restore can leave `RESTORING` active. Handle authentication, system/OLAP state, other graph spaces and TTL `ttl_start_time` separately.

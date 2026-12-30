@@ -1213,7 +1213,7 @@ class ReleaseValidationTest(unittest.TestCase):
             if result.returncode:
                 return result.stdout
             return json.loads(dict(line.split("=", 1) for line in output.read_text().splitlines())["value"])
-        platforms = ["ubuntu-latest", "ubuntu-26.04-arm", "macos-latest", "macos-26-intel"]
+        platforms = ["ubuntu-latest", "ubuntu-26.04-arm", "macos-latest"]
         self.assertEqual(plan("rc"), platforms)
         self.assertEqual(plan("source-prevalidation", ALL_PLATFORMS="true"), platforms)
         self.assertEqual(plan("source-prevalidation"), ["ubuntu-latest"])

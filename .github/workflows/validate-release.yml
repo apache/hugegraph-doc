@@ -35,7 +35,7 @@ on:
       toolchain_sha:
         description: Toolchain commit (prevalidation)
       all_platforms:
-        description: Check all platforms
+        description: Expand source prevalidation to Linux x64, Linux Arm64 and macOS Arm64
         type: boolean
         default: false
   push:
@@ -83,7 +83,7 @@ jobs:
           if [[ "$MODE" == source-prevalidation && "$ALL_PLATFORMS" != true ]]; then
             echo 'value=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
           else
-            echo 'value=["ubuntu-latest","ubuntu-26.04-arm","macos-latest","macos-26-intel"]' >> "$GITHUB_OUTPUT"
+            echo 'value=["ubuntu-latest","ubuntu-26.04-arm","macos-latest"]' >> "$GITHUB_OUTPUT"
           fi
 
   validate:

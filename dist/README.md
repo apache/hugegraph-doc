@@ -107,7 +107,8 @@ staged 模式不会比对 SDK 内容与所选 Server 提交是否一致；同版
 每次运行创建新的 `dist/validation/<version>.<run-id>/`，`--work-dir` 可指定父目录。
 目录包含 `validation.log`、源码和二进制运行日志、隔离 Maven 仓库及 Tools 备份；不要将该目录提交到 Git。
 
-CI 的 `rc` 模式保留Linux 和 macOS 的 x64、Arm64 四个环境，全部 Java 17；`source-prevalidation` 默认 Ubuntu，
+CI 的 `rc` 模式在 Linux x64、Linux Arm64 和 macOS Arm64 上使用 Java 17 验证。
+`source-prevalidation` 默认使用 Ubuntu x64，
 可通过 `all_platforms` 扩大。失败时上传验证日志。源码模式必须提供两个完整 commit SHA。
 
 ## 本地检查

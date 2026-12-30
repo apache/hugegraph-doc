@@ -176,10 +176,13 @@ def ports():
 # Project identity is checked separately from third-party attributions. For
 # example, htrace-core4-4.2.0-incubating is a real dependency name.
 LEGACY_PROJECT = re.compile(
-    r"\bhugegraph(?:-[a-z0-9.]+)*[ .:/_(-]+incubat(?:or|ing)\b|"
+    # Match artifact IDs and project titles, including versioned component names.
+    r"\bhugegraph(?:-[a-z0-9.]+)*[-._:/]+incubat(?:or|ing)\b|"
     r"\bhugegraph(?:[ -]+(?:ai|computer|server|vermeer|toolchain|client|loader|hubble|tools))?"
-    r"[ (:-]+(?:is (?:an? )?(?:apache |effort undergoing )?)?incubat(?:ion|or|ing)\b|"
-    r"\bincubator[-./: ]+(?:apache[-/ ]+)?hugegraph\b|"
+    r"(?:[ -]+v?\d+(?:\.\d+)*)?(?:\s*\(|[ :-]+|\s+is\s+(?:currently\s+|an?\s+(?:apache\s+|effort\s+undergoing\s+))?)"
+    r"incubat(?:ion|or|ing)\b|"
+    # Never join a third-party '-incubating' suffix to the next attribution.
+    r"(?<![\w.-])incubat(?:or|ing)[-./: ]+(?:apache[-/ ]+)?hugegraph\b|"
     r"incubator\.apache\.org/(?:projects/)?hugegraph|hugegraph\.incubator\.apache\.org",
     re.I,
 )
@@ -267,7 +270,7 @@ def check_revision(pom, expected):
     root = ET.parse(pom).getroot()
     for path in ("name", "description", "url", "scm/url", "scm/connection", "scm/developerConnection"):
         value = root.findtext("{*}" + path.replace("/", "/{*}")) or ""
-        require(not LEGACY_PROJECT.search(value) and not re.search(r"\(incubating\)", value, re.I), f"Legacy HugeGraph incubation reference in {pom} {path}")
+        require(not LEGACY_PROJECT.search(value) and not re.fullmatch(r"\s*\(incubating\)\s*", value, re.I), f"Legacy HugeGraph incubation reference in {pom} {path}")
     revision = (root.findtext("{*}properties/{*}revision") or "").strip()
     require(revision == expected, f"Expected revision {expected} in {pom}, found {revision or 'none'}")
 
@@ -298,6 +301,7 @@ def binary_licenses(directory, report):
     conditional = re.compile(r"\b(?:CDDL|CPL|EPL|IPL|MPL|SPL|OFL)(?:[- ]?v?[0-9]+(?:\.[0-9]+)?)?\b|"
                              r"Mozilla Public|Eclipse Public|Common Development|CC-BY", re.I)
     permissive = re.compile(r"Apache|\bMIT\b|\bBSD\b|\bISC\b|Zlib|Boost|W3C|Public Domain|CC0", re.I)
+
     def declaration(item):
         name = (item.findtext("{*}name") or "").strip()
         url = (item.findtext("{*}url") or "").strip()
@@ -308,7 +312,7 @@ def binary_licenses(directory, report):
         if name and prohibited.search(url) and not prohibited.search(name):
             label += " " + url
         detail = url + " " + comments
-        if exceptions.search(detail) and not re.search(r"\b(?:no|without)\s+(?:a\s+|the\s+)?(?:classpath|exception)", detail, re.I):
+        if exceptions.search(detail) and not re.search(r"\b(?:no|not|without)\b", detail, re.I):
             label += " " + detail.strip()
         return label
 

@@ -168,7 +168,7 @@ gpg --fingerprint -- "$release_signer_fingerprint"
 
 解压 `*hugegraph*src.tar.gz`后，进行如下检查：
 
-1. HugeGraph 自身的发行包名、目录名和项目元数据不得带有 `incubator` 或 `incubating`。保留第三方组件的原始版本名。
+1. 对于毕业后的版本，HugeGraph 自身的发行包名、目录名和项目元数据不得带有 `incubator` 或 `incubating`。保留第三方组件的原始版本名。
    检查空文件和空目录。仅 AI 源码包内脚本列明且与 `__init__.py` 同目录的 `py.typed` 标记可以为空。
 2. 核对 `LICENSE` 中的 Apache License 2.0 条款，以及 `NOTICE` 中的项目名称和 ASF 版权声明。
 3. **不存在** 缺乏 License 的二进制文件

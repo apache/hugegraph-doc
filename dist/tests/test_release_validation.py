@@ -138,6 +138,12 @@ class ReleaseValidationTest(unittest.TestCase):
             archive.writestr("META-INF/maven/example/component/pom.xml", conflict)
         with self.assertRaisesRegex(RuntimeError, "Category-X-only declaration"):
             SMOKE.binary_licenses(self.root / "distribution", report)
+        for denial in ("Without any exceptions", "Does not grant a Classpath exception"):
+            with zipfile.ZipFile(library, "w") as archive:
+                xml = pom(["GPL-2.0"]).replace("</license>", f"<comments>{denial}</comments></license>")
+                archive.writestr("META-INF/maven/example/component/pom.xml", xml)
+            with self.assertRaisesRegex(RuntimeError, "Category-X-only declaration"):
+                SMOKE.binary_licenses(self.root / "distribution", report)
         for extra in ("<comments>With the Classpath Exception</comments>", "<url>https://example.org/classpath</url>"):
             with zipfile.ZipFile(library, "w") as archive:
                 xml = pom(["GPL-2.0"]).replace("</license>", extra + "</license>")
@@ -1125,6 +1131,10 @@ class ReleaseValidationTest(unittest.TestCase):
                           (notice, NOTICE + b"hugegraph-client-1.5.0-incubating"),
                           (notice, NOTICE + b"HugeGraph-Loader (Incubating)"),
                           (notice, NOTICE + b"Apache HugeGraph is an effort undergoing incubation"),
+                          (notice, NOTICE + b"Incubating Apache HugeGraph"),
+                          (notice, NOTICE + b"Apache HugeGraph Server 1.5.0 (incubating)"),
+                          (notice, NOTICE + b"Apache HugeGraph\n(Incubating)"),
+                          (notice, NOTICE + b"Apache HugeGraph is currently incubating"),
                           (license_file, LICENSE + b"\nhttps://incubator.apache.org/projects/hugegraph.html")):
             original = path.read_bytes()
             with self.subTest(path=path, text=bad[-60:]):
@@ -1176,6 +1186,7 @@ class ReleaseValidationTest(unittest.TestCase):
         pom = self.root / "pom.xml"
         project = ('<project xmlns="http://maven.apache.org/POM/4.0.0">'
                    '<properties><revision>\n1.8.0\n</revision></properties>'
+                   '<description>Apache HugeGraph uses Apache HTrace (Incubating)</description>'
                    '<scm><url>https://github.com/apache/hugegraph</url></scm></project>')
         pom.write_text(project)
         SMOKE.check_revision(pom, "1.8.0")

@@ -179,7 +179,7 @@ Check the source and binary archives separately. Review third-party attributions
 
 After decompressing `*hugegraph*src.tar.gz`, Do the following checks:
 
-1. Reject `incubator` and `incubating` in HugeGraph release names, directories and project metadata. Preserve third-party version names.
+1. For post-graduation releases, reject `incubator` and `incubating` in HugeGraph release names, directories and metadata. Keep third-party names.
    Reject empty files and directories except the specific AI source `py.typed` markers listed by the validator next to `__init__.py`.
 2. Check the Apache License 2.0 terms in `LICENSE` and the project name and ASF copyright in `NOTICE`.
 3. **does not exist** binaries (without LICENSE)

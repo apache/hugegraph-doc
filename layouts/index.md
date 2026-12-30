@@ -15,12 +15,12 @@
 {{- /* Archived releases only own their versioned documentation. The current
      product catalogue contains components and routes absent from older releases;
      keep their Markdown home as a native documentation/LLMS index instead. */ -}}
-{{- if not .Site.Params.archived_version -}}
+{{- if and .Site.Version.IsDefault (not .Site.Params.archived_version) -}}
 {{- $chunks = $chunks | append (printf "## %s\n\n%s" $data.hero.title $data.hero.body) -}}
 {{- range slice $data.hero.primary $data.hero.secondary -}}
   {{- $chunks = $chunks | append (printf "[%s](%s)"
       (partial "content/markdown-escape.html" .label)
-      (partial "content/markdown-url.html" (.url | relURL))) -}}
+      (partial "content/markdown-url.html" (.url | strings.TrimPrefix "/" | relURL))) -}}
 {{- end -}}
 
 {{- $chunks = $chunks | append (printf "## %s" $data.story.label) -}}
@@ -34,7 +34,7 @@
   {{- end -}}
   {{- $chunks = $chunks | append (printf "[%s](%s)"
       (partial "content/markdown-escape.html" $beat.link_label)
-      (partial "content/markdown-url.html" ($beat.url | relURL))) -}}
+      (partial "content/markdown-url.html" ($beat.url | strings.TrimPrefix "/" | relURL))) -}}
 {{- end -}}
 
 {{- $chunks = $chunks | append (printf "## %s" $data.statement.body) -}}
@@ -46,7 +46,7 @@
 {{- range $data.capabilities.items -}}
   {{- $chunks = $chunks | append (printf "- [**%s**](%s) — %s"
       (partial "content/markdown-escape.html" .title)
-      (partial "content/markdown-url.html" (.url | relURL)) .body) -}}
+      (partial "content/markdown-url.html" (.url | strings.TrimPrefix "/" | relURL)) .body) -}}
 {{- end -}}
 
 {{- $chunks = $chunks | append (printf "## %s\n\n%s" $data.platforms.title (delimit (collections.Apply hugo.Data.landing.platforms "index" "." "name") ", ")) -}}
@@ -58,7 +58,7 @@
     {{- if .first_use }}{{ $label = printf "%s (%s)" $label $data.components.first_use }}{{ end -}}
     {{- $chunks = $chunks | append (printf "- [**%s**](%s) — %s"
         (partial "content/markdown-escape.html" $label)
-        (partial "content/markdown-url.html" (.url | relURL)) .body) -}}
+        (partial "content/markdown-url.html" (.url | strings.TrimPrefix "/" | relURL)) .body) -}}
   {{- end -}}
 {{- end -}}
 
@@ -68,14 +68,14 @@
 {{- range slice $data.quickstart.install $data.quickstart.next -}}
   {{- $chunks = $chunks | append (printf "[%s](%s)"
       (partial "content/markdown-escape.html" .label)
-      (partial "content/markdown-url.html" (.url | relURL))) -}}
+      (partial "content/markdown-url.html" (.url | strings.TrimPrefix "/" | relURL))) -}}
 {{- end -}}
 
 {{- $chunks = $chunks | append (printf "## %s\n\n%s" $data.community.title $data.community.body) -}}
 {{- range $data.community.items -}}
   {{- $label := printf "**%s**" (partial "content/markdown-escape.html" .title) -}}
   {{- with .url -}}
-    {{- $label = printf "[%s](%s)" $label (partial "content/markdown-url.html" (. | relURL)) -}}
+    {{- $label = printf "[%s](%s)" $label (partial "content/markdown-url.html" (. | strings.TrimPrefix "/" | relURL)) -}}
   {{- end -}}
   {{- $chunks = $chunks | append (printf "- %s — %s" $label .body) -}}
 {{- end -}}

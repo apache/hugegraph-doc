@@ -1,5 +1,11 @@
 enableGitInfo: false
 disableLanguages: [cn]
-languages:
-  en:
-    contentDir: tests/ui-ai/fixtures/backlinks/content/en
+# hugo.yaml mounts content explicitly; a later config replaces the whole list.
+module:
+  mounts:
+    - { source: tests/ui-ai/fixtures/backlinks/content/en, target: content, sites: { matrix: { languages: [en], versions: [latest] } } }
+    - { source: assets, target: assets }
+    - { source: data, target: data }
+    - { source: i18n, target: i18n }
+    - { source: layouts, target: layouts }
+    - { source: static, target: static }

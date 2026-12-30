@@ -1,5 +1,8 @@
+{{- /* HugeGraph override (OINK v1.9.0): native manifest, keeping the home,
+       version and role cache keys, with switch_version options from
+       version-options.html (native targets plus reviewed route equivalents). */ -}}
 {{- $outputFormat := lower (.Store.Get "tdOutputFormat" | default "html") -}}
-{{- $context := partialCached "actions/context.html" . .Site.BaseURL .Site.Language.Lang (partial "compare/page-key.html" .) $outputFormat -}}
+{{- $context := partialCached "actions/context.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name (partial "compare/page-key.html" .) $outputFormat -}}
 {{- $versionOptions := partial "version-options.html" . -}}
 {{- $actions := slice -}}
 {{- range $context.actions -}}
@@ -16,8 +19,9 @@
 {{- return (dict
   "version" 1
   "language" .Site.Language.Lang
+  "home" ((partialCached "content/reader-home.html" .Site .Site).href | default "")
   "actions" $actions
-  "commands" (partialCached "actions/site-commands.html" . .Site.Language.Lang .Site.BaseURL)
-  "quickLinks" (partialCached "actions/quick-links.html" . .Site.Language.Lang .Site.BaseURL)
-  "rootOrder" (partialCached "actions/root-order.html" . .Site.Language.Lang .Site.BaseURL)
+  "commands" (partialCached "actions/site-commands.html" .Site.Home .Site.Language.Lang .Site.BaseURL .Site.Version.Name .Site.Role.Name)
+  "quickLinks" (partialCached "actions/quick-links.html" .Site.Home .Site.Language.Lang .Site.BaseURL .Site.Version.Name .Site.Role.Name)
+  "rootOrder" (partialCached "actions/root-order.html" . .Site.Language.Lang .Site.BaseURL .Site.Version.Name .Site.Role.Name)
 ) -}}

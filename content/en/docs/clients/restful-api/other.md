@@ -174,7 +174,13 @@ true
 
 #### 11.1.5 Manage the IP allowlist, **this operation requires administrator privileges**
 
-The allowlist is only enforced when it is switched on, see the `white_ip.status` option (default `disable`).
+The allowlist needs authentication and `white_ip.status=enable` in `rest-server.properties` (default `disable`). It takes effect once it is switched on, with the request below or with `white_ip.list`. From then on, requests from other addresses get HTTP 403, except for `/versions`, `/openapi.json` and `/whiteiplist`.
+
+Starting with HugeGraph 1.8.0:
+
+- With HStore, the list and its status are kept in PD and shared by all Servers. A change reaches the other Servers within about 5 seconds and stays after a restart.
+- With other backends, each Server keeps its own list in memory. `white_ip.list` in `rest-server.properties` sets the list a Server starts with and switches it on. The Server reads this option again at every start, so changes made with the API last only until the restart. With `auth.remote_url`, the list of the auth Server applies.
+- Each entry is a single IPv4 address. Behind a proxy or load balancer, the Server sees the address of the proxy. The Gremlin Server port and the static `/swagger-ui` pages aren't covered.
 
 ##### List the allowlist
 

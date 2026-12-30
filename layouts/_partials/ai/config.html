@@ -16,7 +16,10 @@
 {{- end -}}
 {{- /* This site selects an exact version before exposing the language groups.
       An unconfigured version keeps a local notice, never a latest fallback. */ -}}
-{{- $version := .Site.Params.version | default "latest" -}}
+{{- /* OINK's version identity is .Site.Version.Name in a native version
+      matrix and params.version in a single-version build. */ -}}
+{{- $identity := partialCached "content/version-identity.html" . .Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- $version := $identity.name | default "latest" -}}
 {{- $versionGroups := dict -}}
 {{- $configured := false -}}
 {{- if reflect.IsMap $sourceGroups -}}

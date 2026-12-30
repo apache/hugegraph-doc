@@ -1,9 +1,9 @@
-{{- $basePath := (urls.Parse .Site.BaseURL).Path | default "/" -}}
-{{- $localePrefix := cond (eq .Site.Language.Lang "cn") "cn/" "" -}}
-{{- $docsRoot := printf "%s%sdocs/" $basePath $localePrefix -}}
+{{- /* Site.Home already carries the deployment, version and language prefix. */ -}}
+{{- $docsRoot := printf "%sdocs/" .Site.Home.RelPermalink -}}
 {{- $fallbackMessage := T "ui_version_fallback" -}}
+{{- $identity := partialCached "content/version-identity.html" . .Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- $shellConfig := dict
-  "version" (.Site.Params.version | default "latest")
+  "version" ($identity.name | default "latest")
   "locale" .Site.Language.Lang
   "docsRoot" $docsRoot
   "versionFallbackMessage" $fallbackMessage

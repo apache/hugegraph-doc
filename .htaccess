@@ -1,4 +1,11 @@
 RedirectMatch 404 "(?i)(?:^|/)\.git(?:/|$)"
+# Archived releases moved from /versions/<id>/ to native /<id>/ in OINK 1.9.0.
+# Temporary until staging and production confirm the routes; then use 301.
+# Shared assets and the old English home alias must match before the general rule.
+RedirectMatch 302 "^/versions/(?:1\.7|1\.5|1\.3|1\.0)/js/(language-preference\.min\.[0-9a-f]{64}\.js)$" "/js/hg-$1"
+RedirectMatch 302 "^/versions/(?:1\.7|1\.5|1\.3|1\.0)/((?:img|images|webfonts|css|js|third_party)/.+|favicon\.svg|robots\.txt)$" "/$1"
+RedirectMatch 302 "^/versions/(1\.7|1\.5|1\.3|1\.0)/en(?:/index\.html|/)?$" "/$1/docs/"
+RedirectMatch 302 "^/versions/(1\.7|1\.5|1\.3|1\.0)(/.*)?$" "/$1$2"
 ErrorDocument 404 /404.html
 # Reuse the existing HugeGraph Kapa/hCaptcha integration, PR #459.
 # Source: https://github.com/apache/hugegraph-doc/commit/7662b8afb64265ed7412f6d704b8adfa9a836fff

@@ -1,0 +1,11 @@
+{{- /* HugeGraph: each native version reads its staged Docs navigation;
+       latest (and latest-only builds) keep data/docs_nav.json. An archived
+       version without staged navigation fails the build instead of showing
+       latest's tree. */ -}}
+{{- $versions := index hugo.Data "docs_nav_versions" | default dict -}}
+{{- $version := .Site.Version.Name -}}
+{{- if ne $version "latest" -}}
+  {{- with index $versions $version }}{{ return . }}{{ end -}}
+  {{- errorf "docs navigation: archived version %q has no data/docs_nav_versions/%s.json; stage it with scripts/versioning.py" $version $version -}}
+{{- end -}}
+{{- return (index $versions $version | default (index hugo.Data "docs_nav" | default dict)) -}}

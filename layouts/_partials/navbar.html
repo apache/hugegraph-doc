@@ -1,34 +1,39 @@
-{{- /* OINK override: keep HugeGraph's brand, header help and page-preserving
-       version links while inheriting native overflow and drawer controls. */ -}}
-{{- $config := partialCached "shell/config.html" . .Site.Language.Lang -}}
-{{- $targets := partialCached "language-targets.html" . .Site.BaseURL .RelPermalink .Site.Language.Lang -}}
+{{- /* HugeGraph override (OINK v1.9.0): keep HugeGraph's wide landing header,
+       header keyboard help and page-preserving version links while inheriting
+       native role, language, overflow and drawer controls. */ -}}
+{{- $home := partialCached "content/reader-home.html" .Site .Site -}}
+{{- $config := partialCached "shell/config.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- $repo := (partialCached "actions/repo-config.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name .Path).display -}}
+{{- $targets := partialCached "language-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink .Site.Language.Lang -}}
 {{- $localSearch := partial "shell/search-enabled.html" . -}}
 {{- /* On shell pages with a sidebar, the compact navbar gains one extra
        icon below md that opens the shell drawer (docs tree + relocated
        aside). */ -}}
-{{- $landingLayout := eq .Layout "landing" -}}
+{{- $landingLayout := eq (lower .Layout) "landing" -}}
 {{- $drawerMode := and (not $landingLayout) (partial "shell/chrome-enabled.html" .) (partial "shell/sidebar-enabled.html" .) -}}
-{{- /* Every navbar-only surface needs the native mobile drawer. OINK 1.5.1
-       widened this from home/landing pages so utility controls stay reachable
-       on taxonomy, list and other pages without the docs sidebar. */ -}}
+{{- /* All surfaces without a sidebar render the site drawer entry: these are
+       the navbar-only surfaces with no sidebar drawer to fall back on. CSS
+       gates the button to the below-md tier, where it joins search as the
+       whole right-hand contract; the centered link tree stays at every
+       width, so the drawer only restores the full labelled hierarchy. */ -}}
 {{- $landingSurface := not $drawerMode -}}
-{{- /* The navbar owns this drawer even with a local homepage renderer. */ -}}
+{{- /* The navbar owns this drawer even when the site replaces the main
+       Landing renderer with its own homepage template. */ -}}
 {{- if $landingSurface }}{{ .Page.Store.Set "hasLanding" true }}{{ end -}}
-{{- $githubStars := partial "landing/github-stars.html" . -}}
+{{- $githubStars := and (eq $repo.platform "github") (eq (strings.TrimRight "/" $repo.url) (strings.TrimRight "/" $config.projectRepo)) (partial "landing/github-stars.html" .) -}}
 {{- $altSite := false -}}
 {{- if le (len $targets) 1 }}{{ $altSite = partial "landing/alt-site.html" . }}{{ end -}}
 {{- $autohide := partial "shell/navbar-autohide.html" . -}}
-{{- $brandName := $config.brandName -}}
-{{- $wideHeaderSections := .Site.Params.ui.wide_nav_sections | default (slice) -}}
-{{- $wideHeader := or .IsHome (in $wideHeaderSections .Section) -}}
 {{- if $autohide }}
 <div class="td-navbar-autohide" data-td-navbar-autohide>
 {{- end }}
+{{- $wideHeaderSections := .Site.Params.ui.wide_nav_sections | default (slice) -}}
+{{- $wideHeader := or .IsHome (in $wideHeaderSections .Section) -}}
 <header class="td-site-header d-print-none{{ if $wideHeader }} td-site-header--wide{{ end }}" data-td-header>
   <div class="td-site-container">
     <nav class="td-site-nav" aria-label="{{ T "ui_main_nav" }}">
-      <a href="{{ .Site.Home.RelPermalink }}" class="td-nav-brand" data-td-navbar-route
-         aria-label="{{ $brandName }} — {{ T "ui_home" }}"{{ if .IsHome }} aria-current="page"{{ end }}>
+      <a{{ if $home.href }} href="{{ $home.href }}"{{ with $home.linkAttr }}{{ . }}{{ end }}{{ end }} class="td-nav-brand"{{ if $home.href }} data-td-navbar-route
+         aria-label="{{ $config.brandName }} — {{ T "ui_home" }}"{{ if $.IsHome }} aria-current="page"{{ end }}{{ else }} role="img" aria-label="{{ $config.brandName }}"{{ end }}>
         <img src="{{ $config.logoURL }}" alt="" class="td-nav-logo" width="22" height="22">
         {{- /* The mark above is the constant half of the lockup. The text half
              is the site's wordmark when it has one, else its title, and it is
@@ -36,14 +41,17 @@
         {{- if $config.wordmarkURL }}
         <img src="{{ $config.wordmarkURL }}" alt="" class="td-nav-wordmark" width="100" height="40">
         {{- else }}
-        <span class="td-nav-title">{{ $brandName }}</span>
+        <span class="td-nav-title">{{ $config.brandName }}</span>
         {{- end }}
       </a>
 
-      {{- /* The native runtime collapses icons first, then moves remaining
-             navigation entries into its labelled overflow disclosure. */ -}}
+      {{- /* Center zone: the site's own content-driven menu entries, true-
+           centered in the row by the grid. When horizontal space runs tight,
+           navbar-menu.js collapses icon-bearing entries to icons first and
+           folds any remaining overflow into the trailing disclosure button. */ -}}
       <div class="td-nav-links td-nav-menu-zone">
-        {{- range $index, $entry := .Site.Menus.main -}}
+        {{- $mainMenu := partialCached "content/role-menus.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+        {{- range $index, $entry := $mainMenu -}}
           {{- if ne .Identifier "github" -}}
             {{- partial "navbar-item.html" (dict "page" $ "entry" $entry "mode" "desktop" "index" $index) -}}
           {{- end -}}
@@ -59,7 +67,7 @@
       </div>
 
       {{- /* Right zone: the search box leads as the elastic boundary before
-           the fixed controls — version, language, theme, GitHub. */ -}}
+           the fixed controls — role, version, language, theme, GitHub. */ -}}
       <div class="td-nav-links td-nav-util-zone">
         {{- if $localSearch }}
         <button type="button" class="td-nav-search-box" data-td-shell-search-open
@@ -70,39 +78,45 @@
           <kbd class="td-nav-search-box__kbd" aria-hidden="true">/</kbd>
         </button>
         {{- end }}
-        {{- with .Site.Params.versions }}
-        {{- $menuName := $.Site.Params.version_menu | default "Version" }}
+        {{ partial "navbar-role-selector.html" (dict "page" . "mode" "navbar") }}
+        {{- if gt (len $targets) 1 }}
+          {{ partial "language-selector.html" (dict "page" . "class" "td-nav-util td-site-nav__language" "icon" "shell") }}
+        {{- else }}{{ with $altSite }}
+        <a class="td-nav-util td-nav-alt-site" href="{{ .url }}" target="_blank" rel="noopener noreferrer"
+           title="{{ .label }}" aria-label="{{ .label }}"><i class="fa-solid fa-language" aria-hidden="true"></i><span>{{ .label }}</span></a>
+        {{- end }}
+        {{- end }}
+        {{- with partial "version-options.html" . }}
+        {{- $menuName := $.Site.Params.version_menu | default (T "ui_version") }}
         <div class="td-nav-hover-menu td-nav-version-menu" data-td-nav-hover>
           <button type="button" class="td-nav-util" data-td-nav-hover-trigger data-td-nav-hover-open
             title="{{ $menuName | plainify }}" aria-label="{{ $menuName | plainify }}" aria-expanded="false">
             {{- partialCached "shell/icon.html" "code-branch" "navbar-version-code-branch" -}}
           </button>
           <div class="td-nav-hover-menu__pop" role="group" aria-label="{{ $menuName | plainify }}">
-            {{ partial "version-menu-links.html" (dict "page" $ "versions" . "class" "td-nav-hover-menu__option" "icon" false "key" "navbar") }}
+            {{- /* The list scrolls inside the popover, which stays unclipped
+                 and keeps its hover bridge. */}}
+            <div class="td-nav-hover-menu__scroll">
+              {{ partial "version-menu-links.html" (dict "page" $ "class" "td-nav-hover-menu__option" "icon" false "key" "navbar") }}
+            </div>
           </div>
         </div>
         {{- end }}
-        {{- if gt (len $targets) 1 }}
-          {{ partial "language-selector.html" (dict "page" . "class" "td-nav-util td-site-nav__language") }}
-        {{- else }}{{ with $altSite }}
-        <a class="td-nav-util td-nav-alt-site" href="{{ .url }}" target="_blank" rel="noopener noreferrer"
-           title="{{ .label }}" aria-label="{{ .label }}"><i class="fa-solid fa-language" aria-hidden="true"></i><span>{{ .label }}</span></a>
-        {{- end }}
-        {{- end }}
+        {{- /* Style and color mode share one disclosure; it renders only when
+             the site offers a choice (dark_mode.show_menu or preset_menu). */ -}}
         {{ partial "shell/appearance-menu.html" (dict "page" . "context" "navbar" "class" "td-nav-appearance" "trigger" "td-nav-util") }}
         {{- /* Keyboard help is a global navigation aid, so keep it beside
                language and theme rather than repeating controls in footer. */ -}}
         {{ partial "shell/keyboard-help.html" . }}
-        {{- with $config.projectRepo }}
-        <a href="{{ . }}" class="td-nav-github" target="_blank" rel="noopener noreferrer" title="GitHub" aria-label="GitHub">
-          {{- partialCached "shell/icon.html" "github" "github" -}}
+        {{- with $repo.url }}
+        <a href="{{ . }}" class="td-nav-github" target="_blank" rel="noopener noreferrer" title="{{ $repo.label }}" aria-label="{{ $repo.label }}">
+          {{- partialCached "shell/icon.html" $repo.iconKey $repo.iconKey -}}
           {{- with $githubStars }}<span class="td-nav-count" data-td-github-stars>{{ . }}</span>{{ end -}}
         </a>
         {{- end }}
         {{- if $drawerMode }}
         {{- /* The one width-gated control: below md the sidebar becomes a
-             drawer, and this opens it. Non-shell pages need no equivalent —
-             the compact navbar keeps every item visible as an icon. */ -}}
+             drawer, and this opens it. Navbar-only pages use the site drawer below. */ -}}
         <button class="td-nav-util td-site-nav__menu-toggle" type="button" data-td-shell-drawer-open
           title="{{ T "ui_drawer_open" }}" aria-label="{{ T "ui_drawer_open" }}"
           aria-controls="td-shell-sidebar" aria-expanded="false">
@@ -123,12 +137,13 @@
 {{- if $landingSurface }}
 <div class="td-site-drawer d-print-none" id="td-landing-mobile-menu" data-td-landing-menu hidden>
   <nav aria-label="{{ T "ui_main_nav" }}">
-    {{- range .Site.Menus.main }}
+    {{- range $mainMenu }}
       {{- if ne .Identifier "github" }}
         {{- partial "navbar-entry-link.html" (dict "page" $ "entry" . "class" "td-site-nav__menu-link" "region" "mobile") -}}
-        {{- if .HasChildren }}
+        {{- $drawerChildren := partial "content/role-menus.html" (dict "site" $.Site "items" .Children "where" (printf "menus.main.%s" (.Identifier | default .Name))) -}}
+        {{- if gt (len $drawerChildren) 0 }}
         <div class="td-site-drawer__children">
-          {{- partial "navbar-group-items.html" (dict "page" $ "items" .Children "mode" "mobile" "top" . "depth" 1) -}}
+          {{- partial "navbar-group-items.html" (dict "page" $ "items" $drawerChildren "mode" "mobile" "top" . "depth" 1) -}}
         </div>
         {{- end }}
       {{- end }}
@@ -137,20 +152,21 @@
     <button type="button" class="td-site-nav__menu-link td-site-nav__menu-link--button" data-td-shell-search-open data-td-landing-menu-dismiss
       aria-haspopup="dialog" aria-expanded="false">{{ partialCached "shell/icon.html" "search" "landing-mobile-search" }}<span>{{ T "ui_search" }}</span></button>
     {{- end }}
+    {{ partial "navbar-role-selector.html" (dict "page" $ "mode" "drawer") }}
     {{- with $altSite }}
     <a class="td-site-nav__menu-link" href="{{ .url }}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-language" aria-hidden="true"></i><span>{{ .label }}</span></a>
     {{- end }}
     {{ partial "language-selector.html" (dict "page" $ "mode" "list") }}
-    {{- with .Site.Params.versions }}
-    <section class="hg-shell-mobile-utils__group" aria-label="{{ $.Site.Params.version_menu | default "Version" }}">
-      <strong>{{ $.Site.Params.version_menu | default "Version" }}</strong>
+    {{- with partial "version-options.html" . }}
+    <section class="hg-shell-mobile-utils__group td-nav-version-menu" aria-label="{{ $.Site.Params.version_menu | default (T "ui_version") }}">
+      <strong>{{ $.Site.Params.version_menu | default (T "ui_version") }}</strong>
       <div class="hg-shell-mobile-utils__links">
-        {{ partial "version-menu-links.html" (dict "page" $ "versions" . "class" "" "key" "landing-mobile") }}
+        {{ partial "version-menu-links.html" (dict "page" $ "class" "" "key" "landing-mobile") }}
       </div>
     </section>
     {{- end }}
-    {{- with $config.projectRepo }}
-    <a class="td-site-nav__menu-link" href="{{ . }}" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-github" aria-hidden="true"></i><span>GitHub{{ with $githubStars }} · {{ . }}{{ end }}</span></a>
+    {{- with $repo.url }}
+    <a class="td-site-nav__menu-link" href="{{ . }}" target="_blank" rel="noopener noreferrer"><i class="{{ $repo.icon }}" aria-hidden="true"></i><span>{{ $repo.label }}{{ with $githubStars }} · {{ . }}{{ end }}</span></a>
     {{- end }}
     {{ partial "shell/appearance-menu.html" (dict "page" $ "context" "drawer" "class" "td-site-drawer__appearance" "trigger" "td-site-nav__menu-link td-site-nav__menu-link--button" "label" (T "ui_appearance")) }}
   </nav>

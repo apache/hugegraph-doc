@@ -10,8 +10,8 @@ description: "Graphs（图管理）REST 接口:管理图实例的生命周期,�
 > [!WARNING]
 > 生产环境必须启用 [Server 认证与授权](/cn/docs/config/config-authentication/)，通过 IP 白名单及最小权限控制图管理接口的访问，并保留 `audit-*.log` 审计记录。下文非鉴权配置仅用于隔离的本地测试。
 
-> 本页介绍当前 master 的 Graphs API。历史版本的路径和请求体请切换到对应多版本页面： [1.7 版 Graphs API](https://hugegraph.apache.org/versions/1.7/cn/docs/clients/restful-api/graphs/) 或
-> [1.5 版 Graphs API](https://hugegraph.apache.org/versions/1.5/cn/docs/clients/restful-api/graphs/)。
+> 本页介绍当前 master 的 Graphs API。历史版本的路径和请求体请切换到对应多版本页面： {{< version-doc-link version="1.7" path="docs/clients/restful-api/graphs/" label="1.7 版 Graphs API" />}} 或
+> {{< version-doc-link version="1.5" path="docs/clients/restful-api/graphs/" label="1.5 版 Graphs API" />}}。
 
 启用鉴权时，创建、克隆、删除、清空、修改图显示名、读取图配置、设置读模式和手动压缩等操作要求图空间管理权限（`space`）；管理员可按权限继承规则满足。创建或恢复快照、设置数据模式允许图空间管理者或该图所有者操作；列表、详情、数据模式读取和读模式读取按图读取权限校验。Raft API 另要求图空间成员权限。
 

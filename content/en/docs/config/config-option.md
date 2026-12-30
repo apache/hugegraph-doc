@@ -53,6 +53,7 @@ Corresponding configuration file `rest-server.properties`
 | ssl.keystore_file                      | conf/hugegraph-server.keystore                   | The path of server keystore file used when https protocol is enabled.                                                                                                                                         |
 | ssl.keystore_password                  | hugegraph                                        | The password of the server keystore file when the https protocol is enabled.                                                                                                                                   |
 | white_ip.status                        | disable                                          | The status of whether enable white ip.                                                                                                                                                                        |
+| white_ip.list                          |                                                  | Since 1.8.0: the comma-separated IPv4 addresses, such as `10.0.0.1,10.0.0.2`, that a Server with local authentication and without PD starts with. If set, the list is switched on; `white_ip.status=enable` is needed too. The Server reads this option again at every start and drops changes made with the API. With HStore, the list is kept in PD and this option is not used. |
 | restserver.max_worker_threads          | 2 * CPUs                                         | The maximum worker threads of rest server.                                                                                                                                                                    |
 | restserver.task_threads                | max(4, CPUs / 2)                                 | The task threads of rest server.                                                                                                                                                                              |
 | restserver.min_free_memory             | 64                                               | The minimum free memory(MB) of rest server, requests will be rejected when the available memory of system is lower than this value.                                                                           |
@@ -113,7 +114,7 @@ Write these options in the properties file for the graph specified by `auth.grap
 
 | config option | default value | description |
 |---------------|---------------|-------------|
-| auth.audit_log_rate | 1000.0 | Maximum audit records per user per second. Non-negative values are truncated to integers: `1.9` becomes `1`; `0` or values below `1` suppress audit logging. Use a positive integer to retain audit records. |
+| auth.audit_log_rate | 1000 | Maximum permission-check audit records per user per second; positive values are rounded up, and `0` disables these records. |
 | auth.cache_capacity | 10240 | Maximum entries per authentication cache; a non-negative integer. |
 | auth.cache_expire | 600 | Authentication client and Server cache expiration in seconds; a non-negative integer. |
 | auth.token_expire | 86400 | JWT lifetime in seconds; a non-negative integer. |

@@ -7,8 +7,8 @@ search_boost: 1.7
 description: "HugeGraph RESTful API reference for graph, schema, vertex, and edge operations."
 ---
 
-> This section documents the REST API on current master. For historical APIs, switch to the versioned [HugeGraph 1.7 RESTful API documentation](https://hugegraph.apache.org/versions/1.7/docs/clients/restful-api/) or
-> [HugeGraph 1.5 RESTful API documentation](https://hugegraph.apache.org/versions/1.5/docs/clients/restful-api/).
+> This section documents the REST API on current master. For historical APIs, switch to the versioned {{< version-doc-link version="1.7" path="docs/clients/restful-api/" label="HugeGraph 1.7 RESTful API documentation" />}} or
+> {{< version-doc-link version="1.5" path="docs/clients/restful-api/" label="HugeGraph 1.5 RESTful API documentation" />}}.
 >
 > The default graph space is `DEFAULT`.
 

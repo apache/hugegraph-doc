@@ -10,8 +10,8 @@ description: "Graphs REST API: Manage graph instance lifecycle including creatin
 > [!WARNING]
 > In production, enable [Server authentication and authorization](/docs/config/config-authentication/), restrict graph management with an IP allowlist and minimum permissions, and retain `audit-*.log` audit records. Unauthenticated settings below are only for isolated local tests.
 
-> This page documents the Graphs API on current master. For historical paths and request bodies, use the [1.7 Graphs API](https://hugegraph.apache.org/versions/1.7/docs/clients/restful-api/graphs/) or
-> [1.5 Graphs API](https://hugegraph.apache.org/versions/1.5/docs/clients/restful-api/graphs/).
+> This page documents the Graphs API on current master. For historical paths and request bodies, use the {{< version-doc-link version="1.7" path="docs/clients/restful-api/graphs/" label="1.7 Graphs API" />}} or
+> {{< version-doc-link version="1.5" path="docs/clients/restful-api/graphs/" label="1.5 Graphs API" />}}.
 
 With authentication enabled, creation, cloning, deletion, clearing, display-name changes, graph-configuration reads, read-mode changes, and manual compaction require graph-space management permission (`space`); administrators can satisfy it through permission inheritance. Snapshot creation/restoration and data-mode changes allow graph-space managers or the graph owner. Listing, details, and data/read-mode queries use graph read permissions. Raft APIs additionally require graph-space membership.
 

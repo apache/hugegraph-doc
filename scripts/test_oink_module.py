@@ -17,39 +17,49 @@ import oink_module
 
 
 class ModuleLockTest(unittest.TestCase):
-    def test_build_resolves_relative_go_before_changing_directory(self):
+    def test_build_and_stage_resolve_relative_go_before_verification(self):
         import argparse
         import os
         import versioning
-        actual_run = subprocess.run
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             executable = root / "go"
             executable.write_text("#!/bin/sh\nprintf 'resolved-go'\n")
             executable.chmod(0o755)
             relative = os.path.relpath(executable, Path.cwd())
-            entry = {"id": "latest", "archived": False, "publishPath": ""}
-            args = argparse.Namespace(manifest=root / "manifest", version="latest", sha="a" * 40,
-                                      output=root / "out", site_origin="https://example.org/",
-                                      historical_origin="https://example.org/")
+            latest = {"id": "latest", "archived": False, "publishPath": "", "sha": "a" * 40}
+            archived = {"id": "1.7", "archived": True, "publishPath": "1.7", "sha": "b" * 40}
 
-            def download(assembly, go):
+            def download(site, go):
+                self.assertEqual(site, versioning.ROOT)
                 self.assertEqual(go, str(executable.resolve()))
-                self.assertEqual(subprocess.check_output([go], cwd=assembly, text=True), "resolved-go")
-                raise ValueError("verified relative Go from assembly")
+                # The resolved path must work from any working directory.
+                self.assertEqual(subprocess.check_output([go], cwd=root, text=True), "resolved-go")
+                raise ValueError("verified relative Go")
 
-            with patch.dict(os.environ, GO_BIN=relative), \
-                 patch.object(versioning, "load_manifest", return_value={"versions": [entry]}), \
-                 patch.object(versioning, "prepare_output_directory", return_value=args.output), \
-                 patch.object(versioning, "run"), \
-                 patch.object(versioning.subprocess, "run", side_effect=lambda argv, **kw:
-                              None if argv[0] == "git" else actual_run(argv, **kw)), \
-                 patch.object(versioning, "overlay_shell", side_effect=lambda assembly, **kw: assembly.mkdir()), \
-                 patch.object(versioning, "derived_version_config", return_value={}), \
-                 patch.object(versioning, "download_locked", side_effect=download) as resolve:
-                with self.assertRaisesRegex(SystemExit, "OINK module verification failed: verified relative Go"):
-                    versioning.build(args)
-                resolve.assert_called_once()
+            build_args = argparse.Namespace(
+                resolved_manifest=root / "resolved.json", stages=root / "stages",
+                output=root / "out", site_origin="https://example.org/", historical_origin=None)
+            stage_args = argparse.Namespace(
+                manifest=root / "versions.json", version="1.7", sha="b" * 40, output=root / "stage")
+            manifest = {"repository": "https://example.org/docs.git",
+                        "versions": [latest, archived], "include": [latest]}
+            for name, command, args in (("build", versioning.build_site, build_args),
+                                        ("stage", versioning.stage_command, stage_args)):
+                with self.subTest(command=name), \
+                     patch.dict(os.environ, GO_BIN=relative), \
+                     patch.object(versioning, "load_resolved_manifest", return_value=manifest), \
+                     patch.object(versioning, "load_manifest", return_value=manifest), \
+                     patch.object(versioning, "prepare_output_directory") as prepare, \
+                     patch.object(versioning, "run_hugo") as hugo, \
+                     patch.object(versioning, "stage_version") as stage, \
+                     patch.object(versioning, "download_locked", side_effect=download) as resolve:
+                    with self.assertRaisesRegex(SystemExit, "OINK module verification failed: verified relative Go"):
+                        command(args)
+                    resolve.assert_called_once()
+                    prepare.assert_not_called()
+                    hugo.assert_not_called()
+                    stage.assert_not_called()
 
     def config(self, version="v1.0.0", **changes):
         return dict(Module={"Path": oink_module.SITE_MODULE},

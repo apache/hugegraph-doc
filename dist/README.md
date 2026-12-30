@@ -1,6 +1,6 @@
 # Apache HugeGraph 发版验证
 
-`validate-release.sh` 与 `.github/workflows/validate-release.yml` 共用校验逻辑。HugeGraph 1.8.0 使用 Java 17，
+`validate-release.sh` 与 `.github/workflows/validate-release.yml` 共用校验逻辑。当前验证工具与发行构建使用 Java 17（历史 1.7.0 版本请使用 Java 11），
 新源码包和二进制包不含 `incubating`。验证只读取发行文件，不执行发布或 Maven staging 的 release/promote。
 
 ## 环境
@@ -12,33 +12,44 @@ macOS 需要 coreutils，供发行项目的打包脚本使用。
 ## 严格 RC 验证
 
 ```bash
-# 默认候选路径为 dev/hugegraph/1.8.0
-bash dist/validate-release.sh 1.8.0 imbajin
+RELEASE_VERSION='<version-from-vote>'
+RC_PATH='<svn-rc-path>'
+SIGNER='<signer-uid>'
+STAGING='https://repository.apache.org/content/repositories/<staging-id>/'
+
+# 默认候选路径为 dev/hugegraph/${RELEASE_VERSION}
+bash dist/validate-release.sh "$RELEASE_VERSION" "$SIGNER"
 
 # SVN 候选目录与发行版本分开指定
-bash dist/validate-release.sh --svn-path 1.8.0/RC1 \
-  --staging-repository https://repository.apache.org/content/repositories/<staging-id>/ \
-  1.8.0 imbajin
+bash dist/validate-release.sh --svn-path "$RC_PATH" \
+  --staging-repository "$STAGING" \
+  "$RELEASE_VERSION" "$SIGNER"
 
-# 已下载的本地发行文件；原有位置参数接口保留，Java 默认 17
-bash dist/validate-release.sh --staging-repository https://repository.apache.org/content/repositories/<staging-id>/ \
-  1.8.0 imbajin /path/to/rc 17
+# 已下载的本地发行文件，保留原有位置参数接口，Java 默认 17
+bash dist/validate-release.sh --staging-repository "$STAGING" \
+  "$RELEASE_VERSION" "$SIGNER" /path/to/rc 17
 ```
 
-1.8.0 正式候选目录应有以下八个包，每个包均须有 `.sha512` 和 `.asc`。
+请先核对本次投票清单。脚本始终校验以下四个核心包，每个正式候选包均须附带 `.sha512` 和 `.asc`。
 
-- `apache-hugegraph-1.8.0-src.tar.gz`
-- `apache-hugegraph-1.8.0.tar.gz`
-- `apache-hugegraph-toolchain-1.8.0-src.tar.gz`
-- `apache-hugegraph-toolchain-1.8.0.tar.gz`
-- `apache-hugegraph-ai-1.8.0-src.tar.gz`
-- `apache-hugegraph-computer-1.8.0-src.tar.gz`
-- `apache-hugegraph-vermeer-linux-amd64-1.8.0.tar.gz`
-- `apache-hugegraph-vermeer-linux-arm64-1.8.0.tar.gz`
+- `apache-hugegraph-${RELEASE_VERSION}-src.tar.gz`
+- `apache-hugegraph-${RELEASE_VERSION}.tar.gz`
+- `apache-hugegraph-toolchain-${RELEASE_VERSION}-src.tar.gz`
+- `apache-hugegraph-toolchain-${RELEASE_VERSION}.tar.gz`
 
-从 SVN 下载和指定目录时均检查签名、SHA512、内容和许可证。缺包、多包、版本不符或包含 Java Computer 二进制包均会失败。
-校验脚本重建 Computer 源码，核对两份 Vermeer 的可执行文件架构、配置和许可文件。完整业务链路仅覆盖 Server 与 Toolchain。
-另行复核 Go 依赖和内嵌 UI 的许可，分别验证 AI、Computer 和两个平台的 Vermeer 运行结果。详见 [Vermeer 打包说明](vermeer-validation.md)。
+可选组件随版提供时也要完整检查。
+
+- `apache-hugegraph-ai-${RELEASE_VERSION}-src.tar.gz`（与 Computer 和 Vermeer 独立）
+- `apache-hugegraph-computer-${RELEASE_VERSION}-src.tar.gz`（与 AI 独立）
+- `apache-hugegraph-vermeer-linux-amd64-${RELEASE_VERSION}.tar.gz`（可选，独立于 AI）
+- `apache-hugegraph-vermeer-linux-arm64-${RELEASE_VERSION}.tar.gz`（可选，独立于 AI）
+
+从 SVN 下载和指定本地目录时均检查签名、SHA512、内容和许可证。缺包、多包、版本不符或包含 Java Computer 二进制包均会失败。
+若签名本地目录或 SVN 检查中出现任意一个 Vermeer 二进制包，工具会自动要求完整双平台配对以及包含 Vermeer 的 Computer 源码包。
+为防止漏包，请在版本号前按清单加上 `--with-ai`、`--with-computer` 或 `--with-vermeer`。指定的组件缺失时，正式验证与源码预检都会失败。
+其中 `--with-vermeer` 隐含要求 Computer 源码包，但不要求 AI。
+校验脚本重建提供的 Computer 源码，核对两份 Vermeer 的可执行文件架构、配置和许可文件。完整业务链路仅覆盖 Server 与 Toolchain。
+另行复核 Go 依赖和内嵌 UI 的许可，分别验证实际发布的 AI、Computer 和两个平台的 Vermeer 运行结果。详见 [Vermeer 打包说明](vermeer-validation.md)。
 
 签名使用项目 KEYS 中由 `gpg-user` 选定的公钥验证，其他签名者的有效签名也会被拒绝；不修改用户的 GPG 信任设置。仍需按投票邮件核对签名者指纹。
 校验通过后才解压构建；Server 与 Toolchain 使用独立、全新的 Maven 仓库，严格 RC 模式不预装本地 Server SDK。
@@ -59,16 +70,18 @@ bash dist/validate-release.sh --staging-repository https://repository.apache.org
 ## 无真实 RC 时的源码预验证
 
 ```bash
-# 输出目录必须不存在；使用两个完整 commit SHA，以便恢复同一构建
-bash dist/prepare-release.sh 1.8.0 <server-commit-sha> <toolchain-commit-sha> /path/to/prevalidation
+RELEASE_VERSION='<version-from-vote>'
+# 输出目录必须不存在，使用两个完整 commit SHA 以便恢复同一构建
+bash dist/prepare-release.sh "$RELEASE_VERSION" <server-commit-sha> <toolchain-commit-sha> /path/to/prevalidation
 bash dist/validate-release.sh --source-prevalidation --sdk-repository /path/to/prevalidation/m2 \
-  1.8.0 unused /path/to/prevalidation/packages
+  "$RELEASE_VERSION" unused /path/to/prevalidation/packages
 ```
 
-默认预检只要求主仓和工具链的四个包。备齐八包后，加上 `--with-vermeer` 预检完整清单。
+默认预检始终要求 Server 与 Toolchain 的四个核心包，额外提供的 AI 或 Computer 源码也会被检查。
+在无签名源码预检中校验 Vermeer 必须显式加上 `--with-vermeer`（同时要求 Computer 源码和双平台配对，不要求 AI），`--with-ai` 与 `--with-computer` 同样可以检查是否漏包。
 
 此模式实际构建 `git archive` 导出的源码，使用同源 Server 安装的 SDK，再生成二进制包和 SHA512。
-验证报告明确标注它没有验证真实 RC 下载、签名或远端 staging 依赖来源，不可将其作为正式 RC 验证结论。
+验证报告明确标注它没有验证真实 RC 下载、签名、远端 staging 依赖来源或运行验证，不可将其作为正式 RC 验证结论。
 
 CI 的 `use_staging_sdk` 仅作用于源码预验证：开启后，首次打包与后续重建都消费 `staging_repository` 中的 SDK，
 并检查远端来源和首批二进制 SDK 一致性，不预装本地 Server SDK。此时必须指定具体的

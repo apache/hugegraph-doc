@@ -10,7 +10,6 @@ on:
         default: rc
       release_version:
         description: Release version
-        default: '1.8.0'
         required: true
       svn_path:
         description: Candidate path (optional)

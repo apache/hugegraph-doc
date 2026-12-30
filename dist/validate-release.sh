@@ -31,6 +31,8 @@ CURRENT_PACKAGE=''
 SVN_PATH=''
 STAGING_REPOSITORY=https://repository.apache.org/content/groups/staging/
 SOURCE_PREVALIDATION=0
+WITH_AI=0
+WITH_COMPUTER=0
 WITH_VERMEER=0
 SDK_REPOSITORY=''
 SERVER_DIR=''
@@ -54,14 +56,18 @@ Usage: validate-release.sh [options] <version> <gpg-user> [local-path] [java-ver
   --staging-repository URL  Maven staging repository URL
   --source-prevalidation   Unsigned same-source check, never a real RC validation
   --sdk-repository PATH     Same-source SDK Maven repository (prevalidation only)
-  --with-vermeer           Require both Linux binaries during unsigned prevalidation
+  --with-ai                Require the AI source archive
+  --with-computer          Require the Computer source archive
+  --with-vermeer           Require Computer sources and both Linux Vermeer binaries
   --work-dir PATH           Parent directory for a new validation run
   --non-interactive         Accepted for existing CI/local callers
   --help                    Show help
-Java 17 is required. A signed 1.8.0 candidate needs eight archives: Server and
-Toolchain sources and binaries, AI and Computer sources, and both Linux Vermeer
-binaries (amd64 and arm64). Each archive needs a SHA512 file and a signature.
-Unsigned prevalidation defaults to the four Server and Toolchain archives.
+Use Java 17. Server and Toolchain source and binary archives are required.
+AI and Computer sources are checked if present. For signed candidates, either
+Linux Vermeer binary requires its counterpart and the Computer source archive.
+Use the component flags to require planned deliverables even when absent.
+Unsigned prevalidation of Vermeer requires --with-vermeer.
+Each signed candidate archive needs a SHA512 file and a signature.
 Logs and fresh Maven repositories are retained even if validation fails.
 EOF
 }
@@ -683,16 +689,21 @@ require_packages() {
     for archive in "${PACKAGES[@]}"; do
         [[ -f "$archive" ]] || { info "Missing required package: $archive"; return 1; }
     done
-    # SVN and local 1.8.0 candidates share one release set. The unsigned
-    # preparation workflow builds just the Server and Toolchain packages.
-    if [[ $SOURCE_PREVALIDATION -eq 0 && "$RELEASE_VERSION" == 1.8.0 ]]; then
-        WITH_VERMEER=1
+    # Select the same components from SVN and a local directory. In RC mode even
+    # one Vermeer binary requires the full pair and its corresponding source.
+    if [[ $SOURCE_PREVALIDATION -eq 0 ]]; then
+        for arch in amd64 arm64; do
+            if [[ -f "$DIST_DIR/apache-hugegraph-vermeer-linux-$arch-$RELEASE_VERSION.tar.gz" ]]; then
+                WITH_VERMEER=1
+            fi
+        done
     fi
     for component in ai computer; do
         archive="$DIST_DIR/apache-hugegraph-$component-$RELEASE_VERSION-src.tar.gz"
         if [[ -f "$archive" ]]; then
             PACKAGES+=("$archive")
-        elif [[ $WITH_VERMEER -eq 1 ]]; then
+        elif [[ "$component" == ai && $WITH_AI -eq 1 ]] ||
+             [[ "$component" == computer && ( $WITH_COMPUTER -eq 1 || $WITH_VERMEER -eq 1 ) ]]; then
             info "Missing required package: $archive"; return 1
         fi
     done
@@ -707,7 +718,7 @@ require_packages() {
     [[ ${#candidates[@]} -eq ${#PACKAGES[@]} ]] || {
         info 'Unexpected archive: check the package set and version'
         if [[ $SOURCE_PREVALIDATION -eq 1 && $WITH_VERMEER -eq 0 ]]; then
-            info 'Use --with-vermeer for a complete eight-package rehearsal'
+            info 'Use --with-vermeer to prevalidate both Vermeer binaries and Computer sources'
         fi
         return 1
     }
@@ -849,6 +860,8 @@ main() {
             --svn-path) SVN_PATH=${2:?Missing SVN path}; shift 2;;
             --staging-repository) STAGING_REPOSITORY=${2:?Missing staging URL}; shift 2;;
             --sdk-repository) SDK_REPOSITORY=${2:?Missing SDK repository}; shift 2;;
+            --with-ai) WITH_AI=1; shift;;
+            --with-computer) WITH_COMPUTER=1; shift;;
             --with-vermeer) WITH_VERMEER=1; shift;;
             --work-dir) work_parent=${2:?Missing work directory}; shift 2;;
             --*) info "Unknown option: $1"; return 1;;

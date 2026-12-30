@@ -665,7 +665,7 @@ class ReleaseValidationTest(unittest.TestCase):
         for path in sorted(self.root.glob("*.tar.gz")):
             with self.subTest(missing=path.name):
                 saved = path.rename(self.root / "saved")
-                result = self.vermeer_command("require_packages")
+                result = self.vermeer_command("WITH_AI=1; require_packages")
                 saved.rename(path)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("Missing required package", result.stdout)
@@ -683,7 +683,7 @@ class ReleaseValidationTest(unittest.TestCase):
         for binary in binaries:
             binary.unlink()
         self.assertEqual(self.vermeer_command(unsigned_core).returncode, 0)
-        self.assertNotEqual(self.vermeer_command("WITH_VERMEER=0; require_packages").returncode, 0)
+        self.assertEqual(self.vermeer_command("WITH_VERMEER=0; require_packages").returncode, 0)
 
     def test_renaming_flat_vermeer_archive_does_not_fix_its_root(self):
         archive = self.root / "vermeer-1.8.0-amd64.tar.gz"
@@ -887,7 +887,7 @@ class ReleaseValidationTest(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(missing, result.stdout + result.stderr)
 
-    def test_signed_180_selects_all_eight_packages_without_flags(self):
+    def test_signed_candidate_selects_shipped_components_without_flags(self):
         binaries = self.eight_packages()
         command = (f"RELEASE_VERSION=1.8.0; DIST_DIR={shlex.quote(str(self.root))}; "
                    'require_packages; printf "%s\n" "${PACKAGES[@]}"')
@@ -897,8 +897,70 @@ class ReleaseValidationTest(unittest.TestCase):
         for binary in binaries:
             binary.unlink()
         result = self.shell(command)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Missing required package", result.stdout)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(set(result.stdout.splitlines()), {str(path) for path in self.root.glob("*.tar.gz")})
+
+    def test_package_selection_depends_on_components_not_release_number(self):
+        for version in ("1.8.0", "1.9.2", "2.0.0"):
+            for mode in (0, 1):
+                with self.subTest(version=version, source_prevalidation=mode):
+                    directory = self.root / f"{version}-{mode}"
+                    directory.mkdir()
+                    for component in ("", "-toolchain"):
+                        for suffix in ("", "-src"):
+                            (directory / f"apache-hugegraph{component}-{version}{suffix}.tar.gz").touch()
+                    command = (f"RELEASE_VERSION={version}; DIST_DIR={shlex.quote(str(directory))}; "
+                               f"SOURCE_PREVALIDATION={mode}; ")
+                    def expect(count, options=""):
+                        result = self.shell(command + options + 'require_packages; echo "${#PACKAGES[@]}"')
+                        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                        self.assertEqual(result.stdout.strip(), str(count))
+                    def missing(filename, options):
+                        result = self.shell(command + options + "require_packages")
+                        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                        self.assertIn("Missing required package", result.stdout)
+                        self.assertIn(filename.name, result.stdout)
+
+                    ai = directory / f"apache-hugegraph-ai-{version}-src.tar.gz"
+                    computer = directory / f"apache-hugegraph-computer-{version}-src.tar.gz"
+                    amd64 = directory / f"apache-hugegraph-vermeer-linux-amd64-{version}.tar.gz"
+                    arm64 = directory / f"apache-hugegraph-vermeer-linux-arm64-{version}.tar.gz"
+                    expect(4)
+                    missing(ai, "WITH_AI=1; ")
+                    missing(computer, "WITH_COMPUTER=1; ")
+                    missing(computer, "WITH_VERMEER=1; ")
+                    ai.touch()
+                    expect(5, "WITH_AI=1; ")
+                    ai.unlink()
+                    computer.touch()
+                    expect(5, "WITH_COMPUTER=1; ")
+                    missing(amd64, "WITH_VERMEER=1; ")
+                    amd64.touch()
+                    missing(arm64, "WITH_VERMEER=1; ")
+                    if mode == 0:
+                        missing(arm64, "")
+                    arm64.touch()
+                    expect(7, "WITH_VERMEER=1; ")
+                    if mode == 0:
+                        expect(7)
+                        computer.unlink()
+                        missing(computer, "")
+                        computer.touch()
+                    ai.touch()
+                    expect(8, "WITH_AI=1; WITH_VERMEER=1; ")
+
+    def test_cli_requires_requested_components_even_when_none_are_present(self):
+        for component in ("", "-toolchain"):
+            for suffix in ("", "-src"):
+                (self.root / f"apache-hugegraph{component}-1.9.0{suffix}.tar.gz").touch()
+        directory = shlex.quote(str(self.root))
+        for flag, required in (("ai", "ai"), ("computer", "computer"), ("vermeer", "computer")):
+            with self.subTest(flag=flag):
+                result = self.shell("check_java() { :; }; "
+                                    f"main --with-{flag} --work-dir {directory} 1.9.0 unused {directory}")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Missing required package", result.stdout)
+                self.assertIn(f"apache-hugegraph-{required}-1.9.0-src.tar.gz", result.stdout)
 
     def test_vermeer_svn_and_directory_share_the_same_candidate_check(self):
         # Stop at the first key download. No network or product builds are needed.

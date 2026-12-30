@@ -291,8 +291,9 @@ index, term and voters for each partition.
 Stop all Stores. Verify every Store JVM has exited, even if the shutdown script reported success. Then stop PD. Keep a matching immutable cold backup of
 PD, Store volumes (data, WAL, Raft logs, snapshots), configs and binaries. Budget space for backups, staged roots, logs, snapshots and compaction.
 
-If 1.8 has already opened the data, keep that state as evidence and stop. Do not boot an already-stopped 1.7 source or copy whose Raft tail is unverified—not
-even to refresh snapshots or inspect pending deletions—because a post-snapshot `MERGE` may already be in the live DB and starting 1.7 can apply it again.
+> [!WARNING]
+> If 1.8 has already opened the data, keep that state as evidence and stop. Do not boot an already-stopped 1.7 source or copy whose Raft tail is unverified—not
+> even to refresh snapshots or inspect pending deletions—because a post-snapshot `MERGE` may already be in the live DB and starting 1.7 can apply it again.
 
 #### Stock offline checker
 
@@ -335,7 +336,9 @@ filesystem, and exactly one standard `storage` root per Store (`db`, `raft`, `hg
 deletions, or Topling). A partition with legacy rows must have no mapped rows, GraphID mapping, allocator slot or cursor. For a different partition that
 already has an ID, confirm 1.7 allocated it before the first write.
 
-**Co-mounted volumes.** Replace the example owner and paths with the verified graph name and all stopped Store roots.
+##### A. Co-mounted volumes
+
+Replace the example owner and paths with the verified graph name and all stopped Store roots.
 
 ```bash
 set -eo pipefail
@@ -358,22 +361,41 @@ bin/upgrade-graph-id.sh --stage "$owner" "${roots[@]}" "${pd[@]}"
 If the requested graph and partition are absent but other records exist, or extra registrations exist, stop. Check the graph and partition ID.
 Do not remove records or use `--pd` to override conflicts.
 
-**Separate hosts.** Use a fresh private directory per attempt. Set the same `owner` on every host and a distinct `name` per Store.
-Each report or plan is limited to 64 MiB.
+##### B. Separate hosts
 
-```bash
-# Set owner everywhere. Use a, b or c on the respective stopped Store host.
-owner=DEFAULT/hugegraph/g
-name=a
-bin/upgrade-graph-id.sh --report "$owner" /srv/hg/storage "/work/gid/$name.json"
-# On coordinator (only after collecting all expected reports):
-pd=()
-bin/upgrade-graph-id.sh --plan "$owner" /work/gid/plan.json /work/gid/{a,b,c}.json "${pd[@]}"
-# On each worker with the exact plan.json bytes:
-bin/upgrade-graph-id.sh --stage-local "$owner" /srv/hg/storage /work/gid/plan.json "/work/gid/$name.ready"
-# On coordinator (require every receipt exactly once):
-bin/upgrade-graph-id.sh --verify "$owner" /work/gid/plan.json /work/gid/{a,b,c}.ready
-```
+Choose any host with the same tool as coordinator. A Store host can serve both roles. No new service or AI agent is required.
+Use a fresh private `/work/gid` directory and the same `owner` on all hosts. Each report or plan is limited to 64 MiB.
+
+1. **On each Store host, create a report.** Set a unique `name` (a, b or c). Send each report unchanged to the coordinator.
+
+   ```bash
+   owner=DEFAULT/hugegraph/g
+   name=a
+   bin/upgrade-graph-id.sh --report "$owner" /srv/hg/storage "/work/gid/$name.json"
+   ```
+
+2. **On the coordinator, create one plan.** Check all reports, ranges and voters. Set `pd` as described below if required. Send the exact plan to each host.
+
+   ```bash
+   owner=DEFAULT/hugegraph/g
+   pd=()
+   bin/upgrade-graph-id.sh --plan "$owner" /work/gid/plan.json /work/gid/{a,b,c}.json "${pd[@]}"
+   ```
+
+3. **On each Store host, stage locally.** Reuse the variables from step 1. Send each receipt to the coordinator. Keep the original paths in place.
+
+   ```bash
+   bin/upgrade-graph-id.sh --stage-local "$owner" /srv/hg/storage /work/gid/plan.json "/work/gid/$name.ready"
+   ```
+
+4. **On the coordinator, verify all receipts.** Require exactly one per Store. Stop the entire cutover on a missing, duplicate or mismatched receipt.
+
+   ```bash
+   bin/upgrade-graph-id.sh --verify "$owner" /work/gid/plan.json /work/gid/{a,b,c}.ready
+   ```
+{.steps}
+
+##### Missing registrations on either route
 
 **If only some voters lack registration**, verify the sole historical owner independently. Every populated group needs a registered voter.
 Each affected Store must have the same graph registered in another partition. All voters must agree on data, allocation, membership and snapshot boundary.
@@ -440,6 +462,7 @@ and separate empty `--log` directories for backup and restore. Omit `restore --c
    independent expectations, including expected zero counts. Stop on any missing or extra file or count mismatch.
 3. **Restore and verify.** Set `RESTORING` to preserve schema IDs. Stop on failed files, failed tasks or `occurs exception`, even on exit 0.
    Compare restored counts, IDs and data with the export and baseline. Repeat application queries after restart. Return to `NONE` only after acceptance.
+{.steps}
 
 Restore does not undo committed writes. On failure keep traffic off, preserve logs and backup, and use a new empty target for another attempt. A partial
 restore can leave `RESTORING` active. Handle authentication, system/OLAP state, other graph spaces and TTL `ttl_start_time` separately.

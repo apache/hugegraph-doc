@@ -247,8 +247,9 @@ PD 负责管理 HStore 的分区范围、位置和投票副本。Server 侧 `use
 停止所有 Store，确认每台 Store JVM 进程已实际退出（仅执行停止脚本不足以证明 JVM 退出），最后停止 PD。
 保留 PD、各 Store 卷（数据、WAL、Raft 日志、快照）、配置与二进制文件的不可变冷备份，并为备份、完整暂存目录、日志、快照与 compaction 预留空间。
 
-若 1.8 已打开过数据，请保留现状并停止。不要启动任何已经停机且 Raft 日志尾部未经核实的 1.7 源或副本——即使只是为了刷新快照或排查待删除记录。
-快照后的 `MERGE` 可能已经写入当前数据库，重启 1.7 可能重复累加。
+> [!WARNING]
+> 若 1.8 已打开过数据，请保留现状并停止。不要启动任何已经停机且 Raft 日志尾部未经核实的 1.7 源或副本——即使只是为了刷新快照或排查待删除记录。
+> 快照后的 `MERGE` 可能已经写入当前数据库，重启 1.7 可能重复累加。
 
 #### 常规离线检查器
 
@@ -287,7 +288,9 @@ Topling 须先准备已验证的运行时资产、设置 `TOPLINGDB_ROCKSDB_PROV
 （含 `db`、`raft`、`hgstore-metadata`；不支持 DB/Raft 分离、单 Store 多根、符号链接、待删除记录或 Topling）。含旧行的分区不得同时存在已映射行、GraphID 映射、分配器槽位或游标。
 若其他分区已有 ID，须确认该 ID 由 1.7 在该分区首次写入前分配。
 
-**集中挂盘**　核实完整图名后，一次传入全部已停止的 Store 根目录。用实际路径替换示例。
+##### 方案 A · 集中挂盘
+
+核实完整图名后，一次传入全部已停止的 Store 根目录。用实际路径替换示例。
 
 ```bash
 set -eo pipefail
@@ -308,21 +311,41 @@ bin/upgrade-graph-id.sh --stage "$owner" "${roots[@]}" "${pd[@]}"
 
 若报告指定分区的登记不存在但另有记录，或该分区还有多条登记，请停止并核对图名及分区号。不能删除登记或通过 `--pd` 跳过冲突。
 
-**分卷转换**　每台机器都使用本次专用的空目录。各机设置相同的 `owner`，每个 Store 的 `name` 不同。报告和计划各自不得超过 64 MiB。
+##### 方案 B · 分卷转换
 
-```bash
-# 每台 Store 分别使用 a、b 或 c，各机和协调端都设置 owner。
-owner=DEFAULT/hugegraph/g
-name=a
-bin/upgrade-graph-id.sh --report "$owner" /srv/hg/storage "/work/gid/$name.json"
-# 协调端（收集全部预期报告后）：
-pd=()
-bin/upgrade-graph-id.sh --plan "$owner" /work/gid/plan.json /work/gid/{a,b,c}.json "${pd[@]}"
-# 每个工作节点（使用完全一致的 plan.json 字节）：
-bin/upgrade-graph-id.sh --stage-local "$owner" /srv/hg/storage /work/gid/plan.json "/work/gid/$name.ready"
-# 协调端（要求每个回执恰好出现一次）：
-bin/upgrade-graph-id.sh --verify "$owner" /work/gid/plan.json /work/gid/{a,b,c}.ready
-```
+选一台能运行同一版工具的机器做协调端，可以由一台 Store 主机兼任。无需新服务或 AI Agent。
+每台机器准备空的私有目录 `/work/gid`，使用相同的 `owner`。报告和计划各自不得超过 64 MiB。
+
+1. **各 Store 主机生成报告。** 分别设置 `name=a`、`b`、`c`，把报告原样发给协调端。
+
+   ```bash
+   owner=DEFAULT/hugegraph/g
+   name=a
+   bin/upgrade-graph-id.sh --report "$owner" /srv/hg/storage "/work/gid/$name.json"
+   ```
+
+2. **协调端生成统一计划。** 收齐报告，核对分区范围和投票副本。若需 PD 冷备，按下文设置 `pd`。将同一份计划发给各机。
+
+   ```bash
+   owner=DEFAULT/hugegraph/g
+   pd=()
+   bin/upgrade-graph-id.sh --plan "$owner" /work/gid/plan.json /work/gid/{a,b,c}.json "${pd[@]}"
+   ```
+
+3. **各 Store 主机转换本地副本。** 沿用第一步的变量，将回执发回协调端。不要切换目录。
+
+   ```bash
+   bin/upgrade-graph-id.sh --stage-local "$owner" /srv/hg/storage /work/gid/plan.json "/work/gid/$name.ready"
+   ```
+
+4. **协调端核对全部回执。** 每台 Store 恰好一份。缺失、重复或不匹配时，所有节点停止切换。
+
+   ```bash
+   bin/upgrade-graph-id.sh --verify "$owner" /work/gid/plan.json /work/gid/{a,b,c}.ready
+   ```
+{.steps}
+
+##### 两种方案都适用的缺登记检查
 
 **只有部分副本缺登记时**，须能独立证明唯一归属，每个有数据的分区至少有一份正常登记，每台缺登记的 Store 在其他分区登记过同一张图。
 所有投票副本的数据、GraphID 分配、成员和快照边界都必须一致。
@@ -384,6 +407,7 @@ bin/hugegraph-store-check.sh --check --config /srv/hg/conf --data-path "$root"
    缺文件、多文件或数量不符都要停止。
 3. **恢复并验收。** 设置 `RESTORING` 以保留 Schema ID。即使退出 0，若文件或任务失败，或输出含 `occurs exception`，也要停止。
    对照导出清单和基线核对恢复后的数量、ID 和数据，重启后复核应用查询。全部通过才改回 `NONE`。
+{.steps}
 
 恢复失败不会自动撤销已提交的写入，目标可能停留在 `RESTORING`。保持停流，保留日志和备份，下一次使用全新空目标。
 认证数据、系统/OLAP 状态、其他图空间和 TTL `ttl_start_time` 须另行处理。

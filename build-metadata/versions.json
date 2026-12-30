@@ -1,6 +1,6 @@
 {
   "hugoProcesses": 1,
-  "hugoSeconds": 56.766,
+  "hugoSeconds": 45.568,
   "oink": "v1.9.0",
   "schemaVersion": 2,
   "versions": [
@@ -12,7 +12,7 @@
       "name": "latest",
       "publishPath": "",
       "ref": "master",
-      "sha": "112f2a77ab8b62e2a71e2f6f36e0781c941f969c"
+      "sha": "7d9be825968d8c848044821d02e89137773d8ddc"
     },
     {
       "archived": true,

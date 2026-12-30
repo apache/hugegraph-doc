@@ -117,6 +117,50 @@ class ReleaseValidationTest(unittest.TestCase):
                 second, _ = listener.accept()
                 second.close()
 
+    def test_frontend_notices_match_source_and_report_unresolved_records(self):
+        source = self.root / "source"
+        binary = self.root / "toolchain"
+        report = self.root / "report.txt"
+        lock = source / "hugegraph-hubble/hubble-fe/pnpm-lock.yaml"
+        lock.parent.mkdir(parents=True)
+        lock.write_bytes(b"frozen lock")
+        locations = [root / "licenses/fe-licenses" for root in
+                     (source / "hugegraph-dist/release-docs", binary, binary / "apache-hugegraph-hubble-1.8.0")]
+        item = {"name": "example", "version": "2.0.0", "status": "text-preserved", "texts": [{"source": "LICENSE"}]}
+        inventory = {"schema": 1, "packageCount": 1, "packages": [item],
+                     "lockfileSha256": hashlib.sha256(lock.read_bytes()).hexdigest()}
+
+        def write_all():
+            for target in locations:
+                target.mkdir(parents=True, exist_ok=True)
+                (target / "inventory.json").write_text(json.dumps(inventory))
+                (target / "THIRD-PARTY.txt").write_text("license grant")
+
+        def check():
+            SMOKE.frontend_licenses(source, binary, "1.8.0", report)
+
+        write_all()
+        check()
+        for location in locations[1:]:
+            for name in ("THIRD-PARTY.txt", "inventory.json"):
+                path = location / name
+                path.write_text("different")
+                with self.assertRaisesRegex(RuntimeError, "differ from source"):
+                    check()
+                path.unlink()
+                with self.assertRaises(FileNotFoundError):
+                    check()
+                write_all()
+        for change in ({"texts": []}, {"discrepancy": "ISC vs MIT"}, {"status": "upstream-license-text-required"}):
+            inventory["packages"] = [{**item, **change}]
+            write_all()
+            with self.assertRaisesRegex(RuntimeError, "Unresolved Hubble"):
+                check()
+            self.assertIn("example@2.0.0", report.read_text())
+        lock.write_text("different lock")
+        with self.assertRaisesRegex(RuntimeError, "pnpm-lock"):
+            check()
+
     def test_binary_license_checks_actual_pom_and_retains_manual_review(self):
         library = self.root / "distribution/lib/component.jar"
         library.parent.mkdir(parents=True)

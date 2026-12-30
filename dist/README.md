@@ -67,6 +67,8 @@ bash dist/validate-release.sh --staging-repository "$STAGING" \
 二进制包的 LICENSE/NOTICE/licenses 关键词命中带上下文列为人工复核提示；它可能描述未打包资源或许可替代项，不能据此断言依赖违规。
 脚本读取实际 JAR 内嵌 Maven POM 的许可声明，明确无替代项/例外的 Category-X-only 声明仍失败；
 多许可、例外、Category B、缺少声明或继承信息写入 `license-review-*.txt`，需对照实际组件源码和发布资料复核。
+Hubble 前端清单须匹配源码中的 pnpm 锁文件，且 Toolchain 与 Hubble 两层发行目录都须附带与源码一致的清单和许可汇编。
+未解决的授权文本或声明冲突会写入 `license-review-hubble.txt` 并使最终结果失败，运行验证仍会继续。
 源包原有 Category X 检查保留。CI 成功表示自动检查通过，不表示许可复核已完成或发布已获批准。
 许可选择及 ClasspathException 条件遵循 [ASF 第三方许可政策](https://www.apache.org/legal/resolved.html) 中的相应规则。
 

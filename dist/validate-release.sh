@@ -791,6 +791,11 @@ main() {
     validate_package "${PACKAGES[3]}" binary "$RUN_DIR/binary/toolchain"
     server=$(unique_directory "$RUN_DIR/binary/server" "apache-hugegraph-server-$RELEASE_VERSION")
     toolchain="$RUN_DIR/binary/toolchain/apache-hugegraph-toolchain-$RELEASE_VERSION"
+    CURRENT_STEP='Hubble frontend notices'
+    # Keep runtime evidence even when the inventory requires release follow-up.
+    python3 "$SCRIPT_DIR/release-smoke.py" frontend-licenses "$toolchain_source" "$toolchain" "$RELEASE_VERSION" \
+        "$RUN_DIR/license-review-hubble.txt" ||
+        collect_error "Hubble frontend notices failed validation. See validation.log and license-review-hubble.txt."
     run_packages "$server" "$toolchain" binary
     VALIDATION_COMPLETE=1
 }

@@ -291,6 +291,42 @@ def checksum(filename):
     print(f"PASS: SHA512 {archive.name}")
 
 
+def frontend_licenses(source, distribution, version, report):
+    """Verify the notices shipped with Toolchain and its standalone Hubble UI."""
+    source, distribution = Path(source), Path(distribution)
+    notices = Path("licenses/fe-licenses")
+    original = source / "hugegraph-dist/release-docs" / notices
+    lock = source / "hugegraph-hubble/hubble-fe/pnpm-lock.yaml"
+    hubble = distribution / f"apache-hugegraph-hubble-{version}"
+    inventory = json.loads((original / "inventory.json").read_bytes())
+    require(isinstance(inventory, dict) and inventory.get("schema") == 1, "Unsupported Hubble license inventory")
+    packages = inventory.get("packages")
+    require(isinstance(packages, list) and packages and len(packages) == inventory.get("packageCount"),
+            "Missing or incomplete Hubble license inventory")
+    require(hashlib.sha256(lock.read_bytes()).hexdigest() == inventory.get("lockfileSha256"),
+            "Hubble license inventory does not match pnpm-lock.yaml")
+    for name in ("inventory.json", "THIRD-PARTY.txt"):
+        expected = (original / name).read_bytes()
+        require(expected.strip(), f"Empty Hubble {name}")
+        for root in (distribution, hubble):
+            actual = root / notices / name
+            require(actual.read_bytes() == expected, f"Hubble notices differ from source: {actual}")
+
+    unresolved = []
+    for entry in packages:
+        require(isinstance(entry, dict) and entry.get("name") and entry.get("version"),
+                "Malformed Hubble package record")
+        texts = entry.get("texts")
+        if (entry.get("status") != "text-preserved" or entry.get("discrepancy") or
+                not isinstance(texts, list) or not texts):
+            reason = entry.get("discrepancy") or "Missing upstream license text"
+            unresolved.append(f"{entry['name']}@{entry['version']} — {reason}")
+    Path(report).write_text("Hubble frontend license inventory — unresolved records\n" +
+                            "".join(line + "\n" for line in unresolved))
+    require(not unresolved, "Unresolved Hubble frontend notices:\n" + "\n".join(unresolved))
+    print(f"PASS: Hubble frontend license inventory ({len(packages)} packages)")
+
+
 def binary_licenses(directory, report):
     # Maven declarations identify bundled components; aggregate NOTICE keyword
     # mentions do not identify the license of an actual packaged dependency.
@@ -563,6 +599,7 @@ if __name__ == "__main__":
         "documented": lambda name: require(documented_file(Path("LICENSE").read_text(), Path(name)), name),
         "source-headers": source_headers, "release-notices": release_notices, "check-node": check_node, "check-revision": check_revision,
         "checksum": checksum, "extract": extract, "properties": properties,
+        "frontend-licenses": frontend_licenses,
         "binary-licenses": binary_licenses, "staging-origin": staging_origin,
         "embedded-versions": embedded_versions, "stopped": lambda port: stopped(int(port)),
     }

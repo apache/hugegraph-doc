@@ -20,6 +20,7 @@ import http.cookiejar
 import json
 from pathlib import Path, PurePosixPath
 import re
+import shutil
 import socket
 import sys
 import tarfile
@@ -284,11 +285,69 @@ def embedded_versions(version, server_directory, toolchain_directory):
     print("PASS: Server and Toolchain self artifacts have matching filenames and embedded Maven versions")
 
 
-def staging_origin(repository, version, distribution, staging_url):
-    repository = Path(repository)
+def selected_origins(staging_url):
     # Newer Maven Resolver versions qualify repository IDs with the URL hash.
     url_hash = hashlib.sha1(staging_url.encode()).hexdigest()
-    origins = ("selected-staging", f"selected-staging-{url_hash}")
+    return {"selected-staging", f"selected-staging-{url_hash}"}
+
+
+def computer_dependencies(repository, version):
+    """The published Client and Loader also pull in Server SDK and PD artifacts."""
+    group = Path(repository) / "org/apache/hugegraph"
+    libraries = ("hugegraph-common", "hugegraph-rpc", "hg-pd-common", "hg-pd-client",
+                 "hg-pd-grpc", "hugegraph-client", "hugegraph-loader")
+    parents = ("hugegraph", "hugegraph-commons", "hugegraph-pd", "hugegraph-toolchain")
+    for artifact in libraries + parents:
+        directory = group / artifact / version
+        for suffix in (("pom", "jar") if artifact in libraries else ("pom",)):
+            path = directory / f"{artifact}-{version}.{suffix}"
+            require(path.is_file(), f"Missing Computer dependency: {path.name}")
+            yield path
+
+
+def artifact_origins(path):
+    metadata = path.with_name("_remote.repositories")
+    if not metadata.is_file():
+        return set()
+    prefix = path.name + ">"
+    return {line[len(prefix):-1] for line in metadata.read_text().splitlines()
+            if line.startswith(prefix) and line.endswith("=")}
+
+
+def seed_computer(source, destination, version):
+    # The supplied SDK can contain a previous Toolchain build. Use the freshly
+    # installed Client and Loader in the Toolchain cache, never a third-party cache.
+    for path in computer_dependencies(source, version):
+        require(artifact_origins(path) <= {""}, f"Expected locally built dependency: {path.name}")
+        target = Path(destination) / path.relative_to(source)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, target)
+    print("PASS: Copied the same-source SDK and Toolchain dependencies into the Computer repository")
+
+
+def computer_origin(repository, version, staging_url):
+    # Check the complete dependency set first. Also check any additional
+    # HugeGraph coordinates resolved by Computer, including parent POMs.
+    required = set(computer_dependencies(repository, version))
+    group = Path(repository) / "org/apache/hugegraph"
+    artifacts = {path for path in group.glob("*/*/*") if path.suffix in (".pom", ".jar")}
+    expected = selected_origins(staging_url) if staging_url else {""}
+    for path in sorted(required | artifacts):
+        require(path.parent.name == version, f"Mixed Computer dependency version: {path.name}")
+        origins = artifact_origins(path)
+        if staging_url:
+            require(origins and origins <= expected,
+                    f"Computer dependency was not fetched from selected staging: {path.name}")
+        else:
+            # Locally installed files may have no Maven Resolver tracking file.
+            require(path in required and origins <= expected,
+                    f"Computer dependency was not supplied by the local build: {path.name}")
+    print(f"PASS: Verified Computer dependencies from {staging_url or 'the same-source build'}")
+
+
+def staging_origin(repository, version, distribution, staging_url):
+    repository = Path(repository)
+    origins = selected_origins(staging_url)
     required = {"hugegraph-common", "hg-pd-common", "hg-pd-client", "hg-pd-grpc", "hugegraph-core"}
     for library in Path(distribution).rglob("lib/*.jar"):
         if library.name.startswith(("hugegraph-client-", "hugegraph-loader-", "hugegraph-tools-")):
@@ -333,6 +392,7 @@ if __name__ == "__main__":
         "server": server, "metrics": metrics, "loader": loader, "hubble": hubble, "ports": ports,
         "checksum": checksum, "extract": extract, "properties": properties,
         "binary-licenses": binary_licenses, "staging-origin": staging_origin,
+        "seed-computer": seed_computer, "computer-origin": computer_origin,
         "embedded-versions": embedded_versions, "stopped": lambda port: stopped(int(port)),
     }
     try:

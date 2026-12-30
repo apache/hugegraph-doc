@@ -40,6 +40,15 @@ AI、Computer 产品运行验证需另行完成；本脚本的完整业务链路
 校验通过后才解压构建；Server 与 Toolchain 使用独立、全新的 Maven 仓库，严格 RC 模式不预装本地 Server SDK。
 应指定投票邮件中的 staging repository；默认值为 Apache staging group。
 
+### Computer 构建顺序
+
+带 Computer 源码的候选按 Server → Toolchain → Computer 的顺序重建，三个项目各用独立的 Maven 仓库。
+
+- 本地源码预验证使用 `--sdk-repository` 时，先安装同版 Server SDK，再从本轮 Toolchain 构建中取 Client、Loader 和父 POM。
+  Computer 只接收需要的 HugeGraph 依赖。缺少 RPC 或 Loader 等文件会中止预验证。
+- 正式 RC 以及使用远端 SDK 的预验证均要求 Server 和 Toolchain 的 Maven 构件已暂存。
+  Computer 所需的 HugeGraph JAR 和 POM 必须来自选定的暂存地址。若使用聚合地址，还需要人工确认各构件属于本轮候选。
+
 源码检查保留 LICENSE、NOTICE、许可证分类、空文件、源码头和 Maven 版本检查。
 大于 800KB 的源码文件列为人工复核提示，大小本身不是 ASF 发布禁止条件。
 源码构建产物与下载的二进制包分别验证，不能用一次启动替代两者。

@@ -588,6 +588,20 @@ EOF
     else info "SDK origin: remote Maven resolution using $STAGING_REPOSITORY"; fi
 }
 
+build_computer() {
+    local project=$1 repository="$RUN_DIR/m2/computer" origin=$STAGING_REPOSITORY
+    CURRENT_PACKAGE='Computer'
+    if [[ -n "$SDK_REPOSITORY" ]]; then
+        # prepare_maven only accepts a local SDK during source prevalidation.
+        origin=''
+        python3 "$SCRIPT_DIR/release-smoke.py" seed-computer \
+            "$RUN_DIR/m2/toolchain" "$repository" "$RELEASE_VERSION"
+    fi
+    (cd "$project" && mvn clean package "${MAVEN_ARGS[@]}" -Dmaven.repo.local="$repository")
+    python3 "$SCRIPT_DIR/release-smoke.py" computer-origin "$repository" "$RELEASE_VERSION" "$origin"
+    success 'Computer source build (product runtime tests are not included)'
+}
+
 extract_package() {
     local archive=$1 destination=$2
     # Validate archive paths and its single, expected root before extraction.
@@ -845,10 +859,7 @@ main() {
     fi
     local computer_source="$RUN_DIR/source/extra/apache-hugegraph-computer-$RELEASE_VERSION-src"
     if [[ -d "$computer_source" ]]; then
-        CURRENT_PACKAGE='Computer'
-        (cd "$computer_source/computer" && mvn clean package "${MAVEN_ARGS[@]}" \
-            -Dmaven.repo.local="$RUN_DIR/m2/computer")
-        success 'Computer source build (product runtime tests are not included)'
+        build_computer "$computer_source/computer"
     fi
     local server toolchain
     extract_package "$server_source/target/apache-hugegraph-$RELEASE_VERSION.tar.gz" "$RUN_DIR/compiled/server"

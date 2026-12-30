@@ -54,8 +54,9 @@ nothing and creates neither checksums nor signatures.
 ## Validate the candidate
 
 Supply SHA512 and signature sidecars for every archive. Use the staging
-repository from the vote and the candidate signer's key. The workflow runs
-the same checks as the command for an SVN candidate. In both signed local and
+repository from the vote and the candidate signer's key. For a manual RC run,
+set `optional_components` to `vermeer` or `ai+vermeer` if the vote includes AI.
+The default `auto` cannot detect a completely absent pair. In both signed local and
 SVN checks, either Vermeer archive automatically requires the full amd64 and
 arm64 pair and the accompanying Computer source.
 
@@ -72,8 +73,9 @@ bash dist/validate-release.sh --with-vermeer --staging-repository "$STAGING" "$R
 Pass `--with-vermeer` before the version to catch a missing pair, even when
 both binaries are absent. This requires Computer source. AI is independent.
 Use `--with-ai` or `--with-computer` for those components when listed.
-Unsigned prevalidation of Vermeer requires `--with-vermeer`, the matching
-SDK repository and SHA512 sidecars. It does not establish RC acceptance.
+Use the CLI for unsigned Vermeer prevalidation. Pass `--with-vermeer` and supply
+SHA512 sidecars. Resolve the matching SDK through `--sdk-repository` or the
+staging repository. Prevalidation does not establish RC acceptance.
 
 ```bash
 bash dist/validate-release.sh --source-prevalidation --with-vermeer \

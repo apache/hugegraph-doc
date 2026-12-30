@@ -48,6 +48,8 @@ bash dist/validate-release.sh --staging-repository "$STAGING" \
 若签名本地目录或 SVN 检查中出现任意一个 Vermeer 二进制包，工具会自动要求完整双平台配对以及包含 Vermeer 的 Computer 源码包。
 为防止漏包，请在版本号前按清单加上 `--with-ai`、`--with-computer` 或 `--with-vermeer`。指定的组件缺失时，正式验证与源码预检都会失败。
 其中 `--with-vermeer` 隐含要求 Computer 源码包，但不要求 AI。
+手动运行 RC 工作流时，按投票清单选择 `optional_components`。默认 `auto` 仅检查现有包，无法发现整个可选组件漏发。
+选择 `vermeer` 会同时要求 Computer 源码，另有 AI 时选 `ai+vermeer`。无签名预检工作流只生成核心包，保留 `auto`，额外组件请用命令行预检。
 校验脚本重建提供的 Computer 源码，核对两份 Vermeer 的可执行文件架构、配置和许可文件。完整业务链路仅覆盖 Server 与 Toolchain。
 另行复核 Go 依赖和内嵌 UI 的许可，分别验证实际发布的 AI、Computer 和两个平台的 Vermeer 运行结果。详见 [Vermeer 打包说明](vermeer-validation.md)。
 

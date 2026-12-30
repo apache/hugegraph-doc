@@ -15,6 +15,9 @@ weight: 3
 工作流和 `dist/validate-release.sh` 都会检查 Server 与 Toolchain 的源码包和二进制包。
 其余组件按本次发布清单选择。要检查计划发布的组件有没有漏包，请在命令行的**版本号之前**加上对应参数。
 
+手动检查候选包时，在 `optional_components` 里选投票邮件列出的附加组件。Computer 带 Vermeer 时选 `vermeer`，再加 AI 时选 `ai+vermeer`。
+默认的 `auto` 检查所有已提供的包，无法发现整个可选组件漏发。无签名预检工作流只构建核心包，保留 `auto`，其余组件请用命令行预检。
+
 | 本次发布的组件 | 必须提供的文件 | 命令行参数 |
 | --- | --- | --- |
 | Server 与 Toolchain | 各一份源码包和二进制包 | 默认检查 |
@@ -165,7 +168,8 @@ gpg --fingerprint -- "$release_signer_fingerprint"
 
 解压 `*hugegraph*src.tar.gz`后，进行如下检查：
 
-1. 包名/目录名应符合当前发版命名（历史版本可能仍包含 `incubating`），且不存在**空的**文件/文件夹
+1. 核对包名和目录名是否符合当前发版命名。历史版本可能仍包含 `incubating`。
+   检查空文件和空目录。仅 AI 源码包内脚本列明且与 `__init__.py` 同目录的 `py.typed` 标记可以为空。
 2. 存在 `LICENSE` + `NOTICE` 且内容正常；历史版本若在项目孵化期发布，还需检查 `DISCLAIMER`
 3. **不存在** 缺乏 License 的二进制文件
 4. 源码文件都包含标准 `ASF License` 头 (这个用插件跑一下为主)
@@ -240,7 +244,7 @@ I checked:
 5. No unexpected binary files
 6. Date is right in the NOTICE file
 7. Compile from source is fine under JavaX
-8. No empty file & directory found
+8. No unexpected empty files or directories found
 9. Test running xxx service OK
 10. ....
 ```
@@ -257,7 +261,7 @@ I checked:
 5. No unexpected binary files
 6. Date is right in the NOTICE file
 7. Compile from source is fine under JavaXX
-8. No empty file & directory found
+8. No unexpected empty files or directories found
 9. Test running XXX service OK
 10. ....
 ```

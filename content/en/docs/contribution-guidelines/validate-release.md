@@ -23,6 +23,10 @@ Match the remaining files to the vote email. To catch a missing optional compone
 | Computer | Computer source | `--with-computer` |
 | Vermeer | Computer source including Vermeer, plus Linux amd64 and arm64 binaries | `--with-vermeer` |
 
+For manual RC runs, set `optional_components` to the extras in the vote. Select `vermeer` for Computer with Vermeer, or `ai+vermeer` to include AI.
+The default `auto` checks all supplied packages but cannot detect an optional component missing entirely.
+The unsigned workflow builds only core packages. Leave `auto` selected and use the CLI to prevalidate extras.
+
 The validator checks any supplied AI or Computer source even without a flag.
 In signed SVN and local checks, either Vermeer binary requires the other architecture and the matching Computer source.
 AI is independent. For unsigned prevalidation of Vermeer, pass `--with-vermeer` explicitly.
@@ -175,7 +179,8 @@ the official [Wiki](https://cwiki.apache.org/confluence/display/INCUBATOR/Incuba
 
 After decompressing `*hugegraph*src.tar.gz`, Do the following checks:
 
-1. package/folder naming should match the release line (historical releases may still contain `incubating`), and no **empty** files/folders
+1. Check package and directory names against the release line. Historical versions may still contain `incubating`.
+   Reject empty files and directories except the specific AI source `py.typed` markers listed by the validator next to `__init__.py`.
 2. `LICENSE` + `NOTICE` exist and the content is normal; `DISCLAIMER` is required for historical incubating artifacts
 3. **does not exist** binaries (without LICENSE)
 4. The source code files all contain the standard `ASF License` header (this could be done with
@@ -250,7 +255,7 @@ I checked:
 5. No unexpected binary files
 6. Date is right in the NOTICE file
 7. Compile from source is fine under JavaXX
-8. No empty file & directory found
+8. No unexpected empty files or directories found
 9. Test running XXX service OK
 10. ....
 ```
@@ -267,7 +272,7 @@ I checked:
 5. No unexpected binary files
 6. Date is right in the NOTICE file
 7. Compile from source is fine under JavaXX
-8. No empty file & directory found
+8. No unexpected empty files or directories found
 9. Test running XX process OK
 10. ....
 ```

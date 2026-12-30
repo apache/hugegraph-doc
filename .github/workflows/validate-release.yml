@@ -10,8 +10,12 @@ on:
         default: rc
       release_version:
         description: Release version
-        default: '1.8.0'
         required: true
+      optional_components:
+        description: Planned RC extras (Vermeer includes Computer). Auto checks supplied packages.
+        type: choice
+        options: [auto, ai, computer, vermeer, ai+computer, ai+vermeer]
+        default: auto
       svn_path:
         description: Candidate path (optional)
       gpg_user:
@@ -52,10 +56,15 @@ jobs:
       - id: platforms
         env:
           MODE: ${{ inputs.mode || 'rc' }}
+          OPTIONAL_COMPONENTS: ${{ inputs.optional_components || 'auto' }}
           ALL_PLATFORMS: ${{ inputs.all_platforms }}
           INPUT_VERSION: ${{ inputs.release_version }}
           RELEASE_BRANCH: ${{ github.base_ref || github.ref_name }}
         run: |
+          if [[ "$MODE" == source-prevalidation && "$OPTIONAL_COMPONENTS" != auto ]]; then
+            echo "The source-prevalidation workflow builds only the core packages. Use the CLI for extras."
+            exit 1
+          fi
           version="${INPUT_VERSION:-${RELEASE_BRANCH#release-}}"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid release version: $version"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -80,6 +89,7 @@ jobs:
       GPG_USER: ${{ inputs.gpg_user || 'imbajin' }}
       STAGING_REPOSITORY: ${{ inputs.staging_repository || 'https://repository.apache.org/content/groups/staging/' }}
       MODE: ${{ inputs.mode || 'rc' }}
+      OPTIONAL_COMPONENTS: ${{ inputs.optional_components || 'auto' }}
       USE_STAGING_SDK: ${{ inputs.use_staging_sdk }}
       SERVER_SHA: ${{ inputs.server_sha }}
       TOOLCHAIN_SHA: ${{ inputs.toolchain_sha }}
@@ -127,6 +137,15 @@ jobs:
             fi
             bash dist/validate-release.sh "${args[@]}" "$RELEASE_VERSION" "$GPG_USER" "$RUNNER_TEMP/prevalidation/packages" 17
           else
+            case "$OPTIONAL_COMPONENTS" in
+              auto) ;;
+              ai) args+=(--with-ai) ;;
+              computer) args+=(--with-computer) ;;
+              vermeer) args+=(--with-vermeer) ;;
+              ai+computer) args+=(--with-ai --with-computer) ;;
+              ai+vermeer) args+=(--with-ai --with-vermeer) ;;
+              *) echo "Unknown optional components"; exit 1 ;;
+            esac
             args+=(--svn-path "${SVN_PATH:-$RELEASE_VERSION}")
             bash dist/validate-release.sh "${args[@]}" "$RELEASE_VERSION" "$GPG_USER"
           fi

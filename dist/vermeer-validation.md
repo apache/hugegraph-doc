@@ -1,16 +1,20 @@
-# Vermeer packages for HugeGraph 1.8.0
+# Vermeer packages for HugeGraph
 
-Signed 1.8.0 candidates use the same eight archives for both SVN and
-directory inputs. Unsigned Server and Toolchain prevalidation keeps its
-four-package default. Use `--with-vermeer` to rehearse all eight.
+Match the files listed in the vote email
+for both SVN and local directory inputs. Server and Toolchain always require
+their four core source and binary archives. AI source and Computer source are
+optional independently and are checked whenever present. When optional Vermeer
+binaries are distributed, the current tool checks the Computer source archive
+containing Vermeer and the Linux amd64 and arm64 pair, independent of AI. Never
+skip checks of any supplied archive.
 
 | Component | Source | Binary |
 | --- | --- | --- |
 | Server | required | required |
 | Toolchain | required | required |
-| AI | required | rejected |
-| Computer | required | rejected |
-| Vermeer | included in Computer | Linux x86_64 (amd64) and Linux arm64 both required |
+| AI | optional, checked if present | rejected |
+| Computer | optional, required with Vermeer | rejected |
+| Vermeer | included in Computer | optional pair (Linux amd64 and arm64) |
 
 ## Stage from build outputs
 
@@ -40,8 +44,8 @@ done
 Both archives must have a single directory matching the filename without
 `.tar.gz`.
 
-- `apache-hugegraph-vermeer-linux-amd64-1.8.0.tar.gz`
-- `apache-hugegraph-vermeer-linux-arm64-1.8.0.tar.gz`
+- `apache-hugegraph-vermeer-linux-amd64-${RELEASE_VERSION}.tar.gz`
+- `apache-hugegraph-vermeer-linux-arm64-${RELEASE_VERSION}.tar.gz`
 
 The helper copies release documents to the root
 and makes the launcher directly executable by supervisor. It downloads
@@ -50,20 +54,33 @@ nothing and creates neither checksums nor signatures.
 ## Validate the candidate
 
 Supply SHA512 and signature sidecars for every archive. Use the staging
-repository from the vote and the candidate signer's key. The workflow runs
-the same checks as the command for an SVN candidate.
+repository from the vote and the candidate signer's key. For a manual RC run,
+select `vermeer` when shipping Vermeer without AI. Select `ai+vermeer` when
+shipping both.
+The default `auto` cannot detect a completely absent pair. In both signed local and
+SVN checks, either Vermeer archive automatically requires the full amd64 and
+arm64 pair and the accompanying Computer source.
 
 ```bash
-bash dist/validate-release.sh --svn-path "$RC_PATH" --staging-repository "$STAGING" 1.8.0 "$SIGNER"
-bash dist/validate-release.sh --staging-repository "$STAGING" 1.8.0 "$SIGNER" "$PACKAGES"
+RELEASE_VERSION='<version-from-vote>'
+RC_PATH='<svn-rc-path>'
+SIGNER='<signer-uid>'
+STAGING='https://repository.apache.org/content/repositories/<staging-id>/'
+
+bash dist/validate-release.sh --with-vermeer --svn-path "$RC_PATH" --staging-repository "$STAGING" "$RELEASE_VERSION" "$SIGNER"
+bash dist/validate-release.sh --with-vermeer --staging-repository "$STAGING" "$RELEASE_VERSION" "$SIGNER" "$PACKAGES"
 ```
 
-For an unsigned rehearsal, use the matching SDK repository and supply
-SHA512 sidecars. The result covers prevalidation only.
+Pass `--with-vermeer` before the version to catch a missing pair, even when
+both binaries are absent. This requires Computer source. AI is independent.
+Use `--with-ai` or `--with-computer` for those components when listed.
+Use the CLI for unsigned Vermeer prevalidation. Pass `--with-vermeer` and supply
+SHA512 sidecars. Resolve the matching SDK through `--sdk-repository` or the
+staging repository. Prevalidation does not establish RC acceptance.
 
 ```bash
 bash dist/validate-release.sh --source-prevalidation --with-vermeer \
-    --sdk-repository "$SDK_REPOSITORY" 1.8.0 unused "$PACKAGES"
+    --sdk-repository "$SDK_REPOSITORY" "$RELEASE_VERSION" unused "$PACKAGES"
 ```
 
 Extra archives, including a legacy Computer binary, fail selection.

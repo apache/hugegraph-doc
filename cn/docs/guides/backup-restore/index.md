@@ -7,7 +7,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 ## 描述
 
 Backup 将一张图的 Schema、顶点和边导出为 JSON 数据，Restore 将这些数据导入目标图。
-它们是 [HugeGraph-Tools](/cn/docs/quickstart/toolchain/hugegraph-tools) 的命令，适合图迁移、升级后的恢复及图合并。
+它们是 [HugeGraph-Tools](/cn/docs/quickstart/toolchain/hugegraph-tools/) 的命令，适合图迁移、升级后的恢复及图合并。
 
 #### Backup
 
@@ -29,7 +29,7 @@ Backup 将一张图的 Schema、顶点和边导出为 JSON 数据，Restore 将�
 
 ## 使用方法
 
-准备与 Server 版本匹配的 [HugeGraph-Tools](/cn/docs/quickstart/toolchain/hugegraph-tools)，在 Tools 根目录执行以下命令。
+准备与 Server 版本匹配的 [HugeGraph-Tools](/cn/docs/quickstart/toolchain/hugegraph-tools/)，在 Tools 根目录执行以下命令。
 本例从 `8080` 的源图恢复到 `8081` 的空目标图。两个 Server 和目标图应已创建并启动；可将变量改成实际地址及图名。
 
 ```bash
@@ -41,7 +41,7 @@ BACKUP_DIR="$PWD/data/hugegraph-backup"
 ```
 
 启用认证时，在每条 Tools 命令的子命令前加入 `--user <user> --password <password>`，并使用具备对应图读写和模式管理权限的账号。
-详细参数及凭据使用方式见 [Tools 参考](/cn/docs/quickstart/toolchain/hugegraph-tools)。
+详细参数及凭据使用方式见 [Tools 参考](/cn/docs/quickstart/toolchain/hugegraph-tools/)。
 
 #### Backup
 
@@ -109,7 +109,7 @@ bin/hugegraph --url "$TARGET_URL" --graph "$TARGET_GRAPH" gremlin-execute --scri
 
 #### 帮助
 
-更多关于压缩、并发和分类型备份的参数说明，见 [Tools 参考](/cn/docs/quickstart/toolchain/hugegraph-tools)。
+更多关于压缩、并发和分类型备份的参数说明，见 [Tools 参考](/cn/docs/quickstart/toolchain/hugegraph-tools/)。
 在跨大版本恢复前，建议先在测试环境中验证备份文件的兼容性。
 
 ## Backup/Restore使用和实现的API说明

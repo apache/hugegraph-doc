@@ -173,52 +173,56 @@ CREATE TABLE knows (
 INSERT INTO knows VALUES ('marko', 'vadas', 2010);
 ```
 
-> [!DETAILS]- 展开配置，保存为 config/sql2graph-knows.conf
-> ```hocon
-> env {
->   job.mode = "BATCH"
-> }
->
-> source {
->   Jdbc {
->     url = "jdbc:mysql://mysql:3306/demo?useSSL=false&serverTimezone=UTC"
->     driver = "com.mysql.cj.jdbc.Driver"
->     username = "seatunnel"
->     password = "change_me"
->     query = "SELECT source_name, target_name, since FROM knows ORDER BY source_name, target_name"
->   }
-> }
->
-> sink {
->   HugeGraph {
->     host = "hugegraph"
->     port = 8080
->     graph_name = "hugegraph"
->     graph_space = "DEFAULT"
->     batch_failure_fallback = false
->     check_vertex = true
->     mappings = [
->       {
->         type = "EDGE"
->         label = "knows"
->         sourceConfig = {
->           label = "person"
->           idFields = ["source_name"]
->         }
->         targetConfig = {
->           label = "person"
->           idFields = ["target_name"]
->         }
->         fieldMapping = {
->           source_name = "name"
->           target_name = "name"
->         }
->         properties = ["since"]
->       }
->     ]
->   }
-> }
-> ```
+<details>
+<summary>展开配置，保存为 config/sql2graph-knows.conf</summary>
+
+```hocon
+env {
+  job.mode = "BATCH"
+}
+
+source {
+  Jdbc {
+    url = "jdbc:mysql://mysql:3306/demo?useSSL=false&serverTimezone=UTC"
+    driver = "com.mysql.cj.jdbc.Driver"
+    username = "seatunnel"
+    password = "change_me"
+    query = "SELECT source_name, target_name, since FROM knows ORDER BY source_name, target_name"
+  }
+}
+
+sink {
+  HugeGraph {
+    host = "hugegraph"
+    port = 8080
+    graph_name = "hugegraph"
+    graph_space = "DEFAULT"
+    batch_failure_fallback = false
+    check_vertex = true
+    mappings = [
+      {
+        type = "EDGE"
+        label = "knows"
+        sourceConfig = {
+          label = "person"
+          idFields = ["source_name"]
+        }
+        targetConfig = {
+          label = "person"
+          idFields = ["target_name"]
+        }
+        fieldMapping = {
+          source_name = "name"
+          target_name = "name"
+        }
+        properties = ["since"]
+      }
+    ]
+  }
+}
+```
+
+</details>
 
 确认顶点任务成功后，再执行边任务：
 

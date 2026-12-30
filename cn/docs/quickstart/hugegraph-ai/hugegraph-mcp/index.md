@@ -9,7 +9,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 服务使用 STDIO 传输，由 MCP 客户端启动本地进程；它不是 HugeGraph Server，也不提供独立的 HTTP MCP 端口。
 
 普通图查询直接访问 HugeGraph Server。自然语言生成、抽取和向量刷新还需要
-[HugeGraph-LLM](./hugegraph-llm.md) 服务，模型凭据配置在该服务中。
+[HugeGraph-LLM](/cn/docs/quickstart/hugegraph-ai/hugegraph-llm/) 服务，模型凭据配置在该服务中。
 
 ## 环境要求
 
@@ -17,7 +17,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
   单独运行 HugeGraph-LLM 时，请同时满足该模块的 Python 版本要求。
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) 和支持 STDIO 的 MCP 客户端。
 - 可从 MCP 进程访问的 HugeGraph Server 1.7.0 或更高版本。默认图路径为 `DEFAULT/hugegraph`，使用 graphspace API。
-- 已创建的图及具备相应权限的账号。服务端认证配置见[认证与授权](../../config/config-authentication.md)。
+- 已创建的图及具备相应权限的账号。服务端认证配置见[认证与授权](/cn/docs/config/config-authentication/)。
 
 ## 安装与连接
 
@@ -172,7 +172,7 @@ stdout 用于 MCP JSON-RPC，不要将额外的 shell 输出写入该通道。
 
 ### 可选 AI 功能
 
-先按 [HugeGraph-LLM 指南](./hugegraph-llm.md) 配置并启动模型服务，再在 MCP 客户端的 `env` 中加入：
+先按 [HugeGraph-LLM 指南](/cn/docs/quickstart/hugegraph-ai/hugegraph-llm/) 配置并启动模型服务，再在 MCP 客户端的 `env` 中加入：
 
 ```json
 {
@@ -209,7 +209,7 @@ MCP 与 HugeGraph-LLM 必须连接至同一个底层 HugeGraph 实例。能力�
 
 ## 后续阅读
 
-- [HugeGraph-LLM](./hugegraph-llm.md)
+- [HugeGraph-LLM](/cn/docs/quickstart/hugegraph-ai/hugegraph-llm/)
 - [HugeGraph-MCP 源码与 README](https://github.com/apache/hugegraph-ai/tree/main/hugegraph-mcp)
 - [集成验证](https://github.com/apache/hugegraph-ai/blob/main/hugegraph-mcp/docs/integration.md)
 - [PyPI 发行包](https://pypi.org/project/hugegraph-mcp/)

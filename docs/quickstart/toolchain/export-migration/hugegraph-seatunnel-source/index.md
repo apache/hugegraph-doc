@@ -51,48 +51,52 @@ helm/hugegraph/examples/seatunnel/clone/
 
 Source adds a `~id` column for the original ID, and Sink stores it as a string. Do not declare `~id` in `schema.fields`; manually declaring this reserved column is rejected.
 
-> [!DETAILS]- Expand the configuration and save it as config/graph2graph-person.conf
-> ```hocon
-> env {
->   job.mode = "BATCH"
-> }
->
-> source {
->   HugeGraph {
->     host = "source-hugegraph"
->     port = 8080
->     graph_name = "hugegraph"
->     graph_space = "DEFAULT"
->     label = "person"
->     label_type = "VERTEX"
->     schema = {
->       fields = {
->         name = "string"
->         age = "int"
->       }
->     }
->   }
-> }
->
-> sink {
->   HugeGraph {
->     host = "target-hugegraph"
->     port = 8080
->     graph_name = "hugegraph"
->     graph_space = "DEFAULT"
->     batch_failure_fallback = false
->     mappings = [
->       {
->         type = "VERTEX"
->         label = "person"
->         idStrategy = "CUSTOMIZE_STRING"
->         idFields = ["~id"]
->         properties = ["name", "age"]
->       }
->     ]
->   }
-> }
-> ```
+<details>
+<summary>Expand the configuration and save it as config/graph2graph-person.conf</summary>
+
+```hocon
+env {
+  job.mode = "BATCH"
+}
+
+source {
+  HugeGraph {
+    host = "source-hugegraph"
+    port = 8080
+    graph_name = "hugegraph"
+    graph_space = "DEFAULT"
+    label = "person"
+    label_type = "VERTEX"
+    schema = {
+      fields = {
+        name = "string"
+        age = "int"
+      }
+    }
+  }
+}
+
+sink {
+  HugeGraph {
+    host = "target-hugegraph"
+    port = 8080
+    graph_name = "hugegraph"
+    graph_space = "DEFAULT"
+    batch_failure_fallback = false
+    mappings = [
+      {
+        type = "VERTEX"
+        label = "person"
+        idStrategy = "CUSTOMIZE_STRING"
+        idFields = ["~id"]
+        properties = ["name", "age"]
+      }
+    ]
+  }
+}
+```
+
+</details>
 
 ```bash
 ./bin/seatunnel.sh --config ./config/graph2graph-person.conf -m local
@@ -102,54 +106,58 @@ Source adds a `~id` column for the original ID, and Sink stores it as a string. 
 
 After the vertex job succeeds, use the `~source_id` and `~target_id` columns added by Source to locate endpoints. Because the previous job preserved the original IDs, these columns can refer directly to vertices in the target graph.
 
-> [!DETAILS]- Expand the configuration and save it as config/graph2graph-knows.conf
-> ```hocon
-> env {
->   job.mode = "BATCH"
-> }
->
-> source {
->   HugeGraph {
->     host = "source-hugegraph"
->     port = 8080
->     graph_name = "hugegraph"
->     graph_space = "DEFAULT"
->     label = "knows"
->     label_type = "EDGE"
->     schema = {
->       fields = {
->         since = "int"
->       }
->     }
->   }
-> }
->
-> sink {
->   HugeGraph {
->     host = "target-hugegraph"
->     port = 8080
->     graph_name = "hugegraph"
->     graph_space = "DEFAULT"
->     check_vertex = true
->     batch_failure_fallback = false
->     mappings = [
->       {
->         type = "EDGE"
->         label = "knows"
->         sourceConfig = {
->           label = "person"
->           idFields = ["~source_id"]
->         }
->         targetConfig = {
->           label = "person"
->           idFields = ["~target_id"]
->         }
->         properties = ["since"]
->       }
->     ]
->   }
-> }
-> ```
+<details>
+<summary>Expand the configuration and save it as config/graph2graph-knows.conf</summary>
+
+```hocon
+env {
+  job.mode = "BATCH"
+}
+
+source {
+  HugeGraph {
+    host = "source-hugegraph"
+    port = 8080
+    graph_name = "hugegraph"
+    graph_space = "DEFAULT"
+    label = "knows"
+    label_type = "EDGE"
+    schema = {
+      fields = {
+        since = "int"
+      }
+    }
+  }
+}
+
+sink {
+  HugeGraph {
+    host = "target-hugegraph"
+    port = 8080
+    graph_name = "hugegraph"
+    graph_space = "DEFAULT"
+    check_vertex = true
+    batch_failure_fallback = false
+    mappings = [
+      {
+        type = "EDGE"
+        label = "knows"
+        sourceConfig = {
+          label = "person"
+          idFields = ["~source_id"]
+        }
+        targetConfig = {
+          label = "person"
+          idFields = ["~target_id"]
+        }
+        properties = ["since"]
+      }
+    ]
+  }
+}
+```
+
+</details>
 
 ```bash
 ./bin/seatunnel.sh --config ./config/graph2graph-knows.conf -m local

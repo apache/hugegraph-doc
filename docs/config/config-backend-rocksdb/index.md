@@ -283,7 +283,7 @@ Notes for anyone using it:
   `bin/raft-tools.sh` wraps the same operations, but it still builds URLs without the graphspace
   segment, so the path has to be adjusted for a 1.7.0 server.
 - The remaining `raft.*` options are listed in the
-  [Server Complete Configuration Manual](config-option).
+  [Server Complete Configuration Manual](/docs/config/config-option/).
 
 ### Backend capabilities
 

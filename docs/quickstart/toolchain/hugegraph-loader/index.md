@@ -122,7 +122,7 @@ Currently supported data sources include:
 
 Local disk files and HDFS files support resumable uploads.
 
-> Note: HugeGraph-Loader requires HugeGraph Server service, please refer to [HugeGraph-Server Quick Start](/docs/quickstart/hugegraph/hugegraph-server) to download and start Server
+> Note: HugeGraph-Loader requires HugeGraph Server service, please refer to [HugeGraph-Server Quick Start](/docs/quickstart/hugegraph/hugegraph-server/) to download and start Server
 
 > **Concurrent imports**: Loader on the master branch supports LOADING owner protection on the same Server instance when the Server's `GET .../mode/owners` returns `protocol: 1`. Servers without this endpoint retain legacy import behavior without this protection; see the compatibility notes below.
 
@@ -172,7 +172,7 @@ The specific data loading process can be referenced under [4.5 User Docker to lo
 
 #### 2.2 Download the compiled archive
 
-Choose a published Toolchain archive from the [download page](/docs/download/download) and extract it.
+Choose a published Toolchain archive from the [download page](/docs/download/download/) and extract it.
 A release may not include all `master` functionality; use the source build below for the implementation described here.
 
 #### 2.3 Clone source code to compile and install

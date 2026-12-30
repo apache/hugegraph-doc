@@ -118,7 +118,7 @@ HugeGraph-Loader 是 HugeGraph 的数据导入组件，能够将多种数据源�
 
 本地磁盘文件和 HDFS 文件支持断点续传。
 
-> **注意**：使用 HugeGraph-Loader 需要依赖 HugeGraph Server 服务，下载和启动 Server 请参考 [HugeGraph-Server 快速上手](/cn/docs/quickstart/hugegraph/hugegraph-server)
+> **注意**：使用 HugeGraph-Loader 需要依赖 HugeGraph Server 服务，下载和启动 Server 请参考 [HugeGraph-Server 快速上手](/cn/docs/quickstart/hugegraph/hugegraph-server/)
 > 
 > **测试指南**：如需在本地运行 Loader 测试，请参考 [工具链本地测试指南](/cn/docs/guides/dev-test/toolchain-local-test/)
 
@@ -171,7 +171,7 @@ services:
 
 #### 2.2 下载已编译的压缩包
 
-从 [下载页面](/cn/docs/download/download) 选择已发布的 Toolchain 压缩包并解压。
+从 [下载页面](/cn/docs/download/download/) 选择已发布的 Toolchain 压缩包并解压。
 发布包不一定包含 `master` 的全部功能；需要本文对应实现时，使用下一节的源码构建方式。
 
 #### 2.3 克隆源码编译安装

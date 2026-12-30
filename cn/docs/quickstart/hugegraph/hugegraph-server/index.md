@@ -89,7 +89,7 @@ serializer:
 ```
 
 > [!TIP]
-> 完整的 Gremlin 语法改写、兼容性要求与速查表请参阅 [1.8 Gremlin 与 TinkerPop 迁移指南](../../guides/gremlin-migration-3.8)。更多运行时细节见 [Server 运行时文档](https://github.com/apache/hugegraph/blob/master/docs/server-runtime.md)。
+> 完整的 Gremlin 语法改写、兼容性要求与速查表请参阅 [1.8 Gremlin 与 TinkerPop 迁移指南](/cn/docs/guides/gremlin-migration-3.8/)。更多运行时细节见 [Server 运行时文档](https://github.com/apache/hugegraph/blob/master/docs/server-runtime.md)。
 
 ## 3 部署
 
@@ -298,7 +298,7 @@ mvn package -DskipTests -ntp -Drocksdb-only
 > cd *hugegraph*/*tool*
 > ```
 >
-> > 注：`${version}` 为版本号，最新版本号可参考 [Download 页面](/docs/download/download)，或直接从 Download 页面点击链接下载
+> > 注：`${version}` 为版本号，最新版本号可参考 [Download 页面](/cn/docs/download/download/)，或直接从 Download 页面点击链接下载
 >
 > HugeGraph-Tools 的总入口脚本是 `bin/hugegraph`，用户可以使用 `help` 子命令查看其用法，这里只介绍一键部署的命令。
 >
@@ -314,7 +314,7 @@ Server 的 tar 包随包提供 `conf/rest-server.properties`、`conf/gremlin-ser
 
 单机 RocksDB 快速上手只需确认 `conf/graphs/hugegraph.properties` 使用 `backend=rocksdb`、`serializer=binary`。正常 Server 初始化会扫描 `conf/graphs/` 并加载本地图配置，无需额外设置 `graph.load_from_local_config=true`。该选项默认 `false`，控制构造阶段的提前加载。图配置变化通过重启 Server 应用，不使用热重载进行维护。
 
-详细的配置介绍请参考[配置文档](/docs/config/config-guide)及[配置项介绍](/docs/config/config-option)。
+详细的配置介绍请参考[配置文档](/cn/docs/config/config-guide/)及[配置项介绍](/cn/docs/config/config-option/)。
 
 ## 5 启动
 
@@ -607,7 +607,7 @@ curl --compressed -fsS \
 > Started [pid 21614]
 > ```
 >
-> > 更多其它后端配置可参考[配置项介绍](/docs/config/config-option)
+> > 更多其它后端配置可参考[配置项介绍](/cn/docs/config/config-option/)
 
 
 #### 5.1.4 启动 server 的时候创建示例图
@@ -844,7 +844,7 @@ restserver.url=http://0.0.0.0:8080
 
 <p id="swaggerui-example"></p>
 
-详细的 API 请参考 [RESTful-API](/docs/clients/restful-api) 文档。
+详细的 API 请参考 [RESTful-API](/cn/docs/clients/restful-api/) 文档。
 
 另外也可以通过访问 `localhost:8080/swagger-ui/index.html` 查看 API。
 
@@ -873,7 +873,7 @@ bin/stop-hugegraph.sh
 
 ## 8 使用 IntelliJ IDEA 调试 Server
 
-请参考[在 IDEA 中配置 Server 开发环境](/docs/contribution-guidelines/hugegraph-server-idea-setup)
+请参考[在 IDEA 中配置 Server 开发环境](/cn/docs/contribution-guidelines/hugegraph-server-idea-setup/)
 
 ---
 

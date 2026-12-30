@@ -4,14 +4,14 @@ LLMS index: [llms.txt](/llms.txt)
 
 ---
 
-`vermeer-python-client` is the Python SDK for [Vermeer](../computing/hugegraph-vermeer.md), the memory-first graph computing engine written in Go. The SDK wraps the REST API of the Vermeer master so you can list graphs, submit load and compute tasks, and read task state from Python. The import package is `pyvermeer`.
+`vermeer-python-client` is the Python SDK for [Vermeer](/docs/quickstart/computing/hugegraph-vermeer/), the memory-first graph computing engine written in Go. The SDK wraps the REST API of the Vermeer master so you can list graphs, submit load and compute tasks, and read task state from Python. The import package is `pyvermeer`.
 
 The module does not pin a Vermeer server version. It talks to the Vermeer master over HTTP using the endpoints listed in [API Surface](#api-surface).
 
 ## Requirements
 
 - Current source requires Python 3.10 or later because its type annotations use Python 3.10 features, although packaging metadata still declares `>=3.9`.
-- A running Vermeer master reachable over HTTP on its default port `6688`. Docker deployments must publish `6688:6688`; see the [Vermeer quick start](../computing/hugegraph-vermeer.md).
+- A running Vermeer master reachable over HTTP on its default port `6688`. Docker deployments must publish `6688:6688`; see the [Vermeer quick start](/docs/quickstart/computing/hugegraph-vermeer/).
 - `uv` (recommended) or `pip`
 
 Runtime dependencies: `requests`, `urllib3`, `python-dateutil`, `decorator`, `rich`, and `setuptools`.
@@ -77,7 +77,7 @@ Behavior worth knowing before you connect:
 
 ## End-to-End Example
 
-The module ships `vermeer-python-client/src/pyvermeer/demo/task_demo.py`. This extended example polls with a deadline, waits for loading, reads the graph, and submits PageRank. It reads PD peers and the HugeGraph password from environment variables. The worker group must match the task-space allocation; a single-worker quick start can use `worker_group=$`. Bind a named group to the task space first, as shown in the [Vermeer quick start](../computing/hugegraph-vermeer.md).
+The module ships `vermeer-python-client/src/pyvermeer/demo/task_demo.py`. This extended example polls with a deadline, waits for loading, reads the graph, and submits PageRank. It reads PD peers and the HugeGraph password from environment variables. The worker group must match the task-space allocation; a single-worker quick start can use `worker_group=$`. Bind a named group to the task space first, as shown in the [Vermeer quick start](/docs/quickstart/computing/hugegraph-vermeer/).
 
 ```python
 import os
@@ -222,7 +222,7 @@ Server returns the task type as `task_type`, but SDK `TaskInfo.type` reads `type
 
 ### Task Parameters
 
-The client does not validate `params`. Keys and values are passed straight through to Vermeer, so the accepted names come from the engine, not from the SDK. For the load parameters and the parameters of the supported algorithms, see the [Vermeer quick start](../computing/hugegraph-vermeer.md).
+The client does not validate `params`. Keys and values are passed straight through to Vermeer, so the accepted names come from the engine, not from the SDK. For the load parameters and the parameters of the supported algorithms, see the [Vermeer quick start](/docs/quickstart/computing/hugegraph-vermeer/).
 
 The usual sequence is the same as with the REST API directly: create a `load` task to read the graph into Vermeer, wait for it to finish, then create computation tasks against the loaded graph.
 
@@ -262,8 +262,8 @@ The source lives under `vermeer-python-client/src/pyvermeer/`. A few structure t
 
 - [vermeer-python-client on GitHub](https://github.com/apache/hugegraph-ai/tree/main/vermeer-python-client)
 - [Vermeer graph computing engine](https://github.com/apache/hugegraph-computer/tree/master/vermeer)
-- [Vermeer quick start](../computing/hugegraph-vermeer.md)
-- [HugeGraph-AI quick start](./quick_start.md)
+- [Vermeer quick start](/docs/quickstart/computing/hugegraph-vermeer/)
+- [HugeGraph-AI quick start](/docs/quickstart/hugegraph-ai/quick_start/)
 
 ---
 

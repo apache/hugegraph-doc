@@ -16,11 +16,11 @@ Apache HugeGraph 包含图数据库、图计算和图 AI 组件。HugeGraph 核�
 
 | 我想要... | 从这里开始 |
 |----------|-----------|
-| **运行图查询** (OLTP) | [HugeGraph Server 快速上手](quickstart/hugegraph/hugegraph-server) |
-| **运行图算法** (OLAP) | [HugeGraph Computing](quickstart/computing/hugegraph-vermeer) |
-| **构建 Graph + AI 应用** | [HugeGraph-AI](quickstart/hugegraph-ai/quick_start) |
-| **批量导入数据** | [HugeGraph Loader](quickstart/toolchain/hugegraph-loader)、[SeaTunnel](/cn/docs/quickstart/toolchain/import/hugegraph-seatunnel-connector/) |
-| **可视化管理图** | [Hubble Web UI](quickstart/toolchain/hugegraph-hubble) |
+| **运行图查询** (OLTP) | [HugeGraph Server 快速上手](/cn/docs/quickstart/hugegraph/hugegraph-server/) |
+| **运行图算法** (OLAP) | [HugeGraph Computing](/cn/docs/quickstart/computing/hugegraph-vermeer/) |
+| **构建 Graph + AI 应用** | [HugeGraph-AI](/cn/docs/quickstart/hugegraph-ai/quick_start/) |
+| **批量导入数据** | [HugeGraph Loader](/cn/docs/quickstart/toolchain/hugegraph-loader/)、[SeaTunnel](/cn/docs/quickstart/toolchain/import/hugegraph-seatunnel-connector/) |
+| **可视化管理图** | [Hubble Web UI](/cn/docs/quickstart/toolchain/hugegraph-hubble/) |
 
 ### 生态系统一览
 
@@ -57,7 +57,7 @@ Apache HugeGraph 包含图数据库、图计算和图 AI 组件。HugeGraph 核�
 | **单机模式** | Server + RocksDB | 开发、测试、Graph AI 和中小规模生产环境 | ≤ 2 TB |
 | **分布式模式** | Server + PD + Store（HStore） | 生产环境、水平扩展和多副本部署 | ≤ 1 PB |
 
-各组件的适用范围和启动方式见[系统介绍](introduction/)及对应快速上手文档。
+各组件的适用范围和启动方式见[系统介绍](/cn/docs/introduction/)及对应快速上手文档。
 
 ---
 
@@ -330,7 +330,7 @@ serializer:
 ```
 
 > [!TIP]
-> 完整的 Gremlin 语法改写、兼容性要求与速查表请参阅 [1.8 Gremlin 与 TinkerPop 迁移指南](../../guides/gremlin-migration-3.8)。更多运行时细节见 [Server 运行时文档](https://github.com/apache/hugegraph/blob/master/docs/server-runtime.md)。
+> 完整的 Gremlin 语法改写、兼容性要求与速查表请参阅 [1.8 Gremlin 与 TinkerPop 迁移指南](/cn/docs/guides/gremlin-migration-3.8/)。更多运行时细节见 [Server 运行时文档](https://github.com/apache/hugegraph/blob/master/docs/server-runtime.md)。
 
 ## 3 部署
 
@@ -539,7 +539,7 @@ mvn package -DskipTests -ntp -Drocksdb-only
 > cd *hugegraph*/*tool*
 > ```
 >
-> > 注：`${version}` 为版本号，最新版本号可参考 [Download 页面](/docs/download/download)，或直接从 Download 页面点击链接下载
+> > 注：`${version}` 为版本号，最新版本号可参考 [Download 页面](/cn/docs/download/download/)，或直接从 Download 页面点击链接下载
 >
 > HugeGraph-Tools 的总入口脚本是 `bin/hugegraph`，用户可以使用 `help` 子命令查看其用法，这里只介绍一键部署的命令。
 >
@@ -555,7 +555,7 @@ Server 的 tar 包随包提供 `conf/rest-server.properties`、`conf/gremlin-ser
 
 单机 RocksDB 快速上手只需确认 `conf/graphs/hugegraph.properties` 使用 `backend=rocksdb`、`serializer=binary`。正常 Server 初始化会扫描 `conf/graphs/` 并加载本地图配置，无需额外设置 `graph.load_from_local_config=true`。该选项默认 `false`，控制构造阶段的提前加载。图配置变化通过重启 Server 应用，不使用热重载进行维护。
 
-详细的配置介绍请参考[配置文档](/docs/config/config-guide)及[配置项介绍](/docs/config/config-option)。
+详细的配置介绍请参考[配置文档](/cn/docs/config/config-guide/)及[配置项介绍](/cn/docs/config/config-option/)。
 
 ## 5 启动
 
@@ -848,7 +848,7 @@ curl --compressed -fsS \
 > Started [pid 21614]
 > ```
 >
-> > 更多其它后端配置可参考[配置项介绍](/docs/config/config-option)
+> > 更多其它后端配置可参考[配置项介绍](/cn/docs/config/config-option/)
 
 
 #### 5.1.4 启动 server 的时候创建示例图
@@ -1085,7 +1085,7 @@ restserver.url=http://0.0.0.0:8080
 
 <p id="swaggerui-example"></p>
 
-详细的 API 请参考 [RESTful-API](/docs/clients/restful-api) 文档。
+详细的 API 请参考 [RESTful-API](/cn/docs/clients/restful-api/) 文档。
 
 另外也可以通过访问 `localhost:8080/swagger-ui/index.html` 查看 API。
 
@@ -1114,7 +1114,7 @@ bin/stop-hugegraph.sh
 
 ## 8 使用 IntelliJ IDEA 调试 Server
 
-请参考[在 IDEA 中配置 Server 开发环境](/docs/contribution-guidelines/hugegraph-server-idea-setup)
+请参考[在 IDEA 中配置 Server 开发环境](/cn/docs/contribution-guidelines/hugegraph-server-idea-setup/)
 
 ---
 
@@ -1335,7 +1335,7 @@ g.V(pluto).out('brother').as('god').out('lives').as('place').select('god','place
 g.V(pluto).out('brother').as('god').out('lives').as('place').select('god','place').by('name')
 ```
 
-推荐使用[HugeGraph-Hubble](/cn/docs/quickstart/toolchain/hugegraph-hubble) 通过可视化的方式来执行上述代码。另外也可以通过 HugeGraph-Client、HugeApi、GremlinConsole 和 GremlinDriver 等多种方式执行上述代码。
+推荐使用[HugeGraph-Hubble](/cn/docs/quickstart/toolchain/hugegraph-hubble/) 通过可视化的方式来执行上述代码。另外也可以通过 HugeGraph-Client、HugeApi、GremlinConsole 和 GremlinDriver 等多种方式执行上述代码。
 
 #### 3.2 总结
 
@@ -2463,7 +2463,7 @@ curl -u "store:${HG_PD_AUTH_SECRET_KEY:?请先设置 PD 部署密钥}" \
 
 #### 7.3 最小图读写验证
 
-确认 Store 已在 PD 中显示为 `Up` 后，再启动配置为 HStore 后端、连接同一 PD 集群的 Server。Server 配置步骤见 [Server 快速上手](./hugegraph-server.md)。确认 `GET /versions` 可访问且默认图 `hugegraph` 已加载后，可以创建一个属性键、顶点标签和顶点，再读取该顶点：
+确认 Store 已在 PD 中显示为 `Up` 后，再启动配置为 HStore 后端、连接同一 PD 集群的 Server。Server 配置步骤见 [Server 快速上手](/cn/docs/quickstart/hugegraph/hugegraph-server/)。确认 `GET /versions` 可访问且默认图 `hugegraph` 已加载后，可以创建一个属性键、顶点标签和顶点，再读取该顶点：
 
 ```bash
 SERVER_URL=http://localhost:8080
@@ -2627,7 +2627,7 @@ docker run -d \
 
 PD 镜像的 Docker `HEALTHCHECK` 每 15 秒检查 `/v1/health`，它只表示 REST 监听器有响应，不代表 Raft 已形成多数派。Compose 示例中的健康检查也使用这个存活接口；需要在启动 Store 前另行检查 `/v1/ready`。容器以前台方式运行，Java 退出会让容器退出；只有配置了 Docker 重启策略时容器才会自动重启。Docker 日志可通过 `docker logs <container-name>` 查看。
 
-当前主线 Compose 的完整启动和最小拓扑见 [Store 页面](./hugegraph-hstore.md#33-docker-部署)及 [docker/README.md](https://github.com/apache/hugegraph/blob/master/docker/README.md)。Compose 文件的服务配置来自主线源码；若启动包含 Hubble 的完整拓扑，先按 `docker/README.md` 生成未跟踪的 Hubble 配置文件。
+当前主线 Compose 的完整启动和最小拓扑见 [Store 页面](/cn/docs/quickstart/hugegraph/hugegraph-hstore/#33-docker-部署)及 [docker/README.md](https://github.com/apache/hugegraph/blob/master/docker/README.md)。Compose 文件的服务配置来自主线源码；若启动包含 Hubble 的完整拓扑，先按 `docker/README.md` 生成未跟踪的 Hubble 配置文件。
 
 ### 4 配置
 
@@ -4105,7 +4105,7 @@ HugeGraph-Loader 是 HugeGraph 的数据导入组件，能够将多种数据源�
 
 本地磁盘文件和 HDFS 文件支持断点续传。
 
-> **注意**：使用 HugeGraph-Loader 需要依赖 HugeGraph Server 服务，下载和启动 Server 请参考 [HugeGraph-Server 快速上手](/cn/docs/quickstart/hugegraph/hugegraph-server)
+> **注意**：使用 HugeGraph-Loader 需要依赖 HugeGraph Server 服务，下载和启动 Server 请参考 [HugeGraph-Server 快速上手](/cn/docs/quickstart/hugegraph/hugegraph-server/)
 > 
 > **测试指南**：如需在本地运行 Loader 测试，请参考 [工具链本地测试指南](/cn/docs/guides/dev-test/toolchain-local-test/)
 
@@ -4158,7 +4158,7 @@ services:
 
 #### 2.2 下载已编译的压缩包
 
-从 [下载页面](/cn/docs/download/download) 选择已发布的 Toolchain 压缩包并解压。
+从 [下载页面](/cn/docs/download/download/) 选择已发布的 Toolchain 压缩包并解压。
 发布包不一定包含 `master` 的全部功能；需要本文对应实现时，使用下一节的源码构建方式。
 
 #### 2.3 克隆源码编译安装
@@ -5571,52 +5571,56 @@ CREATE TABLE knows (
 INSERT INTO knows VALUES ('marko', 'vadas', 2010);
 ```
 
-> [!DETAILS]- 展开配置，保存为 config/sql2graph-knows.conf
-> ```hocon
-> env {
->   job.mode = "BATCH"
-> }
->
-> source {
->   Jdbc {
->     url = "jdbc:mysql://mysql:3306/demo?useSSL=false&serverTimezone=UTC"
->     driver = "com.mysql.cj.jdbc.Driver"
->     username = "seatunnel"
->     password = "change_me"
->     query = "SELECT source_name, target_name, since FROM knows ORDER BY source_name, target_name"
->   }
-> }
->
-> sink {
->   HugeGraph {
->     host = "hugegraph"
->     port = 8080
->     graph_name = "hugegraph"
->     graph_space = "DEFAULT"
->     batch_failure_fallback = false
->     check_vertex = true
->     mappings = [
->       {
->         type = "EDGE"
->         label = "knows"
->         sourceConfig = {
->           label = "person"
->           idFields = ["source_name"]
->         }
->         targetConfig = {
->           label = "person"
->           idFields = ["target_name"]
->         }
->         fieldMapping = {
->           source_name = "name"
->           target_name = "name"
->         }
->         properties = ["since"]
->       }
->     ]
->   }
-> }
-> ```
+<details>
+<summary>展开配置，保存为 config/sql2graph-knows.conf</summary>
+
+```hocon
+env {
+  job.mode = "BATCH"
+}
+
+source {
+  Jdbc {
+    url = "jdbc:mysql://mysql:3306/demo?useSSL=false&serverTimezone=UTC"
+    driver = "com.mysql.cj.jdbc.Driver"
+    username = "seatunnel"
+    password = "change_me"
+    query = "SELECT source_name, target_name, since FROM knows ORDER BY source_name, target_name"
+  }
+}
+
+sink {
+  HugeGraph {
+    host = "hugegraph"
+    port = 8080
+    graph_name = "hugegraph"
+    graph_space = "DEFAULT"
+    batch_failure_fallback = false
+    check_vertex = true
+    mappings = [
+      {
+        type = "EDGE"
+        label = "knows"
+        sourceConfig = {
+          label = "person"
+          idFields = ["source_name"]
+        }
+        targetConfig = {
+          label = "person"
+          idFields = ["target_name"]
+        }
+        fieldMapping = {
+          source_name = "name"
+          target_name = "name"
+        }
+        properties = ["since"]
+      }
+    ]
+  }
+}
+```
+
+</details>
 
 确认顶点任务成功后，再执行边任务：
 
@@ -6951,48 +6955,52 @@ helm/hugegraph/examples/seatunnel/clone/
 
 Source 自动补充 `~id` 保留列，Sink 把原 ID 作为字符串保存。无需在 `schema.fields` 中声明 `~id`，手动声明保留列会被拒绝。
 
-> [!DETAILS]- 展开配置，保存为 config/graph2graph-person.conf
-> ```hocon
-> env {
->   job.mode = "BATCH"
-> }
->
-> source {
->   HugeGraph {
->     host = "source-hugegraph"
->     port = 8080
->     graph_name = "hugegraph"
->     graph_space = "DEFAULT"
->     label = "person"
->     label_type = "VERTEX"
->     schema = {
->       fields = {
->         name = "string"
->         age = "int"
->       }
->     }
->   }
-> }
->
-> sink {
->   HugeGraph {
->     host = "target-hugegraph"
->     port = 8080
->     graph_name = "hugegraph"
->     graph_space = "DEFAULT"
->     batch_failure_fallback = false
->     mappings = [
->       {
->         type = "VERTEX"
->         label = "person"
->         idStrategy = "CUSTOMIZE_STRING"
->         idFields = ["~id"]
->         properties = ["name", "age"]
->       }
->     ]
->   }
-> }
-> ```
+<details>
+<summary>展开配置，保存为 config/graph2graph-person.conf</summary>
+
+```hocon
+env {
+  job.mode = "BATCH"
+}
+
+source {
+  HugeGraph {
+    host = "source-hugegraph"
+    port = 8080
+    graph_name = "hugegraph"
+    graph_space = "DEFAULT"
+    label = "person"
+    label_type = "VERTEX"
+    schema = {
+      fields = {
+        name = "string"
+        age = "int"
+      }
+    }
+  }
+}
+
+sink {
+  HugeGraph {
+    host = "target-hugegraph"
+    port = 8080
+    graph_name = "hugegraph"
+    graph_space = "DEFAULT"
+    batch_failure_fallback = false
+    mappings = [
+      {
+        type = "VERTEX"
+        label = "person"
+        idStrategy = "CUSTOMIZE_STRING"
+        idFields = ["~id"]
+        properties = ["name", "age"]
+      }
+    ]
+  }
+}
+```
+
+</details>
 
 ```bash
 ./bin/seatunnel.sh --config ./config/graph2graph-person.conf -m local
@@ -7002,54 +7010,58 @@ Source 自动补充 `~id` 保留列，Sink 把原 ID 作为字符串保存。无
 
 确认顶点任务成功后，使用 Source 自动补充的 `~source_id` 和 `~target_id` 定位端点。因为上一任务保留了原 ID，这两列可以直接引用目标图中的顶点。
 
-> [!DETAILS]- 展开配置，保存为 config/graph2graph-knows.conf
-> ```hocon
-> env {
->   job.mode = "BATCH"
-> }
->
-> source {
->   HugeGraph {
->     host = "source-hugegraph"
->     port = 8080
->     graph_name = "hugegraph"
->     graph_space = "DEFAULT"
->     label = "knows"
->     label_type = "EDGE"
->     schema = {
->       fields = {
->         since = "int"
->       }
->     }
->   }
-> }
->
-> sink {
->   HugeGraph {
->     host = "target-hugegraph"
->     port = 8080
->     graph_name = "hugegraph"
->     graph_space = "DEFAULT"
->     check_vertex = true
->     batch_failure_fallback = false
->     mappings = [
->       {
->         type = "EDGE"
->         label = "knows"
->         sourceConfig = {
->           label = "person"
->           idFields = ["~source_id"]
->         }
->         targetConfig = {
->           label = "person"
->           idFields = ["~target_id"]
->         }
->         properties = ["since"]
->       }
->     ]
->   }
-> }
-> ```
+<details>
+<summary>展开配置，保存为 config/graph2graph-knows.conf</summary>
+
+```hocon
+env {
+  job.mode = "BATCH"
+}
+
+source {
+  HugeGraph {
+    host = "source-hugegraph"
+    port = 8080
+    graph_name = "hugegraph"
+    graph_space = "DEFAULT"
+    label = "knows"
+    label_type = "EDGE"
+    schema = {
+      fields = {
+        since = "int"
+      }
+    }
+  }
+}
+
+sink {
+  HugeGraph {
+    host = "target-hugegraph"
+    port = 8080
+    graph_name = "hugegraph"
+    graph_space = "DEFAULT"
+    check_vertex = true
+    batch_failure_fallback = false
+    mappings = [
+      {
+        type = "EDGE"
+        label = "knows"
+        sourceConfig = {
+          label = "person"
+          idFields = ["~source_id"]
+        }
+        targetConfig = {
+          label = "person"
+          idFields = ["~target_id"]
+        }
+        properties = ["since"]
+      }
+    ]
+  }
+}
+```
+
+</details>
 
 ```bash
 ./bin/seatunnel.sh --config ./config/graph2graph-knows.conf -m local
@@ -7163,9 +7175,9 @@ flowchart TB
 
 作业配置可由 Kubernetes Operator 或 YARN 提交。Workers 通过 REST API 从 HugeGraph Server 读取图数据，并可按输出配置写回计算结果；选择 HDFS 输入或输出时，Workers 直接访问 HDFS。Master 使用 etcd 协调 BSP 作业。
 
-- [Vermeer 快速上手](./hugegraph-vermeer.md) — 基于 Go 的内存优先高性能图计算引擎，适用于通用 OLAP 算法秒级/分钟级快速执行。
-- [Computer 快速上手](./hugegraph-computer.md) — 基于 Java BSP/Pregel 模型的分布式图计算框架，支持大规模超步迭代分析。
-- [Computer 配置参考](./hugegraph-computer-config.md) — Computer 任务配置项及 Kubernetes Operator CRD 参数参考。
+- [Vermeer 快速上手](/cn/docs/quickstart/computing/hugegraph-vermeer/) — 基于 Go 的内存优先高性能图计算引擎，适用于通用 OLAP 算法秒级/分钟级快速执行。
+- [Computer 快速上手](/cn/docs/quickstart/computing/hugegraph-computer/) — 基于 Java BSP/Pregel 模型的分布式图计算框架，支持大规模超步迭代分析。
+- [Computer 配置参考](/cn/docs/quickstart/computing/hugegraph-computer-config/) — Computer 任务配置项及 Kubernetes Operator CRD 参数参考。
 - [Computer 源码仓库](https://github.com/apache/hugegraph-computer) — 包含 Vermeer 与 Computer 两套计算引擎的官方代码仓库。
 {.cards}
 
@@ -8874,8 +8886,8 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 
 ## 模块
 
-- [hugegraph-llm-sdk](./hugegraph-llm-sdk.md)：提供 Schema 设计、结构校验与属性图抽取审阅的独立 Python SDK。
-- [hugegraph-mcp](./hugegraph-mcp.md)：通过 MCP 向 AI 客户端提供图查询、Schema 和受控写入工具。
+- [hugegraph-llm-sdk](/cn/docs/quickstart/hugegraph-ai/hugegraph-llm-sdk/)：提供 Schema 设计、结构校验与属性图抽取审阅的独立 Python SDK。
+- [hugegraph-mcp](/cn/docs/quickstart/hugegraph-ai/hugegraph-mcp/)：通过 MCP 向 AI 客户端提供图查询、Schema 和受控写入工具。
 - [hugegraph-llm](https://github.com/apache/hugegraph-ai/tree/main/hugegraph-llm)：知识图谱构建、GraphRAG 和自然语言图查询。
 - [hugegraph-ml](https://github.com/apache/hugegraph-ai/tree/main/hugegraph-ml)：从 HugeGraph 读取图数据并运行图学习模型。
 - [hugegraph-python-client](https://github.com/apache/hugegraph-ai/tree/main/hugegraph-python-client)：管理 Schema、图数据和 Gremlin 查询的 Python SDK。
@@ -8955,15 +8967,15 @@ cd hugegraph-ml/src
 
 ## 后续阅读
 
-- [HugeGraph-LLM SDK](./hugegraph-llm-sdk.md)
-- [HugeGraph-MCP](./hugegraph-mcp.md)
-- [HugeGraph-LLM](./hugegraph-llm.md)
-- [HugeGraph-LLM 使用流程](./quick_start.md)
-- [配置参考](./config-reference.md)
-- [REST API](./rest-api.md)
-- [HugeGraph-ML](./hugegraph-ml.md)
+- [HugeGraph-LLM SDK](/cn/docs/quickstart/hugegraph-ai/hugegraph-llm-sdk/)
+- [HugeGraph-MCP](/cn/docs/quickstart/hugegraph-ai/hugegraph-mcp/)
+- [HugeGraph-LLM](/cn/docs/quickstart/hugegraph-ai/hugegraph-llm/)
+- [HugeGraph-LLM 使用流程](/cn/docs/quickstart/hugegraph-ai/quick_start/)
+- [配置参考](/cn/docs/quickstart/hugegraph-ai/config-reference/)
+- [REST API](/cn/docs/quickstart/hugegraph-ai/rest-api/)
+- [HugeGraph-ML](/cn/docs/quickstart/hugegraph-ai/hugegraph-ml/)
 - [Python 客户端](/cn/docs/clients/client/hugegraph-client-python/)
-- [Vermeer Python 客户端](./vermeer-python-client.md)
+- [Vermeer Python 客户端](/cn/docs/quickstart/hugegraph-ai/vermeer-python-client/)
 
 ---
 
@@ -8995,7 +9007,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 
 ---
 
-本页按 Web 页面的操作顺序，说明如何建立索引、查询文档和生成 Gremlin。服务启动方式见 [HugeGraph-LLM](./hugegraph-llm.md)。
+本页按 Web 页面的操作顺序，说明如何建立索引、查询文档和生成 Gremlin。服务启动方式见 [HugeGraph-LLM](/cn/docs/quickstart/hugegraph-ai/hugegraph-llm/)。
 
 先准备可连接的 HugeGraph Server、生成模型和 Embedding 模型。查看配置或在 `Graph Tools` 手写 Gremlin 不需要模型；
 文档向量化需要 Embedding，图数据抽取和答案生成还需要 LLM。Reranker 可选，初次运行可用本地 `bleu`。
@@ -9216,7 +9228,7 @@ Gremlin 示例: g.V().has('person', 'name', 'Peter').valueMap()
 ```
 
 小模型可能生成错误 ID、大小写不符的姓名或不满足索引条件的过滤语句。应查看执行结果中的具体数据，再判断查询是否成功。
-Web 页面会直接执行生成的语句，请使用专用测试图。需要只生成语句时，在 [REST API](./rest-api.md) 中选择相应输出类型。
+Web 页面会直接执行生成的语句，请使用专用测试图。需要只生成语句时，在 [REST API](/cn/docs/quickstart/hugegraph-ai/rest-api/) 中选择相应输出类型。
 
 自定义提示词必须保留 `{query}`、`{schema}`、`{example}` 和 `{vertices}`。缺少任一占位符时，REST API 会拒绝请求。
 
@@ -9252,7 +9264,7 @@ LANGUAGE=CN
 
 ## 6. REST 调用
 
-Web 页面和 REST API 使用同一套流程。需要程序集成时使用 `/rag`、`/rag/graph`、`/graph/extract` 和 `/text2gremlin`；请求结构见 [REST API](./rest-api.md)。
+Web 页面和 REST API 使用同一套流程。需要程序集成时使用 `/rag`、`/rag/graph`、`/graph/extract` 和 `/text2gremlin`；请求结构见 [REST API](/cn/docs/quickstart/hugegraph-ai/rest-api/)。
 
 ---
 
@@ -9433,7 +9445,7 @@ cd hugegraph-ai
 uv sync --package hugegraph-llm --extra vectordb
 ```
 
-页面操作流程见[使用流程](./quick_start.md)，完整环境变量见[配置参考](./config-reference.md)，HTTP 请求格式见[REST API](./rest-api.md)。
+页面操作流程见[使用流程](/cn/docs/quickstart/hugegraph-ai/quick_start/)，完整环境变量见[配置参考](/cn/docs/quickstart/hugegraph-ai/config-reference/)，HTTP 请求格式见[REST API](/cn/docs/quickstart/hugegraph-ai/rest-api/)。
 
 ## 程序化调用
 
@@ -9506,7 +9518,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 服务使用 STDIO 传输，由 MCP 客户端启动本地进程；它不是 HugeGraph Server，也不提供独立的 HTTP MCP 端口。
 
 普通图查询直接访问 HugeGraph Server。自然语言生成、抽取和向量刷新还需要
-[HugeGraph-LLM](./hugegraph-llm.md) 服务，模型凭据配置在该服务中。
+[HugeGraph-LLM](/cn/docs/quickstart/hugegraph-ai/hugegraph-llm/) 服务，模型凭据配置在该服务中。
 
 ## 环境要求
 
@@ -9514,7 +9526,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
   单独运行 HugeGraph-LLM 时，请同时满足该模块的 Python 版本要求。
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) 和支持 STDIO 的 MCP 客户端。
 - 可从 MCP 进程访问的 HugeGraph Server 1.7.0 或更高版本。默认图路径为 `DEFAULT/hugegraph`，使用 graphspace API。
-- 已创建的图及具备相应权限的账号。服务端认证配置见[认证与授权](../../config/config-authentication.md)。
+- 已创建的图及具备相应权限的账号。服务端认证配置见[认证与授权](/cn/docs/config/config-authentication/)。
 
 ## 安装与连接
 
@@ -9669,7 +9681,7 @@ stdout 用于 MCP JSON-RPC，不要将额外的 shell 输出写入该通道。
 
 ### 可选 AI 功能
 
-先按 [HugeGraph-LLM 指南](./hugegraph-llm.md) 配置并启动模型服务，再在 MCP 客户端的 `env` 中加入：
+先按 [HugeGraph-LLM 指南](/cn/docs/quickstart/hugegraph-ai/hugegraph-llm/) 配置并启动模型服务，再在 MCP 客户端的 `env` 中加入：
 
 ```json
 {
@@ -9706,7 +9718,7 @@ MCP 与 HugeGraph-LLM 必须连接至同一个底层 HugeGraph 实例。能力�
 
 ## 后续阅读
 
-- [HugeGraph-LLM](./hugegraph-llm.md)
+- [HugeGraph-LLM](/cn/docs/quickstart/hugegraph-ai/hugegraph-llm/)
 - [HugeGraph-MCP 源码与 README](https://github.com/apache/hugegraph-ai/tree/main/hugegraph-mcp)
 - [集成验证](https://github.com/apache/hugegraph-ai/blob/main/hugegraph-mcp/docs/integration.md)
 - [PyPI 发行包](https://pypi.org/project/hugegraph-mcp/)
@@ -10782,14 +10794,14 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 
 ---
 
-> 本目录介绍当前 master 的 REST API。历史版本用法请切换到对应的多版本文档： [HugeGraph 1.7 RESTful API](https://hugegraph.apache.org/versions/1.7/cn/docs/clients/restful-api/) 或
-> [HugeGraph 1.5 RESTful API](https://hugegraph.apache.org/versions/1.5/cn/docs/clients/restful-api/)。
+> 本目录介绍当前 master 的 REST API。历史版本用法请切换到对应的多版本文档： [HugeGraph 1\.7 RESTful API](/1.7/cn/docs/clients/restful-api/) 或
+> [HugeGraph 1\.5 RESTful API](/1.5/cn/docs/clients/restful-api/)。
 >
 > 默认图空间名是 `DEFAULT`。
 
 HugeGraph 提供了完备的 RESTful HTTP API，涵盖 Schema 管理、图数据读写、图实例与图空间运维、认证鉴权及分析计算。默认图空间名为 `DEFAULT`。
 
-Server 启动后，可直接访问 `http://localhost:8080/swagger-ui/index.html` 在线查看 OpenAPI 交互文档与调试接口（参见 [Swagger UI 使用示例](/cn/docs/quickstart/hugegraph/hugegraph-server#swaggerui-example)）。
+Server 启动后，可直接访问 `http://localhost:8080/swagger-ui/index.html` 在线查看 OpenAPI 交互文档与调试接口（参见 [Swagger UI 使用示例](/cn/docs/quickstart/hugegraph/hugegraph-server/#swaggerui-example)）。
 
 [comment]: <> (- Graph Schema)
 
@@ -10884,8 +10896,8 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 > [!WARNING]
 > 生产环境必须启用 [Server 认证与授权](/cn/docs/config/config-authentication/)，通过 IP 白名单及最小权限控制图管理接口的访问，并保留 `audit-*.log` 审计记录。下文非鉴权配置仅用于隔离的本地测试。
 
-> 本页介绍当前 master 的 Graphs API。历史版本的路径和请求体请切换到对应多版本页面： [1.7 版 Graphs API](https://hugegraph.apache.org/versions/1.7/cn/docs/clients/restful-api/graphs/) 或
-> [1.5 版 Graphs API](https://hugegraph.apache.org/versions/1.5/cn/docs/clients/restful-api/graphs/)。
+> 本页介绍当前 master 的 Graphs API。历史版本的路径和请求体请切换到对应多版本页面： [1\.7 版 Graphs API](/1.7/cn/docs/clients/restful-api/graphs/) 或
+> [1\.5 版 Graphs API](/1.5/cn/docs/clients/restful-api/graphs/)。
 
 启用鉴权时，创建、克隆、删除、清空、修改图显示名、读取图配置、设置读模式和手动压缩等操作要求图空间管理权限（`space`）；管理员可按权限继承规则满足。创建或恢复快照、设置数据模式允许图空间管理者或该图所有者操作；列表、详情、数据模式读取和读模式读取按图读取权限校验。Raft API 另要求图空间成员权限。
 
@@ -11133,7 +11145,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph-xx
 - `serializer` 默认为 `binary`
 - `store` 默认为图名称
 - `nickname` 设置图的显示名，在图空间内必须唯一
-- `schema` 指定初始化该图所用的 [schema 模板](./graphspace)，会被保存为 `schema.init_template`
+- `schema` 指定初始化该图所用的 [schema 模板](/cn/docs/clients/restful-api/graphspace/)，会被保存为 `schema.init_template`
 - `description` 会原样返回在响应中
 
 **RocksDB 示例：**
@@ -11947,7 +11959,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/set_leader?
 
 #### 6.6.5 向 raft 组添加成员
 
-该操作会创建一个异步任务，参见 [Task API](./task)。
+该操作会创建一个异步任务，参见 [Task API](/cn/docs/clients/restful-api/task/)。
 
 ##### Method & Url
 
@@ -11971,7 +11983,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/add_peer?en
 
 #### 6.6.6 从 raft 组移除成员
 
-该操作会创建一个异步任务，参见 [Task API](./task)。
+该操作会创建一个异步任务，参见 [Task API](/cn/docs/clients/restful-api/task/)。
 
 ##### Method & Url
 
@@ -12402,7 +12414,7 @@ GET http://localhost:8080/graphspaces/profile
 - `analyst`：图空间分析师
 - `observer`：只读角色，传入 `graph` 时可以收窄到单个图
 
-`user` 既可以是用户名，也可以是角色名。当前用户是否具备某个默认角色也可以通过 `GET /graphspaces/{graphspace}/auth/managers/default` 查询，参见 [Authentication API](./auth)。
+`user` 既可以是用户名，也可以是角色名。当前用户是否具备某个默认角色也可以通过 `GET /graphspaces/{graphspace}/auth/managers/default` 查询，参见 [Authentication API](/cn/docs/clients/restful-api/auth/)。
 
 #### 2.0.7 授予默认角色
 
@@ -12513,7 +12525,7 @@ DELETE http://localhost:8080/graphspaces/gs1/role?user=boss&role=analyst
 
 **Schema 模板**
 
-Schema 模板把一段 Gremlin schema 脚本以名称保存下来，创建图时通过 `schema` 字段引用它来初始化图，参见 [Graphs API](./graphs)。模板可以由它的创建者、图空间管理员或系统管理员修改和删除。
+Schema 模板把一段 Gremlin schema 脚本以名称保存下来，创建图时通过 `schema` 字段引用它来初始化图，参见 [Graphs API](/cn/docs/clients/restful-api/graphs/)。模板可以由它的创建者、图空间管理员或系统管理员修改和删除。
 
 #### 2.0.10 创建 schema 模板
 
@@ -12661,8 +12673,8 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 
 ---
 
-> **版本说明**：本页介绍当前 `master` 的接口。历史用法请切换到对应多版本页面： [1.7 版认证 API](https://hugegraph.apache.org/versions/1.7/cn/docs/clients/restful-api/auth/) 或
-> [1.5 版认证 API](https://hugegraph.apache.org/versions/1.5/cn/docs/clients/restful-api/auth/)。
+> **版本说明**：本页介绍当前 `master` 的接口。历史用法请切换到对应多版本页面： [1\.7 版认证 API](/1.7/cn/docs/clients/restful-api/auth/) 或
+> [1\.5 版认证 API](/1.5/cn/docs/clients/restful-api/auth/)。
 >
 > 用户、图空间用户组、资源、关联和赋权接口使用 `/graphspaces/{graphspace}/auth/...`。登录、登出和 token 校验仍使用 `/auth/login`、`/auth/logout`、`/auth/verify`；图空间默认角色接口位于 `/graphspaces/{graphspace}/role`。源码保留顶层 `/auth/groups`，本页组接口示例使用图空间范围接口。
 
@@ -13714,7 +13726,7 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/accesses/{access_id}
 
 ### 10.7 图空间管理员（Manager）API
 
-**重要提示**：在使用以下 API 之前，需要先创建图空间（graphspace）。请参考 [Graphspace API](./graphspace) 创建名为 `gs1` 的图空间。文档中的示例均假设已存在名为 `gs1` 的图空间
+**重要提示**：在使用以下 API 之前，需要先创建图空间（graphspace）。请参考 [Graphspace API](/cn/docs/clients/restful-api/graphspace/) 创建名为 `gs1` 的图空间。文档中的示例均假设已存在名为 `gs1` 的图空间
 
 **重要提示**：管理员相关接口只在 PD 模式下可用，单机模式下会返回 `400` 和 `GraphSpace management is not supported in standalone mode` 错误信息。
 
@@ -13871,7 +13883,7 @@ GET http://localhost:8080/graphspaces/gs1/auth/managers/role?user=boss
 
 #### 10.7.6 检查当前登录用户是否拥有某个默认角色
 
-默认角色是图空间的内置角色，参见 [Graphspace API](./graphspace)。`role` 的合法取值为 `space`、`space_member`、`analyst` 和 `observer`；`graph` 只在 `role=observer` 时生效。
+默认角色是图空间的内置角色，参见 [Graphspace API](/cn/docs/clients/restful-api/graphspace/)。`role` 的合法取值为 `space`、`space_member`、`analyst` 和 `observer`；`graph` 只在 `role=observer` 时生效。
 
 ##### Params
 
@@ -15128,7 +15140,7 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/vertexl
 
 注：
 
-> 可以通过`GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1`（其中"1"是 task_id）来查询异步任务的执行状态，更多[异步任务 RESTful API](./task)
+> 可以通过`GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1`（其中"1"是 task_id）来查询异步任务的执行状态，更多[异步任务 RESTful API](/cn/docs/clients/restful-api/task/)
 
 ---
 
@@ -15457,7 +15469,7 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/edgelab
 
 注：
 
-> 可以通过`GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1`（其中"1"是 task_id）来查询异步任务的执行状态，更多[异步任务 RESTful API](./task)
+> 可以通过`GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1`（其中"1"是 task_id）来查询异步任务的执行状态，更多[异步任务 RESTful API](/cn/docs/clients/restful-api/task/)
 
 ---
 
@@ -15649,7 +15661,7 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexla
 
 注：
 
-> 可以通过`GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1`（其中"1"是 task_id）来查询异步任务的执行状态，更多[异步任务 RESTful API](./task)
+> 可以通过`GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1`（其中"1"是 task_id）来查询异步任务的执行状态，更多[异步任务 RESTful API](/cn/docs/clients/restful-api/task/)
 
 #### 1.5.5 为已存在的 IndexLabel 添加或移除 userdata
 
@@ -17391,7 +17403,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/gremlin
 
 注：
 
-> 可以通过`GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1`（其中"1"是 task_id）来查询异步任务的执行状态，更多[异步任务 RESTful API](./task)
+> 可以通过`GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1`（其中"1"是 task_id）来查询异步任务的执行状态，更多[异步任务 RESTful API](/cn/docs/clients/restful-api/task/)
 
 **查询边**
 
@@ -17421,7 +17433,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/gremlin
 
 注：
 
-> 可以通过`GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2`（其中"2"是 task_id）来查询异步任务的执行状态，更多[异步任务 RESTful API](./task)
+> 可以通过`GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2`（其中"2"是 task_id）来查询异步任务的执行状态，更多[异步任务 RESTful API](/cn/docs/clients/restful-api/task/)
 
 ---
 
@@ -21069,7 +21081,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 Hubble 客户端传输超时与 Server 执行超时是不同限制，仅调整其中一个不会移除另一个。
 不要把 Hubble 封装的任务 ID（可能映射为负数）直接传给 Server 原生 `/tasks/{id}`。
 
-> 7.1.1 和 7.1.2 的响应示例展示的是此前提交的旧任务。新的 Gremlin 任务请求格式请参见 [Gremlin API](/cn/docs/clients/restful-api/gremlin)。
+> 7.1.1 和 7.1.2 的响应示例展示的是此前提交的旧任务。新的 Gremlin 任务请求格式请参见 [Gremlin API](/cn/docs/clients/restful-api/gremlin/)。
 
 #### 7.1.1 列出某个图中全部的异步任务
 
@@ -21170,7 +21182,7 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2
 
 #### 7.1.4 取消某个异步任务，**该异步任务必须具有处理中断的能力**
 
-请使用仍在运行中的任务 ID（例如通过 [Gremlin API](/cn/docs/clients/restful-api/gremlin) 提交的任务）。
+请使用仍在运行中的任务 ID（例如通过 [Gremlin API](/cn/docs/clients/restful-api/gremlin/) 提交的任务）。
 
 ##### Method & Url
 
@@ -21249,7 +21261,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/algorithm/p
 
 ### 7.3 Computer Job
 
-以异步任务的方式调度一个 HugeGraph-Computer 作业。该作业在服务外部执行，参见 [HugeGraph-Computer](/cn/docs/quickstart/computing/hugegraph-computer)。
+以异步任务的方式调度一个 HugeGraph-Computer 作业。该作业在服务外部执行，参见 [HugeGraph-Computer](/cn/docs/quickstart/computing/hugegraph-computer/)。
 
 ##### Params
 
@@ -21346,7 +21358,7 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/rebuild/inde
 
 注：
 
-> 可以通过`GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1`（其中"1"是 task_id）来查询异步任务的执行状态，更多[异步任务 RESTful API](./task)
+> 可以通过`GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1`（其中"1"是 task_id）来查询异步任务的执行状态，更多[异步任务 RESTful API](/cn/docs/clients/restful-api/task/)
 
 #### 1.6.2 VertexLabel 对应的全部索引重建
 
@@ -21372,7 +21384,7 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/rebuild/vert
 
 注：
 
-> 可以通过`GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2`（其中"2"是 task_id）来查询异步任务的执行状态，更多[异步任务 RESTful API](./task)
+> 可以通过`GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2`（其中"2"是 task_id）来查询异步任务的执行状态，更多[异步任务 RESTful API](/cn/docs/clients/restful-api/task/)
 
 #### 1.6.3 EdgeLabel 对应的全部索引重建
 
@@ -21398,7 +21410,7 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/rebuild/edge
 
 注：
 
-> 可以通过`GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/3`（其中"3"是 task_id）来查询异步任务的执行状态，更多[异步任务 RESTful API](./task)
+> 可以通过`GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/3`（其中"3"是 task_id）来查询异步任务的执行状态，更多[异步任务 RESTful API](/cn/docs/clients/restful-api/task/)
 
 
 ================
@@ -23823,7 +23835,7 @@ public class BatchExample {
 
 #### 4.4 运行 Example
 
-1. [启动 HugeGraph Server](/cn/docs/quickstart/hugegraph/hugegraph-server)，在图空间 `DEFAULT` 中准备名为 `hugegraph` 的测试图。
+1. [启动 HugeGraph Server](/cn/docs/quickstart/hugegraph/hugegraph-server/)，在图空间 `DEFAULT` 中准备名为 `hugegraph` 的测试图。
 1. 将 Maven 工程的 JDK 设为 17，把所选示例中 `HugeClient.builder(...)` 和 `configUser(...)` 的 Server 地址、图空间、图名和凭据改为实际配置。
    Server 未开启鉴权时，省略 `configUser(...)`。
 1. 在 IDE 中运行 `SingleExample.main()` 或 `BatchExample.main()`。两个示例都会创建 Schema 和图数据、打印结果并关闭客户端。
@@ -27607,7 +27619,7 @@ NodePort 省略或设为 `0` 时自动分配，固定端口由 Kubernetes 根据
 顶层参数 `metadataCluster`（默认 `hg-test`）定义了 PD 中元数据的集群前缀。Chart 会将该值同步注入 Server 的 `HG_SERVER_CLUSTER` 与 Store 的 `PD_CLUSTER`，使得 Store 在接收 Vermeer 扫描请求时能准确定位 Server 写入的 Schema。
 
 > [!IMPORTANT]
-> `metadataCluster` 是元数据存储的前缀空间，而非 Raft 分组名。修改该值**不会**自动迁移已有图数据。开启 Vermeer 时必须保留原有集群的前缀值；若加载图时遇到 `Schema missing` 或 `no such vertex label`，请优先检查各组件的元数据前缀是否一致。自定义前缀的核验流程请参考 [元数据命名空间运维指引](./hugegraph-helm-operations.md#metadata-namespace)。
+> `metadataCluster` 是元数据存储的前缀空间，而非 Raft 分组名。修改该值**不会**自动迁移已有图数据。开启 Vermeer 时必须保留原有集群的前缀值；若加载图时遇到 `Schema missing` 或 `no such vertex label`，请优先检查各组件的元数据前缀是否一致。自定义前缀的核验流程请参考 [元数据命名空间运维指引](/cn/docs/quickstart/hugegraph/hugegraph-helm-operations/#metadata-namespace)。
 
 ### 服务身份与图空间
 
@@ -27793,7 +27805,7 @@ CSI 驱动忽略 `fsGroup` 的卷（例如许多 NFS 驱动）和 `hostPath` 卷
 矛盾预算会在渲染时报出对应参数。这个等待超时不是 JVM 内存配置。
 
 默认 `helm test` hook 检查连接和读取。安装或恢复后，还应重新登录 UI，并验证应用实际使用的读写查询。
-调度、NetworkPolicy、滚动升级和恢复见 [Kubernetes 运维](./hugegraph-helm-operations.md)。
+调度、NetworkPolicy、滚动升级和恢复见 [Kubernetes 运维](/cn/docs/quickstart/hugegraph/hugegraph-helm-operations/)。
 
 ## 6 部署与使用 SeaTunnel（可选引擎）{#6-start-seatunnel}
 
@@ -27930,7 +27942,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 
 ---
 
-本文配合 [Helm 部署](./hugegraph-helm.md)使用。生命周期检查和恢复说明见
+本文配合 [Helm 部署](/cn/docs/quickstart/hugegraph/hugegraph-helm/)使用。生命周期检查和恢复说明见
 [运维参考](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md)，所有参数说明见 chart 的 `values.yaml`。
 命令假设 release 和 namespace 都是 `hugegraph`，覆盖名称时请替换实际工作负载名。
 
@@ -28149,16 +28161,16 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 
 本节介绍 HugeGraph-Server 的配置文件、可用选项、认证和 HTTPS 设置。
 
-- [Server 配置指南](config-guide)
-- [Server 配置选项](config-option)
-- [认证与授权](config-authentication)
-- [HTTPS 配置](config-https)
+- [Server 配置指南](/cn/docs/config/config-guide/)
+- [Server 配置选项](/cn/docs/config/config-option/)
+- [认证与授权](/cn/docs/config/config-authentication/)
+- [HTTPS 配置](/cn/docs/config/config-https/)
 
 ## 后端配置
 
-- [HBase 后端配置](config-backend-hbase)
-- [HStore 后端配置](config-backend-hstore)
-- [RocksDB 后端配置](config-backend-rocksdb)
+- [HBase 后端配置](/cn/docs/config/config-backend-hbase/)
+- [HStore 后端配置](/cn/docs/config/config-backend-hstore/)
+- [RocksDB 后端配置](/cn/docs/config/config-backend-rocksdb/)
 
 ---
 
@@ -28941,7 +28953,7 @@ curl -u 'admin:<password>' \
 > [!WARNING]
 > **保护 Basic Authentication 凭据**
 >
-> Basic Authentication 只对 `用户名:密码` 做 Base64 编码，不会加密凭据。通过网络发送时必须使用 HTTPS；相关设置见 [HTTPS 配置](config-https)。
+> Basic Authentication 只对 `用户名:密码` 做 Base64 编码，不会加密凭据。通过网络发送时必须使用 HTTPS；相关设置见 [HTTPS 配置](/cn/docs/config/config-https/)。
 
 > [!WARNING]
 > **旧版本 JWT 风险**
@@ -29342,7 +29354,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 ## 描述
 
 Backup 将一张图的 Schema、顶点和边导出为 JSON 数据，Restore 将这些数据导入目标图。
-它们是 [HugeGraph-Tools](/cn/docs/quickstart/toolchain/hugegraph-tools) 的命令，适合图迁移、升级后的恢复及图合并。
+它们是 [HugeGraph-Tools](/cn/docs/quickstart/toolchain/hugegraph-tools/) 的命令，适合图迁移、升级后的恢复及图合并。
 
 #### Backup
 
@@ -29364,7 +29376,7 @@ Backup 将一张图的 Schema、顶点和边导出为 JSON 数据，Restore 将�
 
 ## 使用方法
 
-准备与 Server 版本匹配的 [HugeGraph-Tools](/cn/docs/quickstart/toolchain/hugegraph-tools)，在 Tools 根目录执行以下命令。
+准备与 Server 版本匹配的 [HugeGraph-Tools](/cn/docs/quickstart/toolchain/hugegraph-tools/)，在 Tools 根目录执行以下命令。
 本例从 `8080` 的源图恢复到 `8081` 的空目标图。两个 Server 和目标图应已创建并启动；可将变量改成实际地址及图名。
 
 ```bash
@@ -29376,7 +29388,7 @@ BACKUP_DIR="$PWD/data/hugegraph-backup"
 ```
 
 启用认证时，在每条 Tools 命令的子命令前加入 `--user <user> --password <password>`，并使用具备对应图读写和模式管理权限的账号。
-详细参数及凭据使用方式见 [Tools 参考](/cn/docs/quickstart/toolchain/hugegraph-tools)。
+详细参数及凭据使用方式见 [Tools 参考](/cn/docs/quickstart/toolchain/hugegraph-tools/)。
 
 #### Backup
 
@@ -29444,7 +29456,7 @@ bin/hugegraph --url "$TARGET_URL" --graph "$TARGET_GRAPH" gremlin-execute --scri
 
 #### 帮助
 
-更多关于压缩、并发和分类型备份的参数说明，见 [Tools 参考](/cn/docs/quickstart/toolchain/hugegraph-tools)。
+更多关于压缩、并发和分类型备份的参数说明，见 [Tools 参考](/cn/docs/quickstart/toolchain/hugegraph-tools/)。
 在跨大版本恢复前，建议先在测试环境中验证备份文件的兼容性。
 
 ## Backup/Restore使用和实现的API说明
@@ -29788,7 +29800,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 
 当前可查阅的 benchmark 页面：
 
-- [HugeGraph 0.5.6 性能测试](hugegraph-benchmark-0.5.6/)：历史报告，等待按统一方法重新测试；其中收录 [HugeGraph 0.4.4 历史性能测试](hugegraph-benchmark-0.4.4/)。
+- [HugeGraph 0.5.6 性能测试](/cn/docs/performance/hugegraph-benchmark-0.5.6/)：历史报告，等待按统一方法重新测试；其中收录 [HugeGraph 0.4.4 历史性能测试](/cn/docs/performance/hugegraph-benchmark-0.4.4/)。
 
 ---
 
@@ -29818,8 +29830,8 @@ HugeGraph API性能测试主要测试HugeGraph-Server对RESTful API请求的并�
 
 HugeGraph的每个发布版本的RESTful API的性能测试情况可以参考：
 
-- [v0.5.6 stand-alone](/docs/performance/api-performance/hugegraph-api-0.5.6-rocksdb/)
-- [v0.5.6 cluster](/docs/performance/api-performance/hugegraph-api-0.5.6-cassandra/)
+- [v0.5.6 stand-alone](/cn/docs/performance/api-performance/hugegraph-api-0.5.6-rocksdb/)
+- [v0.5.6 cluster](/cn/docs/performance/api-performance/hugegraph-api-0.5.6-cassandra/)
 
 > 即将更新，敬请期待！
 
@@ -30700,7 +30712,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 ## 使用场景
 
 当要批量插入的图数据（包括顶点和边）条数为 billion 级别及以下，或者总数据量小于 TB 时，
-可以采用 [HugeGraph-Loader](/cn/docs/quickstart/toolchain/hugegraph-loader) 工具持续、高速导入图数据
+可以采用 [HugeGraph-Loader](/cn/docs/quickstart/toolchain/hugegraph-loader/) 工具持续、高速导入图数据
 
 ## 性能
 
@@ -32459,7 +32471,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 # 候选人要求
 
 1. 候选人应遵守 [Apache Code of Conduct](https://www.apache.org/foundation/policies/conduct.html)
-2. PMC 成员将通过搜索[邮件列表](https://lists.apache.org/list?dev@hugegraph.apache.org)、[issues](https://github.com/apache/hugegraph/issues)、[PRs](https://github.com/apache/hugegraph/pulls)、[官网文档](https://hugegraph.apache.org/docs)等方式，了解候选人如何与他人互动，以及他们所做的贡献
+2. PMC 成员将通过搜索[邮件列表](https://lists.apache.org/list?dev@hugegraph.apache.org)、[issues](https://github.com/apache/hugegraph/issues)、[PRs](https://github.com/apache/hugegraph/pulls)、[官网文档](https://hugegraph.apache.org/cn/docs/)等方式，了解候选人如何与他人互动，以及他们所做的贡献
 3. 以下是在评估候选人是否适合成为 Committer 时需要考虑的一些要点：
    1. 与社区成员合作的能力
    2. 担任导师的能力
@@ -32694,7 +32706,7 @@ xxx
 
 一旦邀请被接受，候选人需要完成以下事项：
 
-- 订阅 dev@hugegraph.apache.org，具体步骤/过滤等配置请参考[文档](https://hugegraph.apache.org/docs/contribution-guidelines/subscribe/)
+- 订阅 dev@hugegraph.apache.org，具体步骤/过滤等配置请参考[文档](https://hugegraph.apache.org/cn/docs/contribution-guidelines/subscribe/)
 - 签署 [ICLA](https://www.apache.org/licenses/icla.pdf)，具体步骤见下↓
 
 ### ICLA 签署流程
@@ -33117,7 +33129,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 
 ### 背景
 
-在 [快速上手](/docs/quickstart/hugegraph/hugegraph-server/) 部分已经介绍了使用**脚本**启停 HugeGraph-Server 的流程。下面以 Linux 平台为例，介绍使用 **IntelliJ IDEA** 运行与调试 HugeGraph-Server 的流程。
+在 [快速上手](/cn/docs/quickstart/hugegraph/hugegraph-server/) 部分已经介绍了使用**脚本**启停 HugeGraph-Server 的流程。下面以 Linux 平台为例，介绍使用 **IntelliJ IDEA** 运行与调试 HugeGraph-Server 的流程。
 
 本地启动的核心与**脚本启动**是一样的：
 
@@ -33280,7 +33292,7 @@ curl "http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/vertices"
 
 ##### 参考
 
-1. [HugeGraph-Server 快速上手](/docs/quickstart/hugegraph/hugegraph-server/)
+1. [HugeGraph-Server 快速上手](/cn/docs/quickstart/hugegraph/hugegraph-server/)
 2. [hugegraph-server 本地调试文档 (Win/Unix)](https://gist.github.com/imbajin/1661450f000cd62a67e46d4f1abfe82c)
 3. ["package sun.misc does not exist" compilation error](https://youtrack.jetbrains.com/issue/IDEA-180033)
 4. [Cannot compile: java: package sun.misc does not exist](https://youtrack.jetbrains.com/issue/IDEA-201168)

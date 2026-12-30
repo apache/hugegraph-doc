@@ -151,7 +151,7 @@ cd hugegraph-ai
 uv sync --package hugegraph-llm --extra vectordb
 ```
 
-See the [workflow guide](./quick_start.md), the [configuration reference](./config-reference.md), and the [REST API](./rest-api.md) for details.
+See the [workflow guide](/docs/quickstart/hugegraph-ai/quick_start/), the [configuration reference](/docs/quickstart/hugegraph-ai/config-reference/), and the [REST API](/docs/quickstart/hugegraph-ai/rest-api/) for details.
 
 ## Programmatic Use
 

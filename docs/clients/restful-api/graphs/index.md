@@ -13,8 +13,8 @@ LLMS index: [llms.txt](/llms.txt)
 > [!WARNING]
 > In production, enable [Server authentication and authorization](/docs/config/config-authentication/), restrict graph management with an IP allowlist and minimum permissions, and retain `audit-*.log` audit records. Unauthenticated settings below are only for isolated local tests.
 
-> This page documents the Graphs API on current master. For historical paths and request bodies, use the [1.7 Graphs API](https://hugegraph.apache.org/versions/1.7/docs/clients/restful-api/graphs/) or
-> [1.5 Graphs API](https://hugegraph.apache.org/versions/1.5/docs/clients/restful-api/graphs/).
+> This page documents the Graphs API on current master. For historical paths and request bodies, use the [1\.7 Graphs API](/1.7/docs/clients/restful-api/graphs/) or
+> [1\.5 Graphs API](/1.5/docs/clients/restful-api/graphs/).
 
 With authentication enabled, creation, cloning, deletion, clearing, display-name changes, graph-configuration reads, read-mode changes, and manual compaction require graph-space management permission (`space`); administrators can satisfy it through permission inheritance. Snapshot creation/restoration and data-mode changes allow graph-space managers or the graph owner. Listing, details, and data/read-mode queries use graph read permissions. Raft APIs additionally require graph-space membership.
 
@@ -1106,7 +1106,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/set_leader?
 
 #### 6.6.5 Add a peer to a raft group
 
-This schedules an asynchronous task, see [Task API](./task).
+This schedules an asynchronous task, see [Task API](/docs/clients/restful-api/task/).
 
 ##### Method & Url
 
@@ -1130,7 +1130,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/add_peer?en
 
 #### 6.6.6 Remove a peer from a raft group
 
-This schedules an asynchronous task, see [Task API](./task).
+This schedules an asynchronous task, see [Task API](/docs/clients/restful-api/task/).
 
 ##### Method & Url
 

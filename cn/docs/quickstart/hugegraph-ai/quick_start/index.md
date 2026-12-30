@@ -4,7 +4,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 
 ---
 
-本页按 Web 页面的操作顺序，说明如何建立索引、查询文档和生成 Gremlin。服务启动方式见 [HugeGraph-LLM](./hugegraph-llm.md)。
+本页按 Web 页面的操作顺序，说明如何建立索引、查询文档和生成 Gremlin。服务启动方式见 [HugeGraph-LLM](/cn/docs/quickstart/hugegraph-ai/hugegraph-llm/)。
 
 先准备可连接的 HugeGraph Server、生成模型和 Embedding 模型。查看配置或在 `Graph Tools` 手写 Gremlin 不需要模型；
 文档向量化需要 Embedding，图数据抽取和答案生成还需要 LLM。Reranker 可选，初次运行可用本地 `bleu`。
@@ -225,7 +225,7 @@ Gremlin 示例: g.V().has('person', 'name', 'Peter').valueMap()
 ```
 
 小模型可能生成错误 ID、大小写不符的姓名或不满足索引条件的过滤语句。应查看执行结果中的具体数据，再判断查询是否成功。
-Web 页面会直接执行生成的语句，请使用专用测试图。需要只生成语句时，在 [REST API](./rest-api.md) 中选择相应输出类型。
+Web 页面会直接执行生成的语句，请使用专用测试图。需要只生成语句时，在 [REST API](/cn/docs/quickstart/hugegraph-ai/rest-api/) 中选择相应输出类型。
 
 自定义提示词必须保留 `{query}`、`{schema}`、`{example}` 和 `{vertices}`。缺少任一占位符时，REST API 会拒绝请求。
 
@@ -261,7 +261,7 @@ LANGUAGE=CN
 
 ## 6. REST 调用
 
-Web 页面和 REST API 使用同一套流程。需要程序集成时使用 `/rag`、`/rag/graph`、`/graph/extract` 和 `/text2gremlin`；请求结构见 [REST API](./rest-api.md)。
+Web 页面和 REST API 使用同一套流程。需要程序集成时使用 `/rag`、`/rag/graph`、`/graph/extract` 和 `/text2gremlin`；请求结构见 [REST API](/cn/docs/quickstart/hugegraph-ai/rest-api/)。
 
 ---
 

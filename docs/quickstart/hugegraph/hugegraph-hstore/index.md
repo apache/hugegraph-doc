@@ -629,7 +629,7 @@ The example below shows a single Store node. If all three nodes are configured c
 
 #### 7.3 Minimal Graph Read/Write Verification
 
-After Store appears as `Up` in PD, start an HStore-backed Server connected to the same PD cluster. See the [Server Quick Start](./hugegraph-server.md). Once `GET /versions` responds and the default `hugegraph` graph is loaded, create a property key, vertex label, and vertex, then read it:
+After Store appears as `Up` in PD, start an HStore-backed Server connected to the same PD cluster. See the [Server Quick Start](/docs/quickstart/hugegraph/hugegraph-server/). Once `GET /versions` responds and the default `hugegraph` graph is loaded, create a property key, vertex label, and vertex, then read it:
 
 ```bash
 SERVER_URL=http://localhost:8080

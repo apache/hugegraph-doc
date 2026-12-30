@@ -118,3 +118,11 @@
 
 - [English](https://hugegraph.apache.org/index.md)
 - [简体中文](https://hugegraph.apache.org/cn/index.md)
+
+## Site versions
+
+- [latest](https://hugegraph.apache.org/cn/index.md)
+- [1.7](https://hugegraph.apache.org/1.7/cn/index.md)
+- [1.5](https://hugegraph.apache.org/1.5/cn/index.md)
+- [1.3](https://hugegraph.apache.org/1.3/cn/index.md)
+- [1.0](https://hugegraph.apache.org/1.0/cn/index.md)

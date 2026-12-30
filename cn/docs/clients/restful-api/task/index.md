@@ -14,7 +14,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 Hubble 客户端传输超时与 Server 执行超时是不同限制，仅调整其中一个不会移除另一个。
 不要把 Hubble 封装的任务 ID（可能映射为负数）直接传给 Server 原生 `/tasks/{id}`。
 
-> 7.1.1 和 7.1.2 的响应示例展示的是此前提交的旧任务。新的 Gremlin 任务请求格式请参见 [Gremlin API](/cn/docs/clients/restful-api/gremlin)。
+> 7.1.1 和 7.1.2 的响应示例展示的是此前提交的旧任务。新的 Gremlin 任务请求格式请参见 [Gremlin API](/cn/docs/clients/restful-api/gremlin/)。
 
 #### 7.1.1 列出某个图中全部的异步任务
 
@@ -115,7 +115,7 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2
 
 #### 7.1.4 取消某个异步任务，**该异步任务必须具有处理中断的能力**
 
-请使用仍在运行中的任务 ID（例如通过 [Gremlin API](/cn/docs/clients/restful-api/gremlin) 提交的任务）。
+请使用仍在运行中的任务 ID（例如通过 [Gremlin API](/cn/docs/clients/restful-api/gremlin/) 提交的任务）。
 
 ##### Method & Url
 
@@ -194,7 +194,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/algorithm/p
 
 ### 7.3 Computer Job
 
-以异步任务的方式调度一个 HugeGraph-Computer 作业。该作业在服务外部执行，参见 [HugeGraph-Computer](/cn/docs/quickstart/computing/hugegraph-computer)。
+以异步任务的方式调度一个 HugeGraph-Computer 作业。该作业在服务外部执行，参见 [HugeGraph-Computer](/cn/docs/quickstart/computing/hugegraph-computer/)。
 
 ##### Params
 

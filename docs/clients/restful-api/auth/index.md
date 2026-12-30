@@ -8,8 +8,8 @@ LLMS index: [llms.txt](/llms.txt)
 
 ---
 
-> **Version notes**: This page documents current `master`. For historical behavior, use the [1.7 Authentication API](https://hugegraph.apache.org/versions/1.7/docs/clients/restful-api/auth/) or
-> [1.5 Authentication API](https://hugegraph.apache.org/versions/1.5/docs/clients/restful-api/auth/).
+> **Version notes**: This page documents current `master`. For historical behavior, use the [1\.7 Authentication API](/1.7/docs/clients/restful-api/auth/) or
+> [1\.5 Authentication API](/1.5/docs/clients/restful-api/auth/).
 >
 > Users, graph-space groups, resources, memberships, and permission grants use `/graphspaces/{graphspace}/auth/...`. Login, logout, and token verification remain at `/auth/login`, `/auth/logout`, and `/auth/verify`; default graph-space roles are under `/graphspaces/{graphspace}/role`. Source retains top-level `/auth/groups`; this page's group examples use the graph-space API.
 
@@ -1079,7 +1079,7 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/accesses/{access_id}
 
 ### 10.7 Graphspace Manager (Manager) API
 
-> **Note**: Before using the following APIs, you need to create a graphspace first. For example, create a graphspace named `gs1` via the [Graphspace API](./graphspace). The examples below assume that `gs1` already exists.
+> **Note**: Before using the following APIs, you need to create a graphspace first. For example, create a graphspace named `gs1` via the [Graphspace API](/docs/clients/restful-api/graphspace/). The examples below assume that `gs1` already exists.
 
 > **Note**: The manager APIs only work when the server runs in PD mode. In standalone mode they return `400` with the message `GraphSpace management is not supported in standalone mode`.
 
@@ -1236,7 +1236,7 @@ The returned roles are a subset of `ADMIN`, `SPACE` and `SPACE_MEMBER`; `NONE` i
 
 #### 10.7.6 Check whether the current login user holds a default role
 
-Default roles are the built-in roles of a graphspace, see [Graphspace API](./graphspace). Valid `role` values are `space`, `space_member`, `analyst` and `observer`; `graph` is only taken into account for the `observer` role.
+Default roles are the built-in roles of a graphspace, see [Graphspace API](/docs/clients/restful-api/graphspace/). Valid `role` values are `space`, `space_member`, `analyst` and `observer`; `graph` is only taken into account for the `observer` role.
 
 ##### Params
 

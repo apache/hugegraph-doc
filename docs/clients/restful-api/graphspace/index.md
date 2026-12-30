@@ -394,7 +394,7 @@ Every graphspace carries four built-in roles, so that a user or a group can be g
 - `analyst`: analyst of the graphspace
 - `observer`: read-only role, it can be narrowed to a single graph by passing `graph`
 
-`user` accepts either a user name or a group name. Whether the current user holds a default role can also be checked with `GET /graphspaces/{graphspace}/auth/managers/default`, see [Authentication API](./auth).
+`user` accepts either a user name or a group name. Whether the current user holds a default role can also be checked with `GET /graphspaces/{graphspace}/auth/managers/default`, see [Authentication API](/docs/clients/restful-api/auth/).
 
 #### 2.0.7 Grant a default role
 
@@ -505,7 +505,7 @@ DELETE http://localhost:8080/graphspaces/gs1/role?user=boss&role=analyst
 
 **Schema templates**
 
-A schema template stores a Gremlin schema script under a name, so that a new graph can be initialized with it by passing `schema` when the graph is created, see [Graphs API](./graphs). A template can be updated or deleted by its creator, by a manager of the graphspace, or by an administrator.
+A schema template stores a Gremlin schema script under a name, so that a new graph can be initialized with it by passing `schema` when the graph is created, see [Graphs API](/docs/clients/restful-api/graphs/). A template can be updated or deleted by its creator, by a manager of the graphspace, or by an administrator.
 
 #### 2.0.10 Create a schema template
 

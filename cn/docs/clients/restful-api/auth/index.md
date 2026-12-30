@@ -8,8 +8,8 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 
 ---
 
-> **版本说明**：本页介绍当前 `master` 的接口。历史用法请切换到对应多版本页面： [1.7 版认证 API](https://hugegraph.apache.org/versions/1.7/cn/docs/clients/restful-api/auth/) 或
-> [1.5 版认证 API](https://hugegraph.apache.org/versions/1.5/cn/docs/clients/restful-api/auth/)。
+> **版本说明**：本页介绍当前 `master` 的接口。历史用法请切换到对应多版本页面： [1\.7 版认证 API](/1.7/cn/docs/clients/restful-api/auth/) 或
+> [1\.5 版认证 API](/1.5/cn/docs/clients/restful-api/auth/)。
 >
 > 用户、图空间用户组、资源、关联和赋权接口使用 `/graphspaces/{graphspace}/auth/...`。登录、登出和 token 校验仍使用 `/auth/login`、`/auth/logout`、`/auth/verify`；图空间默认角色接口位于 `/graphspaces/{graphspace}/role`。源码保留顶层 `/auth/groups`，本页组接口示例使用图空间范围接口。
 
@@ -1061,7 +1061,7 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/accesses/{access_id}
 
 ### 10.7 图空间管理员（Manager）API
 
-**重要提示**：在使用以下 API 之前，需要先创建图空间（graphspace）。请参考 [Graphspace API](./graphspace) 创建名为 `gs1` 的图空间。文档中的示例均假设已存在名为 `gs1` 的图空间
+**重要提示**：在使用以下 API 之前，需要先创建图空间（graphspace）。请参考 [Graphspace API](/cn/docs/clients/restful-api/graphspace/) 创建名为 `gs1` 的图空间。文档中的示例均假设已存在名为 `gs1` 的图空间
 
 **重要提示**：管理员相关接口只在 PD 模式下可用，单机模式下会返回 `400` 和 `GraphSpace management is not supported in standalone mode` 错误信息。
 
@@ -1218,7 +1218,7 @@ GET http://localhost:8080/graphspaces/gs1/auth/managers/role?user=boss
 
 #### 10.7.6 检查当前登录用户是否拥有某个默认角色
 
-默认角色是图空间的内置角色，参见 [Graphspace API](./graphspace)。`role` 的合法取值为 `space`、`space_member`、`analyst` 和 `observer`；`graph` 只在 `role=observer` 时生效。
+默认角色是图空间的内置角色，参见 [Graphspace API](/cn/docs/clients/restful-api/graphspace/)。`role` 的合法取值为 `space`、`space_member`、`analyst` 和 `observer`；`graph` 只在 `role=observer` 时生效。
 
 ##### Params
 

@@ -180,7 +180,7 @@ NodePort 省略或设为 `0` 时自动分配，固定端口由 Kubernetes 根据
 顶层参数 `metadataCluster`（默认 `hg-test`）定义了 PD 中元数据的集群前缀。Chart 会将该值同步注入 Server 的 `HG_SERVER_CLUSTER` 与 Store 的 `PD_CLUSTER`，使得 Store 在接收 Vermeer 扫描请求时能准确定位 Server 写入的 Schema。
 
 > [!IMPORTANT]
-> `metadataCluster` 是元数据存储的前缀空间，而非 Raft 分组名。修改该值**不会**自动迁移已有图数据。开启 Vermeer 时必须保留原有集群的前缀值；若加载图时遇到 `Schema missing` 或 `no such vertex label`，请优先检查各组件的元数据前缀是否一致。自定义前缀的核验流程请参考 [元数据命名空间运维指引](./hugegraph-helm-operations.md#metadata-namespace)。
+> `metadataCluster` 是元数据存储的前缀空间，而非 Raft 分组名。修改该值**不会**自动迁移已有图数据。开启 Vermeer 时必须保留原有集群的前缀值；若加载图时遇到 `Schema missing` 或 `no such vertex label`，请优先检查各组件的元数据前缀是否一致。自定义前缀的核验流程请参考 [元数据命名空间运维指引](/cn/docs/quickstart/hugegraph/hugegraph-helm-operations/#metadata-namespace)。
 
 ### 服务身份与图空间
 
@@ -366,7 +366,7 @@ CSI 驱动忽略 `fsGroup` 的卷（例如许多 NFS 驱动）和 `hostPath` 卷
 矛盾预算会在渲染时报出对应参数。这个等待超时不是 JVM 内存配置。
 
 默认 `helm test` hook 检查连接和读取。安装或恢复后，还应重新登录 UI，并验证应用实际使用的读写查询。
-调度、NetworkPolicy、滚动升级和恢复见 [Kubernetes 运维](./hugegraph-helm-operations.md)。
+调度、NetworkPolicy、滚动升级和恢复见 [Kubernetes 运维](/cn/docs/quickstart/hugegraph/hugegraph-helm-operations/)。
 
 ## 6 部署与使用 SeaTunnel（可选引擎）{#6-start-seatunnel}
 

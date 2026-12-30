@@ -13,8 +13,8 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 > [!WARNING]
 > 生产环境必须启用 [Server 认证与授权](/cn/docs/config/config-authentication/)，通过 IP 白名单及最小权限控制图管理接口的访问，并保留 `audit-*.log` 审计记录。下文非鉴权配置仅用于隔离的本地测试。
 
-> 本页介绍当前 master 的 Graphs API。历史版本的路径和请求体请切换到对应多版本页面： [1.7 版 Graphs API](https://hugegraph.apache.org/versions/1.7/cn/docs/clients/restful-api/graphs/) 或
-> [1.5 版 Graphs API](https://hugegraph.apache.org/versions/1.5/cn/docs/clients/restful-api/graphs/)。
+> 本页介绍当前 master 的 Graphs API。历史版本的路径和请求体请切换到对应多版本页面： [1\.7 版 Graphs API](/1.7/cn/docs/clients/restful-api/graphs/) 或
+> [1\.5 版 Graphs API](/1.5/cn/docs/clients/restful-api/graphs/)。
 
 启用鉴权时，创建、克隆、删除、清空、修改图显示名、读取图配置、设置读模式和手动压缩等操作要求图空间管理权限（`space`）；管理员可按权限继承规则满足。创建或恢复快照、设置数据模式允许图空间管理者或该图所有者操作；列表、详情、数据模式读取和读模式读取按图读取权限校验。Raft API 另要求图空间成员权限。
 
@@ -262,7 +262,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph-xx
 - `serializer` 默认为 `binary`
 - `store` 默认为图名称
 - `nickname` 设置图的显示名，在图空间内必须唯一
-- `schema` 指定初始化该图所用的 [schema 模板](./graphspace)，会被保存为 `schema.init_template`
+- `schema` 指定初始化该图所用的 [schema 模板](/cn/docs/clients/restful-api/graphspace/)，会被保存为 `schema.init_template`
 - `description` 会原样返回在响应中
 
 **RocksDB 示例：**
@@ -1076,7 +1076,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/set_leader?
 
 #### 6.6.5 向 raft 组添加成员
 
-该操作会创建一个异步任务，参见 [Task API](./task)。
+该操作会创建一个异步任务，参见 [Task API](/cn/docs/clients/restful-api/task/)。
 
 ##### Method & Url
 
@@ -1100,7 +1100,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/add_peer?en
 
 #### 6.6.6 从 raft 组移除成员
 
-该操作会创建一个异步任务，参见 [Task API](./task)。
+该操作会创建一个异步任务，参见 [Task API](/cn/docs/clients/restful-api/task/)。
 
 ##### Method & Url
 

@@ -95,7 +95,7 @@ serializer:
 
 > [!TIP]
 > For complete Gremlin syntax rewrites, compatibility requirements, and reference tables, see the
-> [1.8 Gremlin & TinkerPop Migration Guide](../../guides/gremlin-migration-3.8). Additional runtime details are in the
+> [1.8 Gremlin & TinkerPop Migration Guide](/docs/guides/gremlin-migration-3.8/). Additional runtime details are in the
 > [server runtime documentation](https://github.com/apache/hugegraph/blob/master/docs/server-runtime.md).
 
 ## 3 Deploy
@@ -318,7 +318,7 @@ mvn package -DskipTests -ntp -Drocksdb-only
 > cd *hugegraph*/*tool* 
 > ```
 >
-> > note: `${version}` is the version, The latest version can refer to [Download Page](/docs/download/download), or click the link to download directly from the Download page
+> > note: `${version}` is the version, The latest version can refer to [Download Page](/docs/download/download/), or click the link to download directly from the Download page
 >
 > The general entry script for HugeGraph-Tools is `bin/hugegraph`, Users can use the `help` command to view its usage, here only the commands for one-click deployment are introduced.
 >
@@ -860,7 +860,7 @@ response body:
 
 <p id="swaggerui-example"></p>
 
-For the detailed API, please refer to [RESTful-API](/docs/clients/restful-api)
+For the detailed API, please refer to [RESTful-API](/docs/clients/restful-api/)
 
 You can also visit `localhost:8080/swagger-ui/index.html` to check the API.
 
@@ -889,7 +889,7 @@ bin/stop-hugegraph.sh
 
 ## 8 Debug Server with IntelliJ IDEA
 
-Please refer to [Setup Server in IDEA](/docs/contribution-guidelines/hugegraph-server-idea-setup)
+Please refer to [Setup Server in IDEA](/docs/contribution-guidelines/hugegraph-server-idea-setup/)
 
 ---
 

@@ -187,9 +187,9 @@ The engines' `standalone` / `cluster` topologies are independent of these access
 The top-level `metadataCluster` parameter (default `hg-test`) specifies the PD metadata cluster prefix. The Chart injects this value into Server `HG_SERVER_CLUSTER` and Store `PD_CLUSTER`, ensuring Store correctly locates the Schema initialized by Server when processing Vermeer graph scans.
 
 > [!IMPORTANT]
-> `metadataCluster` is a metadata namespace prefix, not a Raft group name. Modifying it **does not** automatically migrate existing graph data. Always preserve the original cluster prefix when enabling Vermeer; if graph load tasks fail with `Schema missing` or `no such vertex label`, check that the namespace prefix matches across all components. Refer to the [Metadata Namespace Operations Guide](./hugegraph-helm-operations.md#metadata-namespace) for details.
+> `metadataCluster` is a metadata namespace prefix, not a Raft group name. Modifying it **does not** automatically migrate existing graph data. Always preserve the original cluster prefix when enabling Vermeer; if graph load tasks fail with `Schema missing` or `no such vertex label`, check that the namespace prefix matches across all components. Refer to the [Metadata Namespace Operations Guide](/docs/quickstart/hugegraph/hugegraph-helm-operations/#metadata-namespace) for details.
 Standard older releases using `hg-test` need no namespace-adoption step. For a custom legacy prefix, follow
-[metadata namespace adoption](./hugegraph-helm-operations.md#metadata-namespace) before upgrading.
+[metadata namespace adoption](/docs/quickstart/hugegraph/hugegraph-helm-operations/#metadata-namespace) before upgrading.
 
 ### Server service identity and graph space
 
@@ -383,7 +383,7 @@ A contradictory budget fails rendering with the relevant parameter names. Storag
 
 The default `helm test` hook checks connectivity and reads. After installation or recovery, also test a new UI login and your application's
 read/write queries.
-For scheduling, NetworkPolicy, rolling updates and recovery, see [Kubernetes operations](./hugegraph-helm-operations.md).
+For scheduling, NetworkPolicy, rolling updates and recovery, see [Kubernetes operations](/docs/quickstart/hugegraph/hugegraph-helm-operations/).
 
 ## 6 Deploy and Use SeaTunnel (Optional Engine) {#6-start-seatunnel}
 

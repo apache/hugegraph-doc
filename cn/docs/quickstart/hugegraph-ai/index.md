@@ -10,8 +10,8 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 
 ## 模块
 
-- [hugegraph-llm-sdk](./hugegraph-llm-sdk.md)：提供 Schema 设计、结构校验与属性图抽取审阅的独立 Python SDK。
-- [hugegraph-mcp](./hugegraph-mcp.md)：通过 MCP 向 AI 客户端提供图查询、Schema 和受控写入工具。
+- [hugegraph-llm-sdk](/cn/docs/quickstart/hugegraph-ai/hugegraph-llm-sdk/)：提供 Schema 设计、结构校验与属性图抽取审阅的独立 Python SDK。
+- [hugegraph-mcp](/cn/docs/quickstart/hugegraph-ai/hugegraph-mcp/)：通过 MCP 向 AI 客户端提供图查询、Schema 和受控写入工具。
 - [hugegraph-llm](https://github.com/apache/hugegraph-ai/tree/main/hugegraph-llm)：知识图谱构建、GraphRAG 和自然语言图查询。
 - [hugegraph-ml](https://github.com/apache/hugegraph-ai/tree/main/hugegraph-ml)：从 HugeGraph 读取图数据并运行图学习模型。
 - [hugegraph-python-client](https://github.com/apache/hugegraph-ai/tree/main/hugegraph-python-client)：管理 Schema、图数据和 Gremlin 查询的 Python SDK。
@@ -91,15 +91,15 @@ cd hugegraph-ml/src
 
 ## 后续阅读
 
-- [HugeGraph-LLM SDK](./hugegraph-llm-sdk.md)
-- [HugeGraph-MCP](./hugegraph-mcp.md)
-- [HugeGraph-LLM](./hugegraph-llm.md)
-- [HugeGraph-LLM 使用流程](./quick_start.md)
-- [配置参考](./config-reference.md)
-- [REST API](./rest-api.md)
-- [HugeGraph-ML](./hugegraph-ml.md)
+- [HugeGraph-LLM SDK](/cn/docs/quickstart/hugegraph-ai/hugegraph-llm-sdk/)
+- [HugeGraph-MCP](/cn/docs/quickstart/hugegraph-ai/hugegraph-mcp/)
+- [HugeGraph-LLM](/cn/docs/quickstart/hugegraph-ai/hugegraph-llm/)
+- [HugeGraph-LLM 使用流程](/cn/docs/quickstart/hugegraph-ai/quick_start/)
+- [配置参考](/cn/docs/quickstart/hugegraph-ai/config-reference/)
+- [REST API](/cn/docs/quickstart/hugegraph-ai/rest-api/)
+- [HugeGraph-ML](/cn/docs/quickstart/hugegraph-ai/hugegraph-ml/)
 - [Python 客户端](/cn/docs/clients/client/hugegraph-client-python/)
-- [Vermeer Python 客户端](./vermeer-python-client.md)
+- [Vermeer Python 客户端](/cn/docs/quickstart/hugegraph-ai/vermeer-python-client/)
 
 ---
 

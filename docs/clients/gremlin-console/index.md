@@ -81,7 +81,7 @@ Older configuration files may reference serializer classes that no longer exist.
    Check the `host` and `port` in `conf/gremlin-server.yaml`. The default `WsAndHttpChannelizer` handles both WebSocket and HTTP requests;
    it does not need to be changed. In `conf/remote.yaml`, `hosts` must contain the Server address reachable from the Console,
    and `port` must match the Gremlin port (default `8182`, not the REST port `8080`).
-   Start Server following the [quick start](/docs/quickstart/hugegraph/hugegraph-server).
+   Start Server following the [quick start](/docs/quickstart/hugegraph/hugegraph-server/).
 
    The current master configuration uses GraphBinary V1 with HugeGraph's type registry:
 

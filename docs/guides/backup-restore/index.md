@@ -7,7 +7,7 @@ LLMS index: [llms.txt](/llms.txt)
 ## Description
 
 Backup exports a graph's schema, vertices, and edges as JSON data. Restore imports that data into a target graph.
-These [HugeGraph-Tools](/docs/quickstart/toolchain/hugegraph-tools) commands support migration, recovery after an upgrade, and graph merging.
+These [HugeGraph-Tools](/docs/quickstart/toolchain/hugegraph-tools/) commands support migration, recovery after an upgrade, and graph merging.
 
 #### Backup
 
@@ -32,7 +32,7 @@ It does not resolve arbitrary schema or data conflicts. Test on a separate targe
 
 ## Instructions
 
-Prepare [HugeGraph-Tools](/docs/quickstart/toolchain/hugegraph-tools) compatible with your Server version, then run the commands from the Tools root directory.
+Prepare [HugeGraph-Tools](/docs/quickstart/toolchain/hugegraph-tools/) compatible with your Server version, then run the commands from the Tools root directory.
 This example restores a source graph on port `8080` to an empty target on port `8081`.
 Both Servers and the target graph must already exist and be running. Adjust the addresses and graph names for your deployment.
 
@@ -46,7 +46,7 @@ BACKUP_DIR="$PWD/data/hugegraph-backup"
 
 With authentication enabled, add `--user <user> --password <password>` before the subcommand in each Tools command.
 The account needs the relevant graph access and graph-mode management permissions.
-See the [Tools reference](/docs/quickstart/toolchain/hugegraph-tools) for connection and credential options.
+See the [Tools reference](/docs/quickstart/toolchain/hugegraph-tools/) for connection and credential options.
 
 #### Backup
 
@@ -115,7 +115,7 @@ and sampling vertex and edge properties and endpoints to ensure complete data in
 
 #### Help
 
-For additional options on compression, concurrency, and selective type backup, see the [Tools reference](/docs/quickstart/toolchain/hugegraph-tools).
+For additional options on compression, concurrency, and selective type backup, see the [Tools reference](/docs/quickstart/toolchain/hugegraph-tools/).
 Before performing cross-major-version restores, verify backup file compatibility in a test environment first.
 
 ## API description for Backup/Restore usage and implementation

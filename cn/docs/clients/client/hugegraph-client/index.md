@@ -383,7 +383,7 @@ public class BatchExample {
 
 #### 4.4 运行 Example
 
-1. [启动 HugeGraph Server](/cn/docs/quickstart/hugegraph/hugegraph-server)，在图空间 `DEFAULT` 中准备名为 `hugegraph` 的测试图。
+1. [启动 HugeGraph Server](/cn/docs/quickstart/hugegraph/hugegraph-server/)，在图空间 `DEFAULT` 中准备名为 `hugegraph` 的测试图。
 1. 将 Maven 工程的 JDK 设为 17，把所选示例中 `HugeClient.builder(...)` 和 `configUser(...)` 的 Server 地址、图空间、图名和凭据改为实际配置。
    Server 未开启鉴权时，省略 `configUser(...)`。
 1. 在 IDE 中运行 `SingleExample.main()` 或 `BatchExample.main()`。两个示例都会创建 Schema 和图数据、打印结果并关闭客户端。

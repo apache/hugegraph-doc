@@ -9,7 +9,7 @@ It supports schema inspection, structured graph queries, controlled writes, and 
 The MCP client starts a local process and communicates over STDIO. This process is not HugeGraph Server and does not expose an HTTP MCP endpoint.
 
 Ordinary graph queries connect directly to HugeGraph Server. Query generation, extraction, and embedding refresh also require
-[HugeGraph-LLM](./hugegraph-llm.md), where model credentials are configured.
+[HugeGraph-LLM](/docs/quickstart/hugegraph-ai/hugegraph-llm/), where model credentials are configured.
 
 ## Requirements
 
@@ -17,7 +17,7 @@ Ordinary graph queries connect directly to HugeGraph Server. Query generation, e
   A separate HugeGraph-LLM service must also meet that module's Python requirements.
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) and an MCP client that supports STDIO.
 - HugeGraph Server 1.7.0 or later, reachable from the MCP process. The default graph path is `DEFAULT/hugegraph` and uses the graphspace API.
-- An existing graph and an account with the required permissions. See [authentication and authorization](../../config/config-authentication.md).
+- An existing graph and an account with the required permissions. See [authentication and authorization](/docs/config/config-authentication/).
 
 ## Installation and Connection
 
@@ -173,7 +173,7 @@ The following defaults apply to published version `1.7.1`. HugeGraph credentials
 
 ### Optional AI Features
 
-Configure and start the model service using the [HugeGraph-LLM guide](./hugegraph-llm.md), then add these entries to the MCP client's `env`:
+Configure and start the model service using the [HugeGraph-LLM guide](/docs/quickstart/hugegraph-ai/hugegraph-llm/), then add these entries to the MCP client's `env`:
 
 ```json
 {
@@ -212,7 +212,7 @@ an established MCP connection or successful HTTP status alone does not prove tha
 
 ## Next Steps
 
-- [HugeGraph-LLM](./hugegraph-llm.md)
+- [HugeGraph-LLM](/docs/quickstart/hugegraph-ai/hugegraph-llm/)
 - [HugeGraph-MCP source and README](https://github.com/apache/hugegraph-ai/tree/main/hugegraph-mcp)
 - [Integration checks](https://github.com/apache/hugegraph-ai/blob/main/hugegraph-mcp/docs/integration.md)
 - [PyPI package](https://pypi.org/project/hugegraph-mcp/)

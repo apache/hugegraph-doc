@@ -46,7 +46,7 @@ curl -u 'admin:<password>' \
 > **Protect Basic Authentication credentials**
 >
 > Basic Authentication only Base64-encodes `username:password`; it does not encrypt credentials. Use HTTPS for network transmission. See [HTTPS
-configuration](config-https).
+configuration](/docs/config/config-https/).
 
 > [!WARNING]
 > **JWT risks in older versions**

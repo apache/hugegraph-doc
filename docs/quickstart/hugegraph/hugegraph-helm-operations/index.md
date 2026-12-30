@@ -4,7 +4,7 @@ LLMS index: [llms.txt](/llms.txt)
 
 ---
 
-This guide accompanies [Helm deployment](./hugegraph-helm.md). Detailed lifecycle checks and recovery notes are maintained in the
+This guide accompanies [Helm deployment](/docs/quickstart/hugegraph/hugegraph-helm/). Detailed lifecycle checks and recovery notes are maintained in the
 [operations reference](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md); all parameters are commented in `values.yaml`.
 Commands assume release/namespace `hugegraph`; substitute the actual workload names if overridden.
 

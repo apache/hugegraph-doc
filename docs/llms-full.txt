@@ -16,11 +16,11 @@ Apache HugeGraph includes graph database, graph computing, and graph AI componen
 
 | I want to... | Start here |
 |----------|-----------|
-| **Run graph queries** (OLTP) | [HugeGraph Server Quick Start](quickstart/hugegraph/hugegraph-server) |
-| **Run graph algorithms** (OLAP) | [HugeGraph Computing](quickstart/computing/hugegraph-vermeer) |
-| **Build Graph + AI applications** | [HugeGraph-AI](quickstart/hugegraph-ai/quick_start) |
-| **Batch import data** | [HugeGraph Loader](quickstart/toolchain/hugegraph-loader), [SeaTunnel](/docs/quickstart/toolchain/import/hugegraph-seatunnel-connector/) |
-| **Visualize and manage graphs** | [Hubble Web UI](quickstart/toolchain/hugegraph-hubble) |
+| **Run graph queries** (OLTP) | [HugeGraph Server Quick Start](/docs/quickstart/hugegraph/hugegraph-server/) |
+| **Run graph algorithms** (OLAP) | [HugeGraph Computing](/docs/quickstart/computing/hugegraph-vermeer/) |
+| **Build Graph + AI applications** | [HugeGraph-AI](/docs/quickstart/hugegraph-ai/quick_start/) |
+| **Batch import data** | [HugeGraph Loader](/docs/quickstart/toolchain/hugegraph-loader/), [SeaTunnel](/docs/quickstart/toolchain/import/hugegraph-seatunnel-connector/) |
+| **Visualize and manage graphs** | [Hubble Web UI](/docs/quickstart/toolchain/hugegraph-hubble/) |
 
 ### Ecosystem Overview
 
@@ -57,7 +57,7 @@ Apache HugeGraph includes graph database, graph computing, and graph AI componen
 | **Standalone** | Server + RocksDB | Development, testing, Graph AI, and small to medium-scale production environments | ≤ 2 TB |
 | **Distributed** | Server + PD + Store (HStore) | Production, horizontal scaling, and multi-replica deployment | ≤ 1 PB |
 
-See the [system introduction](introduction/) and the corresponding quick-start guides for each component's scope and startup instructions.
+See the [system introduction](/docs/introduction/) and the corresponding quick-start guides for each component's scope and startup instructions.
 
 ---
 
@@ -337,7 +337,7 @@ serializer:
 
 > [!TIP]
 > For complete Gremlin syntax rewrites, compatibility requirements, and reference tables, see the
-> [1.8 Gremlin & TinkerPop Migration Guide](../../guides/gremlin-migration-3.8). Additional runtime details are in the
+> [1.8 Gremlin & TinkerPop Migration Guide](/docs/guides/gremlin-migration-3.8/). Additional runtime details are in the
 > [server runtime documentation](https://github.com/apache/hugegraph/blob/master/docs/server-runtime.md).
 
 ## 3 Deploy
@@ -560,7 +560,7 @@ mvn package -DskipTests -ntp -Drocksdb-only
 > cd *hugegraph*/*tool* 
 > ```
 >
-> > note: `${version}` is the version, The latest version can refer to [Download Page](/docs/download/download), or click the link to download directly from the Download page
+> > note: `${version}` is the version, The latest version can refer to [Download Page](/docs/download/download/), or click the link to download directly from the Download page
 >
 > The general entry script for HugeGraph-Tools is `bin/hugegraph`, Users can use the `help` command to view its usage, here only the commands for one-click deployment are introduced.
 >
@@ -1102,7 +1102,7 @@ response body:
 
 <p id="swaggerui-example"></p>
 
-For the detailed API, please refer to [RESTful-API](/docs/clients/restful-api)
+For the detailed API, please refer to [RESTful-API](/docs/clients/restful-api/)
 
 You can also visit `localhost:8080/swagger-ui/index.html` to check the API.
 
@@ -1131,7 +1131,7 @@ bin/stop-hugegraph.sh
 
 ## 8 Debug Server with IntelliJ IDEA
 
-Please refer to [Setup Server in IDEA](/docs/contribution-guidelines/hugegraph-server-idea-setup)
+Please refer to [Setup Server in IDEA](/docs/contribution-guidelines/hugegraph-server-idea-setup/)
 
 ---
 
@@ -1352,7 +1352,7 @@ g.V(pluto).out('brother').as('god').out('lives').as('place').select('god','place
 g.V(pluto).out('brother').as('god').out('lives').as('place').select('god','place').by('name')
 ```
 
-It is recommended to use [HugeGraph-Hubble](/docs/quickstart/toolchain/hugegraph-hubble) to execute the above code visually. Additionally, the code can be executed through various other methods such as HugeGraph-Client, HugeGraph-Api, GremlinConsole, and GremlinDriver.
+It is recommended to use [HugeGraph-Hubble](/docs/quickstart/toolchain/hugegraph-hubble/) to execute the above code visually. Additionally, the code can be executed through various other methods such as HugeGraph-Client, HugeGraph-Api, GremlinConsole, and GremlinDriver.
 
 #### 3.2 Summary
 
@@ -2502,7 +2502,7 @@ The example below shows a single Store node. If all three nodes are configured c
 
 #### 7.3 Minimal Graph Read/Write Verification
 
-After Store appears as `Up` in PD, start an HStore-backed Server connected to the same PD cluster. See the [Server Quick Start](./hugegraph-server.md). Once `GET /versions` responds and the default `hugegraph` graph is loaded, create a property key, vertex label, and vertex, then read it:
+After Store appears as `Up` in PD, start an HStore-backed Server connected to the same PD cluster. See the [Server Quick Start](/docs/quickstart/hugegraph/hugegraph-server/). Once `GET /versions` responds and the default `hugegraph` graph is loaded, create a property key, vertex label, and vertex, then read it:
 
 ```bash
 SERVER_URL=http://localhost:8080
@@ -2667,7 +2667,7 @@ The master entrypoint requires all five mandatory variables, builds `SPRING_APPL
 
 Docker `HEALTHCHECK` polls `/v1/health` every 15 seconds, confirming only REST listener liveness, not a Raft quorum. Compose uses the same liveness check; verify `/v1/ready` separately before starting Store. Containers run Java in the foreground and exit when Java exits; automatic restart requires a Docker restart policy. Inspect logs with `docker logs <container-name>`.
 
-See the [Store Docker section](./hugegraph-hstore.md#33-docker-deployment) and [docker/README.md](https://github.com/apache/hugegraph/blob/master/docker/README.md) for master Compose and the minimal topology. When starting the full topology with Hubble, first generate the untracked Hubble configuration described in that README.
+See the [Store Docker section](/docs/quickstart/hugegraph/hugegraph-hstore/#33-docker-deployment) and [docker/README.md](https://github.com/apache/hugegraph/blob/master/docker/README.md) for master Compose and the minimal topology. When starting the full topology with Hubble, first generate the untracked Hubble configuration described in that README.
 
 
 ### 4 Configuration
@@ -4211,7 +4211,7 @@ Currently supported data sources include:
 
 Local disk files and HDFS files support resumable uploads.
 
-> Note: HugeGraph-Loader requires HugeGraph Server service, please refer to [HugeGraph-Server Quick Start](/docs/quickstart/hugegraph/hugegraph-server) to download and start Server
+> Note: HugeGraph-Loader requires HugeGraph Server service, please refer to [HugeGraph-Server Quick Start](/docs/quickstart/hugegraph/hugegraph-server/) to download and start Server
 
 > **Concurrent imports**: Loader on the master branch supports LOADING owner protection on the same Server instance when the Server's `GET .../mode/owners` returns `protocol: 1`. Servers without this endpoint retain legacy import behavior without this protection; see the compatibility notes below.
 
@@ -4261,7 +4261,7 @@ The specific data loading process can be referenced under [4.5 User Docker to lo
 
 #### 2.2 Download the compiled archive
 
-Choose a published Toolchain archive from the [download page](/docs/download/download) and extract it.
+Choose a published Toolchain archive from the [download page](/docs/download/download/) and extract it.
 A release may not include all `master` functionality; use the source build below for the implementation described here.
 
 #### 2.3 Clone source code to compile and install
@@ -5687,52 +5687,56 @@ CREATE TABLE knows (
 INSERT INTO knows VALUES ('marko', 'vadas', 2010);
 ```
 
-> [!DETAILS]- Expand the configuration and save it as config/sql2graph-knows.conf
-> ```hocon
-> env {
->   job.mode = "BATCH"
-> }
->
-> source {
->   Jdbc {
->     url = "jdbc:mysql://mysql:3306/demo?useSSL=false&serverTimezone=UTC"
->     driver = "com.mysql.cj.jdbc.Driver"
->     username = "seatunnel"
->     password = "change_me"
->     query = "SELECT source_name, target_name, since FROM knows ORDER BY source_name, target_name"
->   }
-> }
->
-> sink {
->   HugeGraph {
->     host = "hugegraph"
->     port = 8080
->     graph_name = "hugegraph"
->     graph_space = "DEFAULT"
->     batch_failure_fallback = false
->     check_vertex = true
->     mappings = [
->       {
->         type = "EDGE"
->         label = "knows"
->         sourceConfig = {
->           label = "person"
->           idFields = ["source_name"]
->         }
->         targetConfig = {
->           label = "person"
->           idFields = ["target_name"]
->         }
->         fieldMapping = {
->           source_name = "name"
->           target_name = "name"
->         }
->         properties = ["since"]
->       }
->     ]
->   }
-> }
-> ```
+<details>
+<summary>Expand the configuration and save it as config/sql2graph-knows.conf</summary>
+
+```hocon
+env {
+  job.mode = "BATCH"
+}
+
+source {
+  Jdbc {
+    url = "jdbc:mysql://mysql:3306/demo?useSSL=false&serverTimezone=UTC"
+    driver = "com.mysql.cj.jdbc.Driver"
+    username = "seatunnel"
+    password = "change_me"
+    query = "SELECT source_name, target_name, since FROM knows ORDER BY source_name, target_name"
+  }
+}
+
+sink {
+  HugeGraph {
+    host = "hugegraph"
+    port = 8080
+    graph_name = "hugegraph"
+    graph_space = "DEFAULT"
+    batch_failure_fallback = false
+    check_vertex = true
+    mappings = [
+      {
+        type = "EDGE"
+        label = "knows"
+        sourceConfig = {
+          label = "person"
+          idFields = ["source_name"]
+        }
+        targetConfig = {
+          label = "person"
+          idFields = ["target_name"]
+        }
+        fieldMapping = {
+          source_name = "name"
+          target_name = "name"
+        }
+        properties = ["since"]
+      }
+    ]
+  }
+}
+```
+
+</details>
 
 After the vertex job succeeds, run the edge job:
 
@@ -7077,48 +7081,52 @@ helm/hugegraph/examples/seatunnel/clone/
 
 Source adds a `~id` column for the original ID, and Sink stores it as a string. Do not declare `~id` in `schema.fields`; manually declaring this reserved column is rejected.
 
-> [!DETAILS]- Expand the configuration and save it as config/graph2graph-person.conf
-> ```hocon
-> env {
->   job.mode = "BATCH"
-> }
->
-> source {
->   HugeGraph {
->     host = "source-hugegraph"
->     port = 8080
->     graph_name = "hugegraph"
->     graph_space = "DEFAULT"
->     label = "person"
->     label_type = "VERTEX"
->     schema = {
->       fields = {
->         name = "string"
->         age = "int"
->       }
->     }
->   }
-> }
->
-> sink {
->   HugeGraph {
->     host = "target-hugegraph"
->     port = 8080
->     graph_name = "hugegraph"
->     graph_space = "DEFAULT"
->     batch_failure_fallback = false
->     mappings = [
->       {
->         type = "VERTEX"
->         label = "person"
->         idStrategy = "CUSTOMIZE_STRING"
->         idFields = ["~id"]
->         properties = ["name", "age"]
->       }
->     ]
->   }
-> }
-> ```
+<details>
+<summary>Expand the configuration and save it as config/graph2graph-person.conf</summary>
+
+```hocon
+env {
+  job.mode = "BATCH"
+}
+
+source {
+  HugeGraph {
+    host = "source-hugegraph"
+    port = 8080
+    graph_name = "hugegraph"
+    graph_space = "DEFAULT"
+    label = "person"
+    label_type = "VERTEX"
+    schema = {
+      fields = {
+        name = "string"
+        age = "int"
+      }
+    }
+  }
+}
+
+sink {
+  HugeGraph {
+    host = "target-hugegraph"
+    port = 8080
+    graph_name = "hugegraph"
+    graph_space = "DEFAULT"
+    batch_failure_fallback = false
+    mappings = [
+      {
+        type = "VERTEX"
+        label = "person"
+        idStrategy = "CUSTOMIZE_STRING"
+        idFields = ["~id"]
+        properties = ["name", "age"]
+      }
+    ]
+  }
+}
+```
+
+</details>
 
 ```bash
 ./bin/seatunnel.sh --config ./config/graph2graph-person.conf -m local
@@ -7128,54 +7136,58 @@ Source adds a `~id` column for the original ID, and Sink stores it as a string. 
 
 After the vertex job succeeds, use the `~source_id` and `~target_id` columns added by Source to locate endpoints. Because the previous job preserved the original IDs, these columns can refer directly to vertices in the target graph.
 
-> [!DETAILS]- Expand the configuration and save it as config/graph2graph-knows.conf
-> ```hocon
-> env {
->   job.mode = "BATCH"
-> }
->
-> source {
->   HugeGraph {
->     host = "source-hugegraph"
->     port = 8080
->     graph_name = "hugegraph"
->     graph_space = "DEFAULT"
->     label = "knows"
->     label_type = "EDGE"
->     schema = {
->       fields = {
->         since = "int"
->       }
->     }
->   }
-> }
->
-> sink {
->   HugeGraph {
->     host = "target-hugegraph"
->     port = 8080
->     graph_name = "hugegraph"
->     graph_space = "DEFAULT"
->     check_vertex = true
->     batch_failure_fallback = false
->     mappings = [
->       {
->         type = "EDGE"
->         label = "knows"
->         sourceConfig = {
->           label = "person"
->           idFields = ["~source_id"]
->         }
->         targetConfig = {
->           label = "person"
->           idFields = ["~target_id"]
->         }
->         properties = ["since"]
->       }
->     ]
->   }
-> }
-> ```
+<details>
+<summary>Expand the configuration and save it as config/graph2graph-knows.conf</summary>
+
+```hocon
+env {
+  job.mode = "BATCH"
+}
+
+source {
+  HugeGraph {
+    host = "source-hugegraph"
+    port = 8080
+    graph_name = "hugegraph"
+    graph_space = "DEFAULT"
+    label = "knows"
+    label_type = "EDGE"
+    schema = {
+      fields = {
+        since = "int"
+      }
+    }
+  }
+}
+
+sink {
+  HugeGraph {
+    host = "target-hugegraph"
+    port = 8080
+    graph_name = "hugegraph"
+    graph_space = "DEFAULT"
+    check_vertex = true
+    batch_failure_fallback = false
+    mappings = [
+      {
+        type = "EDGE"
+        label = "knows"
+        sourceConfig = {
+          label = "person"
+          idFields = ["~source_id"]
+        }
+        targetConfig = {
+          label = "person"
+          idFields = ["~target_id"]
+        }
+        properties = ["since"]
+      }
+    ]
+  }
+}
+```
+
+</details>
 
 ```bash
 ./bin/seatunnel.sh --config ./config/graph2graph-knows.conf -m local
@@ -7289,9 +7301,9 @@ flowchart TB
 
 Job configuration can be submitted through the Kubernetes Operator or YARN. Workers read graph data through the HugeGraph Server REST API and can write results back according to the output configuration. With HDFS input or output, workers access HDFS directly. The master uses etcd to coordinate BSP jobs.
 
-- [Vermeer Quick Start](./hugegraph-vermeer.md) — Memory-first high-performance graph computing engine for fast OLAP algorithms.
-- [Computer Quick Start](./hugegraph-computer.md) — Distributed Java BSP/Pregel computing framework for large-scale iterative graph analysis.
-- [Computer Configuration Reference](./hugegraph-computer-config.md) — Configuration properties for Computer jobs and Kubernetes CRD resources.
+- [Vermeer Quick Start](/docs/quickstart/computing/hugegraph-vermeer/) — Memory-first high-performance graph computing engine for fast OLAP algorithms.
+- [Computer Quick Start](/docs/quickstart/computing/hugegraph-computer/) — Distributed Java BSP/Pregel computing framework for large-scale iterative graph analysis.
+- [Computer Configuration Reference](/docs/quickstart/computing/hugegraph-computer-config/) — Configuration properties for Computer jobs and Kubernetes CRD resources.
 - [Computer Source Code](https://github.com/apache/hugegraph-computer) — Source repository containing both Vermeer and Computer engines.
 {.cards}
 
@@ -9016,8 +9028,8 @@ LLMS index: [llms.txt](/llms.txt)
 
 ## Modules
 
-- [hugegraph-llm-sdk](./hugegraph-llm-sdk.md): standalone Python SDK for schema design, validation, and reviewed property-graph extraction.
-- [hugegraph-mcp](./hugegraph-mcp.md): graph queries, schema tools, and controlled writes for AI clients through MCP.
+- [hugegraph-llm-sdk](/docs/quickstart/hugegraph-ai/hugegraph-llm-sdk/): standalone Python SDK for schema design, validation, and reviewed property-graph extraction.
+- [hugegraph-mcp](/docs/quickstart/hugegraph-ai/hugegraph-mcp/): graph queries, schema tools, and controlled writes for AI clients through MCP.
 - [hugegraph-llm](https://github.com/apache/hugegraph-ai/tree/main/hugegraph-llm): knowledge graph construction, GraphRAG, and natural-language graph queries.
 - [hugegraph-ml](https://github.com/apache/hugegraph-ai/tree/main/hugegraph-ml): reads graph data from HugeGraph and runs graph learning models.
 - [hugegraph-python-client](https://github.com/apache/hugegraph-ai/tree/main/hugegraph-python-client): a Python SDK for managing schemas and graph data and running Gremlin queries.
@@ -9097,15 +9109,15 @@ Example scripts are under `hugegraph-ml/src/hugegraph_ml/examples/`.
 
 ## Next Steps
 
-- [HugeGraph-LLM SDK](./hugegraph-llm-sdk.md)
-- [HugeGraph-MCP](./hugegraph-mcp.md)
-- [HugeGraph-LLM](./hugegraph-llm.md)
-- [HugeGraph-LLM workflow](./quick_start.md)
-- [Configuration reference](./config-reference.md)
-- [REST API](./rest-api.md)
-- [HugeGraph-ML](./hugegraph-ml.md)
+- [HugeGraph-LLM SDK](/docs/quickstart/hugegraph-ai/hugegraph-llm-sdk/)
+- [HugeGraph-MCP](/docs/quickstart/hugegraph-ai/hugegraph-mcp/)
+- [HugeGraph-LLM](/docs/quickstart/hugegraph-ai/hugegraph-llm/)
+- [HugeGraph-LLM workflow](/docs/quickstart/hugegraph-ai/quick_start/)
+- [Configuration reference](/docs/quickstart/hugegraph-ai/config-reference/)
+- [REST API](/docs/quickstart/hugegraph-ai/rest-api/)
+- [HugeGraph-ML](/docs/quickstart/hugegraph-ai/hugegraph-ml/)
 - [Python client](/docs/clients/client/hugegraph-client-python/)
-- [Vermeer Python Client](./vermeer-python-client.md)
+- [Vermeer Python Client](/docs/quickstart/hugegraph-ai/vermeer-python-client/)
 
 ---
 
@@ -9137,7 +9149,7 @@ LLMS index: [llms.txt](/llms.txt)
 
 ---
 
-Follow the Web UI to build indexes, query documents, and generate Gremlin. See [HugeGraph-LLM](./hugegraph-llm.md) for startup instructions.
+Follow the Web UI to build indexes, query documents, and generate Gremlin. See [HugeGraph-LLM](/docs/quickstart/hugegraph-ai/hugegraph-llm/) for startup instructions.
 
 Prepare a reachable HugeGraph Server, a generation model, and an embedding model. Viewing settings or running handwritten Gremlin in
 `Graph Tools` needs no model. Document vectors require embeddings; graph extraction and answers also require an LLM.
@@ -9360,7 +9372,7 @@ Return only one ```gremlin``` code block.
 
 A small model can generate incorrect IDs, change name capitalization, or use filters that do not meet the graph's index requirements.
 Check the returned data before treating a query as successful. The Web UI executes generated queries directly, so use a dedicated test graph.
-To generate a query without executing it, select the corresponding output types in the [REST API](./rest-api.md).
+To generate a query without executing it, select the corresponding output types in the [REST API](/docs/quickstart/hugegraph-ai/rest-api/).
 
 A custom prompt must retain `{query}`, `{schema}`, `{example}`, and `{vertices}`. The REST API rejects it if any placeholder is missing.
 
@@ -9386,7 +9398,7 @@ Set `LANGUAGE=EN` or `LANGUAGE=CN` in `hugegraph-llm/.env`, then restart the ser
 
 ## 6. REST Calls
 
-The Web UI and REST API use the same pipeline. For application integration, use `/rag`, `/rag/graph`, `/graph/extract`, and `/text2gremlin`; see the [REST API](./rest-api.md) for request formats.
+The Web UI and REST API use the same pipeline. For application integration, use `/rag`, `/rag/graph`, `/graph/extract`, and `/text2gremlin`; see the [REST API](/docs/quickstart/hugegraph-ai/rest-api/) for request formats.
 
 ---
 
@@ -9556,7 +9568,7 @@ cd hugegraph-ai
 uv sync --package hugegraph-llm --extra vectordb
 ```
 
-See the [workflow guide](./quick_start.md), the [configuration reference](./config-reference.md), and the [REST API](./rest-api.md) for details.
+See the [workflow guide](/docs/quickstart/hugegraph-ai/quick_start/), the [configuration reference](/docs/quickstart/hugegraph-ai/config-reference/), and the [REST API](/docs/quickstart/hugegraph-ai/rest-api/) for details.
 
 ## Programmatic Use
 
@@ -9629,7 +9641,7 @@ It supports schema inspection, structured graph queries, controlled writes, and 
 The MCP client starts a local process and communicates over STDIO. This process is not HugeGraph Server and does not expose an HTTP MCP endpoint.
 
 Ordinary graph queries connect directly to HugeGraph Server. Query generation, extraction, and embedding refresh also require
-[HugeGraph-LLM](./hugegraph-llm.md), where model credentials are configured.
+[HugeGraph-LLM](/docs/quickstart/hugegraph-ai/hugegraph-llm/), where model credentials are configured.
 
 ## Requirements
 
@@ -9637,7 +9649,7 @@ Ordinary graph queries connect directly to HugeGraph Server. Query generation, e
   A separate HugeGraph-LLM service must also meet that module's Python requirements.
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) and an MCP client that supports STDIO.
 - HugeGraph Server 1.7.0 or later, reachable from the MCP process. The default graph path is `DEFAULT/hugegraph` and uses the graphspace API.
-- An existing graph and an account with the required permissions. See [authentication and authorization](../../config/config-authentication.md).
+- An existing graph and an account with the required permissions. See [authentication and authorization](/docs/config/config-authentication/).
 
 ## Installation and Connection
 
@@ -9793,7 +9805,7 @@ The following defaults apply to published version `1.7.1`. HugeGraph credentials
 
 ### Optional AI Features
 
-Configure and start the model service using the [HugeGraph-LLM guide](./hugegraph-llm.md), then add these entries to the MCP client's `env`:
+Configure and start the model service using the [HugeGraph-LLM guide](/docs/quickstart/hugegraph-ai/hugegraph-llm/), then add these entries to the MCP client's `env`:
 
 ```json
 {
@@ -9832,7 +9844,7 @@ an established MCP connection or successful HTTP status alone does not prove tha
 
 ## Next Steps
 
-- [HugeGraph-LLM](./hugegraph-llm.md)
+- [HugeGraph-LLM](/docs/quickstart/hugegraph-ai/hugegraph-llm/)
 - [HugeGraph-MCP source and README](https://github.com/apache/hugegraph-ai/tree/main/hugegraph-mcp)
 - [Integration checks](https://github.com/apache/hugegraph-ai/blob/main/hugegraph-mcp/docs/integration.md)
 - [PyPI package](https://pypi.org/project/hugegraph-mcp/)
@@ -10913,8 +10925,8 @@ LLMS index: [llms.txt](/llms.txt)
 
 ---
 
-> This section documents the REST API on current master. For historical APIs, switch to the versioned [HugeGraph 1.7 RESTful API documentation](https://hugegraph.apache.org/versions/1.7/docs/clients/restful-api/) or
-> [HugeGraph 1.5 RESTful API documentation](https://hugegraph.apache.org/versions/1.5/docs/clients/restful-api/).
+> This section documents the REST API on current master. For historical APIs, switch to the versioned [HugeGraph 1\.7 RESTful API documentation](/1.7/docs/clients/restful-api/) or
+> [HugeGraph 1\.5 RESTful API documentation](/1.5/docs/clients/restful-api/).
 >
 > The default graph space is `DEFAULT`.
 
@@ -10922,7 +10934,7 @@ HugeGraph provides a comprehensive RESTful HTTP API covering Schema management, 
 graph and GraphSpace operations, authentication, and analytical tasks. The default GraphSpace is `DEFAULT`.
 
 After starting Server, open `http://localhost:8080/swagger-ui/index.html` to view the OpenAPI page.
-[See the usage example](/docs/quickstart/hugegraph/hugegraph-server#swaggerui-example).
+[See the usage example](/docs/quickstart/hugegraph/hugegraph-server/#swaggerui-example).
 
 [comment]: <> (- Graph Schema)
 
@@ -11017,8 +11029,8 @@ LLMS index: [llms.txt](/llms.txt)
 > [!WARNING]
 > In production, enable [Server authentication and authorization](/docs/config/config-authentication/), restrict graph management with an IP allowlist and minimum permissions, and retain `audit-*.log` audit records. Unauthenticated settings below are only for isolated local tests.
 
-> This page documents the Graphs API on current master. For historical paths and request bodies, use the [1.7 Graphs API](https://hugegraph.apache.org/versions/1.7/docs/clients/restful-api/graphs/) or
-> [1.5 Graphs API](https://hugegraph.apache.org/versions/1.5/docs/clients/restful-api/graphs/).
+> This page documents the Graphs API on current master. For historical paths and request bodies, use the [1\.7 Graphs API](/1.7/docs/clients/restful-api/graphs/) or
+> [1\.5 Graphs API](/1.5/docs/clients/restful-api/graphs/).
 
 With authentication enabled, creation, cloning, deletion, clearing, display-name changes, graph-configuration reads, read-mode changes, and manual compaction require graph-space management permission (`space`); administrators can satisfy it through permission inheritance. Snapshot creation/restoration and data-mode changes allow graph-space managers or the graph owner. Listing, details, and data/read-mode queries use graph read permissions. Raft APIs additionally require graph-space membership.
 
@@ -12110,7 +12122,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/set_leader?
 
 #### 6.6.5 Add a peer to a raft group
 
-This schedules an asynchronous task, see [Task API](./task).
+This schedules an asynchronous task, see [Task API](/docs/clients/restful-api/task/).
 
 ##### Method & Url
 
@@ -12134,7 +12146,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/raft/add_peer?en
 
 #### 6.6.6 Remove a peer from a raft group
 
-This schedules an asynchronous task, see [Task API](./task).
+This schedules an asynchronous task, see [Task API](/docs/clients/restful-api/task/).
 
 ##### Method & Url
 
@@ -12567,7 +12579,7 @@ Every graphspace carries four built-in roles, so that a user or a group can be g
 - `analyst`: analyst of the graphspace
 - `observer`: read-only role, it can be narrowed to a single graph by passing `graph`
 
-`user` accepts either a user name or a group name. Whether the current user holds a default role can also be checked with `GET /graphspaces/{graphspace}/auth/managers/default`, see [Authentication API](./auth).
+`user` accepts either a user name or a group name. Whether the current user holds a default role can also be checked with `GET /graphspaces/{graphspace}/auth/managers/default`, see [Authentication API](/docs/clients/restful-api/auth/).
 
 #### 2.0.7 Grant a default role
 
@@ -12678,7 +12690,7 @@ DELETE http://localhost:8080/graphspaces/gs1/role?user=boss&role=analyst
 
 **Schema templates**
 
-A schema template stores a Gremlin schema script under a name, so that a new graph can be initialized with it by passing `schema` when the graph is created, see [Graphs API](./graphs). A template can be updated or deleted by its creator, by a manager of the graphspace, or by an administrator.
+A schema template stores a Gremlin schema script under a name, so that a new graph can be initialized with it by passing `schema` when the graph is created, see [Graphs API](/docs/clients/restful-api/graphs/). A template can be updated or deleted by its creator, by a manager of the graphspace, or by an administrator.
 
 #### 2.0.10 Create a schema template
 
@@ -12825,8 +12837,8 @@ LLMS index: [llms.txt](/llms.txt)
 
 ---
 
-> **Version notes**: This page documents current `master`. For historical behavior, use the [1.7 Authentication API](https://hugegraph.apache.org/versions/1.7/docs/clients/restful-api/auth/) or
-> [1.5 Authentication API](https://hugegraph.apache.org/versions/1.5/docs/clients/restful-api/auth/).
+> **Version notes**: This page documents current `master`. For historical behavior, use the [1\.7 Authentication API](/1.7/docs/clients/restful-api/auth/) or
+> [1\.5 Authentication API](/1.5/docs/clients/restful-api/auth/).
 >
 > Users, graph-space groups, resources, memberships, and permission grants use `/graphspaces/{graphspace}/auth/...`. Login, logout, and token verification remain at `/auth/login`, `/auth/logout`, and `/auth/verify`; default graph-space roles are under `/graphspaces/{graphspace}/role`. Source retains top-level `/auth/groups`; this page's group examples use the graph-space API.
 
@@ -13896,7 +13908,7 @@ GET http://localhost:8080/graphspaces/DEFAULT/auth/accesses/{access_id}
 
 ### 10.7 Graphspace Manager (Manager) API
 
-> **Note**: Before using the following APIs, you need to create a graphspace first. For example, create a graphspace named `gs1` via the [Graphspace API](./graphspace). The examples below assume that `gs1` already exists.
+> **Note**: Before using the following APIs, you need to create a graphspace first. For example, create a graphspace named `gs1` via the [Graphspace API](/docs/clients/restful-api/graphspace/). The examples below assume that `gs1` already exists.
 
 > **Note**: The manager APIs only work when the server runs in PD mode. In standalone mode they return `400` with the message `GraphSpace management is not supported in standalone mode`.
 
@@ -14053,7 +14065,7 @@ The returned roles are a subset of `ADMIN`, `SPACE` and `SPACE_MEMBER`; `NONE` i
 
 #### 10.7.6 Check whether the current login user holds a default role
 
-Default roles are the built-in roles of a graphspace, see [Graphspace API](./graphspace). Valid `role` values are `space`, `space_member`, `analyst` and `observer`; `graph` is only taken into account for the `observer` role.
+Default roles are the built-in roles of a graphspace, see [Graphspace API](/docs/clients/restful-api/graphspace/). Valid `role` values are `space`, `space_member`, `analyst` and `observer`; `graph` is only taken into account for the `observer` role.
 
 ##### Params
 
@@ -15311,7 +15323,7 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/vertexl
 
 Note:
 
-> You can use `GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1` (where "1" is the task_id) to query the execution status of the asynchronous task. For more information, refer to the [Asynchronous Task RESTful API](./task).
+> You can use `GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1` (where "1" is the task_id) to query the execution status of the asynchronous task. For more information, refer to the [Asynchronous Task RESTful API](/docs/clients/restful-api/task/).
 
 ---
 
@@ -15640,7 +15652,7 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/edgelab
 
 Note:
 
-> You can query the execution status of an asynchronous task by using `GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1` (where "1" is the task_id). For more information, refer to the [Asynchronous Task RESTful API](./task).
+> You can query the execution status of an asynchronous task by using `GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1` (where "1" is the task_id). For more information, refer to the [Asynchronous Task RESTful API](/docs/clients/restful-api/task/).
 
 ---
 
@@ -15833,7 +15845,7 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/indexla
 
 Note:
 
-> You can query the execution status of an asynchronous task by using `GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1` (where "1" is the task_id). For more information, refer to the [Asynchronous Task RESTful API](./task).
+> You can query the execution status of an asynchronous task by using `GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1` (where "1" is the task_id). For more information, refer to the [Asynchronous Task RESTful API](/docs/clients/restful-api/task/).
 
 #### 1.5.5 Add or remove userdata for an existing IndexLabel
 
@@ -17512,7 +17524,7 @@ Note:
 
 Note:
 
-> Query task status with `GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1`, where `1` is the task ID. See the [asynchronous task REST API](./task).
+> Query task status with `GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1`, where `1` is the task ID. See the [asynchronous task REST API](/docs/clients/restful-api/task/).
 
 **Query edges**
 
@@ -17542,7 +17554,7 @@ Note:
 
 Note:
 
-> Query task status with `GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2`, where `2` is the task ID. See the [asynchronous task REST API](./task).
+> Query task status with `GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2`, where `2` is the task ID. See the [asynchronous task REST API](/docs/clients/restful-api/task/).
 
 ---
 
@@ -21203,7 +21215,7 @@ Poll until `task_status` is terminal before reading `task_result`; `running` doe
 A Hubble transport timeout is separate from the Server evaluation timeout; increasing only one does not remove the other.
 Do not pass Hubble-wrapped task IDs (which may be mapped to negative IDs) directly to Server native `/tasks/{id}`.
 
-> Sections 7.1.1 and 7.1.2 show responses for legacy tasks. For new Gremlin job requests, see the [Gremlin API](/docs/clients/restful-api/gremlin).
+> Sections 7.1.1 and 7.1.2 show responses for legacy tasks. For new Gremlin job requests, see the [Gremlin API](/docs/clients/restful-api/gremlin/).
 
 #### 7.1.1 List all async tasks in graph
 
@@ -21305,7 +21317,7 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2
 
 #### 7.1.4 Cancel an async task, **the task should be able to be canceled**
 
-Use the ID of a still-running task (for example, one submitted through the [Gremlin API](/docs/clients/restful-api/gremlin)).
+Use the ID of a still-running task (for example, one submitted through the [Gremlin API](/docs/clients/restful-api/gremlin/)).
 
 ##### Method & Url
 
@@ -21384,7 +21396,7 @@ The body is the parameter map of the algorithm, and each algorithm validates its
 
 ### 7.3 Computer Job
 
-Schedules a HugeGraph-Computer job as an asynchronous task. The computer job runs outside the server, see [HugeGraph-Computer](/docs/quickstart/computing/hugegraph-computer).
+Schedules a HugeGraph-Computer job as an asynchronous task. The computer job runs outside the server, see [HugeGraph-Computer](/docs/quickstart/computing/hugegraph-computer/).
 
 ##### Params
 
@@ -21480,7 +21492,7 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/rebuild/inde
 ```
 Note:
 
-> You can get the asynchronous job status by `GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/${task_id}` (the task_id here should be 1). See More [AsyncJob RESTfull API](./task)
+> You can get the asynchronous job status by `GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/${task_id}` (the task_id here should be 1). See More [AsyncJob RESTfull API](/docs/clients/restful-api/task/)
 
 #### 1.6.2 Rebulid all Indexs of VertexLabel
 
@@ -21506,7 +21518,7 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/rebuild/vert
 
 Note:
 
-> You can get the asynchronous job status by `GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/${task_id}` (the task_id here should be 2). See More [AsyncJob RESTfull API](./task)
+> You can get the asynchronous job status by `GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/${task_id}` (the task_id here should be 2). See More [AsyncJob RESTfull API](/docs/clients/restful-api/task/)
 
 #### 1.6.3 Rebulid all Indexs of EdgeLabel
 
@@ -21532,7 +21544,7 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/jobs/rebuild/edge
 
 Note:
 
-> You can get the asynchronous job status by `GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/${task_id}` (the task_id here should be 3). See More [AsyncJob RESTfull API](./task)
+> You can get the asynchronous job status by `GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/${task_id}` (the task_id here should be 3). See More [AsyncJob RESTfull API](/docs/clients/restful-api/task/)
 
 
 ================
@@ -23980,7 +23992,7 @@ public class BatchExample {
 
 #### 4.4 Run The Example
 
-1. [Start HugeGraph Server](/docs/quickstart/hugegraph/hugegraph-server) and prepare a test graph named `hugegraph` in graphspace `DEFAULT`.
+1. [Start HugeGraph Server](/docs/quickstart/hugegraph/hugegraph-server/) and prepare a test graph named `hugegraph` in graphspace `DEFAULT`.
 1. Set the Maven project's JDK to 17. In the selected example, replace the Server URL, graphspace, graph and credentials in `HugeClient.builder(...)`
    and `configUser(...)` with your settings. Omit `configUser(...)` if Server does not require authentication.
 1. Run `SingleExample.main()` or `BatchExample.main()` in your IDE. Both examples create schema and graph data, print the results, and close the client.
@@ -25553,7 +25565,7 @@ Older configuration files may reference serializer classes that no longer exist.
    Check the `host` and `port` in `conf/gremlin-server.yaml`. The default `WsAndHttpChannelizer` handles both WebSocket and HTTP requests;
    it does not need to be changed. In `conf/remote.yaml`, `hosts` must contain the Server address reachable from the Console,
    and `port` must match the Gremlin port (default `8182`, not the REST port `8080`).
-   Start Server following the [quick start](/docs/quickstart/hugegraph/hugegraph-server).
+   Start Server following the [quick start](/docs/quickstart/hugegraph/hugegraph-server/).
 
    The current master configuration uses GraphBinary V1 with HugeGraph's type registry:
 
@@ -27856,9 +27868,9 @@ The engines' `standalone` / `cluster` topologies are independent of these access
 The top-level `metadataCluster` parameter (default `hg-test`) specifies the PD metadata cluster prefix. The Chart injects this value into Server `HG_SERVER_CLUSTER` and Store `PD_CLUSTER`, ensuring Store correctly locates the Schema initialized by Server when processing Vermeer graph scans.
 
 > [!IMPORTANT]
-> `metadataCluster` is a metadata namespace prefix, not a Raft group name. Modifying it **does not** automatically migrate existing graph data. Always preserve the original cluster prefix when enabling Vermeer; if graph load tasks fail with `Schema missing` or `no such vertex label`, check that the namespace prefix matches across all components. Refer to the [Metadata Namespace Operations Guide](./hugegraph-helm-operations.md#metadata-namespace) for details.
+> `metadataCluster` is a metadata namespace prefix, not a Raft group name. Modifying it **does not** automatically migrate existing graph data. Always preserve the original cluster prefix when enabling Vermeer; if graph load tasks fail with `Schema missing` or `no such vertex label`, check that the namespace prefix matches across all components. Refer to the [Metadata Namespace Operations Guide](/docs/quickstart/hugegraph/hugegraph-helm-operations/#metadata-namespace) for details.
 Standard older releases using `hg-test` need no namespace-adoption step. For a custom legacy prefix, follow
-[metadata namespace adoption](./hugegraph-helm-operations.md#metadata-namespace) before upgrading.
+[metadata namespace adoption](/docs/quickstart/hugegraph/hugegraph-helm-operations/#metadata-namespace) before upgrading.
 
 ### Server service identity and graph space
 
@@ -28052,7 +28064,7 @@ A contradictory budget fails rendering with the relevant parameter names. Storag
 
 The default `helm test` hook checks connectivity and reads. After installation or recovery, also test a new UI login and your application's
 read/write queries.
-For scheduling, NetworkPolicy, rolling updates and recovery, see [Kubernetes operations](./hugegraph-helm-operations.md).
+For scheduling, NetworkPolicy, rolling updates and recovery, see [Kubernetes operations](/docs/quickstart/hugegraph/hugegraph-helm-operations/).
 
 ## 6 Deploy and Use SeaTunnel (Optional Engine) {#6-start-seatunnel}
 
@@ -28189,7 +28201,7 @@ LLMS index: [llms.txt](/llms.txt)
 
 ---
 
-This guide accompanies [Helm deployment](./hugegraph-helm.md). Detailed lifecycle checks and recovery notes are maintained in the
+This guide accompanies [Helm deployment](/docs/quickstart/hugegraph/hugegraph-helm/). Detailed lifecycle checks and recovery notes are maintained in the
 [operations reference](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md); all parameters are commented in `values.yaml`.
 Commands assume release/namespace `hugegraph`; substitute the actual workload names if overridden.
 
@@ -28423,16 +28435,16 @@ LLMS index: [llms.txt](/llms.txt)
 
 This section covers HugeGraph-Server configuration files, available options, authentication, and HTTPS settings.
 
-- [Server Configuration Guide](config-guide)
-- [Server Configuration Options](config-option)
-- [Authentication and Authorization](config-authentication)
-- [HTTPS Configuration](config-https)
+- [Server Configuration Guide](/docs/config/config-guide/)
+- [Server Configuration Options](/docs/config/config-option/)
+- [Authentication and Authorization](/docs/config/config-authentication/)
+- [HTTPS Configuration](/docs/config/config-https/)
 
 ## Backend Configuration
 
-- [HBase Backend Configuration](config-backend-hbase)
-- [HStore Backend Configuration](config-backend-hstore)
-- [RocksDB Backend Configuration](config-backend-rocksdb)
+- [HBase Backend Configuration](/docs/config/config-backend-hbase/)
+- [HStore Backend Configuration](/docs/config/config-backend-hstore/)
+- [RocksDB Backend Configuration](/docs/config/config-backend-rocksdb/)
 
 ---
 
@@ -29221,7 +29233,7 @@ curl -u 'admin:<password>' \
 > **Protect Basic Authentication credentials**
 >
 > Basic Authentication only Base64-encodes `username:password`; it does not encrypt credentials. Use HTTPS for network transmission. See [HTTPS
-configuration](config-https).
+configuration](/docs/config/config-https/).
 
 > [!WARNING]
 > **JWT risks in older versions**
@@ -29636,7 +29648,7 @@ LLMS index: [llms.txt](/llms.txt)
 ## Description
 
 Backup exports a graph's schema, vertices, and edges as JSON data. Restore imports that data into a target graph.
-These [HugeGraph-Tools](/docs/quickstart/toolchain/hugegraph-tools) commands support migration, recovery after an upgrade, and graph merging.
+These [HugeGraph-Tools](/docs/quickstart/toolchain/hugegraph-tools/) commands support migration, recovery after an upgrade, and graph merging.
 
 #### Backup
 
@@ -29661,7 +29673,7 @@ It does not resolve arbitrary schema or data conflicts. Test on a separate targe
 
 ## Instructions
 
-Prepare [HugeGraph-Tools](/docs/quickstart/toolchain/hugegraph-tools) compatible with your Server version, then run the commands from the Tools root directory.
+Prepare [HugeGraph-Tools](/docs/quickstart/toolchain/hugegraph-tools/) compatible with your Server version, then run the commands from the Tools root directory.
 This example restores a source graph on port `8080` to an empty target on port `8081`.
 Both Servers and the target graph must already exist and be running. Adjust the addresses and graph names for your deployment.
 
@@ -29675,7 +29687,7 @@ BACKUP_DIR="$PWD/data/hugegraph-backup"
 
 With authentication enabled, add `--user <user> --password <password>` before the subcommand in each Tools command.
 The account needs the relevant graph access and graph-mode management permissions.
-See the [Tools reference](/docs/quickstart/toolchain/hugegraph-tools) for connection and credential options.
+See the [Tools reference](/docs/quickstart/toolchain/hugegraph-tools/) for connection and credential options.
 
 #### Backup
 
@@ -29744,7 +29756,7 @@ and sampling vertex and edge properties and endpoints to ensure complete data in
 
 #### Help
 
-For additional options on compression, concurrency, and selective type backup, see the [Tools reference](/docs/quickstart/toolchain/hugegraph-tools).
+For additional options on compression, concurrency, and selective type backup, see the [Tools reference](/docs/quickstart/toolchain/hugegraph-tools/).
 Before performing cross-major-version restores, verify backup file compatibility in a test environment first.
 
 ## API description for Backup/Restore usage and implementation
@@ -30108,7 +30120,7 @@ LLMS index: [llms.txt](/llms.txt)
 
 Available benchmark pages:
 
-- [HugeGraph 0.5.6 Benchmark](hugegraph-benchmark-0.5.6/) — historical report, pending a rerun with the unified methodology; it contains the [HugeGraph 0.4.4 historical benchmark](hugegraph-benchmark-0.4.4/).
+- [HugeGraph 0.5.6 Benchmark](/docs/performance/hugegraph-benchmark-0.5.6/) — historical report, pending a rerun with the unified methodology; it contains the [HugeGraph 0.4.4 historical benchmark](/docs/performance/hugegraph-benchmark-0.4.4/).
 
 ---
 
@@ -30138,8 +30150,8 @@ The HugeGraph API performance test mainly tests HugeGraph-Server's ability to co
 
 For the performance test of the RESTful API of each release version of HugeGraph, please refer to:
 
-- [HugeGraph API-0.5.6-RocksDB](/docs/performance/api-performance/hugegraph-api-0.5.6-rocksdb)
-- [HugeGraph API-0.5.6-Cassandra](/docs/performance/api-performance/hugegraph-api-0.5.6-cassandra)
+- [HugeGraph API-0.5.6-RocksDB](/docs/performance/api-performance/hugegraph-api-0.5.6-rocksdb/)
+- [HugeGraph API-0.5.6-Cassandra](/docs/performance/api-performance/hugegraph-api-0.5.6-cassandra/)
 
 > Updates coming soon, stay tuned!
 
@@ -31024,7 +31036,7 @@ LLMS index: [llms.txt](/llms.txt)
 ## Use Cases
 
 When the number of graph data to be batch inserted (including vertices and edges) is at the billion level or below, 
-or the total data size is less than TB, the [HugeGraph-Loader](/docs/quickstart/toolchain/hugegraph-loader) tool can be used to continuously and quickly import
+or the total data size is less than TB, the [HugeGraph-Loader](/docs/quickstart/toolchain/hugegraph-loader/) tool can be used to continuously and quickly import
 graph data.
 
 ## Performance
@@ -32134,10 +32146,10 @@ LLMS index: [llms.txt](/llms.txt)
 > 
 > - Use published packages. Java 11 is recommended for Server 1.7.0; see the [Server startup guide](/docs/quickstart/hugegraph/hugegraph-server/#21-install-java-11-jdk-11) for other supported JDKs. Check each component's versioned quick start for Toolchain, AI, Vermeer, and other runtime requirements.
 > - To verify downloads, use the corresponding hash (SHA512), signature, and [Project Signature Verification KEYS](https://downloads.apache.org/hugegraph/KEYS).
-> - Instructions for checking hash (SHA512) and signatures are on the [Validate Release](/docs/contribution-guidelines/validate-release) page, and you can also refer to [ASF official instructions](https://www.apache.org/dyn/closer.cgi#verify).
+> - Instructions for checking hash (SHA512) and signatures are on the [Validate Release](/docs/contribution-guidelines/validate-release/) page, and you can also refer to [ASF official instructions](https://www.apache.org/dyn/closer.cgi#verify).
 > - Note: The version numbers of all components of HugeGraph have been kept consistent, and the version numbers of Maven repositories such as `client/loader/hubble/common` are the same. You can refer to these for dependency references [maven example](https://github.com/apache/hugegraph-toolchain#maven-dependencies).
 > - Compatibility note: after HugeGraph graduated in January 2026, download paths moved from `/incubator/hugegraph` to `/hugegraph`. Historical release file names may still include `-incubating-`.
-> - To build from source, refer to [build from source](/docs/quickstart/hugegraph/hugegraph-server).
+> - To build from source, refer to [build from source](/docs/quickstart/hugegraph/hugegraph-server/).
 
 The `src` suffix identifies a source archive that must be compiled according to the component guide; its directory cannot be used like a binary distribution to run startup scripts. Master may include unreleased configuration or APIs. When using release packages below or versioned container images, check the applicability notes in the documentation.
 
@@ -33625,7 +33637,7 @@ This is because Log4j2 uses asynchronous loggers. You can refer to the [official
 
 ### References
 
-1. [HugeGraph-Server Quick Start](/docs/quickstart/hugegraph/hugegraph-server): Instructions for setting up HugeGraph-Server.
+1. [HugeGraph-Server Quick Start](/docs/quickstart/hugegraph/hugegraph-server/): Instructions for setting up HugeGraph-Server.
 2. [Local Debugging Guide for HugeGraph Server (Win/Unix)](https://gist.github.com/imbajin/1661450f000cd62a67e46d4f1abfe82c)
 3. ["package sun.misc does not exist" compilation error](https://youtrack.jetbrains.com/issue/IDEA-180033)
 4. [Cannot compile: java: package sun.misc does not exist](https://youtrack.jetbrains.com/issue/IDEA-201168)

@@ -4,7 +4,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 
 ---
 
-本文配合 [Helm 部署](./hugegraph-helm.md)使用。生命周期检查和恢复说明见
+本文配合 [Helm 部署](/cn/docs/quickstart/hugegraph/hugegraph-helm/)使用。生命周期检查和恢复说明见
 [运维参考](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md)，所有参数说明见 chart 的 `values.yaml`。
 命令假设 release 和 namespace 都是 `hugegraph`，覆盖名称时请替换实际工作负载名。
 

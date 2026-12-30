@@ -392,7 +392,7 @@ GET http://localhost:8080/graphspaces/profile
 - `analyst`：图空间分析师
 - `observer`：只读角色，传入 `graph` 时可以收窄到单个图
 
-`user` 既可以是用户名，也可以是角色名。当前用户是否具备某个默认角色也可以通过 `GET /graphspaces/{graphspace}/auth/managers/default` 查询，参见 [Authentication API](./auth)。
+`user` 既可以是用户名，也可以是角色名。当前用户是否具备某个默认角色也可以通过 `GET /graphspaces/{graphspace}/auth/managers/default` 查询，参见 [Authentication API](/cn/docs/clients/restful-api/auth/)。
 
 #### 2.0.7 授予默认角色
 
@@ -503,7 +503,7 @@ DELETE http://localhost:8080/graphspaces/gs1/role?user=boss&role=analyst
 
 **Schema 模板**
 
-Schema 模板把一段 Gremlin schema 脚本以名称保存下来，创建图时通过 `schema` 字段引用它来初始化图，参见 [Graphs API](./graphs)。模板可以由它的创建者、图空间管理员或系统管理员修改和删除。
+Schema 模板把一段 Gremlin schema 脚本以名称保存下来，创建图时通过 `schema` 字段引用它来初始化图，参见 [Graphs API](/cn/docs/clients/restful-api/graphs/)。模板可以由它的创建者、图空间管理员或系统管理员修改和删除。
 
 #### 2.0.10 创建 schema 模板
 

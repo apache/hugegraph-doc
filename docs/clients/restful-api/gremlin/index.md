@@ -192,7 +192,7 @@ Note:
 
 Note:
 
-> Query task status with `GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1`, where `1` is the task ID. See the [asynchronous task REST API](./task).
+> Query task status with `GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/1`, where `1` is the task ID. See the [asynchronous task REST API](/docs/clients/restful-api/task/).
 
 **Query edges**
 
@@ -222,7 +222,7 @@ Note:
 
 Note:
 
-> Query task status with `GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2`, where `2` is the task ID. See the [asynchronous task REST API](./task).
+> Query task status with `GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2`, where `2` is the task ID. See the [asynchronous task REST API](/docs/clients/restful-api/task/).
 
 ---
 

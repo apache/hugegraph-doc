@@ -4,7 +4,7 @@ LLMS index: [llms.txt](/llms.txt)
 
 ---
 
-Follow the Web UI to build indexes, query documents, and generate Gremlin. See [HugeGraph-LLM](./hugegraph-llm.md) for startup instructions.
+Follow the Web UI to build indexes, query documents, and generate Gremlin. See [HugeGraph-LLM](/docs/quickstart/hugegraph-ai/hugegraph-llm/) for startup instructions.
 
 Prepare a reachable HugeGraph Server, a generation model, and an embedding model. Viewing settings or running handwritten Gremlin in
 `Graph Tools` needs no model. Document vectors require embeddings; graph extraction and answers also require an LLM.
@@ -227,7 +227,7 @@ Return only one ```gremlin``` code block.
 
 A small model can generate incorrect IDs, change name capitalization, or use filters that do not meet the graph's index requirements.
 Check the returned data before treating a query as successful. The Web UI executes generated queries directly, so use a dedicated test graph.
-To generate a query without executing it, select the corresponding output types in the [REST API](./rest-api.md).
+To generate a query without executing it, select the corresponding output types in the [REST API](/docs/quickstart/hugegraph-ai/rest-api/).
 
 A custom prompt must retain `{query}`, `{schema}`, `{example}`, and `{vertices}`. The REST API rejects it if any placeholder is missing.
 
@@ -253,7 +253,7 @@ Set `LANGUAGE=EN` or `LANGUAGE=CN` in `hugegraph-llm/.env`, then restart the ser
 
 ## 6. REST Calls
 
-The Web UI and REST API use the same pipeline. For application integration, use `/rag`, `/rag/graph`, `/graph/extract`, and `/text2gremlin`; see the [REST API](./rest-api.md) for request formats.
+The Web UI and REST API use the same pipeline. For application integration, use `/rag`, `/rag/graph`, `/graph/extract`, and `/text2gremlin`; see the [REST API](/docs/quickstart/hugegraph-ai/rest-api/) for request formats.
 
 ---
 

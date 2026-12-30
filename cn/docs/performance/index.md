@@ -10,7 +10,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 
 当前可查阅的 benchmark 页面：
 
-- [HugeGraph 0.5.6 性能测试](hugegraph-benchmark-0.5.6/)：历史报告，等待按统一方法重新测试；其中收录 [HugeGraph 0.4.4 历史性能测试](hugegraph-benchmark-0.4.4/)。
+- [HugeGraph 0.5.6 性能测试](/cn/docs/performance/hugegraph-benchmark-0.5.6/)：历史报告，等待按统一方法重新测试；其中收录 [HugeGraph 0.4.4 历史性能测试](/cn/docs/performance/hugegraph-benchmark-0.4.4/)。
 
 ---
 

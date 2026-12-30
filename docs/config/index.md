@@ -6,16 +6,16 @@ LLMS index: [llms.txt](/llms.txt)
 
 This section covers HugeGraph-Server configuration files, available options, authentication, and HTTPS settings.
 
-- [Server Configuration Guide](config-guide)
-- [Server Configuration Options](config-option)
-- [Authentication and Authorization](config-authentication)
-- [HTTPS Configuration](config-https)
+- [Server Configuration Guide](/docs/config/config-guide/)
+- [Server Configuration Options](/docs/config/config-option/)
+- [Authentication and Authorization](/docs/config/config-authentication/)
+- [HTTPS Configuration](/docs/config/config-https/)
 
 ## Backend Configuration
 
-- [HBase Backend Configuration](config-backend-hbase)
-- [HStore Backend Configuration](config-backend-hstore)
-- [RocksDB Backend Configuration](config-backend-rocksdb)
+- [HBase Backend Configuration](/docs/config/config-backend-hbase/)
+- [HStore Backend Configuration](/docs/config/config-backend-hstore/)
+- [RocksDB Backend Configuration](/docs/config/config-backend-rocksdb/)
 
 ---
 

@@ -379,7 +379,7 @@ public class BatchExample {
 
 #### 4.4 Run The Example
 
-1. [Start HugeGraph Server](/docs/quickstart/hugegraph/hugegraph-server) and prepare a test graph named `hugegraph` in graphspace `DEFAULT`.
+1. [Start HugeGraph Server](/docs/quickstart/hugegraph/hugegraph-server/) and prepare a test graph named `hugegraph` in graphspace `DEFAULT`.
 1. Set the Maven project's JDK to 17. In the selected example, replace the Server URL, graphspace, graph and credentials in `HugeClient.builder(...)`
    and `configUser(...)` with your settings. Omit `configUser(...)` if Server does not require authentication.
 1. Run `SingleExample.main()` or `BatchExample.main()` in your IDE. Both examples create schema and graph data, print the results, and close the client.

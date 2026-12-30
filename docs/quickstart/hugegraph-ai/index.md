@@ -10,8 +10,8 @@ LLMS index: [llms.txt](/llms.txt)
 
 ## Modules
 
-- [hugegraph-llm-sdk](./hugegraph-llm-sdk.md): standalone Python SDK for schema design, validation, and reviewed property-graph extraction.
-- [hugegraph-mcp](./hugegraph-mcp.md): graph queries, schema tools, and controlled writes for AI clients through MCP.
+- [hugegraph-llm-sdk](/docs/quickstart/hugegraph-ai/hugegraph-llm-sdk/): standalone Python SDK for schema design, validation, and reviewed property-graph extraction.
+- [hugegraph-mcp](/docs/quickstart/hugegraph-ai/hugegraph-mcp/): graph queries, schema tools, and controlled writes for AI clients through MCP.
 - [hugegraph-llm](https://github.com/apache/hugegraph-ai/tree/main/hugegraph-llm): knowledge graph construction, GraphRAG, and natural-language graph queries.
 - [hugegraph-ml](https://github.com/apache/hugegraph-ai/tree/main/hugegraph-ml): reads graph data from HugeGraph and runs graph learning models.
 - [hugegraph-python-client](https://github.com/apache/hugegraph-ai/tree/main/hugegraph-python-client): a Python SDK for managing schemas and graph data and running Gremlin queries.
@@ -91,15 +91,15 @@ Example scripts are under `hugegraph-ml/src/hugegraph_ml/examples/`.
 
 ## Next Steps
 
-- [HugeGraph-LLM SDK](./hugegraph-llm-sdk.md)
-- [HugeGraph-MCP](./hugegraph-mcp.md)
-- [HugeGraph-LLM](./hugegraph-llm.md)
-- [HugeGraph-LLM workflow](./quick_start.md)
-- [Configuration reference](./config-reference.md)
-- [REST API](./rest-api.md)
-- [HugeGraph-ML](./hugegraph-ml.md)
+- [HugeGraph-LLM SDK](/docs/quickstart/hugegraph-ai/hugegraph-llm-sdk/)
+- [HugeGraph-MCP](/docs/quickstart/hugegraph-ai/hugegraph-mcp/)
+- [HugeGraph-LLM](/docs/quickstart/hugegraph-ai/hugegraph-llm/)
+- [HugeGraph-LLM workflow](/docs/quickstart/hugegraph-ai/quick_start/)
+- [Configuration reference](/docs/quickstart/hugegraph-ai/config-reference/)
+- [REST API](/docs/quickstart/hugegraph-ai/rest-api/)
+- [HugeGraph-ML](/docs/quickstart/hugegraph-ai/hugegraph-ml/)
 - [Python client](/docs/clients/client/hugegraph-client-python/)
-- [Vermeer Python Client](./vermeer-python-client.md)
+- [Vermeer Python Client](/docs/quickstart/hugegraph-ai/vermeer-python-client/)
 
 ---
 

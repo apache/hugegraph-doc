@@ -257,7 +257,7 @@ WAL 且不做 sync，因为状态机可以通过快照加 raft 日志恢复，�
 - raft 成员管理接口位于 `graphspaces/{graphspace}/graphs/{graph}/raft/` 之下，包括 `list_peers`、
   `get_leader`、`set_leader`、`transfer_leader`、`add_peer` 和 `remove_peer`。`bin/raft-tools.sh` 封装了
   同样的操作，但它拼接的 URL 中仍然没有 graphspace 段，在 1.7.0 的服务上需要调整路径才能使用。
-- 其余 `raft.*` 配置项见 [Server 配置选项](config-option)。
+- 其余 `raft.*` 配置项见 [Server 配置选项](/cn/docs/config/config-option/)。
 
 ### 后端能力
 

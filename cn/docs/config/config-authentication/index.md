@@ -42,7 +42,7 @@ curl -u 'admin:<password>' \
 > [!WARNING]
 > **保护 Basic Authentication 凭据**
 >
-> Basic Authentication 只对 `用户名:密码` 做 Base64 编码，不会加密凭据。通过网络发送时必须使用 HTTPS；相关设置见 [HTTPS 配置](config-https)。
+> Basic Authentication 只对 `用户名:密码` 做 Base64 编码，不会加密凭据。通过网络发送时必须使用 HTTPS；相关设置见 [HTTPS 配置](/cn/docs/config/config-https/)。
 
 > [!WARNING]
 > **旧版本 JWT 风险**

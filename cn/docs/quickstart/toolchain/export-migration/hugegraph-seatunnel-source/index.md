@@ -48,48 +48,52 @@ helm/hugegraph/examples/seatunnel/clone/
 
 Source 自动补充 `~id` 保留列，Sink 把原 ID 作为字符串保存。无需在 `schema.fields` 中声明 `~id`，手动声明保留列会被拒绝。
 
-> [!DETAILS]- 展开配置，保存为 config/graph2graph-person.conf
-> ```hocon
-> env {
->   job.mode = "BATCH"
-> }
->
-> source {
->   HugeGraph {
->     host = "source-hugegraph"
->     port = 8080
->     graph_name = "hugegraph"
->     graph_space = "DEFAULT"
->     label = "person"
->     label_type = "VERTEX"
->     schema = {
->       fields = {
->         name = "string"
->         age = "int"
->       }
->     }
->   }
-> }
->
-> sink {
->   HugeGraph {
->     host = "target-hugegraph"
->     port = 8080
->     graph_name = "hugegraph"
->     graph_space = "DEFAULT"
->     batch_failure_fallback = false
->     mappings = [
->       {
->         type = "VERTEX"
->         label = "person"
->         idStrategy = "CUSTOMIZE_STRING"
->         idFields = ["~id"]
->         properties = ["name", "age"]
->       }
->     ]
->   }
-> }
-> ```
+<details>
+<summary>展开配置，保存为 config/graph2graph-person.conf</summary>
+
+```hocon
+env {
+  job.mode = "BATCH"
+}
+
+source {
+  HugeGraph {
+    host = "source-hugegraph"
+    port = 8080
+    graph_name = "hugegraph"
+    graph_space = "DEFAULT"
+    label = "person"
+    label_type = "VERTEX"
+    schema = {
+      fields = {
+        name = "string"
+        age = "int"
+      }
+    }
+  }
+}
+
+sink {
+  HugeGraph {
+    host = "target-hugegraph"
+    port = 8080
+    graph_name = "hugegraph"
+    graph_space = "DEFAULT"
+    batch_failure_fallback = false
+    mappings = [
+      {
+        type = "VERTEX"
+        label = "person"
+        idStrategy = "CUSTOMIZE_STRING"
+        idFields = ["~id"]
+        properties = ["name", "age"]
+      }
+    ]
+  }
+}
+```
+
+</details>
 
 ```bash
 ./bin/seatunnel.sh --config ./config/graph2graph-person.conf -m local
@@ -99,54 +103,58 @@ Source 自动补充 `~id` 保留列，Sink 把原 ID 作为字符串保存。无
 
 确认顶点任务成功后，使用 Source 自动补充的 `~source_id` 和 `~target_id` 定位端点。因为上一任务保留了原 ID，这两列可以直接引用目标图中的顶点。
 
-> [!DETAILS]- 展开配置，保存为 config/graph2graph-knows.conf
-> ```hocon
-> env {
->   job.mode = "BATCH"
-> }
->
-> source {
->   HugeGraph {
->     host = "source-hugegraph"
->     port = 8080
->     graph_name = "hugegraph"
->     graph_space = "DEFAULT"
->     label = "knows"
->     label_type = "EDGE"
->     schema = {
->       fields = {
->         since = "int"
->       }
->     }
->   }
-> }
->
-> sink {
->   HugeGraph {
->     host = "target-hugegraph"
->     port = 8080
->     graph_name = "hugegraph"
->     graph_space = "DEFAULT"
->     check_vertex = true
->     batch_failure_fallback = false
->     mappings = [
->       {
->         type = "EDGE"
->         label = "knows"
->         sourceConfig = {
->           label = "person"
->           idFields = ["~source_id"]
->         }
->         targetConfig = {
->           label = "person"
->           idFields = ["~target_id"]
->         }
->         properties = ["since"]
->       }
->     ]
->   }
-> }
-> ```
+<details>
+<summary>展开配置，保存为 config/graph2graph-knows.conf</summary>
+
+```hocon
+env {
+  job.mode = "BATCH"
+}
+
+source {
+  HugeGraph {
+    host = "source-hugegraph"
+    port = 8080
+    graph_name = "hugegraph"
+    graph_space = "DEFAULT"
+    label = "knows"
+    label_type = "EDGE"
+    schema = {
+      fields = {
+        since = "int"
+      }
+    }
+  }
+}
+
+sink {
+  HugeGraph {
+    host = "target-hugegraph"
+    port = 8080
+    graph_name = "hugegraph"
+    graph_space = "DEFAULT"
+    check_vertex = true
+    batch_failure_fallback = false
+    mappings = [
+      {
+        type = "EDGE"
+        label = "knows"
+        sourceConfig = {
+          label = "person"
+          idFields = ["~source_id"]
+        }
+        targetConfig = {
+          label = "person"
+          idFields = ["~target_id"]
+        }
+        properties = ["since"]
+      }
+    ]
+  }
+}
+```
+
+</details>
 
 ```bash
 ./bin/seatunnel.sh --config ./config/graph2graph-knows.conf -m local

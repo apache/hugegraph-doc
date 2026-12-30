@@ -162,7 +162,7 @@ cd hugegraph-ai
 uv sync --package hugegraph-llm --extra vectordb
 ```
 
-页面操作流程见[使用流程](./quick_start.md)，完整环境变量见[配置参考](./config-reference.md)，HTTP 请求格式见[REST API](./rest-api.md)。
+页面操作流程见[使用流程](/cn/docs/quickstart/hugegraph-ai/quick_start/)，完整环境变量见[配置参考](/cn/docs/quickstart/hugegraph-ai/config-reference/)，HTTP 请求格式见[REST API](/cn/docs/quickstart/hugegraph-ai/rest-api/)。
 
 ## 程序化调用
 

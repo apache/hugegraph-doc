@@ -14,7 +14,7 @@ Poll until `task_status` is terminal before reading `task_result`; `running` doe
 A Hubble transport timeout is separate from the Server evaluation timeout; increasing only one does not remove the other.
 Do not pass Hubble-wrapped task IDs (which may be mapped to negative IDs) directly to Server native `/tasks/{id}`.
 
-> Sections 7.1.1 and 7.1.2 show responses for legacy tasks. For new Gremlin job requests, see the [Gremlin API](/docs/clients/restful-api/gremlin).
+> Sections 7.1.1 and 7.1.2 show responses for legacy tasks. For new Gremlin job requests, see the [Gremlin API](/docs/clients/restful-api/gremlin/).
 
 #### 7.1.1 List all async tasks in graph
 
@@ -116,7 +116,7 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/tasks/2
 
 #### 7.1.4 Cancel an async task, **the task should be able to be canceled**
 
-Use the ID of a still-running task (for example, one submitted through the [Gremlin API](/docs/clients/restful-api/gremlin)).
+Use the ID of a still-running task (for example, one submitted through the [Gremlin API](/docs/clients/restful-api/gremlin/)).
 
 ##### Method & Url
 
@@ -195,7 +195,7 @@ The body is the parameter map of the algorithm, and each algorithm validates its
 
 ### 7.3 Computer Job
 
-Schedules a HugeGraph-Computer job as an asynchronous task. The computer job runs outside the server, see [HugeGraph-Computer](/docs/quickstart/computing/hugegraph-computer).
+Schedules a HugeGraph-Computer job as an asynchronous task. The computer job runs outside the server, see [HugeGraph-Computer](/docs/quickstart/computing/hugegraph-computer/).
 
 ##### Params
 

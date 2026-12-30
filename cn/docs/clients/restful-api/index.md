@@ -4,14 +4,14 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 
 ---
 
-> 本目录介绍当前 master 的 REST API。历史版本用法请切换到对应的多版本文档： [HugeGraph 1.7 RESTful API](https://hugegraph.apache.org/versions/1.7/cn/docs/clients/restful-api/) 或
-> [HugeGraph 1.5 RESTful API](https://hugegraph.apache.org/versions/1.5/cn/docs/clients/restful-api/)。
+> 本目录介绍当前 master 的 REST API。历史版本用法请切换到对应的多版本文档： [HugeGraph 1\.7 RESTful API](/1.7/cn/docs/clients/restful-api/) 或
+> [HugeGraph 1\.5 RESTful API](/1.5/cn/docs/clients/restful-api/)。
 >
 > 默认图空间名是 `DEFAULT`。
 
 HugeGraph 提供了完备的 RESTful HTTP API，涵盖 Schema 管理、图数据读写、图实例与图空间运维、认证鉴权及分析计算。默认图空间名为 `DEFAULT`。
 
-Server 启动后，可直接访问 `http://localhost:8080/swagger-ui/index.html` 在线查看 OpenAPI 交互文档与调试接口（参见 [Swagger UI 使用示例](/cn/docs/quickstart/hugegraph/hugegraph-server#swaggerui-example)）。
+Server 启动后，可直接访问 `http://localhost:8080/swagger-ui/index.html` 在线查看 OpenAPI 交互文档与调试接口（参见 [Swagger UI 使用示例](/cn/docs/quickstart/hugegraph/hugegraph-server/#swaggerui-example)）。
 
 [comment]: <> (- Graph Schema)
 

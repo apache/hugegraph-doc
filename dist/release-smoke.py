@@ -176,8 +176,10 @@ def ports():
 # Project identity is checked separately from third-party attributions. For
 # example, htrace-core4-4.2.0-incubating is a real dependency name.
 LEGACY_PROJECT = re.compile(
-    r"hugegraph(?:[ -](?:ai|computer|toolchain|server|vermeer))?[\s_.:/()-]*(?:is (?:an? )?(?:apache )?)?incubat(?:or|ing)\b|"
-    r"\bincubat(?:or|ing)\b[\s/:._()-]*(?:apache[\s/-]+)?hugegraph|"
+    r"\bhugegraph(?:-[a-z0-9.]+)*[ .:/_(-]+incubat(?:or|ing)\b|"
+    r"\bhugegraph(?:[ -]+(?:ai|computer|server|vermeer|toolchain|client|loader|hubble|tools))?"
+    r"[ (:-]+(?:is (?:an? )?(?:apache |effort undergoing )?)?incubat(?:ion|or|ing)\b|"
+    r"\bincubator[-./: ]+(?:apache[-/ ]+)?hugegraph\b|"
     r"incubator\.apache\.org/(?:projects/)?hugegraph|hugegraph\.incubator\.apache\.org",
     re.I,
 )
@@ -187,6 +189,7 @@ def release_notices(directory):
     root = Path(directory)
     license_text = (root / "LICENSE").read_text(encoding="utf-8-sig")
     notice = (root / "NOTICE").read_text(encoding="utf-8-sig").strip()
+
     # Compare the terms through section 9, ignoring wrapping, URL scheme and
     # the optional appendix and component notices that follow the terms.
     def terms(text):
@@ -208,6 +211,11 @@ def release_notices(directory):
     print("PASS: Apache License 2.0 and HugeGraph NOTICE")
 
 
+def documented_file(licenses, relative):
+    return any(re.search(r"(?<![\w./-])(?:\./)?" + re.escape(token) + r"(?=\.(?:\s|$)|[^\w./-]|$)", licenses)
+               for token in (relative.as_posix(), relative.name))
+
+
 def source_headers(directory):
     root = Path(directory)
     licenses = (root / "LICENSE").read_text(encoding="utf-8-sig")
@@ -226,12 +234,11 @@ def source_headers(directory):
         with path.open(encoding="utf-8", errors="replace") as source:
             header = "".join(islice(source, 30))
         if "Licensed to the Apache Software Foundation" in header and "licenses/LICENSE-2.0" in header:
-            if re.search(r"SPDX-License-Identifier:\s*(?:AGPL|LGPL|GPL)\b", header, re.I):
+            if re.search(r"SPDX-License-Identifier:\s*(?:AGPL|LGPL|GPL)(?:v?[0-9]+)?\b", header, re.I):
                 problems.append(f"{relative}: conflicting SPDX and ASF headers")
             continue
         # LICENSE can list an exact project-relative path or a standalone filename.
-        if any(re.search(r"(?<![\w./-])" + re.escape(token) + r"(?![\w./-])", licenses)
-               for token in (relative.as_posix(), path.name)):
+        if documented_file(licenses, relative):
             documented += 1
         else:
             problems.append(f"{relative}: missing ASF header or third-party attribution")
@@ -258,9 +265,9 @@ def check_node(toolchain):
 
 def check_revision(pom, expected):
     root = ET.parse(pom).getroot()
-    for path in ("name", "url", "scm/url", "scm/connection", "scm/developerConnection"):
+    for path in ("name", "description", "url", "scm/url", "scm/connection", "scm/developerConnection"):
         value = root.findtext("{*}" + path.replace("/", "/{*}")) or ""
-        require(not LEGACY_PROJECT.search(value), f"Legacy HugeGraph incubation reference in {pom} {path}")
+        require(not LEGACY_PROJECT.search(value) and not re.search(r"\(incubating\)", value, re.I), f"Legacy HugeGraph incubation reference in {pom} {path}")
     revision = (root.findtext("{*}properties/{*}revision") or "").strip()
     require(revision == expected, f"Expected revision {expected} in {pom}, found {revision or 'none'}")
 
@@ -276,7 +283,7 @@ def checksum(filename):
     name = re.escape(archive.name)
     value = digest.hexdigest()
     checksum = f"(?i:{value})"
-    formats = (rf"{checksum}(?:[ \t]+[*]?{name})?", rf"SHA512\s*\({name}\)\s*=\s*{checksum}")
+    formats = (rf"{checksum}(?:[ \t]+[*]?(?:\./)?{name})?", rf"SHA512\s*\({name}\)\s*=\s*{checksum}")
     require(any(re.fullmatch(pattern, text) for pattern in formats), f"Invalid SHA512: {archive.name}")
     print(f"PASS: SHA512 {archive.name}")
 
@@ -291,6 +298,20 @@ def binary_licenses(directory, report):
     conditional = re.compile(r"\b(?:CDDL|CPL|EPL|IPL|MPL|SPL|OFL)(?:[- ]?v?[0-9]+(?:\.[0-9]+)?)?\b|"
                              r"Mozilla Public|Eclipse Public|Common Development|CC-BY", re.I)
     permissive = re.compile(r"Apache|\bMIT\b|\bBSD\b|\bISC\b|Zlib|Boost|W3C|Public Domain|CC0", re.I)
+    def declaration(item):
+        name = (item.findtext("{*}name") or "").strip()
+        url = (item.findtext("{*}url") or "").strip()
+        comments = item.findtext("{*}comments") or ""
+        # URLs can identify a license or its exception. Free-form comments
+        # mentioning another license do not establish an alternative grant.
+        label = name or url
+        if name and prohibited.search(url) and not prohibited.search(name):
+            label += " " + url
+        detail = url + " " + comments
+        if exceptions.search(detail) and not re.search(r"\b(?:no|without)\s+(?:a\s+|the\s+)?(?:classpath|exception)", detail, re.I):
+            label += " " + detail.strip()
+        return label
+
     review, errors = [], []
     for library in Path(directory).rglob("lib/*.jar"):
         with zipfile.ZipFile(library) as archive:
@@ -302,8 +323,7 @@ def binary_licenses(directory, report):
                 context = f"{library}!{entry.filename}"
                 try:
                     root = ET.fromstring(archive.read(entry))
-                    labels = [(item.findtext("{*}name") or "").strip()
-                              for item in root.findall("{*}licenses/{*}license")]
+                    labels = [declaration(item) for item in root.findall("{*}licenses/{*}license")]
                 except ET.ParseError:
                     labels = []
                 if not labels or not all(labels):
@@ -533,6 +553,7 @@ if __name__ == "__main__":
     commands = {
         "server": server, "metrics": metrics, "loader": loader, "hubble": hubble, "ports": ports,
         "stage-vermeer": stage_vermeer, "vermeer": vermeer, "vermeer-source": vermeer_source,
+        "documented": lambda name: require(documented_file(Path("LICENSE").read_text(), Path(name)), name),
         "source-headers": source_headers, "release-notices": release_notices, "check-node": check_node, "check-revision": check_revision,
         "checksum": checksum, "extract": extract, "properties": properties,
         "binary-licenses": binary_licenses, "staging-origin": staging_origin,

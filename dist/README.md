@@ -7,7 +7,7 @@ HugeGraph 的发行名称和项目标识不得包含 `incubator` 或 `incubating
 
 需要 Java 17（含 `javac`）、Maven、Python 3.9+、GPG、curl、tar、shasum、Perl、file 和标准 Unix 工具。
 SVN 下载模式还需要 Subversion；源码预构建需要 Git 和 Linux 的 `libgomp1`。构建 Toolchain 源码时，Hubble 前端需要 Node 24.22.0 或更新的 24.x 稳定版（见 `hugegraph-hubble/hubble-fe/.node-version`），并先运行 `corepack enable`，由 Corepack 提供 `package.json` 固定的 pnpm。
-macOS 需要 coreutils，供发行项目的打包脚本使用。
+macOS 需要 coreutils。请保留系统的 `/bin/ls`，Hubble 打包时通过 `ls -lde` 读取文件访问控制列表。
 
 ## 严格 RC 验证
 

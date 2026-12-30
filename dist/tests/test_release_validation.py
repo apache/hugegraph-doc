@@ -138,6 +138,17 @@ class ReleaseValidationTest(unittest.TestCase):
             archive.writestr("META-INF/maven/example/component/pom.xml", conflict)
         with self.assertRaisesRegex(RuntimeError, "Category-X-only declaration"):
             SMOKE.binary_licenses(self.root / "distribution", report)
+        for extra in ("<comments>With the Classpath Exception</comments>", "<url>https://example.org/classpath</url>"):
+            with zipfile.ZipFile(library, "w") as archive:
+                xml = pom(["GPL-2.0"]).replace("</license>", extra + "</license>")
+                archive.writestr("META-INF/maven/example/component/pom.xml", xml)
+            SMOKE.binary_licenses(self.root / "distribution", report)
+            self.assertIn("review license selection", report.read_text())
+        with zipfile.ZipFile(library, "w") as archive:
+            xml = pom([""]).replace("<name></name>", "<url>https://example.org/AGPL-3.0</url>")
+            archive.writestr("META-INF/maven/example/component/pom.xml", xml)
+        with self.assertRaisesRegex(RuntimeError, "Category-X-only declaration"):
+            SMOKE.binary_licenses(self.root / "distribution", report)
         for declarations in (["GPL-2.0", "LGPL-2.1"], ["GPL version 2 or later"], ["BSD-4-Clause"]):
             with zipfile.ZipFile(library, "w") as archive:
                 archive.writestr("META-INF/maven/example/component/pom.xml", pom(declarations))
@@ -231,7 +242,8 @@ class ReleaseValidationTest(unittest.TestCase):
         self.archive.write_bytes(b"release")
         digest = hashlib.sha512(b"release").hexdigest()
         checksum = Path(str(self.archive) + ".sha512")
-        for text in (digest, f"{digest}  {self.archive.name}", f"SHA512 ({self.archive.name}) = {digest}"):
+        for text in (digest, f"{digest}  {self.archive.name}", f"{digest} *./{self.archive.name}",
+                     f"SHA512 ({self.archive.name}) = {digest}"):
             checksum.write_text(text)
             SMOKE.checksum(str(self.archive))
         for other in ("other-" + self.archive.name, self.archive.name + ".bak"):
@@ -519,6 +531,8 @@ class ReleaseValidationTest(unittest.TestCase):
         result = self.shell(f"cd {shlex.quote(str(self.root))}; check_binary_files fixture")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("Review provenance/licensing", result.stdout)
+        self.assertTrue(SMOKE.documented_file("bundles ./src/Foo.java.", Path("src/Foo.java")))
+        self.assertFalse(SMOKE.documented_file("lib/sub.jar", Path("other/sub.jar")))
         (resource / "compiled.jar").write_bytes(b"PK\x00\x01\x00")
         result = self.shell(f"cd {shlex.quote(str(self.root))}; check_binary_files fixture")
         self.assertNotEqual(result.returncode, 0)
@@ -1098,13 +1112,19 @@ class ReleaseValidationTest(unittest.TestCase):
     def test_legal_files_for_graduated_release(self):
         license_file, notice = self.root / "LICENSE", self.root / "NOTICE"
         license_file.write_bytes(LICENSE + b"\norg.apache.htrace:htrace-core4:4.2.0-incubating\n")
-        notice.write_bytes(NOTICE + b"http://incubator.apache.org/projects/htrace.html\n")
+        notice.write_bytes(NOTICE + b"http://incubator.apache.org/projects/htrace.html\n"
+                           b"htrace-4.2.0-incubating\nhugegraph-client-1.8.0\n"
+                           b"htrace-4.2.0-incubating (HugeGraph Server dependency)\n")
         SMOKE.release_notices(self.root)
         for path, bad in ((notice, b"Apache HugeGraph"), (notice, b" \n"), (license_file, b"MIT"),
                           (license_file, b"Apache License Version 2.0"),
                           (license_file, LICENSE.replace(b"January 2004", b"January 2005")),
                           (notice, NOTICE.replace(b"HugeGraph", b"HugeGraph (Incubating)")),
                           (notice, NOTICE + b"https://github.com/apache/incubator-hugegraph"),
+                          (notice, NOTICE + b"apache-hugegraph-tools-incubating-1.7.0"),
+                          (notice, NOTICE + b"hugegraph-client-1.5.0-incubating"),
+                          (notice, NOTICE + b"HugeGraph-Loader (Incubating)"),
+                          (notice, NOTICE + b"Apache HugeGraph is an effort undergoing incubation"),
                           (license_file, LICENSE + b"\nhttps://incubator.apache.org/projects/hugegraph.html")):
             original = path.read_bytes()
             with self.subTest(path=path, text=bad[-60:]):

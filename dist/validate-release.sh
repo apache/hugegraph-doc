@@ -308,11 +308,6 @@ check_file_sizes() {
     return $has_error
 }
 
-documented_file() {
-    # Match a literal filename token, not "a.jar" inside "extra.jar".
-    perl -e 'my $name = shift; while (<>) { exit 0 if /(?<![\w.-])\Q$name\E(?![\w.-])/ } exit 1' "${1##*/}" LICENSE
-}
-
 check_binary_files() {
     local package=$1
     local has_error=0
@@ -349,7 +344,7 @@ check_binary_files() {
                 "$(file -b --mime-type "$binary_file")" == image/png ]] &&
              grep -Fq -- "]($file_name)" "${binary_file%/*}/README.md" 2>/dev/null; then
             image_resources+=("$binary_file")
-        elif documented_file "$binary_file"; then
+        elif python3 "$SCRIPT_DIR/release-smoke.py" documented "$binary_file" 2>/dev/null; then
             success "Binary file '$binary_file' is documented in LICENSE"
         else
             collect_error "Undocumented binary file: $binary_file"

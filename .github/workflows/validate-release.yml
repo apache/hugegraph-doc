@@ -117,7 +117,11 @@ jobs:
         run: |
           if [[ "$RUNNER_OS" == macOS ]]; then
             brew install subversion coreutils gnupg
+            # Hubble reads macOS ACLs with ls -lde. Keep native ls ahead of GNU ls.
+            mkdir -p "$RUNNER_TEMP/native-tools"
+            ln -s /bin/ls "$RUNNER_TEMP/native-tools/ls"
             echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+            echo "$RUNNER_TEMP/native-tools" >> "$GITHUB_PATH"
           else
             sudo apt-get update
             sudo apt-get install -y subversion gnupg libgomp1
@@ -133,6 +137,9 @@ jobs:
         run: corepack enable
       - name: Check validator
         run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            ls -lde "$RUNNER_TEMP" >/dev/null
+          fi
           bash -n dist/validate-release.sh
           bash -n dist/prepare-release.sh
           python3 -m unittest discover -s dist/tests

@@ -418,8 +418,11 @@ separately.
 
 #### Last-resort logical migration
 
-If conversion is ineligible and a complete, readable 1.7 source with known ownership exists (no unverified Raft tail), keep originals stopped, restore the
-matching backup to an isolated host/container with no access to original data/Raft/PD/Store paths (pending deletions can target original paths), and run
+Use this route only for a complete, readable 1.7 source with known ownership. Keep the originals stopped. **Before starting any backup copy**, prove replay
+is safe. Do not start a copy if a post-snapshot `MERGE` has already reached the DB or if replay safety is uncertain. Isolation cannot prevent double counting.
+
+Restore the matching backup to an isolated host or container without access to the original data, Raft, PD or Store paths. Pending deletions can target those
+paths. Before export, compare fresh reads from the isolated copy with independent baseline counts, IDs and values. Stop on any discrepancy. Use
 HugeGraph-Tools `backup`/`restore` into a fresh empty 1.8 cluster (`DEFAULT` graph space only, `RESTORING` during restore, `NONE` after acceptance, omitting
 `restore --clean`). Keep writers stopped. Use a fresh export directory and separate empty `--log` directories for backup and restore on every attempt.
 

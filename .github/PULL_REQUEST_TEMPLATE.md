@@ -1,17 +1,38 @@
-<!-- 
-  Thank you very much for contributing to Apache HugeGraph, we are happy that you want to help us improve it!
-
-  Some tips for you:
-    1. If this is your first time to submit PR, please read the  
-    [contributing guidelines](https://github.com/apache/hugegraph-doc/blob/master/contribution.md)
-
-    2. If a PR fix/close an issue, type the message "close xxx" below (Remember to update both EN & CN doc)
-
-    3. Build the website locally after you finish the PR, and check if the changes are correct, THX~
+<!--
+Keep the PR focused on one issue. Mark applicable boxes with [x].
+See https://github.com/apache/hugegraph-doc/blob/master/contribution.md
+and https://github.com/apache/hugegraph/blob/master/docs/CONTRIBUTING.md#write-the-pr-description
 -->
 
 ## Purpose of the PR
 
-- close #xxx <!-- or "fix #xxx", "link #xxx" -->
+<!--
+Link any related issue. Use "Closes #123" only if this PR resolves it.
+Summarize what is shown or routed today and what changes after this PR.
+-->
 
-<!-- Better to paste the screenshot diff here, "xxx" is the ID-link of related issue, e.g: #1024 -->
+## Main Changes
+
+<!--
+Summarize the edits. Text-only doc updates and typos do not need an image.
+For visual, layout, navigation, theme, component or runtime changes, include
+before/after screenshots (or a short looping GIF for interactions) with descriptive alt text.
+-->
+
+- [ ] I explained the before/after change; for visual, layout, navigation, theme or component changes, I included matching before/after screenshots (or a short GIF).
+
+## Verifying these changes
+
+<!--
+List the checks run, observed results and anything untested.
+See https://github.com/apache/hugegraph-doc/blob/master/contribution.md for build and validation commands.
+-->
+
+- [ ] Typo or small prose edit (focused check only).
+- [ ] Local link/build checks run (e.g., `bash dist/validate-links.sh`, `scripts/hugo.sh build`).
+- [ ] Visual, e2e or browser checks run (when applicable).
+
+## Checklist
+
+- [ ] Updated both `content/en/` and `content/cn/` when the change applies to both languages.
+- [ ] Preserved public English routes under `/docs/...` and Chinese routes under `/cn/docs/...`.

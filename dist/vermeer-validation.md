@@ -55,7 +55,8 @@ nothing and creates neither checksums nor signatures.
 
 Supply SHA512 and signature sidecars for every archive. Use the staging
 repository from the vote and the candidate signer's key. For a manual RC run,
-set `optional_components` to `vermeer` or `ai+vermeer` if the vote includes AI.
+select `vermeer` when shipping Vermeer without AI. Select `ai+vermeer` when
+shipping both.
 The default `auto` cannot detect a completely absent pair. In both signed local and
 SVN checks, either Vermeer archive automatically requires the full amd64 and
 arm64 pair and the accompanying Computer source.

@@ -48,7 +48,8 @@ bash dist/validate-release.sh --with-computer --staging-repository "$STAGING" "$
 严格 RC 模式使用全新、相互隔离的 Maven 仓库，不预装本地 Server SDK。
 源码构建产物和下载的二进制包分别执行 Server、Client、普通 Loader、Tools 与 Hubble 业务断言，失败后保留日志。
 Workflow 的 `source-prevalidation` 模式使用明确的 Server/Toolchain commit SHA 和无签名源码归档。
-不要将源码预检误认为真实 RC 签名、下载、远端 staging 依赖解析或运行验证已通过。
+预检会实际运行 Server 与 Toolchain 的源码构建产物和无签名二进制包。只有选择暂存库模式才会核对远端 SDK 来源。
+正式候选包仍须下载、验签并单独验证运行结果。
 `license-review-*.txt` 中的许可选择和例外仍需人工复核，明确的 Category-X-only 依赖会阻断验证；自动成功不等于发布批准。
 本地预验证和证据目录说明见[验证脚本指南](https://github.com/apache/hugegraph-doc/blob/master/dist/README.md)。
 

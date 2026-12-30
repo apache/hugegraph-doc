@@ -50,7 +50,8 @@ bash dist/validate-release.sh --with-computer --staging-repository "$STAGING" "$
 Strict RC validation builds with fresh, separate Maven repositories and does not preinstall a local Server SDK.
 It validates both source-built and downloaded binaries through Server, Client, ordinary Loader, Tools and Hubble business assertions.
 Logs remain available after failures. The `source-prevalidation` workflow mode uses exact Server/Toolchain commit SHAs and unsigned archives.
-Do not mistake source prevalidation for passing real RC signing, downloads, remote staging dependency resolution, or runtime verification.
+Prevalidation runs the Server and Toolchain builds from source and the unsigned binaries. Only staging mode checks the remote SDK origin.
+Download, verify signatures and run the actual RC artifacts separately.
 Review `license-review-*.txt` for license choices and exceptions; explicit Category-X-only dependencies block validation.
 Automatic success does not approve the release.
 The console and GitHub Job Summary show the result, failed phase, review notes and log location. Source prevalidation is clearly separate from RC acceptance.

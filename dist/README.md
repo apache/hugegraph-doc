@@ -83,7 +83,8 @@ bash dist/validate-release.sh --source-prevalidation --sdk-repository /path/to/p
 在无签名源码预检中校验 Vermeer 必须显式加上 `--with-vermeer`（同时要求 Computer 源码和双平台配对，不要求 AI），`--with-ai` 与 `--with-computer` 同样可以检查是否漏包。
 
 此模式实际构建 `git archive` 导出的源码，使用同源 Server 安装的 SDK，再生成二进制包和 SHA512。
-验证报告明确标注它没有验证真实 RC 下载、签名、远端 staging 依赖来源或运行验证，不可将其作为正式 RC 验证结论。
+预检会分别运行从源码构建的 Server 与 Toolchain 和本次生成的无签名二进制包，核对读写与导入等操作。
+默认使用同源 SDK，只有选择暂存库模式才检查远端 SDK 来源。预检不下载正式候选包，也不核验其签名。正式候选包仍须单独验收。
 
 CI 的 `use_staging_sdk` 仅作用于源码预验证：开启后，首次打包与后续重建都消费 `staging_repository` 中的 SDK，
 并检查远端来源和首批二进制 SDK 一致性，不预装本地 Server SDK。此时必须指定具体的

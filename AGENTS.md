@@ -69,3 +69,13 @@ upgrade or deployment workflow. Use `go.mod` / `go.sum` for the theme and
   edits can use self-review.
 - Local builds and disposable tests may run without repeated confirmation. Remote
   writes and publishing follow the user's explicit task scope.
+
+## PR descriptions
+
+Use [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md), [contribution.md](contribution.md) and the canonical
+[PR writing guide](https://github.com/apache/hugegraph/blob/master/docs/CONTRIBUTING.md#write-the-pr-description).
+
+- Text-only doc updates and typos do not need an image: summarize the before/after text or route change concisely, note EN/CN alignment, and report the checks
+  run (and what remains untested).
+- For visual, layout, navigation, theme, component or runtime changes, include before/after screenshots (or a short looping GIF for interactions) with
+  descriptive alt text, and verify that both the description and images load and match the latest diff before requesting review.

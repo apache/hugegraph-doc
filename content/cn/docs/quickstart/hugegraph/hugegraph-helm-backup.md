@@ -1,6 +1,6 @@
 ---
 title: "使用 SeaTunnel 备份与恢复 HugeGraph"
-linkTitle: "备份 & 恢复"
+linkTitle: "SeaTunnel 备份与恢复"
 weight: 6
 search_keywords: [HugeGraph 备份, HugeGraph 恢复, SeaTunnel 备份, 图导出, 图导入, Helm 备份, HStore 备份]
 ---

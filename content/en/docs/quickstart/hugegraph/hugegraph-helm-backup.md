@@ -1,6 +1,6 @@
 ---
 title: "Back Up and Restore HugeGraph with SeaTunnel"
-linkTitle: "Backup & Restore"
+linkTitle: "SeaTunnel Backup & Restore"
 weight: 6
 search_keywords: [HugeGraph backup, HugeGraph restore, SeaTunnel backup, graph export, graph import, Helm backup, HStore backup]
 ---

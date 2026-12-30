@@ -5,29 +5,53 @@ weight: 3
 ---
 
 > Note: this doc will be updated continuously.
-> Use Java 17 to build and verify HugeGraph 1.8.0 release packages (the Maven build accepts only JDK 17); use Java 11 for 1.7.0. Since version 1.5.0, components other than the client no longer support Java 8.
+> Use Java 17 to build and verify current HugeGraph release packages (the Maven build accepts only JDK 17), and use Java 11 for historical 1.7.0 releases.
+> Since version 1.5.0, components other than the client no longer support Java 8.
 >
 > Graduation note: Apache HugeGraph graduated in January 2026. Official release voting is now completed within the HugeGraph community (PMC binding votes on `dev@hugegraph.apache.org`), and no longer requires Incubator `general@incubator.apache.org` approval.
 
 ## Automated release validation
 
-The workflow and `dist/validate-release.sh` use the same Java 17 checks. Specify the package version and SVN RC path separately,
-and use the Maven staging repository from the vote email. The four Server/Toolchain source and binary archives are required.
-The same directory may also contain AI and Computer source archives. Every archive must include SHA512 and GPG signatures;
-unknown packages and mismatched versions are rejected. All present archives receive integrity, contents and license checks;
-Computer sources are also rebuilt with Maven. AI and Computer product runtime validation remains a separate task.
+Use Java 17 and copy the release version, SVN candidate path, and Maven staging repository from the vote email.
+The workflow and `dist/validate-release.sh` check the Server and Toolchain source and binary archives.
+Match the remaining files to the vote email. To catch a missing optional component, pass the corresponding flag **before** the version.
+
+| Component in the vote | Required files | CLI flag |
+| --- | --- | --- |
+| Server and Toolchain | One source and one binary archive each | Always checked |
+| AI | AI source | `--with-ai` |
+| Computer | Computer source | `--with-computer` |
+| Vermeer | Computer source including Vermeer, plus Linux amd64 and arm64 binaries | `--with-vermeer` |
+
+For manual RC runs, set `optional_components` to the extras in the vote. Select `vermeer` for Computer with Vermeer, or `ai+vermeer` to include AI.
+The default `auto` checks all supplied packages but cannot detect an optional component missing entirely.
+The unsigned workflow builds only core packages. Leave `auto` selected and use the CLI to prevalidate extras.
+
+The validator checks any supplied AI or Computer source even without a flag.
+In signed SVN and local checks, either Vermeer binary requires the other architecture and the matching Computer source.
+AI is independent. For unsigned prevalidation of Vermeer, pass `--with-vermeer` explicitly.
+
+Every RC archive requires a SHA512 checksum and a GPG signature.
+The tool checks package contents and licenses, rebuilds Computer if present, and checks Vermeer layouts and architectures.
+Test the optional components you ship separately and review the Go and UI license notices where applicable.
 
 ```bash
-bash dist/validate-release.sh --svn-path 1.8.0/RC1 \
-  --staging-repository https://repository.apache.org/content/repositories/<staging-id>/ 1.8.0 imbajin
-# Existing local-package interface is preserved:
-bash dist/validate-release.sh 1.8.0 imbajin /path/to/rc 17
+RELEASE_VERSION='<version-from-vote>'
+RC_PATH='<svn-rc-path>'
+SIGNER='<signer-uid>'
+STAGING='https://repository.apache.org/content/repositories/<staging-id>/'
+# Add the planned component flags before "$RELEASE_VERSION".
+bash dist/validate-release.sh --svn-path "$RC_PATH" \
+  --staging-repository "$STAGING" "$RELEASE_VERSION" "$SIGNER"
+# Example for a local candidate that includes Computer.
+bash dist/validate-release.sh --with-computer --staging-repository "$STAGING" "$RELEASE_VERSION" "$SIGNER" /path/to/rc 17
 ```
 
 Strict RC validation builds with fresh, separate Maven repositories and does not preinstall a local Server SDK.
 It validates both source-built and downloaded binaries through Server, Client, ordinary Loader, Tools and Hubble business assertions.
-Logs remain available after failures. The `source-prevalidation` workflow mode uses exact Server/Toolchain commit SHAs and unsigned archives;
-its result does not prove real RC signatures, downloads or remote staging dependency resolution.
+Logs remain available after failures. The `source-prevalidation` workflow mode uses exact Server/Toolchain commit SHAs and unsigned archives.
+Prevalidation runs the Server and Toolchain builds from source and the unsigned binaries. Only staging mode checks the remote SDK origin.
+Download, verify signatures and run the actual RC artifacts separately.
 Review `license-review-*.txt` for license choices and exceptions; explicit Category-X-only dependencies block validation.
 Automatic success does not approve the release.
 The console and GitHub Job Summary show the result, failed phase, review notes and log location. Source prevalidation is clearly separate from RC acceptance.
@@ -47,7 +71,7 @@ subsequent **email reply**.(The following are the core items)
 
 If there is no svn or gpg or wget environment locally, it is recommended to install it first 
 (windows recommend using WSL2 environment, or at least `git-bash`), also make sure to install java 
-(Java 17 for HugeGraph 1.8.0+, Java 11 for 1.7.0) and maven software (≥ 3.6.3)
+(Java 17 for the current release and validator, Java 11 for 1.7.0) and maven software (≥ 3.6.3)
 
 ```bash
 # 1. install svn
@@ -156,7 +180,8 @@ the official [Wiki](https://cwiki.apache.org/confluence/display/INCUBATOR/Incuba
 
 After decompressing `*hugegraph*src.tar.gz`, Do the following checks:
 
-1. package/folder naming should match the release line (historical releases may still contain `incubating`), and no **empty** files/folders
+1. Check package and directory names against the release line. Historical versions may still contain `incubating`.
+   Reject empty files and directories except the specific AI source `py.typed` markers listed by the validator next to `__init__.py`.
 2. `LICENSE` + `NOTICE` exist and the content is normal; `DISCLAIMER` is required for historical incubating artifacts
 3. **does not exist** binaries (without LICENSE)
 4. The source code files all contain the standard `ASF License` header (this could be done with
@@ -166,7 +191,7 @@ After decompressing `*hugegraph*src.tar.gz`, Do the following checks:
 6. Finally, make sure the source code works/compiles correctly
 
 ```bash
-# prefer to use/switch to `java 17` for HugeGraph 1.8.0+ (`java 11` for 1.7.0) for the following operations (compiling/running) (Note: `Computer` only supports `java >= 11`)
+# Use Java 17 for this build and Java 11 for historical 1.7.0 releases.
 # java --version
 
 # try to compile in the Unix env to check if it works well (-P is optional)
@@ -231,7 +256,7 @@ I checked:
 5. No unexpected binary files
 6. Date is right in the NOTICE file
 7. Compile from source is fine under JavaXX
-8. No empty file & directory found
+8. No unexpected empty files or directories found
 9. Test running XXX service OK
 10. ....
 ```
@@ -248,7 +273,7 @@ I checked:
 5. No unexpected binary files
 6. Date is right in the NOTICE file
 7. Compile from source is fine under JavaXX
-8. No empty file & directory found
+8. No unexpected empty files or directories found
 9. Test running XX process OK
 10. ....
 ```

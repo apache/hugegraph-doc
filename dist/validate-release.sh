@@ -31,6 +31,9 @@ CURRENT_PACKAGE=''
 SVN_PATH=''
 STAGING_REPOSITORY=https://repository.apache.org/content/groups/staging/
 SOURCE_PREVALIDATION=0
+WITH_AI=0
+WITH_COMPUTER=0
+WITH_VERMEER=0
 SDK_REPOSITORY=''
 SERVER_DIR=''
 HUBBLE_DIR=''
@@ -53,12 +56,19 @@ Usage: validate-release.sh [options] <version> <gpg-user> [local-path] [java-ver
   --staging-repository URL  Maven staging repository URL
   --source-prevalidation   Unsigned same-source check, never a real RC validation
   --sdk-repository PATH     Same-source SDK Maven repository (prevalidation only)
+  --with-ai                Require the AI source archive
+  --with-computer          Require the Computer source archive
+  --with-vermeer           Require Computer sources and both Linux Vermeer binaries
   --work-dir PATH           Parent directory for a new validation run
   --non-interactive         Accepted for existing CI/local callers
   --help                    Show help
-Java 17 is required. For real RC checks all four Server/Toolchain source/binary
-packages, SHA512 files and signatures must exist. Logs and fresh Maven repositories
-are retained in the validation run directory, including on failure.
+Use Java 17. Server and Toolchain source and binary archives are required.
+AI and Computer sources are checked if present. For signed candidates, either
+Linux Vermeer binary requires its counterpart and the Computer source archive.
+Use the component flags to require planned deliverables even when absent.
+Unsigned prevalidation of Vermeer requires --with-vermeer.
+Each signed candidate archive needs a SHA512 file and a signature.
+Logs and fresh Maven repositories are retained even if validation fails.
 EOF
 }
 
@@ -84,7 +94,10 @@ summary() {
     if [[ $VALIDATION_COMPLETE -eq 1 ]]; then
         info 'Server/Toolchain: source and binary runtime checks passed'
         if [[ ${#PACKAGES[@]} -gt 4 ]]; then
-            info 'Extra components: source checks only; product runtime NOT checked'
+            info 'Additional sources: product runtime NOT checked'
+            if [[ $WITH_VERMEER -eq 1 ]]; then
+                info "Vermeer Linux amd64 and arm64: binary layouts checked; runtime NOT checked"
+            fi
         fi
     fi
     info "Review notes: ${#VALIDATION_WARNINGS[@]}"
@@ -232,6 +245,20 @@ check_binary_licenses() {
         collect_error "Package '$package': actual dependency license check failed; inspect the license review report"
 }
 
+# PEP 561 uses the presence of py.typed to declare inline types. An empty
+# marker is intentional, but Perl's -B also reports it as a binary file.
+is_ai_typing_marker() {
+    local package=$1 path=$2
+    [[ "$package" == "apache-hugegraph-ai-${RELEASE_VERSION:-}-src.tar.gz" &&
+       ! -s "$path" && -f "${path%/*}/__init__.py" ]] || return 1
+    case "$path" in
+        ./hugegraph-llm-sdk/src/hugegraph_llm_sdk/py.typed|\
+        ./hugegraph-mcp/hugegraph_mcp/py.typed|\
+        ./hugegraph-python-client/src/pyhugegraph/py.typed) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
 check_empty_files_and_dirs() {
     local package=$1
     local has_error=0
@@ -247,6 +274,7 @@ check_empty_files_and_dirs() {
     # Find empty files
     local empty_files=()
     while IFS= read -r empty_file; do
+        is_ai_typing_marker "$package" "$empty_file" && continue
         empty_files+=("$empty_file")
     done < <(find . -type f -empty 2>/dev/null)
 
@@ -309,6 +337,7 @@ check_binary_files() {
 
     # Find binary files using perl
     while IFS= read -r binary_file; do
+        is_ai_typing_marker "$package" "$binary_file" && continue
         binary_count=$((binary_count + 1))
         local file_name
         file_name=$(basename "$binary_file")
@@ -324,6 +353,11 @@ check_binary_files() {
               ( "$binary_file" == *.png || "$binary_file" == *.jpg ) ]]; then
             # Documentation/UI images are source resources, not compiled dependencies.
             # Their provenance/licensing still needs review; never waive JAR/native checks.
+            image_resources+=("$binary_file")
+        elif [[ "$package" == "apache-hugegraph-computer-${RELEASE_VERSION:-}-src.tar.gz" &&
+                "$binary_file" =~ ^\./vermeer/docs/hubble-integration/[0-9]{4}-[0-9]{2}-[0-9]{2}/[^/]+\.png$ &&
+                "$(file -b --mime-type "$binary_file")" == image/png ]] &&
+             grep -Fq -- "]($file_name)" "${binary_file%/*}/README.md" 2>/dev/null; then
             image_resources+=("$binary_file")
         elif grep -Fq "$file_name" LICENSE 2>/dev/null; then
             success "Binary file '$binary_file' is documented in LICENSE"
@@ -528,6 +562,13 @@ check_version_consistency() {
         return 1
     fi
 
+    if [[ $WITH_VERMEER -eq 1 && "$package" == "apache-hugegraph-computer-$expected_version-src.tar.gz" ]]; then
+        python3 "$SCRIPT_DIR/release-smoke.py" vermeer-source vermeer "$expected_version" || {
+            collect_error "Package '$package': invalid Vermeer source"
+            return 1
+        }
+    fi
+
     success "Version consistency check passed: revision=$revision_value"
     mark_check_passed
     return 0
@@ -616,9 +657,27 @@ validate_package() {
     else
         [[ -d licenses ]] || collect_error 'Missing licenses directory'
         check_binary_licenses "$name"
+        if [[ "$kind" == vermeer ]]; then
+            local arch=${name#apache-hugegraph-vermeer-linux-}
+            python3 "$SCRIPT_DIR/release-smoke.py" vermeer "$PWD" "${arch%-"$RELEASE_VERSION".tar.gz}" ||
+                collect_error "Package '$name': invalid Vermeer layout"
+            collect_warning "Review Go module, supervisord and embedded UI licenses against the binary inventory"
+        fi
     fi
     popd >/dev/null
     [[ ${#VALIDATION_ERRORS[@]} -eq $before ]]
+}
+
+validate_extra_packages() {
+    local archive
+    for archive in "${PACKAGES[@]:4}"; do
+        if [[ "$archive" == *-src.tar.gz ]]; then
+            validate_package "$archive" source "$RUN_DIR/source/extra"
+        else
+            CURRENT_STEP='Vermeer binary contents'
+            validate_package "$archive" vermeer "$RUN_DIR/binary/vermeer"
+        fi
+    done
 }
 
 require_packages() {
@@ -626,18 +685,42 @@ require_packages() {
               "$DIST_DIR/apache-hugegraph-toolchain-$RELEASE_VERSION-src.tar.gz"
               "$DIST_DIR/apache-hugegraph-$RELEASE_VERSION.tar.gz"
               "$DIST_DIR/apache-hugegraph-toolchain-$RELEASE_VERSION.tar.gz")
-    local archive component
+    local archive component arch
     for archive in "${PACKAGES[@]}"; do
         [[ -f "$archive" ]] || { info "Missing required package: $archive"; return 1; }
     done
-    # Keep the four core positions stable; other components ship source only.
+    # Select the same components from SVN and a local directory. In RC mode even
+    # one Vermeer binary requires the full pair and its corresponding source.
+    if [[ $SOURCE_PREVALIDATION -eq 0 ]]; then
+        for arch in amd64 arm64; do
+            if [[ -f "$DIST_DIR/apache-hugegraph-vermeer-linux-$arch-$RELEASE_VERSION.tar.gz" ]]; then
+                WITH_VERMEER=1
+            fi
+        done
+    fi
     for component in ai computer; do
         archive="$DIST_DIR/apache-hugegraph-$component-$RELEASE_VERSION-src.tar.gz"
-        if [[ -f "$archive" ]]; then PACKAGES+=("$archive"); fi
+        if [[ -f "$archive" ]]; then
+            PACKAGES+=("$archive")
+        elif [[ "$component" == ai && $WITH_AI -eq 1 ]] ||
+             [[ "$component" == computer && ( $WITH_COMPUTER -eq 1 || $WITH_VERMEER -eq 1 ) ]]; then
+            info "Missing required package: $archive"; return 1
+        fi
     done
+    if [[ $WITH_VERMEER -eq 1 ]]; then
+        for arch in amd64 arm64; do
+            archive="$DIST_DIR/apache-hugegraph-vermeer-linux-$arch-$RELEASE_VERSION.tar.gz"
+            [[ -f "$archive" ]] || { info "Missing required package: $archive"; return 1; }
+            PACKAGES+=("$archive")
+        done
+    fi
     local candidates=("$DIST_DIR"/*.tar.gz)
     [[ ${#candidates[@]} -eq ${#PACKAGES[@]} ]] || {
-        info 'Unexpected archive: only Server/Toolchain packages and AI/Computer sources are supported'; return 1;
+        info 'Unexpected archive: check the package set and version'
+        if [[ $SOURCE_PREVALIDATION -eq 1 && $WITH_VERMEER -eq 0 ]]; then
+            info 'Use --with-vermeer to prevalidate both Vermeer binaries and Computer sources'
+        fi
+        return 1
     }
 }
 
@@ -777,6 +860,9 @@ main() {
             --svn-path) SVN_PATH=${2:?Missing SVN path}; shift 2;;
             --staging-repository) STAGING_REPOSITORY=${2:?Missing staging URL}; shift 2;;
             --sdk-repository) SDK_REPOSITORY=${2:?Missing SDK repository}; shift 2;;
+            --with-ai) WITH_AI=1; shift;;
+            --with-computer) WITH_COMPUTER=1; shift;;
+            --with-vermeer) WITH_VERMEER=1; shift;;
             --work-dir) work_parent=${2:?Missing work directory}; shift 2;;
             --*) info "Unknown option: $1"; return 1;;
             *) break;;
@@ -791,7 +877,7 @@ main() {
     [[ "$SVN_PATH" =~ ^[A-Za-z0-9._/-]+$ && "$SVN_PATH" != /* && "$SVN_PATH" != *..* ]] || {
         info 'Invalid relative SVN candidate path'; return 1;
     }
-    for cmd in java javac mvn python3 gpg shasum tar curl find perl; do command -v "$cmd" >/dev/null; done
+    for cmd in java javac mvn python3 gpg shasum tar curl find perl file; do command -v "$cmd" >/dev/null; done
     check_java
     mkdir -p "$work_parent"
     work_parent=$(cd "$work_parent" && pwd)
@@ -824,9 +910,7 @@ main() {
     CURRENT_STEP='source contents'
     validate_package "${PACKAGES[0]}" source "$RUN_DIR/source/server"
     validate_package "${PACKAGES[1]}" source "$RUN_DIR/source/toolchain"
-    for archive in "${PACKAGES[@]:4}"; do
-        validate_package "$archive" source "$RUN_DIR/source/extra"
-    done
+    validate_extra_packages
     local server_source="$RUN_DIR/source/server/apache-hugegraph-$RELEASE_VERSION-src"
     local toolchain_source="$RUN_DIR/source/toolchain/apache-hugegraph-toolchain-$RELEASE_VERSION-src"
     CURRENT_STEP='source build'

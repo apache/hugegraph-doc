@@ -5,28 +5,51 @@ weight: 3
 ---
 
 > Note: 这篇文档会持续更新。
-> HugeGraph 1.8.0 的源码构建与发行包运行验证统一使用 Java 17（Maven 源码构建仅接受 JDK 17）；1.7.0 请使用 Java 11。从 1.5.0 版本开始 (除 client 外) 不再支持 Java 8。
+> 当前版本源码构建与发行包运行验证统一使用 Java 17（Maven 源码构建仅接受 JDK 17），历史版本 1.7.0 请使用 Java 11。从 1.5.0 版本开始 (除 client 外) 不再支持 Java 8。
 >
 > 毕业说明：Apache HugeGraph 已于 2026 年 1 月毕业。正式发版投票现由 HugeGraph 社区内部完成（`dev@hugegraph.apache.org` 上的 PMC binding 投票），不再需要 Incubator `general@incubator.apache.org` 审批。
 
 ## 自动化发版验证
 
-Workflow 与 `dist/validate-release.sh` 共用 Java 17 校验逻辑。发行版本与 SVN RC 路径分别指定，
-Maven staging repository 使用投票邮件中的地址。Server/Toolchain 四个源码和二进制包是必需项，
-同一候选目录也可包含 AI、Computer 源码包。每个包均须附带 SHA512 与 GPG 签名；未知包名和版本不符会阻断验证。
-所有包均检查完整性、内容和许可证，Computer 源码另执行 Maven 构建；AI、Computer 产品运行验证需另行完成。
+请使用 Java 17，并按投票邮件填写版本号、SVN 候选目录和 Maven 暂存仓库地址。
+工作流和 `dist/validate-release.sh` 都会检查 Server 与 Toolchain 的源码包和二进制包。
+其余组件按本次发布清单选择。要检查计划发布的组件有没有漏包，请在命令行的**版本号之前**加上对应参数。
+
+手动检查候选包时，在 `optional_components` 里选投票邮件列出的附加组件。Computer 带 Vermeer 时选 `vermeer`，再加 AI 时选 `ai+vermeer`。
+默认的 `auto` 检查所有已提供的包，无法发现整个可选组件漏发。无签名预检工作流只构建核心包，保留 `auto`，其余组件请用命令行预检。
+
+| 本次发布的组件 | 必须提供的文件 | 命令行参数 |
+| --- | --- | --- |
+| Server 与 Toolchain | 各一份源码包和二进制包 | 默认检查 |
+| AI | AI 源码包 | `--with-ai` |
+| Computer | Computer 源码包 | `--with-computer` |
+| Vermeer | 含 Vermeer 的 Computer 源码包，以及 Linux amd64 和 arm64 两份二进制包 | `--with-vermeer` |
+
+即使没有指定参数，脚本也会检查目录中已有的 AI 或 Computer 源码包。
+验证 SVN 或本地正式候选包时，发现任一架构的 Vermeer 包就会要求另一架构的包和配套 Computer 源码。AI 独立可选。
+无签名源码预检如需包含 Vermeer，请显式指定 `--with-vermeer`。
+
+每个正式候选包都需要 SHA512 校验文件和 GPG 签名。
+工具会检查包内容和许可证，重建随包提供的 Computer 源码，并核对 Vermeer 的目录结构和可执行文件架构。
+还需单独验证已发布的可选组件能否正常运行，涉及 Go 依赖和前端资源时另行复核许可。
 
 ```bash
-bash dist/validate-release.sh --svn-path 1.8.0/RC1 \
-  --staging-repository https://repository.apache.org/content/repositories/<staging-id>/ 1.8.0 imbajin
-# 原有本地包位置参数接口保留：
-bash dist/validate-release.sh 1.8.0 imbajin /path/to/rc 17
+RELEASE_VERSION='<version-from-vote>'
+RC_PATH='<svn-rc-path>'
+SIGNER='<signer-uid>'
+STAGING='https://repository.apache.org/content/repositories/<staging-id>/'
+# 如需指定组件，请把参数放在 "$RELEASE_VERSION" 前面
+bash dist/validate-release.sh --svn-path "$RC_PATH" \
+  --staging-repository "$STAGING" "$RELEASE_VERSION" "$SIGNER"
+# 本地候选目录示例，本次清单包含 Computer
+bash dist/validate-release.sh --with-computer --staging-repository "$STAGING" "$RELEASE_VERSION" "$SIGNER" /path/to/rc 17
 ```
 
 严格 RC 模式使用全新、相互隔离的 Maven 仓库，不预装本地 Server SDK。
 源码构建产物和下载的二进制包分别执行 Server、Client、普通 Loader、Tools 与 Hubble 业务断言，失败后保留日志。
-Workflow 的 `source-prevalidation` 模式使用明确的 Server/Toolchain commit SHA 和无签名源码归档，
-它不证明真实 RC 签名、下载及远端 staging 依赖解析已通过。
+Workflow 的 `source-prevalidation` 模式使用明确的 Server/Toolchain commit SHA 和无签名源码归档。
+预检会实际运行 Server 与 Toolchain 的源码构建产物和无签名二进制包。只有选择暂存库模式才会核对远端 SDK 来源。
+正式候选包仍须下载、验签并单独验证运行结果。
 `license-review-*.txt` 中的许可选择和例外仍需人工复核，明确的 Category-X-only 依赖会阻断验证；自动成功不等于发布批准。
 本地预验证和证据目录说明见[验证脚本指南](https://github.com/apache/hugegraph-doc/blob/master/dist/README.md)。
 
@@ -146,7 +169,8 @@ gpg --fingerprint -- "$release_signer_fingerprint"
 
 解压 `*hugegraph*src.tar.gz`后，进行如下检查：
 
-1. 包名/目录名应符合当前发版命名（历史版本可能仍包含 `incubating`），且不存在**空的**文件/文件夹
+1. 核对包名和目录名是否符合当前发版命名。历史版本可能仍包含 `incubating`。
+   检查空文件和空目录。仅 AI 源码包内脚本列明且与 `__init__.py` 同目录的 `py.typed` 标记可以为空。
 2. 存在 `LICENSE` + `NOTICE` 且内容正常；历史版本若在项目孵化期发布，还需检查 `DISCLAIMER`
 3. **不存在** 缺乏 License 的二进制文件
 4. 源码文件都包含标准 `ASF License` 头 (这个用插件跑一下为主)
@@ -157,7 +181,7 @@ PMC 同学请特别注意认真检查 `LICENSE` + `NOTICE` 文件，确保文件
 大部分的发版问题都与之相关
 
 ```bash
-# 验证 HugeGraph 1.8.0+ 请优先使用/切换到 `java 17` 版本（1.7.0 请使用 `java 11`）进行后序的编译和运行操作 (注:`Computer` 仅支持 `java >= 11`)
+# 本次编译和运行使用 Java 17，历史版本 1.7.0 使用 Java 11。
 # java --version
 
 # 尝试在 Unix 环境下编译测试是否正常
@@ -221,7 +245,7 @@ I checked:
 5. No unexpected binary files
 6. Date is right in the NOTICE file
 7. Compile from source is fine under JavaX
-8. No empty file & directory found
+8. No unexpected empty files or directories found
 9. Test running xxx service OK
 10. ....
 ```
@@ -238,7 +262,7 @@ I checked:
 5. No unexpected binary files
 6. Date is right in the NOTICE file
 7. Compile from source is fine under JavaXX
-8. No empty file & directory found
+8. No unexpected empty files or directories found
 9. Test running XXX service OK
 10. ....
 ```

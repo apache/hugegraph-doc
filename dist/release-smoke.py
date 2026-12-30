@@ -18,11 +18,14 @@ import gzip
 import hashlib
 import http.cookiejar
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
+import shutil
 import socket
 import sys
 import tarfile
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -308,6 +311,104 @@ def staging_origin(repository, version, distribution, staging_url):
     print(f"PASS: {len(required)} SDK coordinates resolved from selected staging")
 
 
+def vermeer(directory, arch):
+    root = Path(directory)
+    require(arch in ("amd64", "arm64"), f"Unsupported Vermeer architecture: {arch}")
+    machine = {"amd64": 62, "arm64": 183}[arch]
+    for name in ("vermeer", "supervisord", "vermeer.sh"):
+        path = root / name
+        require(path.is_file() and path.stat().st_mode & 0o100, f"Missing or non-executable: {name}")
+        with path.open("rb") as stream:
+            header = stream.read(64)
+        if name == "vermeer.sh":
+            require(header.startswith((b"#!/bin/bash\n", b"#!/usr/bin/env bash\n")),
+                    "vermeer.sh needs a leading interpreter line")
+        else:
+            require(len(header) == 64 and header.startswith(b"\x7fELF\x02\x01") and
+                    int.from_bytes(header[16:18], "little") in (2, 3) and
+                    int.from_bytes(header[18:20], "little") == machine, f"Expected Linux {arch} ELF: {name}")
+    for name in ("mem_supervisor.sh", "config/default.ini", "config/master.ini",
+                 "config/worker.ini", "config/supervisor.conf"):
+        require((root / name).is_file(), f"Missing Vermeer file: {name}")
+    require(not (root / "config/afs_client.conf").exists(), "Unexpected config/afs_client.conf")
+    for component in ("bootstrap", "bootstrap4-glyphicons", "fontawesome", "glyphicons", "jquery", "supervisord"):
+        name = f"licenses/LICENSE-{component}.txt"
+        require((root / name).is_file(), f"Missing Vermeer license: {name}")
+
+
+def vermeer_version(source):
+    path = source / "apps/version/version.go"
+    version = re.search(r'^const Version = "([0-9]+\.[0-9]+\.[0-9]+)"$', path.read_text(), re.MULTILINE)
+    require(version, f"Expected a release version in {path}")
+    return version[1]
+
+
+def vermeer_source(directory, expected):
+    source = Path(directory)
+    for name in ("go.mod", "main.go"):
+        require((source / name).is_file(), f"Missing Vermeer source: {source / name}")
+    version = vermeer_version(source)
+    require(version == expected, f"Vermeer source version {version} does not match release {expected}")
+
+
+def stage_vermeer(source, supervisor, supervisor_license, arch, destination):
+    """Stage a fresh local archive from build outputs, never rewrite a signed input."""
+    source = Path(source)
+    version = vermeer_version(source)
+    require(arch in ("amd64", "arm64"), "Expected Linux amd64 or arm64")
+    name = f"apache-hugegraph-vermeer-linux-{arch}-{version}"
+    archive = Path(destination) / f"{name}.tar.gz"
+    with tempfile.TemporaryDirectory(dir=destination) as temp:
+        root = Path(temp) / name
+        root.mkdir()
+        for item in ("vermeer", "vermeer.sh", "mem_supervisor.sh"):
+            shutil.copyfile(source / item, root / item)
+        shutil.copyfile(supervisor, root / "supervisord")
+        for item in ("LICENSE", "NOTICE"):
+            shutil.copyfile(source / "release-docs" / item, root / item)
+        shutil.copytree(source / "release-docs/licenses", root / "licenses", symlinks=True)
+        license_path = root / "licenses/LICENSE-supervisord.txt"
+        license_text = Path(supervisor_license).read_bytes()
+        # Compare the stored name: a case-insensitive lookup also finds other spellings.
+        if (license_path.name in os.listdir(license_path.parent) and
+                license_path.is_file() and not license_path.is_symlink()):
+            # The release documents may already include this license. Never replace different text.
+            require(license_path.read_bytes() == license_text, f"Conflicting supervisor license: {license_path.name}")
+        else:
+            with license_path.open("xb") as out:
+                out.write(license_text)
+        shutil.copytree(source / "config", root / "config", symlinks=True,
+                        ignore=shutil.ignore_patterns("afs_client.conf"))
+        # Supervisor invokes the launcher directly. The source has comments before the shebang.
+        launcher = root / "vermeer.sh"
+        text = launcher.read_text()
+        if not text.startswith("#!"):
+            require("\n#!/bin/bash\n" in text, "Missing Bash interpreter in vermeer.sh")
+            launcher.write_text("#!/bin/bash\n" + text.replace("\n#!/bin/bash\n", "\n", 1))
+        for item in ("vermeer", "supervisord", "vermeer.sh"):
+            (root / item).chmod(0o755)
+        for path in root.rglob("*"):
+            require(not path.is_symlink(), f"Unsupported link: {path.name}")
+            if path.is_file():
+                require(path.stat().st_size, f"Empty staging input: {path.name}")
+        vermeer(root, arch)
+
+        def metadata(entry):
+            require(entry.isfile() or entry.isdir(), f"Unsupported staging input: {entry.name}")
+            entry.mtime = 0
+            entry.uid = entry.gid = 0
+            entry.uname = entry.gname = ""
+            entry.mode = 0o755 if entry.isdir() or entry.mode & 0o111 else 0o644
+            return entry
+
+        with gzip.GzipFile(filename=Path(temp) / archive.name, mode="wb", mtime=0) as compressed:
+            with tarfile.open(fileobj=compressed, mode="w") as stream:
+                stream.add(root, arcname=name, filter=metadata)
+        # Keep the destination unchanged on failure or if the archive already exists.
+        os.link(Path(temp) / archive.name, archive)
+    print(f"Staged unsigned Vermeer archive: {archive.name}")
+
+
 def extract(filename, destination):
     archive = Path(filename)
     root = archive.name.removesuffix(".tar.gz")
@@ -331,6 +432,7 @@ def extract(filename, destination):
 if __name__ == "__main__":
     commands = {
         "server": server, "metrics": metrics, "loader": loader, "hubble": hubble, "ports": ports,
+        "stage-vermeer": stage_vermeer, "vermeer": vermeer, "vermeer-source": vermeer_source,
         "checksum": checksum, "extract": extract, "properties": properties,
         "binary-licenses": binary_licenses, "staging-origin": staging_origin,
         "embedded-versions": embedded_versions, "stopped": lambda port: stopped(int(port)),

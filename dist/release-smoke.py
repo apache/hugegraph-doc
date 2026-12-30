@@ -177,12 +177,12 @@ def ports():
 # example, htrace-core4-4.2.0-incubating is a real dependency name.
 LEGACY_PROJECT = re.compile(
     # Match artifact IDs and project titles, including versioned component names.
-    r"\bhugegraph(?:-[a-z0-9.]+)*[-._:/]+incubat(?:or|ing)\b|"
+    r"\bhugegraph(?:-[a-z0-9.]+)*(?:[-._:/ ]+|\s*\()incubat(?:or|ing)\b|"
     r"\bhugegraph(?:[ -]+(?:ai|computer|server|vermeer|toolchain|client|loader|hubble|tools))?"
     r"(?:[ -]+v?\d+(?:\.\d+)*)?(?:\s*\(|[ :-]+|\s+is\s+(?:currently\s+|an?\s+(?:apache\s+|effort\s+undergoing\s+))?)"
     r"incubat(?:ion|or|ing)\b|"
     # Never join a third-party '-incubating' suffix to the next attribution.
-    r"(?<![\w.-])incubat(?:or|ing)[-./: ]+(?:apache[-/ ]+)?hugegraph\b|"
+    r"(?<![\w.-])incubat(?:or|ing)(?:[-./:]+| +)(?:apache[-/ ]+)?hugegraph\b|"
     r"incubator\.apache\.org/(?:projects/)?hugegraph|hugegraph\.incubator\.apache\.org",
     re.I,
 )
@@ -302,6 +302,9 @@ def binary_licenses(directory, report):
                              r"Mozilla Public|Eclipse Public|Common Development|CC-BY", re.I)
     permissive = re.compile(r"Apache|\bMIT\b|\bBSD\b|\bISC\b|Zlib|Boost|W3C|Public Domain|CC0", re.I)
 
+    denial = re.compile(r"\b(?:no|without|not(?:\s+(?:grant|include|provide))?)\s+"
+                        r"(?:(?:a|an|the|any|explicit|special|license)\s+)*(?:classpath|exceptions?|CPE)\b", re.I)
+
     def declaration(item):
         name = (item.findtext("{*}name") or "").strip()
         url = (item.findtext("{*}url") or "").strip()
@@ -312,7 +315,7 @@ def binary_licenses(directory, report):
         if name and prohibited.search(url) and not prohibited.search(name):
             label += " " + url
         detail = url + " " + comments
-        if exceptions.search(detail) and not re.search(r"\b(?:no|not|without)\b", detail, re.I):
+        if exceptions.search(detail) and not denial.search(detail):
             label += " " + detail.strip()
         return label
 

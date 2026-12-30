@@ -144,7 +144,9 @@ class ReleaseValidationTest(unittest.TestCase):
                 archive.writestr("META-INF/maven/example/component/pom.xml", xml)
             with self.assertRaisesRegex(RuntimeError, "Category-X-only declaration"):
                 SMOKE.binary_licenses(self.root / "distribution", report)
-        for extra in ("<comments>With the Classpath Exception</comments>", "<url>https://example.org/classpath</url>"):
+        for extra in ("<comments>With the Classpath Exception</comments>",
+                      "<comments>With the Classpath Exception. Distributed without warranty.</comments>",
+                      "<url>https://example.org/classpath</url>"):
             with zipfile.ZipFile(library, "w") as archive:
                 xml = pom(["GPL-2.0"]).replace("</license>", extra + "</license>")
                 archive.writestr("META-INF/maven/example/component/pom.xml", xml)
@@ -1120,7 +1122,8 @@ class ReleaseValidationTest(unittest.TestCase):
         license_file.write_bytes(LICENSE + b"\norg.apache.htrace:htrace-core4:4.2.0-incubating\n")
         notice.write_bytes(NOTICE + b"http://incubator.apache.org/projects/htrace.html\n"
                            b"htrace-4.2.0-incubating\nhugegraph-client-1.8.0\n"
-                           b"htrace-4.2.0-incubating (HugeGraph Server dependency)\n")
+                           b"htrace-4.2.0-incubating (HugeGraph Server dependency)\n"
+                           b"Apache HTrace Incubating - HugeGraph dependency\n")
         SMOKE.release_notices(self.root)
         for path, bad in ((notice, b"Apache HugeGraph"), (notice, b" \n"), (license_file, b"MIT"),
                           (license_file, b"Apache License Version 2.0"),
@@ -1132,6 +1135,8 @@ class ReleaseValidationTest(unittest.TestCase):
                           (notice, NOTICE + b"HugeGraph-Loader (Incubating)"),
                           (notice, NOTICE + b"Apache HugeGraph is an effort undergoing incubation"),
                           (notice, NOTICE + b"Incubating Apache HugeGraph"),
+                          (notice, NOTICE + b"hugegraph-pd (Incubating)"),
+                          (notice, NOTICE + b"hugegraph-common-1.5.0 (incubating)"),
                           (notice, NOTICE + b"Apache HugeGraph Server 1.5.0 (incubating)"),
                           (notice, NOTICE + b"Apache HugeGraph\n(Incubating)"),
                           (notice, NOTICE + b"Apache HugeGraph is currently incubating"),

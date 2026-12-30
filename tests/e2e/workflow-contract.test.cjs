@@ -41,30 +41,34 @@ test("only publish receives write permission", () => {
 test("build consumers check out the immutable prepared source SHA", () => {
   assert.match(workflow, /echo "source_sha=\$latest_sha"/);
   const refs = [...workflow.matchAll(/^\s+ref: \$\{\{([^}]+)\}\}/gm)].map((match) => match[1]);
-  assert.equal(refs.length, 4);
+  assert.equal(refs.length, 3);
   assert.doesNotMatch(refs[0], /candidate_branch/);
-  assert.equal(refs.slice(1).filter((ref) => ref.includes("needs.prepare.outputs.source_sha")).length, 3);
+  assert.equal(refs.slice(1).filter((ref) => ref.includes("needs.prepare.outputs.source_sha")).length, 2);
   assert.doesNotMatch(workflow, /test \"\$GITHUB_REF\" = \"refs\/heads\/\$candidate\"/);
   assert.match(workflow, /test \"\$GITHUB_REF\" = \"refs\/heads\/master\"/);
 });
 
 test("trusted workflow bounds the candidate module graph without pinning its version", () => {
-  const step = workflow.split("      - name: Verify pinned OINK module\n")[1]
-    .split("      - name:")[0];
+  const step = stepBody("Verify pinned OINK module");
   assert.match(step, /go list -m -f '\{\{ \.Path \}\}'.*github\.com\/apache\/hugegraph-doc/);
   assert.match(step, /go list -m all \| wc -l.*-eq 2/);
   assert.match(step, /test -z .*\.Replace.*github\.com\/pgsty\/oink/);
   assert.doesNotMatch(step, /github\.com\/pgsty\/oink@v/);
-  assert.match(step, /python3 scripts\/update_oink\.py --check-baseline/);
+  // The reviewed baseline runs once per workflow: in prepare for trusted
+  // events, on the unprivileged build runner for manual candidates.
+  assert.match(stepBody("Validate source and version tooling"), /python3 scripts\/update_oink\.py --check-baseline/);
+  assert.match(stepBody("Validate source and version tooling"), /if: github\.event_name != 'workflow_dispatch'/);
+  assert.match(stepBody("Validate manual candidate source and version tooling"), /python3 scripts\/update_oink\.py --check-baseline/);
+  assert.match(stepBody("Validate manual candidate source and version tooling"), /if: github\.event_name == 'workflow_dispatch'/);
+  assert.equal((workflow.match(/update_oink\.py --check-baseline/g) ?? []).length, 2);
 });
 
 test("dependency artifacts keep stable names across selective reruns", () => {
   assert.match(workflow, /name: resolved-versions-\$\{\{ github\.run_id \}\}/);
-  assert.match(workflow, /name: \$\{\{ needs\.prepare\.outputs\.artifact_prefix \}\}-versions-\$\{\{ matrix\.group\.id \}\}-\$\{\{ github\.run_id \}\}/);
-  assert.match(workflow, /extra\+=\(--workers 2\)/);
   assert.match(workflow, /name: hugegraph-site-\$\{\{ needs\.prepare\.outputs\.artifact_prefix \}\}-\$\{\{ github\.run_id \}\}/);
+  assert.doesNotMatch(workflow, /-versions-\$\{\{ matrix\.group\.id \}\}/);
   assert.doesNotMatch(workflow, /name: (?:resolved-versions|hugegraph-site-[^\n]+)-\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}/);
-  assert.equal((workflow.match(/\n\s+overwrite: true/g) ?? []).length, 3);
+  assert.equal((workflow.match(/\n\s+overwrite: true/g) ?? []).length, 2);
 });
 
 function jobBody(name) {
@@ -94,14 +98,14 @@ test("all Hugo jobs share the pinned native Hugo compiler setup", () => {
   const action = fs.readFileSync(path.resolve(__dirname, "../../.github/actions/setup-site-tools/action.yml"), "utf8");
   assert.doesNotMatch(workflow, /HUGO_VERSION:|go-version-file:/);
   assert.match(workflow, /scripts\/site_toolchain\.py --ref "\$SOURCE_SHA" --github-output/);
-  for (const job of ["prepare", "build", "aggregate"]) {
+  for (const job of ["prepare", "build"]) {
     const body = jobBody(job);
     const setupPath = job === "prepare" ? "./.github/actions/setup-site-tools" : "./resolved/setup-site-tools";
     assert.equal(body.split(`uses: ${setupPath}\n`).length - 1, 1);
     const source = job === "prepare" ? "steps.toolchain.outputs" : "needs.prepare.outputs";
     assert.ok(body.includes("hugo-version: ${{ " + source + ".hugo_version }}"));
     assert.ok(body.includes("go-version: ${{ " + source + ".go_version }}"));
-    if (job !== "aggregate") assert.doesNotMatch(body, /actions\/setup-node/);
+    if (job === "prepare") assert.doesNotMatch(body, /actions\/setup-node/);
   }
   assert.match(action, /uses: peaceiris\/actions-hugo@[a-f0-9]{40}/);
   assert.match(action, /extended: false/);
@@ -130,7 +134,7 @@ test("manual candidate sources receive the trusted tool action via prepared arti
     assert.match(stepBody("Upload resolved version manifest"), /path: \|[\s\S]*^            setup-site-tools\//m);
     // Consumers download the trusted bundle after checking out the candidate;
     // setup therefore works even when its source has no local action directory.
-    for (const job of ["build", "aggregate"]) {
+    for (const job of ["build"]) {
       const body = jobBody(job);
       assert.ok(body.indexOf("path: resolved") < body.indexOf("uses: ./resolved/setup-site-tools"));
       assert.doesNotMatch(body, /uses: \.\/\.github\/actions\/setup-site-tools/);
@@ -148,53 +152,83 @@ test("AI fixtures retain strict warning checks from the trusted artifact", () =>
   }
 });
 
-test("historical and Hugo resource caches follow the native Hugo toolchain", () => {
+test("stage keys and the Hugo resource cache follow their own inputs", () => {
   for (const job of ["prepare", "build"]) {
     const body = jobBody(job);
-    assert.match(body, /--hugo-version "\$\(hugo version\)"/);
-    assert.match(body, /--go-version "\$\(go version\)"/);
+    assert.match(body, /scripts\/version_cache\.py plan/);
+    assert.doesNotMatch(body, /--webp-version/);
+    assert.match(body, /apt-get install --yes --no-install-recommends webp/);
+    // WebP validates site inputs. Version staging does not use the encoder.
+    assert.doesNotMatch(body, /--hugo-version|--go-version|--site-origin "\$SITE_ORIGIN" --historical-origin "\$HISTORICAL_ORIGIN" \\\n\s+--hugo/);
     assert.doesNotMatch(body, /--sass-version/);
   }
-  const resourceCache = jobBody("build").split("      - name: Cache Hugo resources\n")[1]
-    .split("      - name:")[0];
+  const resourceCache = stepBody("Cache Hugo resources");
   assert.equal((resourceCache.match(/needs\.prepare\.outputs\.hugo_version/g) ?? []).length, 2);
   assert.equal((resourceCache.match(/hashFiles\('resolved\/setup-site-tools\/action\.yml'\)/g) ?? []).length, 2);
+  assert.doesNotMatch(resourceCache, /group/);
 });
 
-test("partial historical hits schedule one group without downloading a bundle in prepare", () => {
+test("stage cache restores by prefix, saves only new complete keys and never serves manual candidates", () => {
   const prepare = jobBody("prepare");
-  const lookup = stepBody("Look up a compatible historical bundle");
-  assert.match(lookup, /restore-keys: \$\{\{ runner\.os \}\}-\$\{\{ steps\.history-plan\.outputs\.prefix \}\}/);
-  assert.match(lookup, /lookup-only: true/);
-  const groups = stepBody("Select bounded build groups");
-  assert.match(groups, /history-lookup\.outputs\.cache-matched-key != ''/);
-  assert.doesNotMatch(groups, /outputs\.cache-hit/);
+  assert.doesNotMatch(prepare, /actions\/cache/);
   assert.match(prepare, /echo "prefix=\$\(jq -r \.cachePrefix cache-plan\.json\)"/);
-  assert.match(jobBody("build"), /restore-keys: \$\{\{ runner\.os \}\}-\$\{\{ needs\.prepare\.outputs\.cache_prefix \}\}/);
-  // Only an exact complete hit skips recording a new complete bundle.
-  assert.match(prepare, /history_hit:.*history-lookup\.outputs\.cache-hit/);
-  assert.match(jobBody("aggregate"), /needs\.prepare\.outputs\.history_hit != 'true'/);
+  assert.match(prepare, /cache_key: \$\{\{ steps\.stage-plan\.outputs\.key \}\}/);
+  const restore = stepBody("Restore archived stage cache");
+  assert.match(restore, /restore-keys: \$\{\{ runner\.os \}\}-\$\{\{ needs\.prepare\.outputs\.cache_prefix \}\}/);
+  assert.match(restore, /if: github\.event_name != 'workflow_dispatch'/);
+  const save = stepBody("Save validated stage cache");
+  assert.match(save, /if: github\.event_name != 'workflow_dispatch' && steps\.stage-cache\.outputs\.cache-hit != 'true'/);
+  assert.match(save, /key: \$\{\{ runner\.os \}\}-\$\{\{ needs\.prepare\.outputs\.cache_key \}\}/);
+  const build = jobBody("build");
+  assert.ok(build.indexOf("- name: Build and validate all selected versions") < build.indexOf("- name: Save validated stage cache"));
+  assert.match(stepBody("Build and validate all selected versions"), /--expected-plan resolved\/cache-plan\.json/);
+  assert.doesNotMatch(workflow, /history_hit|history-lookup|lookup-only|group_pattern/);
+});
+
+test("manual candidates skip shared caches and plan their own stage keys", () => {
+  // Every cache step is skipped for workflow_dispatch; nothing else in the
+  // build job reads or writes a GitHub cache.
+  const cacheSteps = ["Cache Hugo resources", "Restore archived stage cache", "Save validated stage cache"];
+  for (const name of cacheSteps) {
+    assert.match(stepBody(name), /\n        if: github\.event_name != 'workflow_dispatch'(?: && |\n)/, name);
+  }
+  assert.equal((jobBody("build").match(/uses: actions\/cache(?:\/restore|\/save)?@/g) ?? []).length, cacheSteps.length);
+  assert.match(jobBody("build"), /^      HUGO_CACHEDIR: \/tmp\/hugo-resources$/m);
+  assert.match(stepBody("Cache Hugo resources"), /path: \$\{\{ env\.HUGO_CACHEDIR \}\}/);
+  const build = stepBody("Build and validate all selected versions");
+  assert.match(build, /EVENT_NAME: \$\{\{ github\.event_name \}\}/);
+  assert.match(build, /if \[\[ "\$EVENT_NAME" != workflow_dispatch \]\]; then\n\s+expected=\(--expected-plan resolved\/cache-plan\.json\)/);
+  // The single build always validates the combined site; only hugo.sh stages.
+  assert.doesNotMatch(build, /--skip-validation|--stage-only/);
+  // Prepare stays authoritative for every value other than stage keys.
+  for (const output of ["source_sha", "python_version", "go_version", "hugo_version", "selection",
+    "site_origin", "historical_origin", "publish_branch", "artifact_prefix"]) {
+    assert.ok(workflow.includes(`needs.prepare.outputs.${output}`), output);
+  }
+  assert.match(jobBody("build"), /uses: \.\/resolved\/setup-site-tools/);
 });
 
 test("superseded runs can cancel reporting and the required gate", () => {
   assert.match(workflow, /group:.*format\('pr-\{0\}', github.event.pull_request.number\)/);
   assert.match(workflow, /cancel-in-progress: true/);
   assert.doesNotMatch(workflow, /if: always\(\)/);
-  assert.match(jobBody("aggregate"), /if: \$\{\{ !cancelled\(\) \}\}/);
+  assert.match(jobBody("build"), /if: \$\{\{ !cancelled\(\) \}\}/);
 });
 
-test("assembly runs blocking browser tests on its local artifact", () => {
-  const aggregate = jobBody("aggregate");
+test("the build job runs blocking browser tests on its local site", () => {
+  const build = jobBody("build");
   assert.doesNotMatch(workflow, /^  e2e:/m);
-  assert.match(aggregate, /SITE_ROOT: \$\{\{ runner.temp \}\}\/public-site/);
-  assert.match(aggregate, /id: e2e/);
-  assert.match(aggregate, /run: \|\n\s+npm run test:browsers\n\s+npm run test:ci/);
-  assert.match(aggregate, /playwright install --with-deps chromium firefox webkit/);
-  assert.doesNotMatch(aggregate, /continue-on-error:/);
-  assert.match(aggregate, /^    name: deploy$/m);
-  assert.match(aggregate, /needs: \[prepare, build\]/);
+  assert.doesNotMatch(workflow, /^  aggregate:/m);
+  assert.match(build, /SITE_ROOT: \$\{\{ runner.temp \}\}\/public-site/);
+  assert.match(build, /id: e2e/);
+  assert.match(build, /run: \|\n\s+npm run test:browsers\n\s+npm run test:ci/);
+  assert.match(build, /playwright install --with-deps chromium firefox webkit/);
+  assert.ok(build.indexOf("- name: Upload publishable site") < build.indexOf("id: e2e"));
+  assert.match(build, /^    name: deploy$/m);
+  assert.match(build, /^    needs: prepare$/m);
   assert.doesNotMatch(workflow, /^  deploy:/m);
-  assert.match(jobBody("publish"), /needs: \[prepare, aggregate\]/);
+  assert.match(jobBody("publish"), /needs: \[prepare, build\]/);
+  assert.match(jobBody("visual"), /needs: \[prepare, build\]/);
 });
 
 test("browser gate fails early on compatibility errors and requires both suites", () => {
@@ -213,136 +247,213 @@ test("browser gate fails early on compatibility errors and requires both suites"
 
 test("required gate rejects failed, skipped and cancelled prerequisites", () => {
   const { spawnSync } = require("node:child_process");
-  const aggregate = jobBody("aggregate");
-  assert.match(aggregate, /if: \$\{\{ !cancelled\(\) \}\}/);
-  assert.match(aggregate, /steps:\n      - name: Require all blocking predecessors to succeed/);
-  assert.ok(aggregate.indexOf('test "$BUILD_RESULT" = success') < aggregate.indexOf("- uses: actions/checkout@"));
-  assert.match(aggregate, /PREPARE_RESULT: \$\{\{ needs.prepare.result \}\}/);
-  assert.match(aggregate, /BUILD_RESULT: \$\{\{ needs.build.result \}\}/);
-  const gate = aggregate.split("        run: |\n")[1].split("      - uses:")[0]
-    .split("\n").filter(line => line.startsWith("          "))
-    .map(line => line.slice(10)).join("\n");
-  const success = { PREPARE_RESULT: "success", BUILD_RESULT: "success" };
+  const build = jobBody("build");
+  assert.match(build, /if: \$\{\{ !cancelled\(\) \}\}/);
+  assert.match(build, /steps:\n      - name: Require all blocking predecessors to succeed/);
+  assert.ok(build.indexOf('test "$PREPARE_RESULT" = success') < build.indexOf("- uses: actions/checkout@"));
+  assert.match(build, /PREPARE_RESULT: \$\{\{ needs.prepare.result \}\}/);
+  const gate = stepScript("Require all blocking predecessors to succeed");
   const run = env => spawnSync("bash", ["--noprofile", "--norc", "-p", "-e", "-c", gate], {env: {...process.env, BASH_ENV: "", ...env}}).status;
-  assert.equal(run(success), 0);
-  for (const key of Object.keys(success)) {
-    for (const result of ["failure", "skipped", "cancelled"]) {
-      assert.notEqual(run({...success, [key]: result}), 0, `${key}=${result}`);
-    }
+  assert.equal(run({PREPARE_RESULT: "success"}), 0);
+  for (const result of ["failure", "skipped", "cancelled", ""]) {
+    assert.notEqual(run({PREPARE_RESULT: result}), 0, `PREPARE_RESULT=${result}`);
   }
 });
 
-
-test("version work uses bounded groups and preserves full validation", () => {
+test("all versions render in one native build and keep full validation", () => {
   const build = jobBody("build");
-  assert.match(build, /max-parallel: 3/);
-  assert.match(build, /fromJSON\(needs.prepare.outputs.groups\)/);
-  assert.match(build, /scripts\/build_versions\.py/);
+  assert.doesNotMatch(workflow, /strategy:|matrix\.|fromJSON\(needs\.prepare\.outputs\.groups\)/);
+  assert.equal((workflow.match(/scripts\/build_versions\.py/g) ?? []).length, 1);
   assert.match(build, /--workers 2/);
-  assert.match(build, /name: Restore historical artifact bundle/);
-  assert.match(build, /if: github.event_name != 'workflow_dispatch'/);
-  assert.match(build, /scripts\/version_cache\.py plan/);
-  assert.match(jobBody("aggregate"), /scripts\/versioning\.py aggregate/);
+  assert.match(build, /--stages "\$RUNNER_TEMP\/stages"/);
+  assert.doesNotMatch(workflow, /versioning\.py (?:aggregate|build|validate)\b/);
+  assert.doesNotMatch(workflow, /--version (?:latest|"\$version")/);
   assert.match(jobBody("publish"), /keep_files: false/);
 });
 
-
-test("warm reruns exclude stale cold-group artifacts and only complete caches are saved", () => {
-  const prepare = jobBody("prepare");
-  assert.match(prepare, /lookup-only: true/);
-  assert.match(prepare, /echo 'pattern=0'/);
-  assert.match(jobBody("aggregate"), /versions-\$\{\{ needs\.prepare\.outputs\.group_pattern \}\}/);
-  assert.match(jobBody("aggregate"), /merge-multiple: true/);
-  assert.match(jobBody("build"), /--expected-plan resolved\/cache-plan\.json/);
-  assert.match(jobBody("aggregate"), /if: steps.history-record.outputs.complete == 'true'/);
+test("cache outages cannot block an already validated site", () => {
+  assert.match(stepBody("Save validated stage cache"), /continue-on-error: true/);
+  assert.match(jobBody("build"), /id: stage-cache\n        continue-on-error: true/);
+  assert.equal((jobBody("build").match(/continue-on-error:/g) ?? []).length, 2);
+  assert.doesNotMatch(jobBody("prepare"), /continue-on-error:/);
+  assert.doesNotMatch(stepBody("Run blocking browser contracts"), /continue-on-error:/);
 });
-
-test("cache recording failures cannot block an already validated site", () => {
-  const { spawnSync } = require("node:child_process");
-  const os = require("node:os");
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "history-record-"));
-  const block = jobBody("aggregate").split("      - name: Record validated historical artifacts\n")[1]
-    .split("      - name: Save complete historical bundle\n")[0];
-  const script = block.split("        run: |\n")[1].split("\n")
-    .filter(line => line.startsWith("          ")).map(line => line.slice(10)).join("\n");
-  try {
-    fs.mkdirSync(path.join(directory, "resolved"));
-    fs.writeFileSync(path.join(directory, "resolved/cache-plan.json"), JSON.stringify({
-      versions: [{id: "latest", archived: false}, {id: "1.7", archived: true}]
-    }));
-    for (const code of [0, 1]) {
-      fs.writeFileSync(path.join(directory, "python3"), `#!/bin/sh\nexit ${code}\n`, {mode: 0o755});
-      const output = path.join(directory, `outputs-${code}`);
-      const result = spawnSync("bash", ["--noprofile", "--norc", "-p", "-e", "-c", script], {
-        cwd: directory,
-        env: {...process.env, BASH_ENV: "", PATH: `${directory}:${process.env.PATH}`, GITHUB_OUTPUT: output, RUNNER_TEMP: directory}
-      });
-      assert.equal(result.status, 0, result.stderr.toString());
-      assert.equal(fs.readFileSync(output, "utf8"), `complete=${code === 0}\n`);
-    }
-  } finally {
-    fs.rmSync(directory, {recursive: true, force: true});
-  }
-});
-
-
-test("cache lookup and restore outages fall back without bypassing tests", () => {
-  for (const [job, id] of [["prepare", "history-lookup"], ["build", "history-cache"]]) {
-    assert.match(jobBody(job), new RegExp(`id: ${id}\\n        continue-on-error: true`));
-    assert.equal((jobBody(job).match(/continue-on-error:/g) ?? []).length, 1);
-  }
-  assert.match(jobBody("prepare"), /history-lookup.outcome == 'success'/);
-  assert.doesNotMatch(jobBody("aggregate"), /continue-on-error:/);
-});
-
 
 test("fingerprints use the same resolved Python patch on all version runners", () => {
   assert.match(jobBody("prepare"), /python_version: \$\{\{ steps.python.outputs.python-version \}\}/);
-  for (const job of ["build", "aggregate"]) {
-    assert.match(jobBody(job), /python-version: \$\{\{ needs.prepare.outputs.python_version \}\}/);
-  }
+  assert.match(jobBody("build"), /python-version: \$\{\{ needs.prepare.outputs.python_version \}\}/);
 });
 
 function stepBody(name) {
   return workflow.split(`      - name: ${name}\n`)[1].split(/\n      - (?:name:|uses:)/)[0];
 }
 
+function realPython(env = process.env) {
+  const { execFileSync } = require("node:child_process");
+  const executable = execFileSync(env.PYTHON_BIN || "python3", ["-c", "import sys; print(sys.executable)"],
+    {encoding: "utf8", env}).trim();
+  assert.ok(path.isAbsolute(executable), executable);
+  return executable;
+}
+
+test("the planner interpreter resolves to an absolute path for every PYTHON_BIN form", () => {
+  const { execFileSync } = require("node:child_process");
+  const absolute = execFileSync("python3", ["-c", "import sys; print(sys.executable)"], {encoding: "utf8"}).trim();
+  const unset = {...process.env};
+  delete unset.PYTHON_BIN;
+  for (const env of [unset, {...process.env, PYTHON_BIN: "python3"}, {...process.env, PYTHON_BIN: absolute}]) {
+    const resolved = realPython(env);
+    assert.equal(fs.realpathSync(resolved), fs.realpathSync(absolute), env.PYTHON_BIN || "unset");
+  }
+});
+
 function stepScript(name) {
   return stepBody(name).split("        run: |\n")[1].split("\n")
     .filter(line => line.startsWith("          ")).map(line => line.slice(10)).join("\n");
 }
 
-test("manual candidates build and validate every immutable selected version using the original CLI", () => {
+test("every event builds through one command and only staging adds ASF flags", () => {
   const { spawnSync } = require("node:child_process");
   const os = require("node:os");
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "manual-build-"));
-  const name = "Build and validate manual candidate versions";
-  assert.match(stepBody(name), /if: github.event_name == 'workflow_dispatch'/);
-  assert.match(stepBody("Build and validate selected versions"), /if: github.event_name != 'workflow_dispatch'/);
-  assert.match(stepBody("Build and validate selected versions"), /--expected-plan resolved\/cache-plan.json/);
-  assert.doesNotMatch(stepScript(name), /version_cache|build_versions|--workers/);
-  const versions = [{id: "latest", sha: "a".repeat(40)}, {id: "1.7", sha: "b".repeat(40)}];
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "single-build-"));
+  const name = "Build and validate all selected versions";
+  assert.doesNotMatch(stepBody(name), /\n        if:/);
   try {
-    fs.writeFileSync(path.join(directory, "selected-versions.json"), JSON.stringify({include: versions}));
-    fs.writeFileSync(path.join(directory, "git"), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$RUNNER_TEMP/git.log"\n[ "$1" != cat-file ]\n', {mode: 0o755});
-    fs.writeFileSync(path.join(directory, "python3"), '#!/bin/sh\nprintf "%s\\t" "$HUGO_CACHEDIR" "$@" >> "$RUNNER_TEMP/python.log"\nprintf "\\n" >> "$RUNNER_TEMP/python.log"\n', {mode: 0o755});
-    const env = {...process.env, BASH_ENV: "", PATH: `${directory}:${process.env.PATH}`,
-      RUNNER_TEMP: directory, HUGO_CACHEDIR: `${directory}/hugo`,
-      SITE_ORIGIN: "https://staging.example/", HISTORICAL_ORIGIN: "https://history.example/"};
-    const run = () => spawnSync("bash", ["--noprofile", "--norc", "-p", "-e", "-c", stepScript(name)], {cwd: directory, env});
-    const result = run();
-    assert.equal(result.status, 0, result.stderr.toString());
-    const calls = fs.readFileSync(path.join(directory, "python.log"), "utf8").trim().split("\n").map(line => line.trim().split("\t"));
-    assert.deepEqual(calls, versions.flatMap(({id, sha}) => ["build", "validate"].map(operation => [
-      `${directory}/hugo/${id}`, "scripts/versioning.py", operation, "--version", id, "--sha", sha,
-      "--site-origin", env.SITE_ORIGIN, "--historical-origin", env.HISTORICAL_ORIGIN,
-      operation === "build" ? "--output" : "--artifact", `${directory}/version-artifacts/${id}`
-    ])));
-    const gitCalls = fs.readFileSync(path.join(directory, "git.log"), "utf8");
-    for (const {sha} of versions) assert.ok(gitCalls.includes(`fetch --no-tags origin ${sha}`));
-    fs.writeFileSync(path.join(directory, "selected-versions.json"), JSON.stringify({include: [{id: "latest", sha: "HEAD"}]}));
-    assert.notEqual(run().status, 0);
-    assert.equal(fs.readFileSync(path.join(directory, "python.log"), "utf8").trim().split("\n").length, 4);
+    fs.writeFileSync(path.join(directory, "python3"), '#!/bin/sh\nprintf "%s\\n" "$@" >> "$RUNNER_TEMP/python.log"\nprintf -- "--\\n" >> "$RUNNER_TEMP/python.log"\n', {mode: 0o755});
+    for (const [prefix, event] of [["staging", "workflow_dispatch"], ["production", "workflow_dispatch"],
+      ["production", "push"], ["production", "pull_request"]]) {
+      fs.rmSync(path.join(directory, "python.log"), {force: true});
+      const result = spawnSync("bash", ["--noprofile", "--norc", "-p", "-e", "-o", "pipefail", "-c", stepScript(name)], {cwd: directory,
+        env: {...process.env, BASH_ENV: "", PATH: `${directory}:${process.env.PATH}`, PREFIX: prefix, EVENT_NAME: event,
+          RUNNER_TEMP: directory, SITE_ORIGIN: "https://staging.example/", HISTORICAL_ORIGIN: "https://history.example/"}});
+      assert.equal(result.status, 0, result.stderr.toString());
+      const calls = fs.readFileSync(path.join(directory, "python.log"), "utf8").trim().split("\n--\n")
+        .map(call => call.replace(/\n--$/, "").split("\n"));
+      assert.equal(calls.length, 2);
+      assert.deepEqual(calls[0].slice(0, 2), ["scripts/version_cache.py", "plan"]);
+      assert.ok(!calls[0].includes("--webp-version"));
+      // Trusted events must reproduce the prepared keys; manual candidates
+      // plan their own because they never touch the shared stage cache.
+      const expected = calls[0].indexOf("--expected-plan");
+      if (event === "workflow_dispatch") {
+        assert.equal(expected, -1, event);
+        assert.ok(!calls[0].includes(""), "empty argument passed for the omitted plan");
+      } else {
+        assert.deepEqual(calls[0].slice(expected, expected + 2), ["--expected-plan", "resolved/cache-plan.json"], event);
+      }
+      assert.ok(!calls[1].includes("--skip-validation") && !calls[1].includes("--stage-only"));
+      const build = calls[1];
+      assert.equal(build[0], "scripts/build_versions.py");
+      assert.deepEqual(build.slice(build.indexOf("--output"), build.indexOf("--output") + 2), ["--output", `${directory}/public-site`]);
+      assert.equal(build.includes("--asf-profile"), prefix === "staging");
+      if (prefix === "staging") {
+        assert.deepEqual(build.slice(-4), ["--asf-profile", "oink", "--asf-whoami", "asf-staging-oink"]);
+      }
+    }
+  } finally {
+    fs.rmSync(directory, {recursive: true, force: true});
+  }
+});
+
+test("manual candidates with changed stage inputs build while trusted events reject drift", () => {
+  const { spawnSync } = require("node:child_process");
+  const os = require("node:os");
+  const repository = path.resolve(__dirname, "../..");
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "candidate-stage-plan-"));
+  // Resolve the real interpreter before the recording wrapper named python3
+  // shadows it on PATH; a bare "python3" would exec the wrapper itself.
+  const python = realPython();
+  // Copy only the planner and its stage inputs; versioning.ROOT follows the
+  // copied scripts, so each tree hashes its own go.mod, navigation and manifest.
+  const tree = name => {
+    const root = path.join(directory, name);
+    for (const file of ["scripts/version_cache.py", "scripts/versioning.py", "scripts/oink_module.py",
+      "scripts/markdown_blocks.py", "scripts/hugo_build.py", "go.mod", "go.sum", "versions.json",
+      "toolchain.json", "data/docs_nav.json"]) {
+      fs.mkdirSync(path.dirname(path.join(root, file)), {recursive: true});
+      fs.copyFileSync(path.join(repository, file), path.join(root, file));
+    }
+    return root;
+  };
+  const bin = path.join(directory, "bin");
+  fs.mkdirSync(bin);
+  // The real planner runs; the builder is recorded instead of staging releases.
+  fs.writeFileSync(path.join(bin, "python3"), `#!/bin/sh
+case "$1" in
+  scripts/version_cache.py) exec ${JSON.stringify(python)} -s "$@" ;;
+  scripts/build_versions.py) printf '%s\\n' "$*" > "$RUNNER_TEMP/build.log"; exit 0 ;;
+esac
+exit 97
+`, {mode: 0o755});
+  const run = (root, name, env) => spawnSync("bash", ["--noprofile", "--norc", "-p", "-e", "-o", "pipefail", "-c", stepScript(name)], {
+    cwd: root, encoding: "utf8",
+    env: {...process.env, BASH_ENV: "", PYTHONDONTWRITEBYTECODE: "1", PATH: `${bin}:${process.env.PATH}`, ...env}
+  });
+  try {
+    const trusted = tree("trusted");
+    const manifest = JSON.parse(fs.readFileSync(path.join(trusted, "versions.json"), "utf8"));
+    manifest.versions = manifest.versions.map((entry, index) => ({...entry, sha: String(index + 1).repeat(40)}));
+    fs.writeFileSync(path.join(trusted, "resolved-versions.json"), JSON.stringify(manifest));
+    const prepared = run(trusted, "Compute archived stage fingerprints", {
+      RUNNER_TEMP: path.join(directory, "prepare-temp"), GITHUB_OUTPUT: path.join(directory, "prepare-output")
+    });
+    assert.equal(prepared.status, 0, prepared.stderr);
+    const plan = JSON.parse(fs.readFileSync(path.join(trusted, "cache-plan.json"), "utf8"));
+    assert.ok(plan.versions.filter(entry => entry.archived).length > 0);
+
+    const build = (name, mutate) => {
+      const root = tree(name);
+      mutate?.(root);
+      fs.mkdirSync(path.join(root, "resolved"));
+      for (const file of ["resolved-versions.json", "cache-plan.json"]) {
+        fs.copyFileSync(path.join(trusted, file), path.join(root, "resolved", file));
+      }
+      return event => {
+        const temp = fs.mkdtempSync(path.join(directory, `${name}-${event}-`));
+        const result = run(root, "Build and validate all selected versions", {
+          EVENT_NAME: event, PREFIX: "staging", RUNNER_TEMP: temp,
+          SITE_ORIGIN: "https://staging.example/", HISTORICAL_ORIGIN: "https://history.example/"
+        });
+        return {result, temp};
+      };
+    };
+    // An OINK upgrade candidate: new theme pin, navigation and reformatted
+    // manifest (same entries), so every archived stage key differs.
+    const candidate = build("candidate", root => {
+      const goMod = path.join(root, "go.mod");
+      fs.writeFileSync(goMod, fs.readFileSync(goMod, "utf8").replace(/(github\.com\/pgsty\/oink )v[0-9.]+/, "$1v99.0.0"));
+      const nav = path.join(root, "data/docs_nav.json");
+      fs.writeFileSync(nav, JSON.stringify(JSON.parse(fs.readFileSync(nav, "utf8"))) + "\n");
+      const versions = path.join(root, "versions.json");
+      fs.writeFileSync(versions, JSON.stringify(JSON.parse(fs.readFileSync(versions, "utf8")), null, 4) + "\n");
+    });
+    for (const event of ["pull_request", "push"]) {
+      const {result, temp} = candidate(event);
+      assert.notEqual(result.status, 0, event);
+      assert.match(result.stderr, /stage inputs differ from prepared plan/, event);
+      assert.ok(!fs.existsSync(path.join(temp, "build.log")), `${event} must not build drifted stages`);
+    }
+    const {result, temp} = candidate("workflow_dispatch");
+    assert.equal(result.status, 0, result.stderr);
+    const own = JSON.parse(fs.readFileSync(path.join(temp, "cache-plan.json"), "utf8"));
+    const prepareKeys = Object.fromEntries(plan.versions.map(entry => [entry.id, entry.stageKey]));
+    for (const entry of own.versions.filter(entry => entry.archived)) {
+      assert.notEqual(entry.stageKey, prepareKeys[entry.id], entry.id);
+      assert.equal(entry.reusable, false, entry.id);
+    }
+    assert.notEqual(own.cacheKey, plan.cacheKey);
+    const command = fs.readFileSync(path.join(temp, "build.log"), "utf8");
+    assert.match(command, /^scripts\/build_versions\.py --resolved-manifest resolved\/resolved-versions\.json /);
+    assert.ok(command.includes(`--plan ${temp}/cache-plan.json`));
+    assert.match(command, /--asf-profile oink --asf-whoami asf-staging-oink/);
+    assert.doesNotMatch(command, /--skip-validation|--stage-only/);
+
+    // Unchanged inputs still satisfy the strict trusted-event comparison.
+    const unchanged = build("unchanged");
+    for (const event of ["pull_request", "push", "workflow_dispatch"]) {
+      const {result} = unchanged(event);
+      assert.equal(result.status, 0, `${event}: ${result.stderr}`);
+    }
   } finally {
     fs.rmSync(directory, {recursive: true, force: true});
   }
@@ -408,8 +519,8 @@ test("publication explicitly requires the blocking browser result", () => {
   const { spawnSync } = require("node:child_process");
   const os = require("node:os");
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "publication-browser-gate-"));
-  assert.match(jobBody("aggregate"), /e2e_result: \$\{\{ steps\.e2e\.outcome \}\}/);
-  assert.match(jobBody("publish"), /needs\.aggregate\.outputs\.e2e_result == 'success'/);
+  assert.match(jobBody("build"), /e2e_result: \$\{\{ steps\.e2e\.outcome \}\}/);
+  assert.match(jobBody("publish"), /needs\.build\.outputs\.e2e_result == 'success'/);
   try {
     fs.mkdirSync(path.join(directory, "public-site/build-metadata"), {recursive: true});
     fs.writeFileSync(path.join(directory, "public-site/build-metadata/versions.json"), "{}");
@@ -418,31 +529,6 @@ test("publication explicitly requires the blocking browser result", () => {
         cwd: directory, env: {...process.env, BASH_ENV: "", E2E_RESULT: result, TARGET: "asf-staging-oink", PREFIX: "staging"}
       });
       assert.equal(child.status === 0, result === "success", result);
-    }
-  } finally {
-    fs.rmSync(directory, {recursive: true, force: true});
-  }
-});
-
-test("manual aggregation retains staging flags without requiring new candidate CLI options", () => {
-  const { spawnSync } = require("node:child_process");
-  const os = require("node:os");
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "manual-aggregate-"));
-  const script = stepScript("Assemble publishable site");
-  assert.doesNotMatch(script, /version_cache|build_versions/);
-  try {
-    fs.writeFileSync(path.join(directory, "python3"), '#!/bin/sh\nprintf "%s\\n" "$@"\n', {mode: 0o755});
-    fs.writeFileSync(path.join(directory, "lscpu"), '#!/bin/sh\nexit 0\n', {mode: 0o755});
-    for (const event of ["workflow_dispatch", "pull_request"]) {
-      const result = spawnSync("bash", ["--noprofile", "--norc", "-p", "-e", "-c", script], {cwd: directory,
-        env: {...process.env, BASH_ENV: "", PATH: `${directory}:${process.env.PATH}`, EVENT_NAME: event,
-          PREFIX: "staging", RUNNER_TEMP: directory, SITE_ORIGIN: "https://staging.example/",
-          HISTORICAL_ORIGIN: "https://history.example/", SELECTION: "latest,1.7"}});
-      assert.equal(result.status, 0, result.stderr.toString());
-      const args = result.stdout.toString().trim().split("\n");
-      assert.equal(args.includes("--workers"), event !== "workflow_dispatch");
-      assert.deepEqual(args.slice(-4), ["--asf-profile", "oink", "--asf-whoami", "asf-staging-oink"]);
-      assert.deepEqual(args.slice(0, 4), ["scripts/versioning.py", "aggregate", "--artifacts", "version-artifacts"]);
     }
   } finally {
     fs.rmSync(directory, {recursive: true, force: true});

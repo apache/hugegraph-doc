@@ -11,7 +11,7 @@
   <div class="td-site-container">
     <div class="td-landing-section__header hg-community-members__header">
       <h2 id="project-members-title">{{ $copy.title }}</h2>
-      <p>{{ $copy.lead }} <a href="{{ if eq $page.Language.Lang "cn" }}/cn{{ end }}/docs/contribution-guidelines/committer-guidelines/">{{ $copy.guide }}</a>{{ with $copy.guideNote }}<span class="hg-community-members__guide-note">{{ . }}</span>{{ end }}</p>
+      <p>{{ $copy.lead }} <a href="{{ "docs/contribution-guidelines/committer-guidelines/" | relLangURL }}">{{ $copy.guide }}</a>{{ with $copy.guideNote }}<span class="hg-community-members__guide-note">{{ . }}</span>{{ end }}</p>
     </div>
     {{- range $role := slice "pmc" "committers" }}
       {{- $members := index $data.roles $role }}
@@ -28,7 +28,7 @@
             {{- end }}
               <span class="td-landing-contributor__avatar hg-community-member__avatar" aria-hidden="true">
                 <span class="hg-community-member__initials">{{ .initials }}</span>
-                {{- with .avatar }}<img src="{{ . }}" alt="" width="128" height="128" loading="lazy" decoding="async">{{ end }}
+                {{- with .avatar }}<img src="{{ . | strings.TrimPrefix "/" | relURL }}" alt="" width="128" height="128" loading="lazy" decoding="async">{{ end }}
               </span>
               <span class="hg-community-member__identity">{{ .name }}</span>
             {{- if $hasGithub }}</a>{{ else }}</div>{{ end }}

@@ -174,7 +174,13 @@ true
 
 #### 11.1.5 管理 IP 白名单，**该操作需要管理员权限**
 
-白名单只在开关打开时生效，参见 `white_ip.status` 配置项（默认 `disable`）。
+白名单需要启用鉴权，并在 `rest-server.properties` 中设置 `white_ip.status=enable`（默认 `disable`）。通过下面的接口或 `white_ip.list` 打开开关后生效。生效后，来自其他地址的请求返回 HTTP 403，`/versions`、`/openapi.json` 和 `/whiteiplist` 除外。
+
+从 HugeGraph 1.8.0 开始：
+
+- 使用 HStore 时，白名单和开关状态保存在 PD 中，由所有 Server 共享。修改会在约 5 秒内同步到其他 Server，重启后仍然有效。
+- 使用其他后端时，每个 Server 在内存中保存自己的白名单。`rest-server.properties` 中的 `white_ip.list` 设置 Server 启动时的白名单并打开开关。Server 每次启动都会重新读取该配置，因此通过接口所做的修改在重启后失效。配置了 `auth.remote_url` 时，以鉴权 Server 的白名单为准。
+- 白名单的每一项是一个 IPv4 地址。经过代理或负载均衡时，Server 看到的是代理的地址。白名单不作用于 Gremlin Server 端口和静态的 `/swagger-ui` 页面。
 
 ##### 查看白名单
 

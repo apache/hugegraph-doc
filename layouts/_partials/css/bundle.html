@@ -1,4 +1,6 @@
-{{- /* OINK's native layer order and public bundle interface, with HugeGraph's
+{{- /* HugeGraph override (OINK v1.9.0): native layer order and public bundle
+       interface for every split bundle (main, expo, landing-page,
+       experimental-presets, chrome, landing, search, compare), with HugeGraph's
        existing no-data-URL policy applied before minification/fingerprinting.
        Only the reviewed Bootstrap SVGs are replaced; an unknown data URI is
        a build error. Keep the module sources and the rest of the CSS intact. */ -}}
@@ -6,7 +8,7 @@
 {{- $bundle := false -}}
 {{- $names := index (partialCached "css/layers.html" "layers") $name -}}
 {{- if not $names -}}
-  {{- errorf "stylesheet: unknown OINK bundle %q" $name -}}
+  {{- errorf "stylesheet: unknown OINK bundle %q; expected main, expo, landing-page, experimental-presets, chrome, landing, search or compare" $name -}}
 {{- else -}}
   {{- $layers := slice -}}
   {{- range $names -}}

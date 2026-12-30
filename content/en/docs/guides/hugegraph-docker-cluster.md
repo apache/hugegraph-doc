@@ -129,6 +129,10 @@ HUGEGRAPH_VERSION=local \
   docker compose -f docker-compose-3pd-3store-3server.yml up -d --wait
 ```
 
+If Server needs more than the default 120 seconds to become ready on a busy host, add `HG_SERVER_STARTUP_TIMEOUT_S=300` before `HUGEGRAPH_VERSION=local`.
+This example gives each Server up to 300 seconds for REST readiness. Allow extra time for backend initialization.
+Keep `--wait` and check the health of each service.
+
 HA Hubble bind-mounts `conf/hubble/hstore-ha.local.properties`; generate this before startup. It is separate from the minimal topology's `hstore.local.properties`, but both use the same `HG_PD_AUTH_SECRET_KEY` from `.env`.
 
 The default startup order is:
@@ -138,19 +142,27 @@ The default startup order is:
 
 Verify the cluster: PD `/v1/health` and `/v1/ready` probes require no authentication. Store registration and partition queries are protected PD REST management APIs: use Basic username `hg` and `HG_PD_AUTH_SECRET_KEY` from `.env`.
 
+In this topology PD and Store are only on the internal `hg-backend` network and publish no host port, so run their checks inside the containers. The block stops at the first check that fails, names the node and returns an error:
+
 ```bash
-set -a; . ./.env; set +a
-curl -fsS http://localhost:8620/v1/health      # PD health check
-curl -fsS http://localhost:8520/v1/health      # Store health check
-curl -fsS http://localhost:8080/versions        # Server
-for port in 8620 8621 8622; do
-  curl -fsS "http://localhost:${port}/v1/ready" | grep -q '"ready":true' || exit 1
-done
-curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?Load .env first}" \
-  http://localhost:8620/v1/stores          # Authenticated Store registration query
-curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?Load .env first}" \
-  http://localhost:8620/v1/partitions      # Authenticated partition query
-curl -fsS http://localhost:8088/about           # Hubble
+(
+  set -a; . ./.env; set +a
+  ha() { docker compose -f docker-compose-3pd-3store-3server.yml "$@"; }
+  fail() { echo "$1: check failed" >&2; exit 1; }
+  curl -fsS http://localhost:8080/versions || fail server0        # Server
+  for node in pd0 pd1 pd2; do
+    ha exec -T "$node" curl -fsS http://localhost:8620/v1/ready || fail "$node"      # PD readiness
+    echo
+  done
+  for node in store0 store1 store2; do
+    ha exec -T "$node" curl -fsS http://localhost:8520/v1/health || fail "$node"     # Store health check
+  done
+  ha exec -T pd0 curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?Load .env first}" \
+    http://localhost:8620/v1/stores || fail "pd0 stores"          # Authenticated Store registration query
+  ha exec -T pd0 curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?Load .env first}" \
+    http://localhost:8620/v1/partitions || fail "pd0 partitions"  # Authenticated partition query
+  curl -fsS http://localhost:8088/about || fail hubble            # Hubble
+)
 ```
 
 With authentication enabled, graph listing should reject anonymous access and accept the administrator:
@@ -163,7 +175,29 @@ curl -o /dev/null -w '%{http_code}\n' -u "admin:${HUGEGRAPH_ADMIN_PASSWORD}" \
   http://localhost:8080/graphspaces/DEFAULT/graphs                      # Expect 200
 ```
 
-The other Server nodes listen on `8081` and `8082`; the remaining PD and Store nodes use `8621`/`8622` and `8521`/`8522`.
+The other Server nodes listen on `8081` and `8082`.
+
+A new cluster keeps three replicas of each partition. PD stores the replica count on first start, so a cluster created with an earlier version of this file keeps one replica per partition. That version also used a single `hg-net` network and published the PD and Store ports. To switch to the current file, see [Update an existing HA deployment](https://github.com/apache/hugegraph/blob/master/docker/README.md#update-an-existing-ha-deployment).
+
+With images that you built yourself, build the PD, Store and Server images again (see the minimal HStore section) instead of pulling them, and keep `HUGEGRAPH_VERSION=local` on `up`. Without it Compose uses the `latest` images. Keep `HG_SERVER_STARTUP_TIMEOUT_S` too if your host needs it:
+
+```bash
+cd "$(git rev-parse --show-toplevel)/docker"
+docker compose -f docker-compose-3pd-3store-3server.yml down
+# update the source, then build hugegraph/pd:local, hugegraph/store:local and hugegraph/server:local again
+cd "$(git rev-parse --show-toplevel)/docker"
+docker compose -f docker-compose-3pd-3store-3server.yml pull hubble
+# if an image that ran as root wrote the volumes, change their owner now (see the linked section)
+HG_SERVER_STARTUP_TIMEOUT_S=300 HUGEGRAPH_VERSION=local \
+  docker compose -f docker-compose-3pd-3store-3server.yml up -d --wait
+```
+
+Since HugeGraph 1.8.0, the Store image includes Ubuntu's `libjemalloc2` package.
+If `LD_PRELOAD` already contains `libjemalloc`, Store keeps that setting. Otherwise, the entrypoint preloads the packaged library if it is readable.
+No separate download or mount is needed to use the bundled library. A file mounted under `/hugegraph-store/bin` alone cannot override the preload.
+
+Older Store images without the package can still start with the default allocator if jemalloc is unavailable on the internal network.
+Update or rebuild the Store image to use the bundled library.
 
 ## Environment Variable Reference
 
@@ -283,25 +317,12 @@ Published ports in the three-node cluster:
 
 | Service | Host port | Container port | Purpose |
 |------|-----------|----------|------|
-| pd0 | 8620 | 8620 | REST API |
-| pd0 | 8686 | 8686 | gRPC |
-| pd1 | 8621 | 8620 | REST API |
-| pd1 | 8687 | 8686 | gRPC |
-| pd2 | 8622 | 8620 | REST API |
-| pd2 | 8688 | 8686 | gRPC |
-| store0 | 8500 | 8500 | gRPC |
-| store0 | 8510 | 8510 | Raft |
-| store0 | 8520 | 8520 | REST API |
-| store1 | 8501 | 8500 | gRPC |
-| store1 | 8511 | 8510 | Raft |
-| store1 | 8521 | 8520 | REST API |
-| store2 | 8502 | 8500 | gRPC |
-| store2 | 8512 | 8510 | Raft |
-| store2 | 8522 | 8520 | REST API |
 | server0 | 8080 | 8080 | Graph API |
 | server1 | 8081 | 8080 | Graph API |
 | server2 | 8082 | 8080 | Graph API |
 | hubble | 8088 | 8088 | Hubble UI, bound to `127.0.0.1` by default |
+
+PD and Store publish no host port in this topology. On the internal `hg-backend` network, every PD node uses `8620` (REST API) and `8686` (gRPC), and every Store node uses `8500` (gRPC), `8510` (Raft) and `8520` (REST API).
 
 Standalone publishes only `8080` and `8088`; minimal HStore publishes `8620` (PD REST), `8520` (Store REST), `8080`, and `8088`. PD Raft uses internal port `8610`, unpublished in all topologies.
 
@@ -315,7 +336,8 @@ Standalone publishes only `8080` and `8088`; minimal HStore publishes `8620` (PD
 
    ```bash
    set -a; . ./.env; set +a
-   curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?Load .env first}" http://localhost:8620/v1/stores
+   docker compose -f docker-compose-3pd-3store-3server.yml exec -T pd0 \
+     curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?Load .env first}" http://localhost:8620/v1/stores
    ```
 
    PD can complete partition allocation once all three Stores report `"state":"Up"`.

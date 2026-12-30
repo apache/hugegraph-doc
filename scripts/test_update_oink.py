@@ -17,6 +17,7 @@ import sys
 from unittest.mock import patch
 
 import update_oink
+import versioning
 
 from oink_module import MODULE, SITE_MODULE
 from update_oink import describe_changes, prune_checksums, snapshot
@@ -60,7 +61,7 @@ class UpgradeInventoryTest(unittest.TestCase):
     def test_baseline_check_never_requires_toolchain_or_compiles(self):
         with tempfile.TemporaryDirectory() as directory:
             baseline = Path(directory) / "baseline.json"
-            baseline.write_text(json.dumps({"version": "v1.2.0", "files": {}}))
+            baseline.write_text(json.dumps({"version": "v1.2.0", "files": {}, "overrides": []}))
             with patch.object(update_oink, "BASELINE", baseline), \
                  patch.object(update_oink, "download_locked", return_value={"Version": "v1.2.0", "Dir": directory}), \
                  patch.object(update_oink, "verify_hugo_graph"), \
@@ -392,6 +393,16 @@ class UpgradeInventoryTest(unittest.TestCase):
             visual = next(call for call in calls if call.args[0] == ["npm", "run", "test:visual"])
             self.assertEqual(visual.kwargs["env"]["VISUAL_RESULTS_DIR"], str(work / "after-site"))
             self.assertEqual(visual.kwargs["env"]["SITE_ROOT"], str(work / "site"))
+            # One native build replaces per-version artifacts and aggregation.
+            argv = versions.args[0]
+            self.assertEqual(argv[argv.index("--stages") + 1], work / "stages")
+            self.assertEqual(argv[argv.index("--output") + 1], work / "site")
+            self.assertNotIn("--webp-version", plan)
+            self.assertFalse(any("aggregate" in map(str, call.args[0]) for call in calls))
+            configs = [call.args[0] for call in calls if "config" in call.args[0]]
+            self.assertEqual(len(configs), 2)
+            for config in configs:
+                self.assertEqual(config[config.index("--select") + 1], "latest")
             self.assertLess(calls.index(compatibility), calls.index(browser))
             self.assertLess(calls.index(browser), calls.index(visual))
 
@@ -468,6 +479,43 @@ class UpgradeInventoryTest(unittest.TestCase):
             # Ignored untracked assets remain and must still not produce a snapshot.
             self.assertEqual(update_oink.validation_snapshot(root, work), head)
             self.assertEqual(commits(), before_commits)
+
+    def test_local_build_accepts_only_the_matching_validation_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repo"
+            root.mkdir()
+            work = Path(directory) / "report"
+            work.mkdir()
+
+            def git(*args):
+                return subprocess.check_output(["git", "-c", "user.name=Test", "-c", "user.email=test@localhost", *args],
+                                               cwd=root, text=True).strip()
+
+            for name in ("content/en/page.md", "static/logo.svg"):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text("head\n")
+            git("init", "-q")
+            git("add", ".")
+            git("commit", "-qm", "initial")
+            head = git("rev-parse", "HEAD")
+            (root / "content/en/page.md").write_text("dirty\n")
+            (root / "static/new.svg").write_text("<svg/>\n")
+            environment = {key: value for key, value in os.environ.items() if key != "CI"}
+            with patch.dict(os.environ, environment, clear=True):
+                latest = update_oink.validation_snapshot(root, work)
+                self.assertNotEqual(latest, head)
+                self.assertEqual(git("rev-list", "--parents", "-n", "1", latest).split(), [latest, head])
+                versioning.require_latest_checkout(latest, root)
+                (root / "content/en/page.md").write_text("dirty again\n")
+                with self.assertRaisesRegex(SystemExit, "does not match the live"):
+                    versioning.require_latest_checkout(latest, root)
+                (root / "content/en/page.md").write_text("dirty\n")
+                versioning.require_latest_checkout(latest, root)
+                os.environ["CI"] = "true"
+                with self.assertRaisesRegex(SystemExit, "is not the resolved latest commit"):
+                    versioning.require_latest_checkout(latest, root)
+                with self.assertRaisesRegex(SystemExit, "require clean latest content and static"):
+                    versioning.require_latest_checkout(head, root)
 
     def test_resume_cleans_interrupted_upgrade_before_validation(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -587,6 +635,142 @@ class UpgradeInventoryTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 prune_checksums(root, "v9.0.0")
             self.assertEqual((root / "go.sum").read_text(), new)
+
+
+class CollisionAndToolTest(unittest.TestCase):
+    def test_new_same_name_collisions_only_report_files_new_upstream(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            root, prior, target = base / "site", base / "prior", base / "target"
+            for path in ("assets/js/language-preference.js", "layouts/_partials/navbar.html",
+                         "layouts/_partials/local-only.html", "i18n/zh_CN.toml"):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text("local")
+            for upstream, paths in ((prior, ("layouts/_partials/navbar.html", "i18n/zh-cn.toml")),
+                                    (target, ("layouts/_partials/navbar.html", "i18n/zh-cn.toml",
+                                              "assets/js/language-preference.js"))):
+                for path in paths:
+                    (upstream / path).parent.mkdir(parents=True, exist_ok=True)
+                    (upstream / path).write_text("upstream")
+            self.assertEqual(update_oink.same_name_overrides(root, target),
+                             {"assets/js/language-preference.js", "layouts/_partials/navbar.html", "i18n/zh-cn.toml"})
+            self.assertEqual(update_oink.new_collisions(root, prior, target), ["assets/js/language-preference.js"])
+            self.assertEqual(update_oink.new_collisions(root, target, target), [])
+
+    def check_baseline(self, root, upstream, baseline):
+        path = root / "baseline.json"
+        path.write_text(json.dumps(baseline))
+        with patch.object(update_oink, "ROOT", root), patch.object(update_oink, "BASELINE", path), \
+             patch.object(update_oink, "download_locked", return_value={"Version": baseline["version"], "Dir": str(upstream)}), \
+             patch.object(update_oink, "verify_hugo_graph"), \
+             patch("sys.argv", ["update", "--check-baseline"]):
+            update_oink.main()
+
+    def watched_fixture(self, base):
+        """A site whose only override shadows a non-watched partial."""
+        root, upstream = base / "site", base / "theme"
+        watched = "assets/js/language-preference.js"
+        self.assertIn(watched, update_oink.WATCH)
+        for tree, paths in ((upstream, (watched, "layouts/_partials/navbar.html")),
+                            (root, ("layouts/_partials/navbar.html", "assets/js/hg-language-preference.js"))):
+            for path in paths:
+                (tree / path).parent.mkdir(parents=True, exist_ok=True)
+                (tree / path).write_text(f"{tree.name} {path}")
+        files = update_oink.snapshot(root, upstream)
+        overrides = update_oink.same_name_overrides(root, upstream)
+        baseline = json.loads(update_oink.baseline_document("v1.9.0", files, overrides))
+        return root, upstream, watched, baseline
+
+    def test_check_baseline_rejects_new_shadow_of_already_watched_upstream_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, upstream, watched, baseline = self.watched_fixture(Path(directory))
+            self.assertIn(watched, baseline["files"])
+            self.assertEqual(baseline["overrides"], ["layouts/_partials/navbar.html"])
+            self.check_baseline(root, upstream, baseline)
+            # The watched hash is unchanged by a local shadow, so only the
+            # separate override set can notice that Hugo now ignores upstream.
+            (root / watched).parent.mkdir(parents=True, exist_ok=True)
+            (root / watched).write_text("local controller")
+            self.assertEqual(update_oink.snapshot(root, upstream), baseline["files"])
+            with self.assertRaisesRegex(ValueError, f"unreviewed same-name override: {watched}"):
+                self.check_baseline(root, upstream, baseline)
+
+    def test_check_baseline_requires_exact_override_set(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, upstream, watched, baseline = self.watched_fixture(Path(directory))
+            stale = {**baseline, "overrides": baseline["overrides"] + [watched]}
+            with self.assertRaisesRegex(ValueError, f"removed same-name override: {watched}"):
+                self.check_baseline(root, upstream, stale)
+            legacy = {key: value for key, value in baseline.items() if key != "overrides"}
+            with self.assertRaisesRegex(ValueError, "no reviewed \"overrides\" list"):
+                self.check_baseline(root, upstream, legacy)
+
+    def test_full_acceptance_writes_sorted_override_set(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            root, upstream, watched, baseline = self.watched_fixture(base)
+            for name in ("go.mod", "go.sum"):
+                (root / name).write_text(name)
+            (root / watched).write_text("local controller")
+            path = root / "baseline.json"
+            path.write_text(json.dumps(baseline))
+            with patch.object(update_oink, "ROOT", root), patch.object(update_oink, "BASELINE", path), \
+                 patch.object(update_oink, "check_toolchain", return_value={}), patch.object(update_oink, "preflight"), \
+                 patch.object(update_oink, "locked_version", return_value="v1.9.0"), patch.object(update_oink, "resume_checksums"), \
+                 patch.object(update_oink, "download_locked", return_value={"Dir": str(upstream)}), \
+                 patch.object(update_oink, "verify_hugo_graph", return_value="verified"), \
+                 patch.object(update_oink, "capture_before"), patch.object(update_oink, "validate"), \
+                 patch.object(update_oink, "performance_comparison", return_value={}), \
+                 patch.object(update_oink.tempfile, "mkdtemp", return_value=str(base / "artifacts")):
+                # An added override needs the same explicit review as a hash change.
+                with patch("sys.argv", ["update", "v1.9.0"]), self.assertRaisesRegex(ValueError, "review required"):
+                    update_oink.main()
+                self.assertEqual(json.loads(path.read_text()), baseline)
+                report = json.loads((base / "artifacts/review.json").read_text())
+                self.assertEqual(report["overrideChanges"], [f"unreviewed same-name override: {watched}"])
+                with patch("sys.argv", ["update", "v1.9.0", "--resume", "--accept-reviewed",
+                                        "--work-dir", str(base / "artifacts")]), \
+                     patch.object(update_oink, "validate", side_effect=lambda *_: (root / watched).unlink()), \
+                     self.assertRaisesRegex(ValueError, "changed during validation"):
+                    update_oink.main()
+                self.assertEqual(json.loads(path.read_text()), baseline)
+                (root / watched).write_text("local controller")
+                with patch("sys.argv", ["update", "v1.9.0", "--resume", "--accept-reviewed",
+                                        "--work-dir", str(base / "artifacts")]):
+                    update_oink.main()
+            accepted = json.loads(path.read_text())
+            self.assertEqual(accepted["overrides"], sorted([watched, "layouts/_partials/navbar.html"]))
+            self.assertEqual(accepted["files"], update_oink.snapshot(root, upstream))
+            self.check_baseline(root, upstream, accepted)
+
+    def test_python_bin_selects_the_validation_interpreter(self):
+        with patch.dict(os.environ, {"PYTHON_BIN": "/opt/python3.13"}):
+            self.assertEqual(update_oink.python_bin(), "/opt/python3.13")
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("PYTHON_BIN", None)
+            self.assertEqual(update_oink.python_bin(), sys.executable)
+
+    def test_release_environment_resolves_every_tool_override(self):
+        with patch.dict(os.environ, {"HUGO_BIN": "hugo-x", "GO_BIN": "go-x", "PYTHON_BIN": "python-x"}), \
+             patch.object(update_oink.shutil, "which", side_effect=lambda name: f"/tools/{name}"), \
+             patch.object(update_oink.Path, "resolve", lambda self: self):
+            env = update_oink.release_environment()
+        self.assertEqual((env["HUGO_BIN"], env["GO_BIN"], env["PYTHON_BIN"]),
+                         ("/tools/hugo-x", "/tools/go-x", "/tools/python-x"))
+
+    def test_release_environment_preserves_venv_entry_point(self):
+        with tempfile.TemporaryDirectory() as directory:
+            python = Path(directory) / "bin/python"
+            python.parent.mkdir()
+            python.symlink_to(sys.executable)
+            with patch.dict(os.environ, {"PYTHON_BIN": str(python)}):
+                self.assertEqual(update_oink.release_environment()["PYTHON_BIN"], str(python))
+
+    def test_watch_covers_native_version_and_search_interfaces(self):
+        for path in ("assets/js/language-preference.js", "layouts/_partials/seo-alternates.html",
+                     "layouts/_partials/content/version-targets.html", "layouts/_partials/search/build-index.html",
+                     "layouts/_partials/navbar-version-selector.html"):
+            self.assertIn(path, update_oink.WATCH)
 
 
 if __name__ == "__main__":

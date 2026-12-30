@@ -1,5 +1,9 @@
-{{- /* Mark the exact authored-content boundary for the publication scanner. */ -}}
+{{- /* HugeGraph override (OINK v1.9.0): mark the exact authored-content
+       boundary for the publication scanner; keep native search hand-off. */ -}}
 {{- $content := .Content -}}
 {{- partial "code/register-rendered-ids.html" (dict "page" . "content" $content) -}}
 {{- partial "content/register-derived.html" (dict "page" . "html" $content "raw" .RawContent) -}}
+{{- if and .Site.Params.offline_search (eq (lower (.Store.Get "tdOutputFormat" | default "html")) "html") -}}
+  {{- .Store.Set "tdSearchRenderedHTML" true -}}
+{{- end -}}
 {{- return (printf "<template data-hg-authored-content=\"start\"></template>%s<template data-hg-authored-content=\"end\"></template>" $content | safeHTML) -}}

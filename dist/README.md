@@ -1,15 +1,18 @@
 # Apache HugeGraph 发版验证
 
 `validate-release.sh` 与 `.github/workflows/validate-release.yml` 共用校验逻辑。当前验证工具与发行构建使用 Java 17（历史 1.7.0 版本请使用 Java 11），
-新源码包和二进制包不含 `incubating`。验证只读取发行文件，不执行发布或 Maven staging 的 release/promote。
+HugeGraph 的发行名称和项目标识不得包含 `incubator` 或 `incubating`，第三方组件保留原始名称和版本。验证只读取发行文件，不执行发布或 Maven staging 的 release/promote。
 
 ## 环境
 
 需要 Java 17（含 `javac`）、Maven、Python 3.9+、GPG、curl、tar、shasum、Perl、file 和标准 Unix 工具。
-SVN 下载模式还需要 Subversion；源码预构建需要 Git 和 Linux 的 `libgomp1`。构建 Toolchain 源码时，Hubble 前端需要 Node 24（见 `hugegraph-hubble/hubble-fe/.node-version`），并先运行 `corepack enable`，由 Corepack 提供 `package.json` 固定的 pnpm。
-macOS 需要 coreutils，供发行项目的打包脚本使用。
+SVN 下载模式还需要 Subversion；源码预构建需要 Git 和 Linux 的 `libgomp1`。构建 Toolchain 源码时，Hubble 前端需要 Node 24.22.0 或更新的 24.x 稳定版（见 `hugegraph-hubble/hubble-fe/.node-version`），并先运行 `corepack enable`，由 Corepack 提供 `package.json` 固定的 pnpm。
+macOS 需要 coreutils。请保留系统的 `/bin/ls`，Hubble 打包时通过 `ls -lde` 读取文件访问控制列表。
 
 ## 严格 RC 验证
+
+验包时只对比 `NOTICE` 开头的 HugeGraph 版权截止年份，忽略后续第三方声明的年份。默认使用 UTC 当年。
+跨年预演可在工作流填写 `release_year`，或在命令行版本号前加 `--release-year 2027`。年份不符会提示人工复核。
 
 ```bash
 RELEASE_VERSION='<version-from-vote>'
@@ -53,11 +56,12 @@ bash dist/validate-release.sh --staging-repository "$STAGING" \
 校验脚本重建提供的 Computer 源码，核对两份 Vermeer 的可执行文件架构、配置和许可文件。完整业务链路仅覆盖 Server 与 Toolchain。
 另行复核 Go 依赖和内嵌 UI 的许可，分别验证实际发布的 AI、Computer 和两个平台的 Vermeer 运行结果。详见 [Vermeer 打包说明](vermeer-validation.md)。
 
-签名使用项目 KEYS 中由 `gpg-user` 选定的公钥验证，其他签名者的有效签名也会被拒绝；不修改用户的 GPG 信任设置。仍需按投票邮件核对签名者指纹。
+签名使用项目 KEYS 中由 `gpg-user` 唯一选定的公钥验证，其他签名者的有效签名也会被拒绝；不修改用户的 GPG 信任设置。仍需按投票邮件核对签名者指纹。
 校验通过后才解压构建；Server 与 Toolchain 使用独立、全新的 Maven 仓库，严格 RC 模式不预装本地 Server SDK。
 应指定投票邮件中的 staging repository；默认值为 Apache staging group。
 
-源码检查保留 LICENSE、NOTICE、许可证分类、空文件、源码头和 Maven 版本检查。
+源码包与二进制包都要检查根目录 `LICENSE` 的 Apache License 2.0 条款和 `NOTICE` 的项目名与 ASF 版权声明。
+源码检查还包括 ASF 文件头、第三方归属、许可冲突、空文件和 Maven 版本。
 大于 800KB 的源码文件列为人工复核提示，大小本身不是 ASF 发布禁止条件。
 源码构建产物与下载的二进制包分别验证，不能用一次启动替代两者。
 
@@ -66,6 +70,8 @@ bash dist/validate-release.sh --staging-repository "$STAGING" \
 二进制包的 LICENSE/NOTICE/licenses 关键词命中带上下文列为人工复核提示；它可能描述未打包资源或许可替代项，不能据此断言依赖违规。
 脚本读取实际 JAR 内嵌 Maven POM 的许可声明，明确无替代项/例外的 Category-X-only 声明仍失败；
 多许可、例外、Category B、缺少声明或继承信息写入 `license-review-*.txt`，需对照实际组件源码和发布资料复核。
+Hubble 前端清单须匹配源码中的 pnpm 锁文件，且 Toolchain 与 Hubble 两层发行目录都须附带与源码一致的清单和许可汇编。
+未解决的授权文本或声明冲突会写入 `license-review-hubble.txt` 并使最终结果失败，运行验证仍会继续。
 源包原有 Category X 检查保留。CI 成功表示自动检查通过，不表示许可复核已完成或发布已获批准。
 许可选择及 ClasspathException 条件遵循 [ASF 第三方许可政策](https://www.apache.org/legal/resolved.html) 中的相应规则。
 
@@ -106,13 +112,15 @@ staged 模式不会比对 SDK 内容与所选 Server 提交是否一致；同版
 每次运行创建新的 `dist/validation/<version>.<run-id>/`，`--work-dir` 可指定父目录。
 目录包含 `validation.log`、源码和二进制运行日志、隔离 Maven 仓库及 Tools 备份；不要将该目录提交到 Git。
 
-CI 的 `rc` 模式保留四个 Linux/macOS 平台，全部 Java 17；`source-prevalidation` 默认 Ubuntu，
+CI 的 `rc` 模式在 Linux x64、Linux Arm64 和 macOS Arm64 上使用 Java 17 验证。
+`source-prevalidation` 默认使用 Ubuntu x64，
 可通过 `all_platforms` 扩大。失败时上传验证日志。源码模式必须提供两个完整 commit SHA。
 
 ## 本地检查
 
 ```bash
-bash -n dist/validate-release.sh dist/prepare-release.sh
+bash -n dist/validate-release.sh
+bash -n dist/prepare-release.sh
 shellcheck dist/validate-release.sh dist/prepare-release.sh
 actionlint .github/workflows/validate-release.yml
 python3 -m unittest discover -s dist/tests

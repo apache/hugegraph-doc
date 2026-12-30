@@ -11,6 +11,10 @@ on:
       release_version:
         description: Release version
         required: true
+      release_year:
+        description: Expected end year in the HugeGraph NOTICE (defaults to the current UTC year)
+        type: string
+        required: false
       optional_components:
         description: Planned RC extras (Vermeer includes Computer). Auto checks supplied packages.
         type: choice
@@ -35,7 +39,7 @@ on:
       toolchain_sha:
         description: Toolchain commit (prevalidation)
       all_platforms:
-        description: Check all platforms
+        description: Expand source prevalidation to Linux x64, Linux Arm64 and macOS Arm64
         type: boolean
         default: false
   push:
@@ -52,12 +56,18 @@ jobs:
     outputs:
       platforms: ${{ steps.platforms.outputs.value }}
       version: ${{ steps.platforms.outputs.version }}
+      year: ${{ steps.platforms.outputs.year }}
     steps:
       - id: platforms
         env:
           MODE: ${{ inputs.mode || 'rc' }}
           OPTIONAL_COMPONENTS: ${{ inputs.optional_components || 'auto' }}
           ALL_PLATFORMS: ${{ inputs.all_platforms }}
+          SERVER_SHA: ${{ inputs.server_sha }}
+          TOOLCHAIN_SHA: ${{ inputs.toolchain_sha }}
+          USE_STAGING_SDK: ${{ inputs.use_staging_sdk }}
+          STAGING_REPOSITORY: ${{ inputs.staging_repository }}
+          INPUT_YEAR: ${{ inputs.release_year }}
           INPUT_VERSION: ${{ inputs.release_version }}
           RELEASE_BRANCH: ${{ github.base_ref || github.ref_name }}
         run: |
@@ -65,13 +75,24 @@ jobs:
             echo "The source-prevalidation workflow builds only the core packages. Use the CLI for extras."
             exit 1
           fi
+          if [[ "$MODE" == source-prevalidation ]]; then
+            if [[ ! "$SERVER_SHA" =~ ^[0-9a-f]{40}$ || ! "$TOOLCHAIN_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "Source checks require full Server and Toolchain commit SHAs"; exit 1
+            fi
+            if [[ "$USE_STAGING_SDK" == true && ! "$STAGING_REPOSITORY" =~ ^https://repository\.apache\.org/content/repositories/orgapachehugegraph-[0-9]+/?$ ]]; then
+              echo "Select a specific HugeGraph staging repository"; exit 1
+            fi
+          fi
           version="${INPUT_VERSION:-${RELEASE_BRANCH#release-}}"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid release version: $version"; exit 1; }
+          year=${INPUT_YEAR:-$(date -u +%Y)}
+          [[ "$year" =~ ^[1-9][0-9]{3}$ ]] || { echo "Expected a four-digit release year"; exit 1; }
+          echo "year=$year" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if [[ "$MODE" == source-prevalidation && "$ALL_PLATFORMS" != true ]]; then
             echo 'value=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
           else
-            echo 'value=["ubuntu-latest","ubuntu-24.04-arm","macos-latest","macos-14"]' >> "$GITHUB_OUTPUT"
+            echo 'value=["ubuntu-latest","ubuntu-26.04-arm","macos-latest"]' >> "$GITHUB_OUTPUT"
           fi
 
   validate:
@@ -85,6 +106,7 @@ jobs:
         os: ${{ fromJSON(needs.prepare.outputs.platforms) }}
     env:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+      RELEASE_YEAR: ${{ needs.prepare.outputs.year }}
       SVN_PATH: ${{ inputs.svn_path }}
       GPG_USER: ${{ inputs.gpg_user || 'imbajin' }}
       STAGING_REPOSITORY: ${{ inputs.staging_repository || 'https://repository.apache.org/content/groups/staging/' }}
@@ -94,31 +116,42 @@ jobs:
       SERVER_SHA: ${{ inputs.server_sha }}
       TOOLCHAIN_SHA: ${{ inputs.toolchain_sha }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '17'
           distribution: temurin
       - name: Install validation tools
         run: |
           if [[ "$RUNNER_OS" == macOS ]]; then
-            brew install subversion coreutils
+            brew install subversion coreutils gnupg
+            # Hubble reads macOS ACLs with ls -lde. Keep native ls ahead of GNU ls.
+            mkdir -p "$RUNNER_TEMP/native-tools"
+            ln -s /bin/ls "$RUNNER_TEMP/native-tools/ls"
             echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+            echo "$RUNNER_TEMP/native-tools" >> "$GITHUB_PATH"
           else
             sudo apt-get update
             sudo apt-get install -y subversion gnupg libgomp1
           fi
       # Since apache/hugegraph-toolchain#826 the Hubble build needs Node 24 and the pnpm
       # version pinned in hubble-fe/package.json, which Corepack provides.
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24'
+          node-version: '>=24.22.0 <25'
+          package-manager-cache: false
           check-latest: true
       - name: Enable Corepack for Hubble
         run: corepack enable
       - name: Check validator
         run: |
-          bash -n dist/validate-release.sh dist/prepare-release.sh
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            ls -lde "$RUNNER_TEMP" >/dev/null
+          fi
+          bash -n dist/validate-release.sh
+          bash -n dist/prepare-release.sh
           python3 -m unittest discover -s dist/tests
       - name: Build unsigned packages from exact revisions
         if: env.MODE == 'source-prevalidation'
@@ -129,7 +162,7 @@ jobs:
           bash dist/prepare-release.sh "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/prevalidation-build.log"
       - name: Validate packages
         run: |
-          args=(--non-interactive --work-dir "$RUNNER_TEMP/release-validation" --staging-repository "$STAGING_REPOSITORY")
+          args=(--non-interactive --release-year "$RELEASE_YEAR" --work-dir "$RUNNER_TEMP/release-validation" --staging-repository "$STAGING_REPOSITORY")
           if [[ "$MODE" == source-prevalidation ]]; then
             args+=(--source-prevalidation)
             if [[ "$USE_STAGING_SDK" != true ]]; then
@@ -151,7 +184,7 @@ jobs:
           fi
       - name: Retain validation evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-validation-${{ matrix.os }}
           path: |

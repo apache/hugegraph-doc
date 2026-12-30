@@ -8,7 +8,7 @@ weight: 3
 > Use Java 17 to build and verify current HugeGraph release packages (the Maven build accepts only JDK 17), and use Java 11 for historical 1.7.0 releases.
 > Since version 1.5.0, components other than the client no longer support Java 8.
 >
-> Graduation note: Apache HugeGraph graduated in January 2026. Official release voting is now completed within the HugeGraph community (PMC binding votes on `dev@hugegraph.apache.org`), and no longer requires Incubator `general@incubator.apache.org` approval.
+> Apache HugeGraph graduated in January 2026. The PMC votes on releases on `dev@hugegraph.apache.org`.
 
 ## Automated release validation
 
@@ -62,7 +62,7 @@ See [the validator instructions](https://github.com/apache/hugegraph-doc/blob/ma
 When the internal temporary release and packaging work is completed, other community developers (
 especially PMC) need to participate in verification based on ASF release policy and checklist references:
 - [ASF release policy](https://www.apache.org/legal/release-policy.html)
-- [Incubator checklist (historical reference)](https://cwiki.apache.org/confluence/display/INCUBATOR/Incubator+Release+Checklist)
+
 To ensure the "correctness + completeness" of someone's published version, here requires **everyone
 ** to participate as much as possible, and then explain which items you have **checked** in the
 subsequent **email reply**.(The following are the core items)
@@ -173,19 +173,18 @@ First confirm the overall integrity/consistency, and then confirm the specific c
 
 #### 4. Check the archive contents
 
-Check the contents of the archive downloaded from preparation work. Divided into two aspects: source code package + binary package, The source code package is stricter, it can be said that the core part (Because it is longer, For a complete list refer to
-the official [Wiki](https://cwiki.apache.org/confluence/display/INCUBATOR/Incubator+Release+Checklist))
+Check the source and binary archives separately. Review third-party attributions in both packages.
 
 ##### A. source package
 
 After decompressing `*hugegraph*src.tar.gz`, Do the following checks:
 
-1. Check package and directory names against the release line. Historical versions may still contain `incubating`.
+1. For post-graduation releases, reject `incubator` and `incubating` in HugeGraph release names, directories and metadata. Keep third-party names.
    Reject empty files and directories except the specific AI source `py.typed` markers listed by the validator next to `__init__.py`.
-2. `LICENSE` + `NOTICE` exist and the content is normal; `DISCLAIMER` is required for historical incubating artifacts
+2. Check the Apache License 2.0 terms in `LICENSE` and the project name and ASF copyright in `NOTICE`.
 3. **does not exist** binaries (without LICENSE)
 4. The source code files all contain the standard `ASF License` header (this could be done with
-   the `Maven-MAT` plugin)
+   the `Apache RAT` plugin)
 5. Check whether the `pom.xml` version number of each parent/child module is consistent (and meet
    expectations)
 6. Finally, make sure the source code works/compiles correctly
@@ -206,8 +205,8 @@ Do not preinstall local Server SDK artifacts to hide missing staged dependencies
 
 After decompressing `xxx-hugegraph.tar.gz`, perform the following checks:
 
-1. package/folder naming should match the release line (historical releases may still contain `incubating`)
-2. `LICENSE` and `NOTICE` file exists and the content is normal (`DISCLAIMER` applies to historical incubating artifacts)
+1. Check the archive and distribution names for the same post-graduation naming rules.
+2. Verify the root `LICENSE` and `NOTICE` against the bundled components and review their third-party license files.
 3. start server
 
 ```bash

@@ -18,11 +18,13 @@ import gzip
 import hashlib
 import http.cookiejar
 import json
+from itertools import islice
 import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
 import socket
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -171,6 +173,113 @@ def ports():
             connection.bind(("127.0.0.1", port))
 
 
+# Project identity is checked separately from third-party attributions. For
+# example, htrace-core4-4.2.0-incubating is a real dependency name.
+LEGACY_PROJECT = re.compile(
+    # Match artifact IDs and project titles, including versioned component names.
+    r"\bhugegraph(?:-[a-z0-9.]+)*(?:[-._:/ ]+|\s*\()incubat(?:or|ing)\b|"
+    r"\bhugegraph(?:[ -]+(?:ai|computer|server|vermeer|toolchain|client|loader|hubble|tools))?"
+    r"(?:[ -]+v?\d+(?:\.\d+)*)?(?:\s*\(|[ :-]+|\s+is\s+(?:currently\s+|an?\s+(?:apache\s+|effort\s+undergoing\s+))?)"
+    r"incubat(?:ion|or|ing)\b|"
+    # Never join a third-party '-incubating' suffix to the next attribution.
+    r"(?<![\w.-])incubat(?:or|ing)(?:[-./:]+| +)(?:apache[-/ ]+)?hugegraph\b|"
+    r"incubator\.apache\.org/(?:projects/)?hugegraph|hugegraph\.incubator\.apache\.org",
+    re.I,
+)
+
+
+def release_notices(directory):
+    root = Path(directory)
+    license_text = (root / "LICENSE").read_text(encoding="utf-8-sig")
+    notice = (root / "NOTICE").read_text(encoding="utf-8-sig").strip()
+
+    # Compare the terms through section 9, ignoring wrapping, URL scheme and
+    # the optional appendix and component notices that follow the terms.
+    def terms(text):
+        normalized = " ".join(text.split()).replace("https://", "http://")
+        body, marker, _ = normalized.partition("END OF TERMS AND CONDITIONS")
+        require(marker and body.startswith("Apache License Version 2.0"), "Missing Apache License 2.0 terms in LICENSE")
+        return body
+
+    reference = Path(__file__).resolve().parents[1] / "LICENSE"
+    require(terms(license_text) == terms(reference.read_text()), "Modified Apache License 2.0 terms in LICENSE")
+    # Only the project's leading attribution belongs to this release. Bundled
+    # Apache dependencies may have their own, quite different, copyright years.
+    match = re.match(
+        r"Apache HugeGraph\b[^\r\n]*\r?\n\s*Copyright[ \t]+(?:\(c\)[ \t]+)?"
+        r"([0-9]{4})(?:[ \t]*-[ \t]*([0-9]{4}))?[ \t]+The Apache Software Foundation\.?[ \t]*$",
+        notice, re.I | re.M)
+    require(match, "NOTICE must start with Apache HugeGraph and its ASF copyright")
+    start, end = match.groups()
+    require(not end or start <= end, "Reversed copyright range in HugeGraph NOTICE")
+    for name, text in (("LICENSE", license_text), ("NOTICE", notice)):
+        match = LEGACY_PROJECT.search(text)
+        if match:
+            raise RuntimeError(f"Legacy HugeGraph incubation reference in {name}: {match[0]}")
+    return end or start
+
+
+def documented_file(licenses, relative):
+    return any(re.search(r"(?<![\w./-])(?:\./)?" + re.escape(token) + r"(?=\.(?:\s|$)|[^\w./-]|$)", licenses)
+               for token in (relative.as_posix(), relative.name))
+
+
+def source_headers(directory):
+    root = Path(directory)
+    licenses = (root / "LICENSE").read_text(encoding="utf-8-sig")
+    extensions = {".java", ".sh", ".py", ".go", ".js", ".ts", ".jsx", ".tsx", ".c", ".h",
+                  ".cpp", ".cc", ".cxx", ".hpp", ".scala", ".groovy", ".gradle", ".rs", ".kt", ".proto"}
+    excluded = {"node_modules", "target", "build", "generated", "third_party", "vendor"}
+    checked = documented = 0
+    problems = []
+    for path in root.rglob("*"):
+        if path.suffix not in extensions or not path.is_file():
+            continue
+        relative = path.relative_to(root)
+        if excluded.intersection(relative.parts[:-1]) or path.name.endswith((".min.js", ".pb.go")):
+            continue
+        checked += 1
+        with path.open(encoding="utf-8", errors="replace") as source:
+            header = "".join(islice(source, 30))
+        if "Licensed to the Apache Software Foundation" in header and "licenses/LICENSE-2.0" in header:
+            if re.search(r"SPDX-License-Identifier:\s*(?:AGPL|LGPL|GPL)(?:v?[0-9]+)?\b", header, re.I):
+                problems.append(f"{relative}: conflicting SPDX and ASF headers")
+            continue
+        # LICENSE can list an exact project-relative path or a standalone filename.
+        if documented_file(licenses, relative):
+            documented += 1
+        else:
+            problems.append(f"{relative}: missing ASF header or third-party attribution")
+    print(f"Checked {checked} source file(s) for ASF license headers, {documented} documented in LICENSE")
+    require(not problems, "\n".join(problems))
+
+
+def check_node(toolchain):
+    pin = Path(toolchain) / "hugegraph-hubble/hubble-fe/.node-version"
+    if not pin.is_file():
+        return  # Older source archives do not declare this build prerequisite.
+    minimum = pin.read_text().strip().lstrip("v")
+    actual = subprocess.check_output(["node", "--version"], text=True).strip().lstrip("v")
+
+    def parts(version):
+        require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version), f"Expected stable Node.js version, got {version}")
+        return tuple(map(int, version.split(".")))
+
+    installed, required = parts(actual), parts(minimum)
+    require(installed[0] == required[0] and installed >= required,
+            f"Hubble requires Node.js >= {minimum} in the same major, found {actual}. See {pin}")
+    require(shutil.which("pnpm"), "Hubble needs pnpm. Run corepack enable before building.")
+
+
+def check_revision(pom, expected):
+    root = ET.parse(pom).getroot()
+    for path in ("name", "description", "url", "scm/url", "scm/connection", "scm/developerConnection"):
+        value = root.findtext("{*}" + path.replace("/", "/{*}")) or ""
+        require(not LEGACY_PROJECT.search(value) and not re.fullmatch(r"\s*\(incubating\)\s*", value, re.I), f"Legacy HugeGraph incubation reference in {pom} {path}")
+    revision = (root.findtext("{*}properties/{*}revision") or "").strip()
+    require(revision == expected, f"Expected revision {expected} in {pom}, found {revision or 'none'}")
+
+
 def checksum(filename):
     archive = Path(filename)
     digest = hashlib.sha512()
@@ -179,23 +288,122 @@ def checksum(filename):
             digest.update(chunk)
     text = Path(filename + ".sha512").read_text().strip()
     # ASF releases use either a bare digest, shasum or BSD checksum format.
-    matches = re.findall(r"(?<![a-fA-F0-9])[a-fA-F0-9]{128}(?![a-fA-F0-9])", text)
-    require(len(matches) == 1 and matches[0].lower() == digest.hexdigest(), f"Invalid SHA512: {archive.name}")
-    remainder = text.replace(matches[0], "").strip()
-    require(not remainder or archive.name in remainder, f"Checksum names a different archive: {text}")
+    name = re.escape(archive.name)
+    value = digest.hexdigest()
+    checksum = f"(?i:{value})"
+    formats = (rf"{checksum}(?:[ \t]+[*]?(?:\./)?{name})?", rf"SHA512\s*\({name}\)\s*=\s*{checksum}")
+    require(any(re.fullmatch(pattern, text) for pattern in formats), f"Invalid SHA512: {archive.name}")
     print(f"PASS: SHA512 {archive.name}")
+
+
+def frontend_packages(frontend):
+    # Use the same production dependency closure as Toolchain's notice generator.
+    tree = json.loads(subprocess.check_output(
+        ["pnpm", "list", "--prod", "--depth", "Infinity", "--json"], cwd=frontend))
+    require(isinstance(tree, list) and len(tree) == 1, "Expected one Hubble frontend")
+    pending, packages = list(tree), set()
+    while pending:
+        current = pending.pop()
+        for name, package in current.get("dependencies", {}).items():
+            packages.add(f"{name}@{package['version']}")
+            pending.append(package)
+    require(packages, "No installed Hubble production dependencies")
+    return packages
+
+
+def check_frontend_notices(source, distribution, version):
+    """Verify the notices shipped with Toolchain and its standalone Hubble UI."""
+    source, distribution = Path(source), Path(distribution)
+    notices = Path("licenses/fe-licenses")
+    original = source / "hugegraph-dist/release-docs" / notices
+    lock = source / "hugegraph-hubble/hubble-fe/pnpm-lock.yaml"
+    hubble = distribution / f"apache-hugegraph-hubble-{version}"
+    inventory = json.loads((original / "inventory.json").read_bytes())
+    require(isinstance(inventory, dict) and inventory.get("schema") == 1, "Unsupported Hubble license inventory")
+    packages = inventory.get("packages")
+    require(isinstance(packages, list) and packages and len(packages) == inventory.get("packageCount"),
+            "Missing or incomplete Hubble license inventory")
+    require(hashlib.sha256(lock.read_bytes()).hexdigest() == inventory.get("lockfileSha256"),
+            "Hubble license inventory does not match pnpm-lock.yaml")
+    for name in ("inventory.json", "THIRD-PARTY.txt"):
+        expected = (original / name).read_bytes()
+        require(expected.strip(), f"Empty Hubble {name}")
+        for root in (distribution, hubble):
+            actual = root / notices / name
+            require(actual.read_bytes() == expected, f"Hubble notices differ from source: {actual}")
+
+    bundle = (original / "THIRD-PARTY.txt").read_bytes()
+    unresolved, seen = [], set()
+    for entry in packages:
+        require(isinstance(entry, dict) and entry.get("name") and entry.get("version"),
+                "Malformed Hubble package record")
+        key = f"{entry['name']}@{entry['version']}"
+        require(key not in seen, f"Duplicate Hubble package: {key}")
+        seen.add(key)
+        texts = entry.get("texts")
+        if (entry.get("status") != "text-preserved" or entry.get("discrepancy") or
+                not isinstance(texts, list) or not texts):
+            reason = entry.get("discrepancy") or "Missing upstream license text"
+            unresolved.append(f"{key} — {reason}")
+            continue
+        for text in texts:
+            require(isinstance(text, dict) and text.get("source") and text.get("origin") and
+                    isinstance(text.get("bytes"), int) and text["bytes"] > 0 and text.get("sha256"),
+                    f"Missing Hubble license metadata for {key}")
+            # The generator appends the verbatim text (which may contain CRLFs)
+            # immediately after this header. Verify its bytes, not just the label.
+            prefix = (f"\n{'=' * 72}\n{key}\nDeclared package license: {entry.get('declaredLicense')}\n"
+                      f"Source: {text['source']}\nOrigin: {text['origin']}\n"
+                      f"SHA-256: {text['sha256']}\n{'-' * 72}\n").encode()
+            offset = bundle.find(prefix)
+            require(offset >= 0, f"Missing Hubble license text for {key}")
+            start = offset + len(prefix)
+            data = bundle[start:start + text["bytes"]]
+            require(len(data) == text["bytes"] and data.strip() and hashlib.sha256(data).hexdigest() == text["sha256"],
+                    f"Incorrect Hubble license text for {key}")
+    require(not unresolved, "Unresolved Hubble frontend notices:\n" + "\n".join(unresolved))
+    missing = frontend_packages(lock.parent) - seen
+    require(not missing, f"Missing Hubble inventory entries: {sorted(missing)}")
+    return len(packages)
+
+
+def frontend_licenses(source, distribution, version, report):
+    try:
+        count = check_frontend_notices(source, distribution, version)
+    except (RuntimeError, OSError, ValueError, subprocess.CalledProcessError) as error:
+        Path(report).write_text(f"Hubble frontend license inventory\n{error}\n")
+        raise
+    print(f"PASS: Hubble frontend license inventory ({count} packages)")
 
 
 def binary_licenses(directory, report):
     # Maven declarations identify bundled components; aggregate NOTICE keyword
     # mentions do not identify the license of an actual packaged dependency.
-    prohibited = re.compile(r"\b(?:AGPL|LGPL|GPL)(?:[- ]?v?[0-9]+(?:\.[0-9]+)?)?\b|\b(?:BCL|RSAL|QPL|SSPL|CPOL|NPL1)\b|GNU .*General Public License|"
+    prohibited = re.compile(r"\b(?:AGPL|LGPL|GPL)(?:[- ]?v?[0-9]+(?:\.[0-9]+)?)?\b|\b(?:BCL|RSAL|QPL|SSPL|CPOL|NPL-?1(?:\.0)?|CC-BY-NC)\b|GNU .*General Public License|"
                             r"Sleepycat|BSD-4-Clause|Binary Code License|JSR-275|Amazon Software License|"
                             r"Creative Commons Non-Commercial|JSON\.org", re.I)
     exceptions = re.compile(r"classpath|exception|\bCPE\b", re.I)
     conditional = re.compile(r"\b(?:CDDL|CPL|EPL|IPL|MPL|SPL|OFL)(?:[- ]?v?[0-9]+(?:\.[0-9]+)?)?\b|"
                              r"Mozilla Public|Eclipse Public|Common Development|CC-BY", re.I)
     permissive = re.compile(r"Apache|\bMIT\b|\bBSD\b|\bISC\b|Zlib|Boost|W3C|Public Domain|CC0", re.I)
+
+    denial = re.compile(r"\b(?:no|without|not(?:\s+(?:grant|include|provide))?)\s+"
+                        r"(?:(?:a|an|the|any|explicit|special|license)\s+)*(?:classpath|exceptions?|CPE)\b", re.I)
+
+    def declaration(item):
+        name = (item.findtext("{*}name") or "").strip()
+        url = (item.findtext("{*}url") or "").strip()
+        comments = item.findtext("{*}comments") or ""
+        # URLs can identify a license or its exception. Free-form comments
+        # mentioning another license do not establish an alternative grant.
+        label = name or url
+        if name and prohibited.search(url) and not prohibited.search(name):
+            label += " " + url
+        detail = url + " " + comments
+        if exceptions.search(detail) and not denial.search(detail):
+            label += " " + detail.strip()
+        return label
+
     review, errors = [], []
     for library in Path(directory).rglob("lib/*.jar"):
         with zipfile.ZipFile(library) as archive:
@@ -207,10 +415,10 @@ def binary_licenses(directory, report):
                 context = f"{library}!{entry.filename}"
                 try:
                     root = ET.fromstring(archive.read(entry))
-                    labels = [" ".join(item.itertext()).strip() for item in root.findall("{*}licenses/{*}license")]
+                    labels = [declaration(item) for item in root.findall("{*}licenses/{*}license")]
                 except ET.ParseError:
                     labels = []
-                if not labels:
+                if not labels or not all(labels):
                     review.append(f"{context}: missing/invalid license declaration; inspect inherited/actual license")
                 else:
                     # 'GPL or later' remains Category X. Only explicit non-X
@@ -257,7 +465,7 @@ def embedded_versions(version, server_directory, toolchain_directory):
                 for entry in archive.infolist():
                     if not entry.filename.endswith("/pom.properties"):
                         continue
-                    properties = dict(line.split("=", 1) for line in archive.read(entry).decode().splitlines()
+                    properties = dict(line.split("=", 1) for line in archive.read(entry).decode("iso-8859-1").splitlines()
                                       if "=" in line and not line.startswith("#"))
                     if properties.get("groupId") == "org.apache.hugegraph":
                         coordinates.append(properties)
@@ -422,10 +630,14 @@ def extract(filename, destination):
             require(not path.is_absolute() and ".." not in path.parts, f"Unsafe archive path: {member.name}")
             require(not any(part.startswith("._") or part == "__MACOSX" for part in path.parts),
                     f"macOS metadata is not allowed in release archives: {member.name}")
+            for part in path.parts:
+                if part.lower().startswith(("apache-hugegraph", "incubator-hugegraph", "incubating-hugegraph", "hugegraph-")):
+                    require(not re.search(r"incubat(?:or|ing)", part, re.I), f"Legacy HugeGraph package name: {member.name}")
             require(path.parts and path.parts[0] == root, f"Unexpected archive root: {member.name}")
             require(member.isfile() or member.isdir(), f"Unsupported archive member: {member.name}")
         # Paths and member types are validated above, including on Python 3.9/3.10 runners.
-        stream.extractall(destination, members=members)
+        options = {"filter": "data"} if hasattr(tarfile, "data_filter") else {}
+        stream.extractall(destination, members=members, **options)
     require((destination / root).is_dir(), f"Missing archive root: {root}")
 
 
@@ -433,12 +645,15 @@ if __name__ == "__main__":
     commands = {
         "server": server, "metrics": metrics, "loader": loader, "hubble": hubble, "ports": ports,
         "stage-vermeer": stage_vermeer, "vermeer": vermeer, "vermeer-source": vermeer_source,
+        "documented": lambda name: require(documented_file(Path("LICENSE").read_text(), Path(name)), name),
+        "source-headers": source_headers, "release-notices": lambda path: print(release_notices(path)), "check-node": check_node, "check-revision": check_revision,
         "checksum": checksum, "extract": extract, "properties": properties,
+        "frontend-licenses": frontend_licenses,
         "binary-licenses": binary_licenses, "staging-origin": staging_origin,
         "embedded-versions": embedded_versions, "stopped": lambda port: stopped(int(port)),
     }
     try:
         commands[sys.argv[1]](*sys.argv[2:])
-    except (RuntimeError, OSError, ValueError, tarfile.TarError, zipfile.BadZipFile) as error:
+    except (RuntimeError, OSError, ValueError, ET.ParseError, subprocess.CalledProcessError, tarfile.TarError, zipfile.BadZipFile) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         sys.exit(1)

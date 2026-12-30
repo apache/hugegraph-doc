@@ -28,6 +28,10 @@ if [[ -n "$STAGING_REPOSITORY" ]]; then
     }
 fi
 [[ ! -e "$OUTPUT" ]] || { echo "Refusing to overwrite $OUTPUT"; exit 1; }
+for cmd in java javac mvn git tar shasum python3; do
+    command -v "$cmd" >/dev/null || { echo "Missing build prerequisite: $cmd"; exit 1; }
+done
+java -version 2>&1 | grep -E 'version "17[.]' || { echo "Java 17 required"; exit 1; }
 mkdir -p "$OUTPUT/packages" "$OUTPUT/source" "$OUTPUT/m2"
 OUTPUT=$(cd "$OUTPUT" && pwd)
 MAVEN_ARGS=(-B -ntp -Dmaven.repo.local="$OUTPUT/m2" -Papache-release -DskipTests -Dgpg.skip=true -Dmaven.javadoc.skip=true)
@@ -60,6 +64,7 @@ archive() {
 }
 archive server "$SERVER_SHA" "apache-hugegraph-$VERSION-src"
 archive toolchain "$TOOLCHAIN_SHA" "apache-hugegraph-toolchain-$VERSION-src"
+python3 "$(dirname "${BASH_SOURCE[0]}")/release-smoke.py" check-node "$OUTPUT/source/apache-hugegraph-toolchain-$VERSION-src"
 # Server's root CI-friendly POM needs flattening before packaging or installation.
 # The default install supplies the same-source SDK to Toolchain. Nested clean
 # removes the parent flattened POM, so clean first.

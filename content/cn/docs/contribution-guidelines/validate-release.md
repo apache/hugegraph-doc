@@ -7,7 +7,7 @@ weight: 3
 > Note: 这篇文档会持续更新。
 > 当前版本源码构建与发行包运行验证统一使用 Java 17（Maven 源码构建仅接受 JDK 17），历史版本 1.7.0 请使用 Java 11。从 1.5.0 版本开始 (除 client 外) 不再支持 Java 8。
 >
-> 毕业说明：Apache HugeGraph 已于 2026 年 1 月毕业。正式发版投票现由 HugeGraph 社区内部完成（`dev@hugegraph.apache.org` 上的 PMC binding 投票），不再需要 Incubator `general@incubator.apache.org` 审批。
+> Apache HugeGraph 已于 2026 年 1 月毕业。正式发版由 HugeGraph PMC 在 `dev@hugegraph.apache.org` 投票。
 
 ## 自动化发版验证
 
@@ -60,7 +60,7 @@ Workflow 的 `source-prevalidation` 模式使用明确的 Server/Toolchain commi
 当内部的临时发布和打包工作完成后，其他的社区开发者 (尤其是 PMC)
 需要按 ASF 发版规范参与验证，可参考：
 - [ASF 发布策略](https://www.apache.org/legal/release-policy.html)
-- [Incubator 检查清单（历史参考）](https://cwiki.apache.org/confluence/display/INCUBATOR/Incubator+Release+Checklist)
+
 确保某个人发布版本的"正确性 + 完整性", 这里需要**每个人**都尽量参与，然后后序**邮件回复**的时候说明自己
 **已检查**了哪些项。(下面是核心项)
 
@@ -162,16 +162,15 @@ gpg --fingerprint -- "$release_signer_fingerprint"
 
 #### 4. 检查压缩包内容
 
-这里检查准备工作下载的压缩包内容。分源码包 + 二进制包两个方面，源码包更为严格，挑核心的部分说 
-(完整的列表可参考官方 [Wiki](https://cwiki.apache.org/confluence/display/INCUBATOR/Incubator+Release+Checklist), 比较长)
+分别检查源码包和二进制包，核对两类包的第三方许可与归属声明。
 
 ##### A. 源码包
 
 解压 `*hugegraph*src.tar.gz`后，进行如下检查：
 
-1. 核对包名和目录名是否符合当前发版命名。历史版本可能仍包含 `incubating`。
+1. 对于毕业后的版本，HugeGraph 自身的发行包名、目录名和项目元数据不得带有 `incubator` 或 `incubating`。保留第三方组件的原始版本名。
    检查空文件和空目录。仅 AI 源码包内脚本列明且与 `__init__.py` 同目录的 `py.typed` 标记可以为空。
-2. 存在 `LICENSE` + `NOTICE` 且内容正常；历史版本若在项目孵化期发布，还需检查 `DISCLAIMER`
+2. 核对 `LICENSE` 中的 Apache License 2.0 条款，以及 `NOTICE` 中的项目名称和 ASF 版权声明。
 3. **不存在** 缺乏 License 的二进制文件
 4. 源码文件都包含标准 `ASF License` 头 (这个用插件跑一下为主)
 5. 检查每个父 / 子模块的 `pom.xml` 版本号是否一致 (且符合期望)
@@ -196,8 +195,8 @@ mvn -s /path/to/staging-settings.xml -Dmaven.repo.local=/path/to/fresh-m2 \
 
 解压 `xxx-hugegraph.tar.gz`后，进行如下检查：
 
-1. 包名/目录名应符合当前发版命名（历史版本可能仍包含 `incubating`）
-2. 存在 `LICENSE` + `NOTICE` 且内容正常（历史版本若在项目孵化期发布，还需检查 `DISCLAIMER`）
+1. 按照与源码包相同的毕业后命名规则核对发行包和目录名。
+2. 对照实际打包的组件，核对根目录 `LICENSE`、`NOTICE` 和第三方许可文件。
 3. 服务启动
 
 ```bash

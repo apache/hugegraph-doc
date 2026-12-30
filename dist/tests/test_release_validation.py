@@ -23,6 +23,7 @@ import socket
 import subprocess
 import tarfile
 import tempfile
+import textwrap
 import unittest
 import zipfile
 from unittest.mock import patch
@@ -31,6 +32,10 @@ DIST = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("release_smoke", DIST / "release-smoke.py")
 SMOKE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SMOKE)
+
+
+LICENSE = (DIST.parent / "LICENSE").read_bytes()
+NOTICE = b"Apache HugeGraph\nCopyright 2022-2027 The Apache Software Foundation\n"
 
 
 class ReleaseValidationTest(unittest.TestCase):
@@ -112,6 +117,70 @@ class ReleaseValidationTest(unittest.TestCase):
                 second, _ = listener.accept()
                 second.close()
 
+    def test_frontend_notices_match_source_and_report_unresolved_records(self):
+        source = self.root / "source"
+        binary = self.root / "toolchain"
+        report = self.root / "report.txt"
+        lock = source / "hugegraph-hubble/hubble-fe/pnpm-lock.yaml"
+        lock.parent.mkdir(parents=True)
+        lock.write_bytes(b"frozen lock")
+        locations = [root / "licenses/fe-licenses" for root in
+                     (source / "hugegraph-dist/release-docs", binary, binary / "apache-hugegraph-hubble-1.8.0")]
+        grant = b"license grant\r\n"
+        digest = hashlib.sha256(grant).hexdigest()
+        item = {"name": "example", "version": "2.0.0", "status": "text-preserved", "declaredLicense": "MIT",
+                "texts": [{"source": "LICENSE", "origin": "installed package", "sha256": digest, "bytes": len(grant)}]}
+        bundle = (f"\n{'=' * 72}\nexample@2.0.0\nDeclared package license: MIT\nSource: LICENSE\n"
+                  f"Origin: installed package\nSHA-256: {digest}\n{'-' * 72}\n").encode() + grant + b"\n"
+        inventory = {"schema": 1, "packageCount": 1, "packages": [item],
+                     "lockfileSha256": hashlib.sha256(lock.read_bytes()).hexdigest()}
+
+        def write_all():
+            for target in locations:
+                target.mkdir(parents=True, exist_ok=True)
+                (target / "inventory.json").write_text(json.dumps(inventory))
+                (target / "THIRD-PARTY.txt").write_bytes(bundle)
+
+        def check(extra=None):
+            dependencies = {"example": {"version": "2.0.0"}, **(extra or {})}
+            with patch.object(SMOKE.subprocess, "check_output", return_value=json.dumps([{"dependencies": dependencies}])):
+                SMOKE.frontend_licenses(source, binary, "1.8.0", report)
+
+        write_all()
+        check()
+        with self.assertRaisesRegex(RuntimeError, "Missing Hubble inventory entries"):
+            check({"other": {"version": "1.0.0"}})
+        for location in locations:
+            (location / "THIRD-PARTY.txt").write_bytes(bundle.replace(grant, b"X" * len(grant)))
+        with self.assertRaisesRegex(RuntimeError, "Incorrect Hubble license text"):
+            check()
+        self.assertIn("example@2.0.0", report.read_text())
+        inventory["packages"] = [{**item, "texts": [{}]}]
+        write_all()
+        with self.assertRaisesRegex(RuntimeError, "Missing Hubble license metadata"):
+            check()
+        inventory["packages"] = [item]
+        write_all()
+        for location in locations[1:]:
+            for name in ("THIRD-PARTY.txt", "inventory.json"):
+                path = location / name
+                path.write_text("different")
+                with self.assertRaisesRegex(RuntimeError, "differ from source"):
+                    check()
+                path.unlink()
+                with self.assertRaises(FileNotFoundError):
+                    check()
+                write_all()
+        for change in ({"texts": []}, {"discrepancy": "ISC vs MIT"}, {"status": "upstream-license-text-required"}):
+            inventory["packages"] = [{**item, **change}]
+            write_all()
+            with self.assertRaisesRegex(RuntimeError, "Unresolved Hubble"):
+                check()
+            self.assertIn("example@2.0.0", report.read_text())
+        lock.write_text("different lock")
+        with self.assertRaisesRegex(RuntimeError, "pnpm-lock"):
+            check()
+
     def test_binary_license_checks_actual_pom_and_retains_manual_review(self):
         library = self.root / "distribution/lib/component.jar"
         library.parent.mkdir(parents=True)
@@ -126,6 +195,30 @@ class ReleaseValidationTest(unittest.TestCase):
         # A separate Apache POM in the same shaded JAR cannot hide a GPL-only component.
         with zipfile.ZipFile(library, "a") as archive:
             archive.writestr("META-INF/maven/example/another/pom.xml", pom(["Apache License 2.0"]))
+        with self.assertRaisesRegex(RuntimeError, "Category-X-only declaration"):
+            SMOKE.binary_licenses(self.root / "distribution", report)
+        with zipfile.ZipFile(library, "w") as archive:
+            conflict = pom(["GPLv2"]).replace("</name>", "</name><comments>Not Apache licensed</comments>")
+            archive.writestr("META-INF/maven/example/component/pom.xml", conflict)
+        with self.assertRaisesRegex(RuntimeError, "Category-X-only declaration"):
+            SMOKE.binary_licenses(self.root / "distribution", report)
+        for denial in ("Without any exceptions", "Does not grant a Classpath exception"):
+            with zipfile.ZipFile(library, "w") as archive:
+                xml = pom(["GPL-2.0"]).replace("</license>", f"<comments>{denial}</comments></license>")
+                archive.writestr("META-INF/maven/example/component/pom.xml", xml)
+            with self.assertRaisesRegex(RuntimeError, "Category-X-only declaration"):
+                SMOKE.binary_licenses(self.root / "distribution", report)
+        for extra in ("<comments>With the Classpath Exception</comments>",
+                      "<comments>With the Classpath Exception. Distributed without warranty.</comments>",
+                      "<url>https://example.org/classpath</url>"):
+            with zipfile.ZipFile(library, "w") as archive:
+                xml = pom(["GPL-2.0"]).replace("</license>", extra + "</license>")
+                archive.writestr("META-INF/maven/example/component/pom.xml", xml)
+            SMOKE.binary_licenses(self.root / "distribution", report)
+            self.assertIn("review license selection", report.read_text())
+        with zipfile.ZipFile(library, "w") as archive:
+            xml = pom([""]).replace("<name></name>", "<url>https://example.org/AGPL-3.0</url>")
+            archive.writestr("META-INF/maven/example/component/pom.xml", xml)
         with self.assertRaisesRegex(RuntimeError, "Category-X-only declaration"):
             SMOKE.binary_licenses(self.root / "distribution", report)
         for declarations in (["GPL-2.0", "LGPL-2.1"], ["GPL version 2 or later"], ["BSD-4-Clause"]):
@@ -200,6 +293,14 @@ class ReleaseValidationTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             SMOKE.extract(str(self.archive), str(self.root / "extracted"))
 
+    def test_legacy_package_path_vs_third_party_version(self):
+        root = "apache-hugegraph-1.8.0-src/"
+        self.archive_with(root + "lib/htrace-core4-4.2.0-incubating.jar")
+        SMOKE.extract(str(self.archive), str(self.root / "allowed"))
+        self.archive_with(root + "apache-hugegraph-Incubating-1.8.0/lib/service.jar")
+        with self.assertRaisesRegex(RuntimeError, "Legacy HugeGraph"):
+            SMOKE.extract(str(self.archive), str(self.root / "rejected"))
+
     def test_binary_archive_rejects_nested_macos_metadata(self):
         self.archive = self.root / "apache-hugegraph-1.8.0.tar.gz"
         for name in ("apache-hugegraph-1.8.0/lib/._hugegraph-core.jar",
@@ -213,9 +314,14 @@ class ReleaseValidationTest(unittest.TestCase):
         self.archive.write_bytes(b"release")
         digest = hashlib.sha512(b"release").hexdigest()
         checksum = Path(str(self.archive) + ".sha512")
-        for text in (digest, f"{digest}  {self.archive.name}", f"SHA512 ({self.archive.name}) = {digest}"):
+        for text in (digest, f"{digest}  {self.archive.name}", f"{digest} *./{self.archive.name}",
+                     f"SHA512 ({self.archive.name}) = {digest}"):
             checksum.write_text(text)
             SMOKE.checksum(str(self.archive))
+        for other in ("other-" + self.archive.name, self.archive.name + ".bak"):
+            checksum.write_text(f"{digest}  {other}")
+            with self.assertRaises(RuntimeError):
+                SMOKE.checksum(str(self.archive))
         checksum.write_text("0" * 128)
         with self.assertRaises(RuntimeError):
             SMOKE.checksum(str(self.archive))
@@ -320,6 +426,11 @@ class ReleaseValidationTest(unittest.TestCase):
                             .replace("select_signer;", f"rm -rf {shlex.quote(str(self.root / 'signer'))}; select_signer;"))
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("Selected release signer not found: --armor", result.stdout)
+        ambiguous = code.replace("alice@example.invalid", "example.invalid").replace(
+            "select_signer;", f"rm -r {shlex.quote(str(self.root / 'signer'))}; select_signer;")
+        result = self.shell(ambiguous)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Ambiguous signer", result.stdout)
         # Use Bob's actual disposable public key; Alice's valid but unrelated key cannot authorize it.
         bob_code = code.replace("alice@example.invalid", "bob@example.invalid").replace(
             "select_signer;", f"rm -rf {shlex.quote(str(self.root / 'signer'))}; select_signer;")
@@ -353,7 +464,7 @@ class ReleaseValidationTest(unittest.TestCase):
 
     def test_posix_license_boundaries_reject_gpl_and_lgpl_in_notice(self):
         (self.root / "LICENSE").write_text("Apache License, Version 2.0")
-        for license in ("GPL", "LGPL"):
+        for license in ("GPL", "LGPL", "AGPL-3.0", "GPLv2", "LGPLv3", "GNU General Public License"):
             (self.root / "NOTICE").write_text(f"Bundled component: {license} 2.1\n")
             result = self.shell(f"cd {shlex.quote(str(self.root))}; check_license_categories fixture LICENSE NOTICE")
             self.assertNotEqual(result.returncode, 0)
@@ -448,6 +559,9 @@ class ReleaseValidationTest(unittest.TestCase):
         # the same explicit Bash pipefail behavior as the Actions step.
         bin_dir = self.root / "bin"
         bin_dir.mkdir()
+        java = bin_dir / "java"
+        java.write_text('#!/bin/sh\necho \'openjdk version "17.0.1"\'\n')
+        java.chmod(0o755)
         git = bin_dir / "git"
         git.write_text("#!/bin/sh\nif [ \"$1\" = init ]; then mkdir -p \"$3\"; exit 0; fi\n"
                        "if [ \"$3\" = fetch ]; then echo \"COPYFILE_DISABLE=$COPYFILE_DISABLE\"; echo 'transport failed' >&2; exit 23; fi\nexit 0\n")
@@ -485,10 +599,12 @@ class ReleaseValidationTest(unittest.TestCase):
         resource = self.root / "docs/images"
         resource.mkdir(parents=True)
         (self.root / "LICENSE").write_text("Apache License, Version 2.0")
-        (resource / "diagram.png").write_bytes(b"\x89PNG\x00\x01\x00")
+        (resource / "diagram.png").write_bytes(bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"))
         result = self.shell(f"cd {shlex.quote(str(self.root))}; check_binary_files fixture")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("Review provenance/licensing", result.stdout)
+        self.assertTrue(SMOKE.documented_file("bundles ./src/Foo.java.", Path("src/Foo.java")))
+        self.assertFalse(SMOKE.documented_file("lib/sub.jar", Path("other/sub.jar")))
         (resource / "compiled.jar").write_bytes(b"PK\x00\x01\x00")
         result = self.shell(f"cd {shlex.quote(str(self.root))}; check_binary_files fixture")
         self.assertNotEqual(result.returncode, 0)
@@ -544,10 +660,13 @@ class ReleaseValidationTest(unittest.TestCase):
         code = (f"RELEASE_VERSION=1.8.0; DIST_DIR={shlex.quote(str(self.root))}; "
                 "SOURCE_PREVALIDATION=1; require_packages")
         self.assertEqual(self.shell(code).returncode, 0)
-        (self.root / "apache-hugegraph-other-1.8.0.tar.gz").write_bytes(b"extra")
-        result = self.shell(code)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Unexpected archive", result.stdout)
+        for suffix in (".tar.gz", ".tgz", ".zip", ".tar.xz"):
+            extra = self.root / ("apache-hugegraph-other-1.8.0" + suffix)
+            extra.write_bytes(b"extra")
+            result = self.shell(code)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Unexpected archive", result.stdout)
+            extra.unlink()
 
     def test_optional_ai_computer_sources_are_selected_and_verified(self):
         names = ("apache-hugegraph-1.8.0-src", "apache-hugegraph-1.8.0",
@@ -582,8 +701,8 @@ class ReleaseValidationTest(unittest.TestCase):
             "mem_supervisor.sh": b"exit 0\n",
             "apps/version/version.go": b'const Version = "1.8.0"\n',
             "config/afs_client.conf": b"excluded",
-            "release-docs/LICENSE": b"Apache License",
-            "release-docs/NOTICE": b"Apache HugeGraph",
+            "release-docs/LICENSE": LICENSE,
+            "release-docs/NOTICE": NOTICE,
             "supervisord-license": b"MIT",
         }
         for name in ("default.ini", "master.ini", "worker.ini", "supervisor.conf"):
@@ -606,10 +725,10 @@ class ReleaseValidationTest(unittest.TestCase):
             for suffix in (("-src", "") if component in ("", "-toolchain") else ("-src",)):
                 name = f"apache-hugegraph{component}-1.8.0{suffix}"
                 with tarfile.open(self.root / f"{name}.tar.gz", "w:gz") as archive:
-                    files = {"LICENSE": b"Apache License", "NOTICE": b"Apache HugeGraph",
-                             "pom.xml": b"<revision>1.8.0</revision>"}
+                    files = {"LICENSE": LICENSE, "NOTICE": NOTICE,
+                             "computer/pom.xml": b"<project><properties><revision>1.8.0</revision></properties></project>"}
                     if component == "-computer" and vermeer_version is not None:
-                        header = b"// Licensed to the Apache Software Foundation\n"
+                        header = b"// Licensed to the Apache Software Foundation\n// https://www.apache.org/licenses/LICENSE-2.0\n"
                         files["vermeer/go.mod"] = b"module vermeer\n"
                         files["vermeer/main.go"] = header + b"package main\nfunc main() {}\n"
                         files["vermeer/apps/version/version.go"] = (
@@ -1062,8 +1181,138 @@ class ReleaseValidationTest(unittest.TestCase):
             with self.subTest(origin=origin), self.assertRaisesRegex(RuntimeError, "not fetched from selected staging"):
                 SMOKE.staging_origin(str(self.root / "m2"), "1.8.0", str(distribution), staging_url)
 
+    def test_notice_year_uses_project_attribution_only(self):
+        (self.root / "LICENSE").write_bytes(LICENSE)
+        notice = self.root / "NOTICE"
+        notice.write_bytes(NOTICE.replace(b"2027", b"2026") +
+                           b"\nDependency\nCopyright 2027 The Apache Software Foundation\n")
+        command = f"cd {shlex.quote(str(self.root))}; RELEASE_YEAR=2027; check_required_files fixture"
+        result = self.shell(command)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ends in 2026, expected 2027", result.stdout)
+        for years in (b"2027", b"2022-2027", b"(c) 2022 - 2027"):
+            notice.write_bytes(NOTICE.replace(b"2022-2027", years).replace(b"\n", b"\r\n"))
+            self.assertEqual(SMOKE.release_notices(self.root), "2027")
+            self.assertNotIn("WARN:", self.shell(command).stdout)
+        notice.write_bytes(NOTICE.replace(b"2022-2027", b"2028-2027"))
+        with self.assertRaisesRegex(RuntimeError, "Reversed"):
+            SMOKE.release_notices(self.root)
+        notice.write_bytes(b"Apache HugeGraph\nDependency\nCopyright 2027 The Apache Software Foundation\n")
+        with self.assertRaisesRegex(RuntimeError, "NOTICE"):
+            SMOKE.release_notices(self.root)
+        invalid = self.shell("main --release-year 27 1.8.0 unused")
+        self.assertNotEqual(invalid.returncode, 0)
+        self.assertIn("four-digit", invalid.stdout)
+
+    def test_legal_files_for_graduated_release(self):
+        license_file, notice = self.root / "LICENSE", self.root / "NOTICE"
+        license_file.write_bytes(LICENSE + b"\norg.apache.htrace:htrace-core4:4.2.0-incubating\n")
+        notice.write_bytes(NOTICE + b"http://incubator.apache.org/projects/htrace.html\n"
+                           b"htrace-4.2.0-incubating\nhugegraph-client-1.8.0\n"
+                           b"htrace-4.2.0-incubating (HugeGraph Server dependency)\n"
+                           b"Apache HTrace Incubating - HugeGraph dependency\n")
+        SMOKE.release_notices(self.root)
+        for path, bad in ((notice, b"Apache HugeGraph"), (notice, b" \n"), (license_file, b"MIT"),
+                          (license_file, b"Apache License Version 2.0"),
+                          (license_file, LICENSE.replace(b"January 2004", b"January 2005")),
+                          (notice, NOTICE.replace(b"HugeGraph", b"HugeGraph (Incubating)")),
+                          (notice, NOTICE + b"https://github.com/apache/incubator-hugegraph"),
+                          (notice, NOTICE + b"apache-hugegraph-tools-incubating-1.7.0"),
+                          (notice, NOTICE + b"hugegraph-client-1.5.0-incubating"),
+                          (notice, NOTICE + b"HugeGraph-Loader (Incubating)"),
+                          (notice, NOTICE + b"Apache HugeGraph is an effort undergoing incubation"),
+                          (notice, NOTICE + b"Incubating Apache HugeGraph"),
+                          (notice, NOTICE + b"hugegraph-pd (Incubating)"),
+                          (notice, NOTICE + b"hugegraph-common-1.5.0 (incubating)"),
+                          (notice, NOTICE + b"Apache HugeGraph Server 1.5.0 (incubating)"),
+                          (notice, NOTICE + b"Apache HugeGraph\n(Incubating)"),
+                          (notice, NOTICE + b"Apache HugeGraph is currently incubating"),
+                          (license_file, LICENSE + b"\nhttps://incubator.apache.org/projects/hugegraph.html")):
+            original = path.read_bytes()
+            with self.subTest(path=path, text=bad[-60:]):
+                path.write_bytes(bad)
+                with self.assertRaises(RuntimeError):
+                    SMOKE.release_notices(self.root)
+                path.write_bytes(original)
+        for path in (license_file, notice):
+            original = path.read_bytes()
+            path.unlink()
+            with self.assertRaises(FileNotFoundError):
+                SMOKE.release_notices(self.root)
+            path.write_bytes(original)
+
+    def test_license_headers_use_directory_and_literal_filename_boundaries(self):
+        code = f"cd {shlex.quote(str(self.root))}; check_license_headers fixture"
+        (self.root / "LICENSE").write_text("domain.go FooXjava other/rebuild.sh")
+        for file in ("schema/builder/main.go", "retargeting/Foo.java", "rebuild.sh"):
+            path = self.root / file
+            path.parent.mkdir(exist_ok=True, parents=True)
+            path.write_text("no header")
+            result = self.shell(code)
+            self.assertNotEqual(result.returncode, 0, file)
+            self.assertIn(file, result.stderr)
+            path.write_text("// Licensed to the Apache Software Foundation (ASF)\n"
+                            "// https://www.apache.org/licenses/LICENSE-2.0\n")
+        (self.root / "target").mkdir()
+        (self.root / "target/generated.java").write_text("output")
+        self.assertEqual(self.shell(code).returncode, 0)
+
+        path.write_text(path.read_text() + "// SPDX-License-Identifier: GPL-3.0-only\n")
+        self.assertIn("conflicting SPDX", self.shell(code).stderr)
+        path.write_text("// third-party code")
+        (self.root / "LICENSE").write_text("rebuild.sh from example.org")
+        self.assertEqual(self.shell(code).returncode, 0)
+
+    def test_hubble_version_before_maven(self):
+        pin = self.root / "hugegraph-hubble/hubble-fe/.node-version"
+        pin.parent.mkdir(parents=True)
+        pin.write_text("24.22.0\n")
+        for version in ("24.14.0", "24.22.0-rc.1", "25.0.0"):
+            with patch.object(SMOKE.subprocess, "check_output", return_value=version), self.assertRaises(RuntimeError):
+                SMOKE.check_node(self.root)
+        with patch.object(SMOKE.subprocess, "check_output", return_value="v24.22.1\n"), \
+                patch.object(SMOKE.shutil, "which", return_value="pnpm"):
+            SMOKE.check_node(self.root)
+
+    def test_release_pom_uses_project_revision_and_current_scm(self):
+        pom = self.root / "pom.xml"
+        project = ('<project xmlns="http://maven.apache.org/POM/4.0.0">'
+                   '<properties><revision>\n1.8.0\n</revision></properties>'
+                   '<description>Apache HugeGraph uses Apache HTrace (Incubating)</description>'
+                   '<scm><url>https://github.com/apache/hugegraph</url></scm></project>')
+        pom.write_text(project)
+        SMOKE.check_revision(pom, "1.8.0")
+        for bad in (project.replace("1.8.0", "1.7.0"), project.replace("/hugegraph", "/incubator-hugegraph")):
+            pom.write_text(bad)
+            with self.assertRaises(RuntimeError):
+                SMOKE.check_revision(pom, "1.8.0")
+
+    def test_ci_matrix_and_preflight(self):
+        workflow = (DIST.parent / ".github/workflows/validate-release.yml").read_text()
+        prepare = textwrap.dedent(workflow.split("run: |\n", 1)[1].split("\n  validate:", 1)[0])
+        output = self.root / "output"
+        def plan(mode, **inputs):
+            env = dict(GITHUB_OUTPUT=str(output), MODE=mode, OPTIONAL_COMPONENTS="auto",
+                       RELEASE_BRANCH="release-1.8.0", SERVER_SHA="a" * 40, TOOLCHAIN_SHA="b" * 40)
+            env.update(inputs)
+            output.write_text("")
+            result = subprocess.run(["bash", "-e", "-c", prepare], env=env, capture_output=True, text=True)
+            if result.returncode:
+                return result.stdout
+            return json.loads(dict(line.split("=", 1) for line in output.read_text().splitlines())["value"])
+        platforms = ["ubuntu-latest", "ubuntu-26.04-arm", "macos-latest"]
+        self.assertEqual(plan("rc"), platforms)
+        self.assertEqual(plan("rc", INPUT_YEAR="2027"), platforms)
+        self.assertIn("year=2027", output.read_text().splitlines())
+        self.assertIn("four-digit", plan("rc", INPUT_YEAR="27"))
+        self.assertEqual(plan("source-prevalidation", ALL_PLATFORMS="true"), platforms)
+        self.assertEqual(plan("source-prevalidation"), ["ubuntu-latest"])
+        self.assertIn("commit SHAs", plan("source-prevalidation", SERVER_SHA="master"))
+        self.assertIn("specific", plan("source-prevalidation", USE_STAGING_SDK="true"))
+
     def test_package_version_and_incubating_rejected(self):
-        for name in ("apache-hugegraph-1.8.00-src.tar.gz", "apache-hugegraph-incubating-1.8.0-src.tar.gz"):
+        for name in ("apache-hugegraph-1.8.00-src.tar.gz", "apache-hugegraph-incubating-1.8.0-src.tar.gz",
+                     "apache-hugegraph-Incubator-1.8.0.tar.gz"):
             result = self.shell(f"RELEASE_VERSION=1.8.0; check_package_name {shlex.quote(name)}")
             self.assertNotEqual(result.returncode, 0, name)
 

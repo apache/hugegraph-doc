@@ -2,6 +2,8 @@
 title: "报告安全问题"
 linkTitle: "安全公告"
 weight: 7
+# Archives without their own security page link to this latest guide.
+version_shared: true
 ---
 
 ## 报告 Apache HugeGraph 的安全问题

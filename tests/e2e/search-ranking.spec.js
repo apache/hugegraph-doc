@@ -120,3 +120,64 @@ for (const [locale, localeCases] of Object.entries(cases)) {
     });
   }
 }
+
+// Each archived edition and language owns its search index: a reader on an
+// old release must not land in latest or in the other language.
+const EXPECTED_VERSIONS = (process.env.EXPECTED_VERSIONS || "latest,1.7,1.5,1.3,1.0").split(",");
+const SCOPED_SEARCH_CASES = [
+  ["1.7", "en", "server"], ["1.7", "cn", "服务"],
+  ["1.5", "en", "loader"], ["1.5", "cn", "配置"],
+  ["1.3", "en", "hubble"], ["1.3", "cn", "客户端"],
+  ["1.0", "en", "gremlin"], ["1.0", "cn", "图"]
+];
+
+for (const [version, locale, query] of SCOPED_SEARCH_CASES) {
+  test(`${version} ${locale} native search stays in its edition and language: ${query}`, async ({ page, request }) => {
+    test.skip(!EXPECTED_VERSIONS.includes(version), "latest-only staging artifact");
+    const prefix = `/${version}${locale === "cn" ? "/cn" : ""}/`;
+    const indexes = new Set();
+    // The search runtime may fetch its index from a worker; the context
+    // reports those requests too.
+    page.context().on("request", (item) => {
+      const name = new URL(item.url()).pathname;
+      if (/offline-search|search-index/.test(name)) indexes.add(name);
+    });
+    await page.route(/\.(?:png|jpe?g|webp|svg)(?:\?.*)?$/i, (route) => route.abort());
+    const search = async () => {
+      await page.goto(`${prefix}docs/`);
+      await page.locator("[data-td-shell-search-open]").first().click();
+      await page.locator("#td-shell-search .td-shell-search__input").fill(query);
+      const rows = page.locator("#td-shell-search-results .td-shell-search__group").first().locator('[role="option"]');
+      // Rows can appear before the lazily fetched index has answered.
+      await expect.poll(() => indexes.size, `${version} ${locale} index was not fetched`).toBeGreaterThan(0);
+      await expect.poll(async () => (await rows.first().textContent() || "").toLowerCase(),
+        `no ${version} ${locale} results for ${query}`).toContain(query.toLowerCase());
+      return rows;
+    };
+    const count = Math.min(await (await search()).count(), 3);
+    expect(count).toBeGreaterThan(0);
+    expect([...indexes]).toEqual([expect.stringMatching(
+      new RegExp(`^/offline-search-index\\.${version.replace(".", "\\.")}\\.${locale}\\.[0-9a-f]+\\.json$`))]);
+    const records = await (await request.get([...indexes][0])).json();
+    expect(records.length).toBeGreaterThan(0);
+    for (const record of records) expect(record.ref.startsWith(prefix), record.ref).toBe(true);
+    // The palette renders options without hrefs. Use the search engine's
+    // actual destination, including the ID of a repeated section heading.
+    const results = await page.evaluate(({ records, query }) =>
+      window.OinkSearchEngine.create(records, 10).query(query).map(({ doc, heading, ref }) => ({
+        title: doc.title + (heading ? " › " + heading : ""), ref: ref || doc.ref,
+      })), { records, query });
+    for (let rank = 0; rank < count; rank += 1) {
+      const row = (await search()).nth(rank);
+      const title = await row.locator(".td-shell-search__item-title").textContent();
+      const matches = results.filter(result => result.title === title);
+      expect(matches, title).toHaveLength(1);
+      const target = new URL(matches[0].ref, page.url());
+      expect(target.origin).toBe(new URL(page.url()).origin);
+      expect(target.pathname.startsWith(prefix + "docs/"), title).toBe(true);
+      await row.click();
+      await expect(page).toHaveURL(target.href);
+      await expect(page.locator("#td-shell-search")).toBeHidden();
+    }
+  });
+}

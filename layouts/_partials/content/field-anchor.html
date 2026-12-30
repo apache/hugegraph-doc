@@ -1,0 +1,46 @@
+{{- /* HugeGraph override (OINK v1.9.0): same anchor rules as upstream, but
+       one Store entry per anchor key. Upstream reads the shared
+       "tdFieldAnchors" map without a lock while another render writes it
+       with SetInMap, a Hugo "concurrent map read and map write" crash in the
+       multi-version build. Store Get/Set are locked. */ -}}
+{{- $page := .page -}}
+{{- $blockScope := $page.Store.Get "tdRenderBlockScope" | default "" -}}
+{{- $identity := cond (ne $blockScope "") (printf "%s:%v" $blockScope .identity) (printf "%v" .identity) -}}
+{{- $format := partial "content/markup-format.html" $page -}}
+{{- /* Normalize identifier punctuation before adding collision suffixes. */ -}}
+{{- $slug := strings.Trim (replaceRE `[^\p{L}\p{N}_]+` "-" (lower (printf "%v" .name))) "-" -}}
+{{- if not $slug }}{{ $slug = "entry" }}{{ end -}}
+{{- $base := cond (ne $blockScope "") (printf "field-%s-%s" $blockScope $slug) (printf "field-%s" $slug) -}}
+{{- $id := "" -}}
+{{- /* An author-chosen anchor is used as written unless the page already has it. */ -}}
+{{- with .id -}}
+  {{- $key := printf "%s|%s" $format . -}}
+  {{- $taken := printf "%v" ($page.Store.Get (printf "tdFieldAnchor|%s" $key) | default "") -}}
+  {{- if or (not $taken) (eq $taken $identity) -}}
+    {{- $id = . -}}
+    {{- $page.Store.Set (printf "tdFieldAnchor|%s" $key) $identity -}}
+  {{- else -}}
+    {{- warnf "fields: id %q is already used on %s; %q falls back to a generated anchor" . $page.Path $.name -}}
+  {{- end -}}
+{{- end -}}
+{{- range $i := seq 1 64 -}}
+  {{- if not $id -}}
+    {{- $candidate := cond (eq $i 1) $base (printf "%s-%d" $base $i) -}}
+    {{- $key := printf "%s|%s" $format $candidate -}}
+    {{- $taken := printf "%v" ($page.Store.Get (printf "tdFieldAnchor|%s" $key) | default "") -}}
+    {{- if or (not $taken) (eq $taken $identity) -}}
+      {{- $id = $candidate -}}
+      {{- $page.Store.Set (printf "tdFieldAnchor|%s" $key) $identity -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if not $id -}}
+  {{- /* Past 64 entries sharing one name, fall back to the caller identity,
+         which is unique inside the page by construction, so the document still
+         has no duplicate id. Warn rather than stop the build: the page is
+         readable, only these anchors stop being guessable. */ -}}
+  {{- $id = printf "%s-%s" $base (strings.Trim (replaceRE `[^\p{L}\p{N}_]+` "-" (lower $identity)) "-") -}}
+  {{- warnf "fields: more than 64 entries on %s share the name %q; %q falls back to a position-derived anchor" $page.Path .name $id -}}
+  {{- $page.Store.Set (printf "tdFieldAnchor|%s|%s" $format $id) $identity -}}
+{{- end -}}
+{{- return $id -}}

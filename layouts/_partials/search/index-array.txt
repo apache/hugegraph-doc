@@ -1,0 +1,19 @@
+{{- /* HugeGraph override of OINK v1.9.0 search/index-array.txt.
+       Hugo 0.170.1 parses this .txt partial as an HTML template once the site
+       defines text/plain output formats (OINK's LLMS/LLMSFULL), which escapes
+       the string-typed prefix/tail fields to &#34; and breaks the JSON index.
+       safeHTML keeps the serialized fields verbatim; it is a no-op where Hugo
+       treats the partial as plain text. Drop when upstream ships a fix. */ -}}
+[{{- $comma := "" -}}
+{{- range .pages -}}
+  {{- with $.rows.Get .Path -}}
+    {{- if eq $.part "body" -}}
+      {{- if not .moveBody }}{{ continue }}{{ end -}}
+      {{- $comma -}}{"body":{{ .body | safeHTML }},"ref":{{ .ref | safeHTML }}}
+    {{- else -}}
+      {{- $comma -}}{{ .prefix | safeHTML }}{{ if and (eq $.part "all") .body }}"body":{{ .body | safeHTML }},{{ end }}{{ .tail | safeHTML }}
+    {{- end -}}
+    {{- $comma = "," -}}
+  {{- end -}}
+{{- end -}}]
+{{- "" -}}

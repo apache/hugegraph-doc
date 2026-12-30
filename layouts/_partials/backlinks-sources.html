@@ -1,8 +1,9 @@
-{{- /* HugeGraph exposes backlinks only for latest documentation. Historical
-       builds and non-doc sections retain their original, uncluttered output. */ -}}
+{{- /* HugeGraph override (OINK v1.9.0): backlinks only for latest Docs.
+       Archived native versions and non-doc sections keep their original,
+       uncluttered output; front matter can still opt a page in or out. */ -}}
 {{- $page := . -}}
 {{- $enabled := and
-    (eq ($page.Site.Params.version | default "latest") "latest")
+    (eq $page.Site.Version.Name "latest")
     (eq $page.Section "docs")
 -}}
 {{- if isset $page.Params "backlinks" -}}
@@ -13,7 +14,7 @@
 {{- end -}}
 {{- $sources := slice -}}
 {{- if $enabled -}}
-  {{- $backlinkIndex := partialCached "backlinks-index.html" $page.Site $page.Site.Language.Lang -}}
+  {{- $backlinkIndex := partialCached "backlinks-index.html" $page.Site $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name -}}
   {{- range sort (index $backlinkIndex $page.Path | default (slice)) "Path" -}}
     {{- $sources = $sources | append . -}}
   {{- end -}}

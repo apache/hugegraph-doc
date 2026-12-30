@@ -2,10 +2,15 @@
 title: "博客"
 linkTitle: "博客"
 icon: fa-solid fa-rss
+# Shared by every native version; keeps its single latest address.
+version_shared: true
 cascade:
-  images: [/img/social/hugegraph-apache.png]
-  reading_time: true
-  featured_image: wash
+  - images: [/img/social/hugegraph-apache.png]
+    reading_time: true
+    featured_image: wash
+  # Local copy-link and offline QR actions on the native share bar.
+  - target: { kind: page }
+    share: [copy, qr]
 ---
 
 欢迎阅读 HugeGraph 博客！

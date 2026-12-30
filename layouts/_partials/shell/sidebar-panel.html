@@ -1,6 +1,7 @@
-{{- /* OINK override (reviewed against v1.5.1): the mobile Docs drawer owns global controls that
+{{- /* HugeGraph override (OINK v1.9.0): the mobile Docs drawer owns global controls that
        disappear from the compact header and no longer repeat in the footer. */ -}}
-{{- $config := partialCached "shell/config.html" . .Site.Language.Lang -}}
+{{- $home := partialCached "content/reader-home.html" .Site .Site -}}
+{{- $config := partialCached "shell/config.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- $hasAlgolia := partialCached "search/algolia-enabled.html" . .Site.Language.Lang .Site.BaseURL -}}
 {{- $hasOnlineSearch := or .Site.Params.gcs_engine_id $hasAlgolia -}}
 {{- $localSearch := partial "shell/search-enabled.html" . -}}
@@ -9,7 +10,7 @@
 <div class="td-shell-sidebar__panel">
   <div class="td-shell-sidebar__header">
     <div class="td-shell-sidebar__brand-row">
-      <a class="td-shell-sidebar__brand" href="{{ .Site.Home.RelPermalink }}" aria-label="{{ $config.brandName }} — {{ T "ui_home" }}">
+      <a class="td-shell-sidebar__brand"{{ if $home.href }} href="{{ $home.href }}"{{ with $home.linkAttr }}{{ . }}{{ end }} aria-label="{{ $config.brandName }} — {{ T "ui_home" }}"{{ else }} role="img" aria-label="{{ $config.brandName }}"{{ end }}>
         <img src="{{ $config.logoURL }}" alt="" width="20" height="20">
         {{- if $config.wordmarkURL }}
         <img class="td-shell-brand-logo--wordmark" src="{{ $config.wordmarkURL }}" alt="" width="100" height="40">
@@ -52,17 +53,27 @@
     {{ partial "shell/root-menu.html" . }}
   </div>
   <div class="td-shell-sidebar__viewport" data-td-shell-sidebar-scroll>
+    {{- with partial "navbar-role-selector.html" (dict "page" . "mode" "drawer") }}
+    <div class="td-shell-sidebar__spaces d-md-none">
+      {{ . }}
+      {{ partial "language-selector.html" (dict "page" $ "mode" "list") }}
+      {{- with partialCached "content/version-targets.html" $ $.Site.BaseURL $.Site.Version.Name $.Site.Role.Name $.RelPermalink }}
+        {{ partial "navbar-version-selector.html" (dict "page" $) }}
+      {{- end }}
+    </div>
+    {{- end }}
     {{ partial "shell/sidebar.html" . }}
     {{/* Below xl the TOC rail is hidden; docs-shell.js parks its contents here
          so the table of contents and the taxonomies stay reachable from the drawer. Empty until then. */ -}}
     <div class="td-shell-sidebar__aside" data-td-shell-aside-slot hidden></div>
   </div>
   <nav class="hg-shell-mobile-utils" aria-label="{{ T "ui_palette_actions" }}">
-    {{- with .Site.Params.versions }}
-    <section class="hg-shell-mobile-utils__group" aria-labelledby="hg-mobile-versions">
-      <strong id="hg-mobile-versions">{{ $.Site.Params.version_menu | default "Version" }}</strong>
+    {{- with partial "version-options.html" . }}
+    {{- /* td-nav-version-menu marks the native version menu for OINK link checks. */}}
+    <section class="hg-shell-mobile-utils__group td-nav-version-menu" aria-labelledby="hg-mobile-versions">
+      <strong id="hg-mobile-versions">{{ $.Site.Params.version_menu | default (T "ui_version") }}</strong>
       <div class="hg-shell-mobile-utils__links">
-        {{ partial "version-menu-links.html" (dict "page" $ "versions" . "class" "" "key" "mobile") }}
+        {{ partial "version-menu-links.html" (dict "page" $ "class" "" "key" "mobile") }}
       </div>
     </section>
     {{- end }}
@@ -72,7 +83,7 @@
     {{ partial "shell/appearance-menu.html" (dict "page" . "context" "drawer" "class" "hg-shell-mobile-utils__appearance" "trigger" "td-site-nav__menu-link td-site-nav__menu-link--button" "label" (T "ui_appearance")) }}
     {{- with $config.projectRepo }}
     <a class="hg-shell-mobile-utils__github" href="{{ . }}" target="_blank" rel="noopener noreferrer">
-      {{ partialCached "shell/icon.html" "github" "mobile-github" }}<span>GitHub</span>
+      {{ partialCached "shell/icon.html" ($config.projectRepoIconKey | default "github") "mobile-github" }}<span>{{ $config.projectRepoLabel | default "GitHub" }}</span>
     </a>
     {{- end }}
   </nav>

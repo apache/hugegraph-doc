@@ -101,7 +101,7 @@ test('language preference and Kapa return before touching a Duo View pane docume
   });
 
   assert.equal(kapa.init({ OinkComparePane: true }, forbiddenDocument), null);
-  vm.runInNewContext(read('assets/js/language-preference.js'), {
+  vm.runInNewContext(read('assets/js/hg-language-preference.js'), {
     window: { OinkComparePane: true },
     document: forbiddenDocument,
   });

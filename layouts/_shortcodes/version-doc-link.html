@@ -1,0 +1,57 @@
+{{- /* {{< version-doc-link version="1.7" path="docs/clients/restful-api/" label="1.7 REST API" />}}
+     Links to the same-language page of an archived release. When this build
+     mounts that release (full multi-version builds), the link is the
+     same-origin native route and the page must exist, so the build validates
+     it. Otherwise the link follows the release's params.versions entry, which
+     scripts/versioning.py derives from versions.json and the historical
+     origin (version_root_url): production keeps the published
+     /versions/<id>/ form, which .htaccess redirects to the native route, and
+     any other origin uses its native /<id>/ route. A direct `hugo` build has
+     no generated version entries and uses that policy's production default.
+     The label may also be the inner text. */ -}}
+{{- $version := strings.TrimSpace (.Get "version" | default "") -}}
+{{- $path := strings.TrimSpace (.Get "path" | default "") -}}
+{{- $label := strings.TrimSpace (.Get "label" | default "") -}}
+{{- with .Inner }}{{ $label = $label | default (strings.TrimSpace .) }}{{ end -}}
+{{- if not (findRE `^[0-9]+(\.[0-9]+)+$` $version) -}}
+  {{- errorf "version-doc-link: version must be a release id such as 1.7; got %q at %s" $version .Position -}}
+{{- end -}}
+{{- if or (not $path) (hasPrefix $path "/") (strings.Contains $path "://") (not (hasSuffix $path "/")) -}}
+  {{- errorf "version-doc-link: path must be a relative directory route such as docs/clients/restful-api/; got %q at %s" $path .Position -}}
+{{- end -}}
+{{- if not $label }}{{ errorf "version-doc-link: label is required at %s" .Position }}{{ end -}}
+{{- $lang := .Page.Site.Language.Lang -}}
+{{- $languagePrefix := .Page.Site.LanguagePrefix -}}
+{{- $href := "" -}}
+{{- range hugo.Sites -}}
+  {{- if and (eq .Version.Name $version) (eq .Language.Lang $lang) -}}
+    {{- with .GetPage (printf "/%s" (strings.TrimSuffix "/" $path)) -}}
+      {{- $href = .RelPermalink -}}
+    {{- else -}}
+      {{- errorf "version-doc-link: %s has no %s page /%s at %s" $version $lang $path $.Position -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if not $href -}}
+  {{- $docsSuffix := printf "%s/docs/" $languagePrefix -}}
+  {{- range .Page.Site.Params.versions -}}
+    {{- if and (not $href) (eq (string .version) $version) -}}
+      {{- $docsRoot := .url | default "" -}}
+      {{- if not (hasSuffix $docsRoot $docsSuffix) -}}
+        {{- errorf "version-doc-link: params.versions URL %q for %s is not a %s Docs root at %s" $docsRoot $version $lang $.Position -}}
+      {{- end -}}
+      {{- $href = printf "%s%s/%s" (strings.TrimSuffix $docsSuffix $docsRoot) $languagePrefix $path -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if and (not $href) (not .Page.Site.Params.versions) -}}
+  {{- $href = printf "https://hugegraph.apache.org/versions/%s%s/%s" $version $languagePrefix $path -}}
+{{- end -}}
+{{- if not $href -}}
+  {{- errorf "version-doc-link: %s is neither rendered nor listed in params.versions at %s" $version .Position -}}
+{{- end -}}
+{{- if eq (partial "content/markup-format.html" .Page) "markdown" -}}
+  {{- printf "[%s](%s)" (partial "content/markdown-escape.html" $label) $href | safeHTML -}}
+{{- else -}}
+  <a href="{{ $href }}">{{ $label }}</a>
+{{- end -}}

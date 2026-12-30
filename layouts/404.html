@@ -1,21 +1,12 @@
-{{- /* Keep OINK's complete interactive 404 shell and add an explicit local
-     search recovery action beside the home-page escape hatch. */ -}}
+{{- /* HugeGraph override (OINK v1.9.0): keep the native interactive 404 shell,
+     its SEO state and reader-home link, with a localized title and an explicit
+     local search recovery action beside the home-page escape hatch. */ -}}
 {{- .Page.Store.Set "tdOutputFormat" "html" -}}
-{{- .Page.Store.Set "tdIsErrorDocument" true -}}
 <!doctype html>
-<html itemscope itemtype="http://schema.org/WebPage"
-    dir="{{ .Site.Language.Direction | default "ltr" }}"
-    lang="{{ partial "language-tag.html" . }}"
-    data-td-typography="{{ partial "typography-preset.html" .Site }}"
-    {{- $preset := partialCached "preset-config.html" "preset-global" }}
-    data-td-preset="{{ $preset.preset }}" data-td-site-preset="{{ $preset.preset }}"
-    {{- $darkMode := partialCached "dark-mode-config.html" "dark-mode-global" -}}
-    {{- if $darkMode.enable }} data-td-theme-init{{ end }}>
+<html{{ partial "shell/document-attrs.html" (dict "page" .) }}>
   <head>
-    {{- $head := partial "head.html" . -}}
-    {{- $head = replaceRE `(?i)<meta\s+name=["']robots["']\s+content=["'][^"']*["']\s*/?>` `<meta name="robots" content="noindex, nofollow">` $head -}}
     {{- $title := printf "<title>%s | %s</title>" (T "error_404_title") .Site.Title -}}
-    {{- replaceRE `(?s)<title>.*?</title>` $title $head | safeHTML -}}
+    {{- replaceRE `(?s)<title>.*?</title>` $title (partial "head.html" .) | safeHTML -}}
   </head>
   <body class="td-404">
     {{ partial "skip-link.html" . }}
@@ -30,7 +21,9 @@
             <button type="button" class="btn btn-primary" data-td-shell-search-open
               aria-controls="td-shell-search" aria-expanded="false">{{ T "ui_search" }}</button>
             {{- end }}
-            <a class="btn btn-outline-primary" href="{{ .Site.Home.RelPermalink }}">{{ T "error_404_home" }}</a>
+            {{- with partialCached "content/reader-home.html" .Site .Site }}
+            <a class="btn btn-outline-primary" href="{{ .href }}"{{ with .linkAttr }}{{ . }}{{ end }}>{{ T "error_404_home" }}</a>
+            {{- end }}
           </p>
         </div>
       </main>

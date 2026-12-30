@@ -1,0 +1,116 @@
+{{- /* HugeGraph helper for the local `tabs` override (OINK v1.9.0). Returns an
+       immutable map from each counted `tabs` invocation's ordinal key (the
+       upstream content/shortcode-ordinal.html key, e.g. "3" or "3-1-0") to its
+       1-based rank among the page's `tabs` with the same group. It reads only
+       .RawContent, so every output format and every repeated render of a page
+       gets the same ranks without shared mutable state.
+
+       Call it as partialCached with the page identity as variants:
+       partialCached "content/tabs-group-ranks.html" .Page .Page.Site.Version.Name
+         .Page.Site.Language.Lang .Page.Site.Role.Name .Page.Path
+
+       It follows what Hugo executes, not what Markdown displays: Hugo runs and
+       numbers shortcodes inside fenced code and HTML comments too, so they
+       stay in the ordinal tree; escaped shortcodes (a comment inside the
+       delimiters) are not. Front matter is not part of .RawContent. A
+       shortcode is a parent only when its closing tag appears; Hugo rejects a
+       closing tag for a template without .Inner, so a tag without one is
+       standalone.
+
+       A `tabs` counts like upstream: a valid group, at least one registered
+       `tab` child (a direct child with a label) and a valid value on every
+       registered tab. Ranks follow the opening tags in source order, which is
+       the order of the rendered groups. Upstream's counter followed Hugo's
+       render order instead, which runs `{{% %}}` bodies first and nested
+       bodies before their parent; there the deep-link id could land on a
+       later group. */ -}}
+{{- /* Consume quoted arguments as units: only an unquoted delimiter
+       closes the shortcode. \x60 is the raw-string quote. */ -}}
+{{- $pattern := `(?s)\{\{([<%])\s*(/\*.*?\*/)?\s*(/)?\s*([A-Za-z0-9_./-]*)((?:"(?:[^"\\]|\\.)*"|\x60[^\x60]*\x60|[^"\x60])*?)\s*[>%]\}\}` -}}
+{{- $tokens := slice -}}
+{{- range findRESubmatch $pattern .RawContent -}}
+  {{- if or (index . 2) (not (index . 4)) }}{{ continue }}{{ end -}}
+  {{- $params := strings.TrimSpace (index . 5) -}}
+  {{- $kind := "open" -}}
+  {{- if index . 3 -}}
+    {{- $kind = "close" -}}
+  {{- else if hasSuffix $params "/" -}}
+    {{- $kind = "self" -}}
+    {{- $params = strings.TrimSpace (strings.TrimSuffix "/" $params) -}}
+  {{- end -}}
+  {{- $tokens = $tokens | append (dict "kind" $kind "name" (index . 4) "params" $params) -}}
+{{- end -}}
+{{- /* Pass 1: an opening tag is paired when a later closing tag matches it;
+       unclosed tags between them are standalone. */ -}}
+{{- $paired := dict -}}
+{{- $open := slice -}}
+{{- range $i, $token := $tokens -}}
+  {{- if eq $token.kind "open" -}}
+    {{- $open = $open | append $i -}}
+  {{- else if eq $token.kind "close" -}}
+    {{- $at := -1 -}}
+    {{- range $j, $k := $open }}{{ if eq (index $tokens $k).name $token.name }}{{ $at = $j }}{{ end }}{{ end -}}
+    {{- if ge $at 0 -}}
+      {{- $paired = merge $paired (dict (printf "t%d" (index $open $at)) true) -}}
+      {{- $open = first $at $open -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- /* Pass 2: ordinal keys and tab registration; a `tabs` is judged when it
+       closes and ranked afterwards by the position of its opening tag. */ -}}
+{{- /* One argument per match, scanned left to right, so `key=value` text
+       inside a quoted value (label="Choose group=foo") is never read as an
+       argument. Positional arguments match without a name and are ignored. */ -}}
+{{- $argument := "(?:([A-Za-z_][A-Za-z0-9_-]*)\\s*=\\s*)?(?:\"((?:[^\"\\\\]|\\\\.)*)\"|`([^`]*)`|([^\\s\"`]+))" -}}
+{{- $counts := dict -}}
+{{- $stack := slice -}}
+{{- $state := dict -}}
+{{- $counted := slice -}}
+{{- range $i, $token := $tokens -}}
+  {{- if eq $token.kind "close" -}}
+    {{- if and (gt (len $stack) 0) (eq (index $stack (sub (len $stack) 1)).name $token.name) -}}
+      {{- $key := (index $stack (sub (len $stack) 1)).key -}}
+      {{- $stack = first (sub (len $stack) 1) $stack -}}
+      {{- with index $state $key -}}
+        {{- if and .group (gt .tabs 0) (not .invalid) -}}
+          {{- $counted = $counted | append (dict "position" .position "key" $key "group" .group) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- $parent := dict "key" "" "name" "" -}}
+  {{- if gt (len $stack) 0 }}{{ $parent = index $stack (sub (len $stack) 1) }}{{ end -}}
+  {{- $counter := printf "c%s" $parent.key -}}
+  {{- $ordinal := index $counts $counter | default 0 -}}
+  {{- $counts = merge $counts (dict $counter (add $ordinal 1)) -}}
+  {{- $key := printf "%d" $ordinal -}}
+  {{- if $parent.key }}{{ $key = printf "%s-%d" $parent.key $ordinal }}{{ end -}}
+  {{- $values := dict -}}
+  {{- range findRESubmatch $argument $token.params -}}
+    {{- if in (slice "group" "label" "value") (index . 1) -}}
+      {{- $values = merge $values (dict (index . 1) (strings.TrimSpace (printf "%s%s%s" (index . 2) (index . 3) (index . 4)))) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if eq $token.name "tabs" -}}
+    {{- $group := $values.group | default "" -}}
+    {{- if not (findRE `^[a-z][a-z0-9_-]*$` $group) }}{{ $group = "" }}{{ end -}}
+    {{- $state = merge $state (dict $key (dict "position" $i "group" $group "tabs" 0 "invalid" false)) -}}
+  {{- else if and (eq $token.name "tab") (eq $parent.name "tabs") $values.label -}}
+    {{- with index $state $parent.key -}}
+      {{- $valid := findRE `^[a-z0-9][a-z0-9_-]*$` ($values.value | default "") -}}
+      {{- $state = merge $state (dict $parent.key (merge . (dict "tabs" (add .tabs 1) "invalid" (or .invalid (not $valid))))) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and (eq $token.kind "open") (index $paired (printf "t%d" $i)) -}}
+    {{- $stack = $stack | append (dict "key" $key "name" $token.name) -}}
+  {{- end -}}
+{{- end -}}
+{{- $groups := dict -}}
+{{- $ranks := dict -}}
+{{- range sort $counted "position" -}}
+  {{- $rank := add (index $groups .group | default 0) 1 -}}
+  {{- $groups = merge $groups (dict .group $rank) -}}
+  {{- $ranks = merge $ranks (dict .key $rank) -}}
+{{- end -}}
+{{- return $ranks -}}

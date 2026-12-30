@@ -1,0 +1,107 @@
+{{- /* HugeGraph override (OINK v1.9.0): same group id suffix rule as upstream,
+       but the rank comes from the page source instead of a page counter.
+       Hugo can render one page's content more than once in the multi-version
+       build; upstream counted every render, so a page with one group sometimes
+       got `<group>-2-*` ids and broke `#<group>-<value>` links. The pure
+       content/tabs-group-ranks.html helper ranks each `tabs` by its
+       content/shortcode-ordinal.html key, so repeated renders and every output
+       format agree without shared mutable state. Remove both files when
+       upstream assigns the suffix per shortcode instance; compare two cold
+       full builds before removing them. */ -}}
+{{- partial "content/shortcode-params.html" (dict "shortcode" . "allowed" (slice "group" "default" "label")) -}}
+{{- $params := dict -}}
+{{- if .IsNamedParams }}{{ $params = .Params }}{{ end -}}
+{{- $group := "" -}}
+{{- if isset $params "group" -}}
+  {{- $group = strings.TrimSpace (printf "%v" (.Get "group")) -}}
+  {{- if not (findRE `^[a-z][a-z0-9_-]*$` $group) }}{{ warnf "shortcode %q: group must match ^[a-z][a-z0-9_-]*$; got %q at %s; dropping the group" .Name $group .Position }}{{ $group = "" }}{{ end -}}
+{{- end -}}
+{{- $label := "" -}}
+{{- if isset $params "label" }}{{ $label = strings.TrimSpace (printf "%v" (.Get "label")) }}{{ end -}}
+{{- $innerOutput := strings.TrimSpace (printf "%s" .Inner) -}}
+{{- if $innerOutput }}{{ warnf "shortcode %q accepts tab children only at %s; ignoring the stray content" .Name .Position }}{{ end -}}
+{{- $entries := .Scratch.Get "tabEntries" | default (dict) -}}
+{{- if eq (len $entries) 0 -}}
+  {{- warnf "shortcode %q requires at least one tab child at %s; rendering nothing" .Name .Position -}}
+{{- else -}}
+{{- $declaredGroup := $group -}}
+{{- if $group -}}
+  {{- range $entries -}}
+    {{- if not .value -}}
+      {{- warnf "shortcode \"tab\": value is required because tabs declares group %q at %s; the tab will not sync" $declaredGroup .position -}}
+      {{- $group = "" -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $tabs := slice -}}
+{{- $seen := dict -}}
+{{- $valueDom := dict -}}
+{{- $i := 0 -}}
+{{- range $entries -}}
+  {{- $value := .value -}}
+  {{- if not $declaredGroup -}}
+    {{- if $value }}{{ warnf "shortcode \"tab\": value is only allowed when tabs declares a group at %s; ignoring it" .position }}{{ $value = "" }}{{ end -}}
+  {{- end -}}
+  {{- if not $group -}}
+    {{- $value = printf "tab%d" (add $i 1) -}}
+  {{- end -}}
+  {{- $count := index $seen $value | default 0 -}}
+  {{- if gt $count 0 }}{{ warnf "shortcode \"tab\": duplicate value %q at %s; the later tab wins" $value .position }}{{ end -}}
+  {{- $count = add $count 1 -}}
+  {{- $seen = merge $seen (dict $value $count) -}}
+  {{- $domValue := cond (eq $count 1) $value (printf "%s-%d" $value $count) -}}
+  {{- $valueDom = merge $valueDom (dict $value $domValue) -}}
+  {{- $tabs = $tabs | append (merge . (dict "value" $domValue)) -}}
+  {{- $i = add $i 1 -}}
+{{- end -}}
+{{- $default := "" -}}
+{{- if isset $params "default" -}}
+  {{- $default = strings.TrimSpace (printf "%v" (.Get "default")) -}}
+  {{- if not $group }}{{ warnf "shortcode %q: default requires group at %s; ignoring default" .Name .Position }}{{ $default = "" }}{{ end -}}
+  {{- if and $default (not (isset $seen $default)) }}{{ warnf "shortcode %q: default %q does not match a tab value at %s; ignoring default" .Name $default .Position }}{{ $default = "" }}{{ end -}}
+  {{- if $default }}{{ $default = index $valueDom $default }}{{ end -}}
+{{- end -}}
+{{- if not $default }}{{ $default = (index $tabs 0).value }}{{ end -}}
+{{- $format := partial "content/markup-format.html" .Page -}}
+{{- if eq $format "markdown" -}}
+  {{- $chunks := slice -}}
+  {{- range $tabs -}}
+    {{- $chunks = $chunks | append (printf "**%s**\n\n%s" (partial "content/markdown-escape.html" .label) .body) -}}
+  {{- end -}}
+  {{- delimit $chunks "\n\n" | safeHTML -}}
+{{- else -}}
+  {{- $base := printf "td-tabs-%s-%s" (md5 .Page.RelPermalink | truncate 8 "") (partial "content/shortcode-ordinal.html" .) -}}
+  {{- /* Peer sets of one group on the same page: the first keeps `<group>-<value>`
+         (deep-link target), later ones get a `-2`, `-3` … suffix so ids stay unique.
+         Plain and Book Print are separate documents; each renders the page
+         source once, so the source ranks number them as upstream does. */ -}}
+  {{- $idPrefix := $base -}}
+  {{- if $group -}}
+    {{- $ranks := partialCached "content/tabs-group-ranks.html" .Page .Page.Site.Version.Name .Page.Site.Language.Lang .Page.Site.Role.Name .Page.Path -}}
+    {{- $seen := index $ranks (partial "content/shortcode-ordinal.html" .) -}}
+    {{- if not $seen -}}
+      {{- errorf "shortcode %q: no source rank for group %q at %s; update content/tabs-group-ranks.html" .Name $group .Position -}}
+    {{- end -}}
+    {{- $idPrefix = cond (eq $seen 1) $group (printf "%s-%d" $group $seen) -}}
+  {{- end -}}
+  {{- $interactive := eq $format "html" -}}
+  {{- if $interactive }}{{ .Page.Store.Set "hasTabs" true }}{{ end -}}
+<div class="td-tabs td-tabs--shortcode" id="{{ $base }}"{{ if $interactive }} data-td-tabs{{ with $group }} data-td-tabs-group="{{ . }}"{{ end }} data-td-tabs-default="{{ $default }}"{{ end }}>
+  {{- if $interactive }}
+  <div class="td-tabs__list" role="tablist" aria-label="{{ $label | default (T "ui_tabs_label") }}">
+    {{- range $tabs }}
+    {{- $panelID := printf "%s-%s" $idPrefix .value }}
+    <button class="td-tabs__tab" type="button" role="tab" id="{{ $panelID }}-tab" aria-controls="{{ $panelID }}" aria-selected="{{ eq .value $default }}" tabindex="{{ cond (eq .value $default) "0" "-1" }}" data-td-tabs-value="{{ .value }}">{{ .label }}</button>
+    {{- end }}
+  </div>
+  {{- end }}
+  {{- range $tabs }}
+  {{- $panelID := printf "%s-%s" $idPrefix .value }}
+  <div class="td-tabs__panel" id="{{ $panelID }}"{{ if $interactive }} role="tabpanel" aria-labelledby="{{ $panelID }}-tab" tabindex="0"{{ end }} data-td-tabs-value="{{ .value }}"{{ if eq .value $default }} data-td-tabs-active{{ end }}>
+    <div class="td-tabs__panel-title" aria-hidden="true">{{ .label }}</div>
+    <div class="td-tabs__panel-body">{{ partial "content/render-block.html" (dict "page" $.Page "scope" (printf "tabs-%s-%s" (partial "content/shortcode-ordinal.html" $) .value) "content" .body "origin" (printf "shortcode %q at %s" $.Name $.Position)) }}</div>
+  </div>
+  {{- end }}
+</div>
+{{- end -}}
+{{- end -}}

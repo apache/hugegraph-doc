@@ -1,22 +1,84 @@
+{{- /* One ordered version list for the navbar, drawer and action manifest.
+       OINK's native targets come first: an exact same-path peer in another
+       native version, or that version's home. Where native falls back to a
+       home from Docs, data/version_routes.json supplies the reviewed
+       equivalent page, else the version's Docs root with #hg-version-fallback.
+       External entries (params.versions) get the same treatment; their
+       Docs roots follow version_root_url in scripts/versioning.py, so an
+       unmounted archive keeps /versions/<id>/ on production and /<id>/ on
+       any other historical origin. The root is the entry URL without its
+       language Docs suffix, which also holds for the /versions/<id>/ form. */ -}}
 {{- $p := . -}}
-{{- $options := slice -}}
-{{- $baseURL := strings.TrimSuffix "/" $p.Site.BaseURL -}}
-{{- range $p.Site.Params.versions -}}
-  {{- if ne .name "---" -}}
-    {{- $versionID := .version | default (.name | urlize) -}}
-    {{- $rawURL := .url | default "" -}}
-    {{- $available := ne $rawURL "" -}}
-    {{- $target := partial "version-target.html" (dict "page" $p "version" .) -}}
-    {{- $options = $options | append (dict
-      "id" $versionID
-      "title" (.name | default .version | plainify)
-      "url" $target.url
-      "active" (or (eq .version $p.Site.Params.version) (eq $baseURL (strings.TrimSuffix "/" $rawURL)))
-      "available" $available
-      "disabledReason" (cond $available "" (printf "URL %s" (T "ui_field_required")))
-      "equivalent" $target.equivalent
-      "fallback" $target.fallback
-    ) -}}
+{{- $cached := $p.Store.Get "hgVersionOptions" -}}
+{{- if ne $cached nil }}{{ return $cached }}{{ end -}}
+{{- $identity := partialCached "content/version-identity.html" $p $p.Language.Lang $p.Site.Version.Name $p.Site.Role.Name -}}
+{{- $currentVersion := $identity.name | default "latest" -}}
+{{- $siteRoot := strings.TrimPrefix "/" $p.Site.Home.RelPermalink -}}
+{{- $lang := strings.Trim $p.Site.LanguagePrefix "/" -}}
+{{- if $lang }}{{ $siteRoot = strings.TrimSuffix (printf "%s/" $lang) $siteRoot }}{{ end -}}
+{{- $relative := strings.TrimPrefix $siteRoot (strings.TrimPrefix "/" $p.RelPermalink) -}}
+{{- $docsPrefix := cond (eq $p.Site.Language.Lang "cn") "cn/docs/" "docs/" -}}
+{{- $isDocs := strings.HasPrefix $relative $docsPrefix -}}
+{{- $pages := hugo.Data.version_routes.pages | default dict -}}
+{{- $logicalID := "" -}}
+{{- if $isDocs -}}
+  {{- range $candidateID, $candidateRoutes := $pages -}}
+    {{- if eq (index $candidateRoutes $currentVersion) $relative -}}
+      {{- $logicalID = $candidateID -}}
+      {{- break -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
+{{- $options := slice -}}
+{{- range partialCached "content/version-targets.html" $p $p.Site.BaseURL $p.Site.Version.Name $p.Site.Role.Name $p.RelPermalink -}}
+  {{- if .separator }}{{ continue }}{{ end -}}
+  {{- $versionID := .version | default (.name | urlize) -}}
+  {{- $href := .href | default "" -}}
+  {{- $native := isset . "home" -}}
+  {{- $equivalent := and $native $href (not .home) -}}
+  {{- $fallback := false -}}
+  {{- if and $isDocs $href (not $equivalent) -}}
+    {{- $root := "" -}}
+    {{- if $native -}}
+      {{- $root = strings.TrimSuffix "/" $href -}}
+      {{- if $lang }}{{ $root = strings.TrimSuffix (printf "/%s" $lang) $root }}{{ end -}}
+    {{- else -}}
+      {{- $root = strings.TrimSuffix (printf "/%s" (strings.TrimSuffix "/" $docsPrefix)) (strings.TrimSuffix "/" $href) -}}
+    {{- end -}}
+    {{- $path := false -}}
+    {{- with $logicalID -}}
+      {{- with index $pages . -}}{{ $path = index . $versionID }}{{- end -}}
+      {{- if not $path -}}
+        {{- range hugo.Data.version_routes.equivalents | default (slice) -}}
+          {{- if in . $logicalID -}}
+            {{- range . -}}
+              {{- if and (not $path) (ne . $logicalID) -}}
+                {{- with index $pages . }}{{ $path = index . $versionID }}{{ end -}}
+              {{- end -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if $path -}}
+      {{- $href = printf "%s/%s" $root $path -}}
+      {{- $equivalent = true -}}
+    {{- else -}}
+      {{- $href = printf "%s/%s#hg-version-fallback" $root $docsPrefix -}}
+      {{- $fallback = true -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $available := ne $href "" -}}
+  {{- $options = $options | append (dict
+    "id" $versionID
+    "title" (.name | default $versionID | plainify)
+    "url" $href
+    "active" (.active | default false)
+    "available" $available
+    "disabledReason" (cond $available "" (printf "URL %s" (T "ui_field_required")))
+    "equivalent" (and $equivalent true)
+    "fallback" $fallback
+  ) -}}
+{{- end -}}
+{{- $p.Store.Set "hgVersionOptions" $options -}}
 {{- return $options -}}

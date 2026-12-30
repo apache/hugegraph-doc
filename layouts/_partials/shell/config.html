@@ -1,4 +1,4 @@
-{{- /* OINK override: separate the visible lockup from the SEO title. */ -}}
+{{- /* HugeGraph override (OINK v1.9.0): separate the visible lockup from the SEO title. */ -}}
 {{- $name := .Site.Params.brand_name | default .Site.Title -}}
 {{- $logoPath := .Site.Params.logo | default "icons/logo.svg" -}}
 {{- $logoURL := (partial "content/url.html" (dict
@@ -19,7 +19,7 @@
     {{- $wordmarkURL = .RelPermalink -}}
   {{- end -}}
 {{- end -}}
-{{- $projectRepo := .Site.Params.github_project_repo | default .Site.Params.github_repo -}}
+{{- $repo := (partialCached "actions/repo-site-config.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name).display -}}
 {{- $docsSection := strings.Trim (.Site.Params.ui.docs_section | default "docs") "/" -}}
 {{- $blogSection := strings.Trim (.Site.Params.ui.blog_section | default "blog") "/" -}}
 {{- $docsRoot := "section" -}}
@@ -54,7 +54,11 @@
   "brandName" $name
   "logoURL" $logoURL
   "wordmarkURL" $wordmarkURL
-  "projectRepo" $projectRepo
+  "projectRepo" $repo.url
+  "projectRepoLabel" $repo.label
+  "projectRepoIcon" $repo.icon
+  "projectRepoIconKey" $repo.iconKey
+  "projectRepoPlatform" $repo.platform
   "docsSection" $docsSection
   "docsRoot" $docsRoot
   "blogSection" $blogSection

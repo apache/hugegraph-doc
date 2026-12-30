@@ -11,6 +11,10 @@ on:
       release_version:
         description: Release version
         required: true
+      release_year:
+        description: Expected end year in the HugeGraph NOTICE (defaults to the current UTC year)
+        type: string
+        required: false
       optional_components:
         description: Planned RC extras (Vermeer includes Computer). Auto checks supplied packages.
         type: choice
@@ -52,6 +56,7 @@ jobs:
     outputs:
       platforms: ${{ steps.platforms.outputs.value }}
       version: ${{ steps.platforms.outputs.version }}
+      year: ${{ steps.platforms.outputs.year }}
     steps:
       - id: platforms
         env:
@@ -62,6 +67,7 @@ jobs:
           TOOLCHAIN_SHA: ${{ inputs.toolchain_sha }}
           USE_STAGING_SDK: ${{ inputs.use_staging_sdk }}
           STAGING_REPOSITORY: ${{ inputs.staging_repository }}
+          INPUT_YEAR: ${{ inputs.release_year }}
           INPUT_VERSION: ${{ inputs.release_version }}
           RELEASE_BRANCH: ${{ github.base_ref || github.ref_name }}
         run: |
@@ -79,6 +85,9 @@ jobs:
           fi
           version="${INPUT_VERSION:-${RELEASE_BRANCH#release-}}"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid release version: $version"; exit 1; }
+          year=${INPUT_YEAR:-$(date -u +%Y)}
+          [[ "$year" =~ ^[1-9][0-9]{3}$ ]] || { echo "Expected a four-digit release year"; exit 1; }
+          echo "year=$year" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if [[ "$MODE" == source-prevalidation && "$ALL_PLATFORMS" != true ]]; then
             echo 'value=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
@@ -97,6 +106,7 @@ jobs:
         os: ${{ fromJSON(needs.prepare.outputs.platforms) }}
     env:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+      RELEASE_YEAR: ${{ needs.prepare.outputs.year }}
       SVN_PATH: ${{ inputs.svn_path }}
       GPG_USER: ${{ inputs.gpg_user || 'imbajin' }}
       STAGING_REPOSITORY: ${{ inputs.staging_repository || 'https://repository.apache.org/content/groups/staging/' }}
@@ -152,7 +162,7 @@ jobs:
           bash dist/prepare-release.sh "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/prevalidation-build.log"
       - name: Validate packages
         run: |
-          args=(--non-interactive --work-dir "$RUNNER_TEMP/release-validation" --staging-repository "$STAGING_REPOSITORY")
+          args=(--non-interactive --release-year "$RELEASE_YEAR" --work-dir "$RUNNER_TEMP/release-validation" --staging-repository "$STAGING_REPOSITORY")
           if [[ "$MODE" == source-prevalidation ]]; then
             args+=(--source-prevalidation)
             if [[ "$USE_STAGING_SDK" != true ]]; then

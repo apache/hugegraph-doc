@@ -203,15 +203,20 @@ def release_notices(directory):
 
     reference = Path(__file__).resolve().parents[1] / "LICENSE"
     require(terms(license_text) == terms(reference.read_text()), "Modified Apache License 2.0 terms in LICENSE")
-    require(re.match(r"Apache HugeGraph\b", notice) and
-            re.search(r"(?im)^Copyright\s+(?:\(c\)\s+)?[0-9]{4}(?:\s*-\s*[0-9]{4})?\s+"
-                      r"The Apache Software Foundation\b", "\n".join(notice.splitlines()[:5])),
-            "NOTICE must identify Apache HugeGraph and the ASF copyright")
+    # Only the project's leading attribution belongs to this release. Bundled
+    # Apache dependencies may have their own, quite different, copyright years.
+    match = re.match(
+        r"Apache HugeGraph\b[^\r\n]*\r?\n\s*Copyright[ \t]+(?:\(c\)[ \t]+)?"
+        r"([0-9]{4})(?:[ \t]*-[ \t]*([0-9]{4}))?[ \t]+The Apache Software Foundation\.?[ \t]*$",
+        notice, re.I | re.M)
+    require(match, "NOTICE must start with Apache HugeGraph and its ASF copyright")
+    start, end = match.groups()
+    require(not end or start <= end, "Reversed copyright range in HugeGraph NOTICE")
     for name, text in (("LICENSE", license_text), ("NOTICE", notice)):
         match = LEGACY_PROJECT.search(text)
         if match:
             raise RuntimeError(f"Legacy HugeGraph incubation reference in {name}: {match[0]}")
-    print("PASS: Apache License 2.0 and HugeGraph NOTICE")
+    return end or start
 
 
 def documented_file(licenses, relative):
@@ -641,7 +646,7 @@ if __name__ == "__main__":
         "server": server, "metrics": metrics, "loader": loader, "hubble": hubble, "ports": ports,
         "stage-vermeer": stage_vermeer, "vermeer": vermeer, "vermeer-source": vermeer_source,
         "documented": lambda name: require(documented_file(Path("LICENSE").read_text(), Path(name)), name),
-        "source-headers": source_headers, "release-notices": release_notices, "check-node": check_node, "check-revision": check_revision,
+        "source-headers": source_headers, "release-notices": lambda path: print(release_notices(path)), "check-node": check_node, "check-revision": check_revision,
         "checksum": checksum, "extract": extract, "properties": properties,
         "frontend-licenses": frontend_licenses,
         "binary-licenses": binary_licenses, "staging-origin": staging_origin,

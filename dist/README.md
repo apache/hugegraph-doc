@@ -11,6 +11,9 @@ macOS 需要 coreutils。请保留系统的 `/bin/ls`，Hubble 打包时通过 `
 
 ## 严格 RC 验证
 
+验包时只对比 `NOTICE` 开头的 HugeGraph 版权截止年份，忽略后续第三方声明的年份。默认使用 UTC 当年。
+跨年预演可在工作流填写 `release_year`，或在命令行版本号前加 `--release-year 2027`。年份不符会提示人工复核。
+
 ```bash
 RELEASE_VERSION='<version-from-vote>'
 RC_PATH='<svn-rc-path>'

@@ -35,7 +35,7 @@ SPEC.loader.exec_module(SMOKE)
 
 
 LICENSE = (DIST.parent / "LICENSE").read_bytes()
-NOTICE = b"Apache HugeGraph\nCopyright 2022-2026 The Apache Software Foundation\n"
+NOTICE = b"Apache HugeGraph\nCopyright 2022-2027 The Apache Software Foundation\n"
 
 
 class ReleaseValidationTest(unittest.TestCase):
@@ -1181,6 +1181,29 @@ class ReleaseValidationTest(unittest.TestCase):
             with self.subTest(origin=origin), self.assertRaisesRegex(RuntimeError, "not fetched from selected staging"):
                 SMOKE.staging_origin(str(self.root / "m2"), "1.8.0", str(distribution), staging_url)
 
+    def test_notice_year_uses_project_attribution_only(self):
+        (self.root / "LICENSE").write_bytes(LICENSE)
+        notice = self.root / "NOTICE"
+        notice.write_bytes(NOTICE.replace(b"2027", b"2026") +
+                           b"\nDependency\nCopyright 2027 The Apache Software Foundation\n")
+        command = f"cd {shlex.quote(str(self.root))}; RELEASE_YEAR=2027; check_required_files fixture"
+        result = self.shell(command)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ends in 2026, expected 2027", result.stdout)
+        for years in (b"2027", b"2022-2027", b"(c) 2022 - 2027"):
+            notice.write_bytes(NOTICE.replace(b"2022-2027", years).replace(b"\n", b"\r\n"))
+            self.assertEqual(SMOKE.release_notices(self.root), "2027")
+            self.assertNotIn("WARN:", self.shell(command).stdout)
+        notice.write_bytes(NOTICE.replace(b"2022-2027", b"2028-2027"))
+        with self.assertRaisesRegex(RuntimeError, "Reversed"):
+            SMOKE.release_notices(self.root)
+        notice.write_bytes(b"Apache HugeGraph\nDependency\nCopyright 2027 The Apache Software Foundation\n")
+        with self.assertRaisesRegex(RuntimeError, "NOTICE"):
+            SMOKE.release_notices(self.root)
+        invalid = self.shell("main --release-year 27 1.8.0 unused")
+        self.assertNotEqual(invalid.returncode, 0)
+        self.assertIn("four-digit", invalid.stdout)
+
     def test_legal_files_for_graduated_release(self):
         license_file, notice = self.root / "LICENSE", self.root / "NOTICE"
         license_file.write_bytes(LICENSE + b"\norg.apache.htrace:htrace-core4:4.2.0-incubating\n")
@@ -1279,6 +1302,9 @@ class ReleaseValidationTest(unittest.TestCase):
             return json.loads(dict(line.split("=", 1) for line in output.read_text().splitlines())["value"])
         platforms = ["ubuntu-latest", "ubuntu-26.04-arm", "macos-latest"]
         self.assertEqual(plan("rc"), platforms)
+        self.assertEqual(plan("rc", INPUT_YEAR="2027"), platforms)
+        self.assertIn("year=2027", output.read_text().splitlines())
+        self.assertIn("four-digit", plan("rc", INPUT_YEAR="27"))
         self.assertEqual(plan("source-prevalidation", ALL_PLATFORMS="true"), platforms)
         self.assertEqual(plan("source-prevalidation"), ["ubuntu-latest"])
         self.assertIn("commit SHAs", plan("source-prevalidation", SERVER_SHA="master"))

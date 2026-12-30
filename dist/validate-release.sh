@@ -29,6 +29,7 @@ PASSED_CHECKS=0
 CURRENT_STEP=''
 CURRENT_PACKAGE=''
 SVN_PATH=''
+RELEASE_YEAR=$(date -u +%Y)
 STAGING_REPOSITORY=https://repository.apache.org/content/groups/staging/
 SOURCE_PREVALIDATION=0
 WITH_AI=0
@@ -52,6 +53,7 @@ mark_check_passed() { PASSED_CHECKS=$((PASSED_CHECKS + 1)); }
 usage() {
     cat <<'EOF'
 Usage: validate-release.sh [options] <version> <gpg-user> [local-path] [java-version]
+  --release-year YYYY      Expected end year of the HugeGraph NOTICE (default: current UTC year)
   --svn-path PATH           Candidate path below dev/hugegraph (default: version)
   --staging-repository URL  Maven staging repository URL
   --source-prevalidation   Unsigned same-source check, never a real RC validation
@@ -90,6 +92,7 @@ summary() {
         info 'AUTOMATED RELEASE CHECKS PASSED'
     fi
     info "Release: ${RELEASE_VERSION:-not selected}"
+    info "Expected NOTICE end year: $RELEASE_YEAR"
     if declare -p PACKAGES >/dev/null 2>&1; then info "Packages selected: ${#PACKAGES[@]}"; fi
     if [[ $VALIDATION_COMPLETE -eq 1 ]]; then
         info 'Server/Toolchain: source and binary runtime checks passed'
@@ -160,10 +163,14 @@ check_package_name() {
 }
 
 check_required_files() {
-    local package=$1
-    if ! python3 "$SCRIPT_DIR/release-smoke.py" release-notices "$PWD"; then
+    local package=$1 actual_year
+    if ! actual_year=$(python3 "$SCRIPT_DIR/release-smoke.py" release-notices "$PWD"); then
         collect_error "Package '$package': invalid LICENSE or NOTICE"
         return 1
+    fi
+    success "Apache License 2.0 and HugeGraph NOTICE (copyright through $actual_year)"
+    if [[ "$actual_year" != "$RELEASE_YEAR" ]]; then
+        collect_warning "Package '$package': HugeGraph NOTICE ends in $actual_year, expected $RELEASE_YEAR"
     fi
     mark_check_passed
 }
@@ -414,26 +421,6 @@ check_version_consistency() {
     return 0
 }
 
-check_notice_year() {
-    local package=$1
-
-    TOTAL_CHECKS=$((TOTAL_CHECKS + 1))
-
-    if [[ ! -f "NOTICE" ]]; then
-        return 0  # Already checked in check_required_files
-    fi
-
-    local current_year
-
-    current_year=$(date +%Y)
-    if ! grep -Ei "^Copyright .*$current_year.*The Apache Software Foundation" NOTICE >/dev/null; then
-        collect_warning "Package '$package': NOTICE file may not contain current year ($current_year). Please verify copyright dates."
-    else
-        mark_check_passed
-    fi
-}
-
-
 check_java() {
     local actual
     actual=$(java -version 2>&1 | awk -F '"' '/version/ {print $2; exit}')
@@ -486,7 +473,6 @@ validate_package() {
     before=${#VALIDATION_ERRORS[@]}
     check_package_name "$name" || true
     check_required_files "$name" || true
-    check_notice_year "$name" || true
     check_empty_files_and_dirs "$name" || true
     if [[ "$kind" == source ]]; then
         check_license_categories "$name" LICENSE NOTICE || true
@@ -700,6 +686,7 @@ main() {
             --version|-v) info 'Release validation 3.0'; return;;
             --non-interactive) shift;;
             --source-prevalidation) SOURCE_PREVALIDATION=1; shift;;
+            --release-year) RELEASE_YEAR=${2:?Missing release year}; shift 2;;
             --svn-path) SVN_PATH=${2:?Missing SVN path}; shift 2;;
             --staging-repository) STAGING_REPOSITORY=${2:?Missing staging URL}; shift 2;;
             --sdk-repository) SDK_REPOSITORY=${2:?Missing SDK repository}; shift 2;;
@@ -716,6 +703,7 @@ main() {
     local local_path=${3:-}
     JAVA_VERSION=${4:-17}
     [[ $# -le 4 && "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { usage; return 1; }
+    [[ "$RELEASE_YEAR" =~ ^[1-9][0-9]{3}$ ]] || { info 'Expected a four-digit release year'; return 1; }
     SVN_PATH=${SVN_PATH:-$RELEASE_VERSION}
     [[ "$SVN_PATH" =~ ^[A-Za-z0-9._/-]+$ && "$SVN_PATH" != /* && "$SVN_PATH" != *..* ]] || {
         info 'Invalid relative SVN candidate path'; return 1;

@@ -20,7 +20,7 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SVN_URL_PREFIX=https://dist.apache.org/repos/dist/dev/hugegraph
 KEYS_URL=https://downloads.apache.org/hugegraph/KEYS
 MAX_FILE_SIZE=800k
-CATEGORY_X='(^|[^[:alnum:]_])(GPL|LGPL|BCL|RSAL|QPL|SSPL|CPOL|NPL1)([^[:alnum:]_]|$)|Sleepycat License|BSD-4-Clause|JSR-275|Amazon Software License|Creative Commons Non-Commercial|JSON\.org'
+CATEGORY_X='(^|[^[:alnum:]_])([AL]?GPL([- ]?v?[0-9]+([.][0-9]+)?)?|BCL|RSAL|QPL|SSPL|CPOL|NPL-?1([.]0)?|CC-BY-NC)([^[:alnum:]_]|$)|GNU (Affero |Lesser |Library )?General Public License|Sleepycat License|BSD-4-Clause|JSR-275|Amazon Software License|Creative Commons Non-Commercial|JSON\.org'
 CATEGORY_B='(^|[^[:alnum:]_])(CDDL1|CPL|EPL|IPL|MPL|SPL|OFL)([^[:alnum:]_]|$)|OSL-3.0|UnRAR License|Erlang Public License|Ubuntu Font License Version 1.0|IPA Font License Agreement v1.0|EPL2.0|CC-BY'
 VALIDATION_ERRORS=()
 VALIDATION_WARNINGS=()
@@ -150,8 +150,8 @@ check_package_name() {
         return 1
     fi
 
-    if [[ "$package" =~ incubating ]]; then
-        collect_error "Package '$package' should not contain 'incubating' for post-graduation releases"
+    if grep -Eiq 'incubat(or|ing)' <<< "$package"; then
+        collect_error "Package '$package' should not contain 'incubator' or 'incubating' for post-graduation releases"
         return 1
     fi
 
@@ -161,23 +161,11 @@ check_package_name() {
 
 check_required_files() {
     local package=$1
-    local has_error=0
-
-    if [[ ! -f "LICENSE" ]]; then
-        collect_error "Package '$package' missing LICENSE file"
-        has_error=1
-    else
-        mark_check_passed
+    if ! python3 "$SCRIPT_DIR/release-smoke.py" release-notices "$PWD"; then
+        collect_error "Package '$package': invalid LICENSE or NOTICE"
+        return 1
     fi
-
-    if [[ ! -f "NOTICE" ]]; then
-        collect_error "Package '$package' missing NOTICE file"
-        has_error=1
-    else
-        mark_check_passed
-    fi
-
-    return $has_error
+    mark_check_passed
 }
 
 check_license_categories() {
@@ -189,11 +177,10 @@ check_license_categories() {
     # Check Category X (Prohibited)
     TOTAL_CHECKS=$((TOTAL_CHECKS + 1))
     local cat_x_matches
-    cat_x_matches=$(grep -r -E "$CATEGORY_X" "${files[@]}" 2>/dev/null)
-    local cat_x_count
-    cat_x_count=$(echo "$cat_x_matches" | grep -c '.' | tr -d ' ')
-
-    if [[ $cat_x_count -ne 0 ]]; then
+    cat_x_matches=$(grep -HiE "$CATEGORY_X" "${files[@]}" || true)
+    if [[ -n "$cat_x_matches" ]]; then
+        local cat_x_count
+        cat_x_count=$(grep -c . <<< "$cat_x_matches")
         # Build detailed error message with license information
         local error_details="Package '$package' contains $cat_x_count prohibited ASF Category X license(s):"
 
@@ -208,7 +195,7 @@ check_license_categories() {
 
                 # Try to extract specific license name
                 local license_name
-                license_name=$(echo "$license_info" | grep -oE "$CATEGORY_X" | head -n1)
+                license_name=$(echo "$license_info" | grep -ioE "$CATEGORY_X" | sed -n 1p)
 
                 error_details="${error_details}\n    - File: ${file_name}\n      License: ${license_name}\n      Context: ${license_info}"
             fi
@@ -222,10 +209,8 @@ check_license_categories() {
 
     # Check Category B (Must be documented - warning only)
     TOTAL_CHECKS=$((TOTAL_CHECKS + 1))
-    local cat_b_count
-    cat_b_count=$(grep -r -E "$CATEGORY_B" "${files[@]}" 2>/dev/null | wc -l | tr -d ' ')
-    if [[ $cat_b_count -ne 0 ]]; then
-        collect_warning "Package '$package' contains $cat_b_count ASF Category B license(s) - please verify documentation"
+    if grep -Eq "$CATEGORY_B" "${files[@]}"; then
+        collect_warning "Package '$package' contains ASF Category B license(s) - please verify documentation"
     else
         mark_check_passed
     fi
@@ -323,6 +308,11 @@ check_file_sizes() {
     return $has_error
 }
 
+documented_file() {
+    # Match a literal filename token, not "a.jar" inside "extra.jar".
+    perl -e 'my $name = shift; while (<>) { exit 0 if /(?<![\w.-])\Q$name\E(?![\w.-])/ } exit 1' "${1##*/}" LICENSE
+}
+
 check_binary_files() {
     local package=$1
     local has_error=0
@@ -339,8 +329,7 @@ check_binary_files() {
     while IFS= read -r binary_file; do
         is_ai_typing_marker "$package" "$binary_file" && continue
         binary_count=$((binary_count + 1))
-        local file_name
-        file_name=$(basename "$binary_file")
+        local file_name=${binary_file##*/}
 
         # Check if documented in LICENSE
         if [[ ( "$binary_file" == ./docs/images/* || "$binary_file" == ./helm/*/images/* ||
@@ -350,7 +339,8 @@ check_binary_files() {
                 "$binary_file" == ./ontogeny/web/public/* ||
                 "$binary_file" == ./hugegraph-hubble/hubble-fe/public/* ||
                 "$binary_file" == ./hugegraph-hubble/hubble-fe/src/assets/* ) &&
-              ( "$binary_file" == *.png || "$binary_file" == *.jpg ) ]]; then
+              ( "$binary_file" == *.png || "$binary_file" == *.jpg ) ]] &&
+             [[ $(file -b --mime-type "$binary_file") =~ ^image/(png|jpeg)$ ]]; then
             # Documentation/UI images are source resources, not compiled dependencies.
             # Their provenance/licensing still needs review; never waive JAR/native checks.
             image_resources+=("$binary_file")
@@ -359,7 +349,7 @@ check_binary_files() {
                 "$(file -b --mime-type "$binary_file")" == image/png ]] &&
              grep -Fq -- "]($file_name)" "${binary_file%/*}/README.md" 2>/dev/null; then
             image_resources+=("$binary_file")
-        elif grep -Fq "$file_name" LICENSE 2>/dev/null; then
+        elif documented_file "$binary_file"; then
             success "Binary file '$binary_file' is documented in LICENSE"
         else
             collect_error "Undocumented binary file: $binary_file"
@@ -385,139 +375,12 @@ check_binary_files() {
 }
 
 check_license_headers() {
-    local package=$1
-
     TOTAL_CHECKS=$((TOTAL_CHECKS + 1))
-
-    info "Checking for ASF license headers in source files..."
-
-    # Define file patterns to check for license headers
-    # Including: Java, Shell scripts, Python, Go, JavaScript, TypeScript, C/C++, Scala, Groovy, etc.
-    local -a file_patterns=(
-        "*.java"      # Java files
-        "*.sh"        # Shell scripts
-        "*.py"        # Python files
-        "*.go"        # Go files
-        "*.js"        # JavaScript files
-        "*.ts"        # TypeScript files
-        "*.jsx"       # React JSX files
-        "*.tsx"       # React TypeScript files
-        "*.c"         # C files
-        "*.h"         # C header files
-        "*.cpp"       # C++ files
-        "*.cc"        # C++ files
-        "*.cxx"       # C++ files
-        "*.hpp"       # C++ header files
-        "*.scala"     # Scala files
-        "*.groovy"    # Groovy files
-        "*.gradle"    # Gradle build files
-        "*.rs"        # Rust files
-        "*.kt"        # Kotlin files
-        "*.proto"     # Protocol buffer files
-    )
-
-    # Files to exclude from license header check
-    local -a exclude_patterns=(
-        "*.min.js"              # Minified JavaScript
-        "*.min.css"             # Minified CSS
-        "*node_modules*"        # Node.js dependencies
-        "*target*"              # Maven build output
-        "*build*"               # Build directories
-        "*.pb.go"               # Generated protobuf files
-        "*generated*"           # Generated code
-        "*third_party*"         # Third party code
-        "*vendor*"              # Vendor dependencies
-    )
-
-    local files_without_license=()
-    local total_checked=0
-    local excluded_count=0
-
-    # Build find command with all patterns
-    local find_cmd="find . -type f \\("
-    local first=1
-    for pattern in "${file_patterns[@]}"; do
-        if [[ $first -eq 1 ]]; then
-            find_cmd="$find_cmd -name \"$pattern\""
-            first=0
-        else
-            find_cmd="$find_cmd -o -name \"$pattern\""
-        fi
-    done
-    find_cmd="$find_cmd \\) 2>/dev/null"
-
-    # Check each source file for ASF license header
-    local documented_count=0
-    while IFS= read -r source_file; do
-        # Skip if file matches exclude patterns
-        local should_exclude=0
-        for exclude_pattern in "${exclude_patterns[@]}"; do
-            # shellcheck disable=SC2053 # intentional exclusion glob
-            if [[ "$source_file" == $exclude_pattern ]]; then
-                should_exclude=1
-                excluded_count=$((excluded_count + 1))
-                break
-            fi
-        done
-
-        if [[ $should_exclude -eq 1 ]]; then
-            continue
-        fi
-
-        total_checked=$((total_checked + 1))
-
-        # Check first 30 lines for Apache license header
-        # Looking for the standard ASF license header text
-        if ! head -n 30 "$source_file" | grep -q "Licensed to the Apache Software Foundation"; then
-            # No ASF header found - check if it's documented in LICENSE file as third-party code
-            local file_name
-            file_name=$(basename "$source_file")
-            local file_path_relative=${source_file#./}
-
-            # Check if file name or path is mentioned in LICENSE file
-            if [[ -f "LICENSE" ]] && (grep -q "$file_name" LICENSE 2>/dev/null || grep -q "$file_path_relative" LICENSE 2>/dev/null); then
-                # File is documented in LICENSE as third-party code - this is allowed
-                documented_count=$((documented_count + 1))
-            else
-                # Not documented - this is an error
-                files_without_license+=("$source_file")
-            fi
-        fi
-    done < <(eval "$find_cmd")
-
-    # Report results
-    info "Checked $total_checked source file(s) for ASF license headers (excluded $excluded_count generated/vendored files)"
-
-    if [[ $documented_count -gt 0 ]]; then
-        info "Found $documented_count source file(s) documented in LICENSE as third-party code (allowed)"
-    fi
-
-    if [[ ${#files_without_license[@]} -gt 0 ]]; then
-        collect_error "Found ${#files_without_license[@]} source file(s) without ASF license headers:"
-
-        # Show first 20 files without headers (to avoid overwhelming output)
-        local show_count=${#files_without_license[@]}
-        if [[ $show_count -gt 20 ]]; then
-            show_count=20
-        fi
-
-        for ((i=0; i<show_count; i++)); do
-            echo "    ${files_without_license[$i]}"
-        done
-
-        if [[ ${#files_without_license[@]} -gt 20 ]]; then
-            echo "    ... and $((${#files_without_license[@]} - 20)) more files"
-        fi
-
-        echo ""
-        collect_error "All source files must include the Apache License header or be documented in LICENSE file"
-        collect_error "You can use 'mvn apache-rat:check' for detailed license header analysis"
+    python3 "$SCRIPT_DIR/release-smoke.py" source-headers "$PWD" || {
+        collect_error "Package '$1': review missing or conflicting source license headers"
         return 1
-    else
-        success "All $total_checked source file(s) have ASF license headers or are documented in LICENSE"
-        mark_check_passed
-        return 0
-    fi
+    }
+    mark_check_passed
 }
 
 check_version_consistency() {
@@ -535,32 +398,14 @@ check_version_consistency() {
 
     info "Checking version consistency (revision property)..."
 
-    # Find the parent/root pom.xml that defines the revision property
-    local root_pom=""
-    local revision_value=""
-
-    # Look for pom.xml files that define the revision property
-    while IFS= read -r pom_file; do
-        if grep -q "<revision>" "$pom_file" 2>/dev/null; then
-            # Extract the revision value
-            revision_value=$(grep "<revision>" "$pom_file" | head -1 | sed 's/.*<revision>\(.*\)<\/revision>.*/\1/')
-            root_pom="$pom_file"
-            break
-        fi
-    done < <(find . -name "pom.xml" -type f 2>/dev/null)
-
-    if [[ -z "$root_pom" ]]; then
-        collect_error "No <revision> property found in source package"
-        return 1
+    local root_pom=pom.xml
+    if [[ "$package" == "apache-hugegraph-computer-$expected_version-src.tar.gz" ]]; then
+        root_pom=computer/pom.xml
     fi
-
-    info "Found revision property in $root_pom: <revision>$revision_value</revision>"
-
-    # Check if revision matches expected version
-    if [[ "$revision_value" != "$expected_version" ]]; then
-        collect_error "Version mismatch: <revision>$revision_value</revision> in $root_pom (expected: $expected_version)"
+    python3 "$SCRIPT_DIR/release-smoke.py" check-revision "$root_pom" "$expected_version" || {
+        collect_error "Package '$package': invalid release metadata in $root_pom"
         return 1
-    fi
+    }
 
     if [[ $WITH_VERMEER -eq 1 && "$package" == "apache-hugegraph-computer-$expected_version-src.tar.gz" ]]; then
         python3 "$SCRIPT_DIR/release-smoke.py" vermeer-source vermeer "$expected_version" || {
@@ -569,7 +414,7 @@ check_version_consistency() {
         }
     fi
 
-    success "Version consistency check passed: revision=$revision_value"
+    success "Version consistency check passed: revision=$expected_version"
     mark_check_passed
     return 0
 }
@@ -586,7 +431,7 @@ check_notice_year() {
     local current_year
 
     current_year=$(date +%Y)
-    if ! grep -q "$current_year" NOTICE; then
+    if ! grep -Ei "^Copyright .*$current_year.*The Apache Software Foundation" NOTICE >/dev/null; then
         collect_warning "Package '$package': NOTICE file may not contain current year ($current_year). Please verify copyright dates."
     else
         mark_check_passed
@@ -603,7 +448,7 @@ check_java() {
 }
 
 prepare_maven() {
-    [[ "$STAGING_REPOSITORY" =~ ^https://repository\.apache\.org/content/(repositories/[A-Za-z0-9._-]+|groups/staging)/?$ ]] || {
+    [[ "$STAGING_REPOSITORY" =~ ^https://repository\.apache\.org/content/(repositories/orgapachehugegraph-[0-9]+|groups/staging)/?$ ]] || {
         info 'Expected an Apache HTTPS staging repository URL'; return 1;
     }
     mkdir -p "$RUN_DIR/m2/server" "$RUN_DIR/m2/toolchain"
@@ -646,6 +491,7 @@ validate_package() {
     before=${#VALIDATION_ERRORS[@]}
     check_package_name "$name" || true
     check_required_files "$name" || true
+    check_notice_year "$name" || true
     check_empty_files_and_dirs "$name" || true
     if [[ "$kind" == source ]]; then
         check_license_categories "$name" LICENSE NOTICE || true
@@ -653,7 +499,6 @@ validate_package() {
         check_binary_files "$name" || true
         check_license_headers "$name" || true
         check_version_consistency "$name" "$RELEASE_VERSION" || true
-        check_notice_year "$name" || true
     else
         [[ -d licenses ]] || collect_error 'Missing licenses directory'
         check_binary_licenses "$name"
@@ -714,7 +559,7 @@ require_packages() {
             PACKAGES+=("$archive")
         done
     fi
-    local candidates=("$DIST_DIR"/*.tar.gz)
+    local candidates=("$DIST_DIR"/*.tar.gz "$DIST_DIR"/*.zip "$DIST_DIR"/*.tgz "$DIST_DIR"/*.tar.xz "$DIST_DIR"/*.tar.bz2)
     [[ ${#candidates[@]} -eq ${#PACKAGES[@]} ]] || {
         info 'Unexpected archive: check the package set and version'
         if [[ $SOURCE_PREVALIDATION -eq 1 && $WITH_VERMEER -eq 0 ]]; then
@@ -730,6 +575,9 @@ select_signer() {
     gpg --homedir "$RUN_DIR/gnupg" --batch --export -- "$GPG_USER" > "$RUN_DIR/signer.pgp"
     [[ -s "$RUN_DIR/signer.pgp" ]] || { info "Selected release signer not found: $GPG_USER"; return 1; }
     gpg --homedir "$RUN_DIR/signer" --batch --import "$RUN_DIR/signer.pgp"
+    local count
+    count=$(gpg --homedir "$RUN_DIR/signer" --batch --with-colons --list-keys | awk -F: '$1 == "pub" {n++} END {print n+0}')
+    [[ "$count" == 1 ]] || { info 'Ambiguous signer. Specify one full fingerprint.'; return 1; }
 }
 
 
@@ -913,6 +761,9 @@ main() {
     validate_extra_packages
     local server_source="$RUN_DIR/source/server/apache-hugegraph-$RELEASE_VERSION-src"
     local toolchain_source="$RUN_DIR/source/toolchain/apache-hugegraph-toolchain-$RELEASE_VERSION-src"
+    CURRENT_STEP='Node.js preflight'
+    CURRENT_PACKAGE='Toolchain'
+    python3 "$SCRIPT_DIR/release-smoke.py" check-node "$toolchain_source"
     CURRENT_STEP='source build'
     CURRENT_PACKAGE='Server'
     (cd "$server_source" && mvn clean "${MAVEN_ARGS[@]}" -Dmaven.repo.local="$RUN_DIR/m2/server" && \

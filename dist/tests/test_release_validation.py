@@ -126,7 +126,12 @@ class ReleaseValidationTest(unittest.TestCase):
         lock.write_bytes(b"frozen lock")
         locations = [root / "licenses/fe-licenses" for root in
                      (source / "hugegraph-dist/release-docs", binary, binary / "apache-hugegraph-hubble-1.8.0")]
-        item = {"name": "example", "version": "2.0.0", "status": "text-preserved", "texts": [{"source": "LICENSE"}]}
+        grant = b"license grant\r\n"
+        digest = hashlib.sha256(grant).hexdigest()
+        item = {"name": "example", "version": "2.0.0", "status": "text-preserved", "declaredLicense": "MIT",
+                "texts": [{"source": "LICENSE", "origin": "installed package", "sha256": digest, "bytes": len(grant)}]}
+        bundle = (f"\n{'=' * 72}\nexample@2.0.0\nDeclared package license: MIT\nSource: LICENSE\n"
+                  f"Origin: installed package\nSHA-256: {digest}\n{'-' * 72}\n").encode() + grant + b"\n"
         inventory = {"schema": 1, "packageCount": 1, "packages": [item],
                      "lockfileSha256": hashlib.sha256(lock.read_bytes()).hexdigest()}
 
@@ -134,13 +139,28 @@ class ReleaseValidationTest(unittest.TestCase):
             for target in locations:
                 target.mkdir(parents=True, exist_ok=True)
                 (target / "inventory.json").write_text(json.dumps(inventory))
-                (target / "THIRD-PARTY.txt").write_text("license grant")
+                (target / "THIRD-PARTY.txt").write_bytes(bundle)
 
-        def check():
-            SMOKE.frontend_licenses(source, binary, "1.8.0", report)
+        def check(extra=None):
+            dependencies = {"example": {"version": "2.0.0"}, **(extra or {})}
+            with patch.object(SMOKE.subprocess, "check_output", return_value=json.dumps([{"dependencies": dependencies}])):
+                SMOKE.frontend_licenses(source, binary, "1.8.0", report)
 
         write_all()
         check()
+        with self.assertRaisesRegex(RuntimeError, "Missing Hubble inventory entries"):
+            check({"other": {"version": "1.0.0"}})
+        for location in locations:
+            (location / "THIRD-PARTY.txt").write_bytes(bundle.replace(grant, b"X" * len(grant)))
+        with self.assertRaisesRegex(RuntimeError, "Incorrect Hubble license text"):
+            check()
+        self.assertIn("example@2.0.0", report.read_text())
+        inventory["packages"] = [{**item, "texts": [{}]}]
+        write_all()
+        with self.assertRaisesRegex(RuntimeError, "Missing Hubble license metadata"):
+            check()
+        inventory["packages"] = [item]
+        write_all()
         for location in locations[1:]:
             for name in ("THIRD-PARTY.txt", "inventory.json"):
                 path = location / name

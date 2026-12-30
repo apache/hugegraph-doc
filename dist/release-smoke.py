@@ -291,7 +291,22 @@ def checksum(filename):
     print(f"PASS: SHA512 {archive.name}")
 
 
-def frontend_licenses(source, distribution, version, report):
+def frontend_packages(frontend):
+    # Use the same production dependency closure as Toolchain's notice generator.
+    tree = json.loads(subprocess.check_output(
+        ["pnpm", "list", "--prod", "--depth", "Infinity", "--json"], cwd=frontend))
+    require(isinstance(tree, list) and len(tree) == 1, "Expected one Hubble frontend")
+    pending, packages = list(tree), set()
+    while pending:
+        current = pending.pop()
+        for name, package in current.get("dependencies", {}).items():
+            packages.add(f"{name}@{package['version']}")
+            pending.append(package)
+    require(packages, "No installed Hubble production dependencies")
+    return packages
+
+
+def check_frontend_notices(source, distribution, version):
     """Verify the notices shipped with Toolchain and its standalone Hubble UI."""
     source, distribution = Path(source), Path(distribution)
     notices = Path("licenses/fe-licenses")
@@ -312,19 +327,48 @@ def frontend_licenses(source, distribution, version, report):
             actual = root / notices / name
             require(actual.read_bytes() == expected, f"Hubble notices differ from source: {actual}")
 
-    unresolved = []
+    bundle = (original / "THIRD-PARTY.txt").read_bytes()
+    unresolved, seen = [], set()
     for entry in packages:
         require(isinstance(entry, dict) and entry.get("name") and entry.get("version"),
                 "Malformed Hubble package record")
+        key = f"{entry['name']}@{entry['version']}"
+        require(key not in seen, f"Duplicate Hubble package: {key}")
+        seen.add(key)
         texts = entry.get("texts")
         if (entry.get("status") != "text-preserved" or entry.get("discrepancy") or
                 not isinstance(texts, list) or not texts):
             reason = entry.get("discrepancy") or "Missing upstream license text"
-            unresolved.append(f"{entry['name']}@{entry['version']} — {reason}")
-    Path(report).write_text("Hubble frontend license inventory — unresolved records\n" +
-                            "".join(line + "\n" for line in unresolved))
+            unresolved.append(f"{key} — {reason}")
+            continue
+        for text in texts:
+            require(isinstance(text, dict) and text.get("source") and text.get("origin") and
+                    isinstance(text.get("bytes"), int) and text["bytes"] > 0 and text.get("sha256"),
+                    f"Missing Hubble license metadata for {key}")
+            # The generator appends the verbatim text (which may contain CRLFs)
+            # immediately after this header. Verify its bytes, not just the label.
+            prefix = (f"\n{'=' * 72}\n{key}\nDeclared package license: {entry.get('declaredLicense')}\n"
+                      f"Source: {text['source']}\nOrigin: {text['origin']}\n"
+                      f"SHA-256: {text['sha256']}\n{'-' * 72}\n").encode()
+            offset = bundle.find(prefix)
+            require(offset >= 0, f"Missing Hubble license text for {key}")
+            start = offset + len(prefix)
+            data = bundle[start:start + text["bytes"]]
+            require(len(data) == text["bytes"] and data.strip() and hashlib.sha256(data).hexdigest() == text["sha256"],
+                    f"Incorrect Hubble license text for {key}")
     require(not unresolved, "Unresolved Hubble frontend notices:\n" + "\n".join(unresolved))
-    print(f"PASS: Hubble frontend license inventory ({len(packages)} packages)")
+    missing = frontend_packages(lock.parent) - seen
+    require(not missing, f"Missing Hubble inventory entries: {sorted(missing)}")
+    return len(packages)
+
+
+def frontend_licenses(source, distribution, version, report):
+    try:
+        count = check_frontend_notices(source, distribution, version)
+    except (RuntimeError, OSError, ValueError, subprocess.CalledProcessError) as error:
+        Path(report).write_text(f"Hubble frontend license inventory\n{error}\n")
+        raise
+    print(f"PASS: Hubble frontend license inventory ({count} packages)")
 
 
 def binary_licenses(directory, report):

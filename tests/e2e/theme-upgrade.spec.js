@@ -58,15 +58,21 @@ for (const [route, language] of [['/', 'zh-CN'], ['/cn/', 'en-US'], ['/docs/', '
 
       // Contrast is calculated against the menu's opaque surface, including
       // the current item and the link which previously inherited white.
+      // A translucent item background (OINK 1.9's active item) is composited
+      // over the menu surface, as the browser paints it.
       const contrast = async item => item.evaluate(node => {
-        const rgb = value => value.match(/[\d.]+/g).slice(0, 3).map(Number);
-        const luminance = value => rgb(value).map(channel => {
+        const rgba = value => {
+          const [r, g, b, a = 1] = value.match(/[\d.]+/g).map(Number);
+          return [r, g, b, a];
+        };
+        const luminance = channels => channels.map(channel => {
           channel /= 255;
           return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
         }).reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
-        const background = getComputedStyle(node).backgroundColor === 'rgba(0, 0, 0, 0)'
-          ? getComputedStyle(node.closest('ul')).backgroundColor : getComputedStyle(node).backgroundColor;
-        const a = luminance(getComputedStyle(node).color), b = luminance(background);
+        const surface = rgba(getComputedStyle(node.closest('ul')).backgroundColor);
+        const own = rgba(getComputedStyle(node).backgroundColor);
+        const background = [0, 1, 2].map(index => own[index] * own[3] + surface[index] * (1 - own[3]));
+        const a = luminance(rgba(getComputedStyle(node).color).slice(0, 3)), b = luminance(background);
         return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
       });
       await trigger.hover();
@@ -329,13 +335,30 @@ for (const language of ['en', 'cn']) {
     await expect(page.locator(`.td-blog-posts h2 > a[href$="${configuration}"]`)).toBeVisible();
   });
 
-  test(`${language} blog uses the native local copy-link action and announces success`, async ({ page, context }) => {
+  test(`${language} blog uses the native local copy-link and QR actions`, async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const requests = [];
+    page.on('request', request => requests.push(new URL(request.url())));
     await page.goto(quickStart);
     const share = page.locator('[data-td-share]');
     const copy = share.getByRole('button', { name: language === 'cn' ? '复制链接' : 'Copy link', exact: true });
+    const qr = share.getByRole('button', { name: language === 'cn' ? '二维码分享' : 'Share via QR code', exact: true });
     await expect(share.locator('a')).toHaveCount(0);
-    await expect(share.getByRole('button')).toHaveCount(1);
+    await expect(share.getByRole('button')).toHaveCount(2);
+
+    // share: [copy, qr] from the blog cascade; the QR image is built locally.
+    await qr.click();
+    const panel = share.locator('.td-share__qr-panel');
+    await expect(panel).toBeVisible();
+    const image = panel.locator('img');
+    await expect(image).toHaveAttribute('src', /^\/images\/qr\/qr_[0-9a-f]+\.png$/);
+    await expect.poll(() => image.evaluate(node => node.complete && node.naturalWidth)).toBeGreaterThan(0);
+    const canonicalURL = await page.locator('link[rel="canonical"]').getAttribute('href');
+    await expect(panel.locator('.td-share__qr-url')).toHaveText(canonicalURL);
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    expect(requests.filter(url => url.origin !== new URL(page.url()).origin).map(url => url.href)).toEqual([]);
+
     await copy.click();
     const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(canonical);
@@ -533,15 +556,15 @@ test('Chinese keyword search uses the authored description or matching body text
   await expect(page).toHaveURL(url => url.pathname === record.ref);
 });
 
-for (const prefix of ['', '/cn', '/versions/1.7', '/versions/1.7/cn']) {
+for (const prefix of ['', '/cn', '/1.7', '/1.7/cn']) {
   test(`print preserves authored content after theme upgrade: ${prefix || 'en'}`, async ({ page }) => {
-    const versionId = prefix.startsWith('/versions/1.7') ? '1.7' : 'latest';
+    const versionId = prefix.startsWith('/1.7') ? '1.7' : 'latest';
     test.skip(!expectedVersions.includes(versionId), 'version not selected for this artifact');
     await page.goto(`${prefix}/docs/introduction/`);
     const excerpt = (await page.locator('.td-content p').first().innerText()).trim();
     expect(excerpt.length).toBeGreaterThan(10);
     // Print URLs put the output prefix inside the selected version's base path.
-    const version = prefix.startsWith('/versions/1.7') ? '/versions/1.7' : '';
+    const version = prefix.startsWith('/1.7') ? '/1.7' : '';
     const language = prefix.endsWith('/cn') ? '/cn' : '';
     const response = await page.goto(`${version}${language}/_print/docs/`);
     expect(response.status()).toBe(200);

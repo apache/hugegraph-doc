@@ -82,7 +82,7 @@
             </h1>
             <p class="lede">{{ $data.hero.body }}</p>
             <div class="cta-row">
-              <a class="btn btn-primary" href="{{ $data.hero.primary.url | relURL }}">
+              <a class="btn btn-primary" href="{{ $data.hero.primary.url | strings.TrimPrefix "/" | relURL }}">
                 {{ $data.hero.primary.label }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
               </a>
               <a class="btn btn-ghost" href="{{ $data.hero.secondary.url }}">
@@ -274,7 +274,7 @@
             <h2 id="beat-title-{{ $id }}">{{ $beat.title }}</h2>
             <p class="lede">{{ $beat.body }}</p>
             {{ if eq $id "database" }}<code class="query">g.V().has('name', 'marko').out('knows')</code>{{ end }}
-            <a class="story-guide" href="{{ $beat.url | relURL }}">
+            <a class="story-guide" href="{{ $beat.url | strings.TrimPrefix "/" | relURL }}">
               {{ $beat.link_label }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
             </a>
           </div>
@@ -306,7 +306,7 @@
           {{ range $index, $item := $data.capabilities.items }}
           <article class="cap reveal{{ with $item.variant }} cap-{{ . }}{{ end }}" style="--i:{{ mod $index 3 }}">
             <i class="{{ $item.icon }} ic" aria-hidden="true"></i>
-            <h3><a href="{{ $item.url | relURL }}">{{ $item.title }}</a></h3>
+            <h3><a href="{{ $item.url | strings.TrimPrefix "/" | relURL }}">{{ $item.title }}</a></h3>
             <p>{{ $item.body }}</p>
             {{ if eq $item.variant "efficient" }}
             <div class="cap-lanes" aria-hidden="true">
@@ -375,7 +375,7 @@
             {{ range .items }}
             <div>
               <dt>
-                <a href="{{ .url | relURL }}">
+                <a href="{{ .url | strings.TrimPrefix "/" | relURL }}">
                   {{ .name }} <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
                 </a>
                 {{ if .first_use }}<span class="first-use">{{ $data.components.first_use }}</span>{{ end }}
@@ -408,7 +408,7 @@
         <p class="sr-only" id="copy-status" role="status" aria-live="polite"></p>
         <p class="next-step">
           {{ range slice $data.quickstart.install $data.quickstart.next }}
-          <a href="{{ .url | relURL }}">{{ .label }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+          <a href="{{ .url | strings.TrimPrefix "/" | relURL }}">{{ .label }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
           {{ end }}
         </p>
       </div>
@@ -423,7 +423,7 @@
           {{ range $data.community.items }}
           <li class="reveal">
             {{ if .url }}
-            <a class="community-item" href="{{ if .external }}{{ .url }}{{ else }}{{ .url | relURL }}{{ end }}">
+            <a class="community-item" href="{{ if .external }}{{ .url }}{{ else }}{{ .url | strings.TrimPrefix "/" | relURL }}{{ end }}">
             {{ else }}
             <div class="community-item">
             {{ end }}

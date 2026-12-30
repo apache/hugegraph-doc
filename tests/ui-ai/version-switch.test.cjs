@@ -4,8 +4,8 @@ const path = require('node:path');
 const test = require('node:test');
 
 const shell = require('../../assets/js/hugegraph-shell.js');
-const versionTarget = fs.readFileSync(
-  path.resolve(__dirname, '../../layouts/_partials/version-target.html'),
+const versionOptions = fs.readFileSync(
+  path.resolve(__dirname, '../../layouts/_partials/version-options.html'),
   'utf8',
 );
 
@@ -21,7 +21,7 @@ test('equivalent targets preserve the current query and hash', () => {
   assert.equal(
     shell.versionTarget(
       {
-        url: 'https://hugegraph.apache.org/versions/1.7/docs/quickstart/',
+        url: '/1.7/docs/quickstart/',
         equivalent: true,
         fallback: false,
       },
@@ -31,7 +31,7 @@ test('equivalent targets preserve the current query and hash', () => {
         hash: '#install',
       },
     ),
-    'https://hugegraph.apache.org/versions/1.7/docs/quickstart/?q=server#install',
+    'https://hugegraph.apache.org/1.7/docs/quickstart/?q=server#install',
   );
 });
 
@@ -39,7 +39,7 @@ test('fallback targets discard the previous query and hash', () => {
   assert.equal(
     shell.versionTarget(
       {
-        url: 'https://hugegraph.apache.org/versions/1.0/cn/docs/#hg-version-fallback',
+        url: '/1.0/cn/docs/#hg-version-fallback',
         equivalent: false,
         fallback: true,
       },
@@ -49,8 +49,57 @@ test('fallback targets discard the previous query and hash', () => {
         hash: '#install',
       },
     ),
+    'https://hugegraph.apache.org/1.0/cn/docs/#hg-version-fallback',
+  );
+});
+
+test('unmounted archives keep their absolute published target', () => {
+  const location = {
+    href: 'http://localhost:1313/cn/docs/quickstart/?q=server#install',
+    search: '?q=server',
+    hash: '#install',
+  };
+  // Production keeps /versions/<id>/ for archives the build does not mount.
+  assert.equal(
+    shell.versionTarget(
+      { url: 'https://hugegraph.apache.org/versions/1.7/cn/docs/quickstart/', equivalent: true, fallback: false },
+      location,
+    ),
+    'https://hugegraph.apache.org/versions/1.7/cn/docs/quickstart/?q=server#install',
+  );
+  assert.equal(
+    shell.versionTarget(
+      { url: 'https://hugegraph.apache.org/versions/1.0/cn/docs/#hg-version-fallback', equivalent: false, fallback: true },
+      location,
+    ),
     'https://hugegraph.apache.org/versions/1.0/cn/docs/#hg-version-fallback',
   );
+  // A staging historical origin serves the native /<id>/ root instead.
+  assert.equal(
+    shell.versionTarget(
+      { url: 'https://hugegraph-oink.staged.apache.org/1.5/cn/docs/quickstart/', equivalent: true, fallback: false },
+      location,
+    ),
+    'https://hugegraph-oink.staged.apache.org/1.5/cn/docs/quickstart/?q=server#install',
+  );
+});
+
+test('version-doc-link follows the configured version entries for unmounted releases', () => {
+  const shortcode = fs.readFileSync(
+    path.resolve(__dirname, '../../layouts/_shortcodes/version-doc-link.html'),
+    'utf8',
+  );
+  // Mounted releases resolve the native page; others use params.versions,
+  // which versioning.py derives from versions.json and the historical origin.
+  assert.match(shortcode, /range hugo\.Sites/);
+  assert.match(shortcode, /range \.Page\.Site\.Params\.versions/);
+  assert.match(shortcode, /errorf "version-doc-link: %s is neither rendered nor listed/);
+  // Only a direct hugo build without generated entries uses the production default.
+  assert.match(
+    shortcode,
+    /if and \(not \$href\) \(not \.Page\.Site\.Params\.versions\) -\}\}\s*\{\{- \$href = printf "https:\/\/hugegraph\.apache\.org\/versions\/%s%s\/%s"/,
+  );
+  assert.equal(shortcode.match(/https:\/\/hugegraph\.apache\.org\/versions\//g).length, 1);
 });
 
 test('version targets reject executable URL schemes', () => {
@@ -63,17 +112,19 @@ test('version targets reject executable URL schemes', () => {
   );
 });
 
-test('route lookup uses the unscoped Hugo permalink in every version build', () => {
+test('route lookup strips the native version and language root from the permalink', () => {
   assert.match(
-    versionTarget,
-    /\$relative := strings\.TrimPrefix "\/" \$p\.RelPermalink/,
+    versionOptions,
+    /\$siteRoot := strings\.TrimPrefix "\/" \$p\.Site\.Home\.RelPermalink/,
   );
-  assert.equal(
-    versionTarget.includes(
-      '$relative := strings.TrimPrefix $basePath $p.RelPermalink',
-    ),
-    false,
+  assert.match(
+    versionOptions,
+    /\$relative := strings\.TrimPrefix \$siteRoot \(strings\.TrimPrefix "\/" \$p\.RelPermalink\)/,
   );
+  // Native peers come first; the reviewed route map only fills Docs gaps.
+  assert.match(versionOptions, /partialCached "content\/version-targets\.html"/);
+  assert.match(versionOptions, /#hg-version-fallback/);
+  // version-manifest.test.cjs verifies real mounted fallback and peer URLs.
 });
 
 test('palette executor and all anchors use the same target semantics', () => {
@@ -86,7 +137,7 @@ test('palette executor and all anchors use the same target semantics', () => {
         hgVersionFallback: 'false',
       },
       attrs: {
-        href: 'https://hugegraph.apache.org/versions/1.7/docs/quickstart/',
+        href: '/1.7/docs/quickstart/',
       },
       getAttribute(name) { return this.attrs[name]; },
       setAttribute(name, value) { this.attrs[name] = value; },
@@ -97,7 +148,7 @@ test('palette executor and all anchors use the same target semantics', () => {
         hgVersionFallback: 'true',
       },
       attrs: {
-        href: 'https://hugegraph.apache.org/versions/1.0/docs/#hg-version-fallback',
+        href: '/1.0/docs/#hg-version-fallback',
       },
       getAttribute(name) { return this.attrs[name]; },
       setAttribute(name, value) { this.attrs[name] = value; },
@@ -126,15 +177,15 @@ test('palette executor and all anchors use the same target semantics', () => {
 
   assert.equal(
     anchors[0].attrs.href,
-    'https://hugegraph.apache.org/versions/1.7/docs/quickstart/?q=server#install',
+    'https://hugegraph.apache.org/1.7/docs/quickstart/?q=server#install',
   );
   assert.equal(
     anchors[1].attrs.href,
-    'https://hugegraph.apache.org/versions/1.0/docs/#hg-version-fallback',
+    'https://hugegraph.apache.org/1.0/docs/#hg-version-fallback',
   );
   executor.switch_version({
     value: {
-      url: 'https://hugegraph.apache.org/versions/1.7/docs/quickstart/',
+      url: '/1.7/docs/quickstart/',
       equivalent: true,
       fallback: false,
     },

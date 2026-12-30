@@ -7,10 +7,12 @@
     "stagingOrigin": "https://hugegraph-oink.staged.apache.org/"
   },
   "routes": [
-    {"path": "/", "versions": ["latest", "1.7", "1.5"], "file": "index.html", "contains": ["Apache HugeGraph"]},
-    {"path": "/cn/", "versions": ["latest", "1.7", "1.5"], "file": "cn/index.html", "contains": ["Apache HugeGraph"]},
-    {"path": "/docs/", "versions": ["latest", "1.7", "1.5"], "file": "docs/index.html", "contains": ["Documentation"]},
-    {"path": "/cn/docs/", "versions": ["latest", "1.7", "1.5"], "file": "cn/docs/index.html", "contains": ["Documentation"]},
+    {"path": "/", "versions": ["latest"], "file": "index.html", "contains": ["Apache HugeGraph"]},
+    {"path": "/", "versions": ["1.7", "1.5", "1.3", "1.0"], "file": "index.html", "contains": ["Documentation"]},
+    {"path": "/cn/", "versions": ["latest"], "file": "cn/index.html", "contains": ["Apache HugeGraph"]},
+    {"path": "/cn/", "versions": ["1.7", "1.5", "1.3", "1.0"], "file": "cn/index.html", "contains": ["Documentation"]},
+    {"path": "/docs/", "versions": ["latest", "1.7", "1.5", "1.3", "1.0"], "file": "docs/index.html", "contains": ["<title>Documentation | Apache HugeGraph</title>", "<h1>Documentation</h1>"]},
+    {"path": "/cn/docs/", "versions": ["latest", "1.7", "1.5", "1.3", "1.0"], "file": "cn/docs/index.html", "contains": ["<title>Documentation | Apache HugeGraph</title>", "<h1>Documentation</h1>"]},
     {"path": "/blog/", "versions": ["latest"], "file": "blog/index.html", "contains": ["Blog"]},
     {"path": "/cn/blog/", "versions": ["latest"], "file": "cn/blog/index.html", "contains": ["博客"]},
     {"path": "/about/", "versions": ["latest"], "file": "about/index.html", "contains": ["Apache HugeGraph"]},
@@ -30,6 +32,19 @@
     {"path": "/404.html", "versions": ["latest", "1.7", "1.5"], "file": "404.html", "contains": ["404"]},
     {"path": "/cn/404.html", "versions": ["latest", "1.7", "1.5"], "file": "cn/404.html", "contains": ["404"]},
     {"path": "/client-go/", "versions": ["latest"], "file": "client-go/index.html", "contains": ["go-import", "go-source"]},
-    {"path": "/img/logo.svg", "versions": ["latest", "1.7", "1.5"], "file": "img/logo.svg", "contains": ["<svg"], "baselineStatus": 404, "migrationStatus": 200}
+    {"path": "/img/logo.svg", "versions": ["latest"], "file": "img/logo.svg", "contains": ["<svg"], "baselineStatus": 404, "migrationStatus": 200}
+  ],
+  "legacyRedirects": [
+    {"path": "/versions/1.7/img/logo.svg", "status": 302, "location": "/img/logo.svg", "file": "img/logo.svg", "contains": ["<svg"]},
+    {"path": "/versions/1.5/img/logo.svg", "status": 302, "location": "/img/logo.svg", "file": "img/logo.svg", "contains": ["<svg"]},
+    {"path": "/versions/1.3/favicon.svg", "status": 302, "location": "/favicon.svg", "file": "favicon.svg", "contains": ["<svg"]},
+    {"path": "/versions/1.0/favicon.svg", "status": 302, "location": "/favicon.svg", "file": "favicon.svg", "contains": ["<svg"]},
+    {"path": "/versions/1.7/images/docs/graphs/tinkerpop-modern.png", "status": 302, "location": "/images/docs/graphs/tinkerpop-modern.png", "file": "images/docs/graphs/tinkerpop-modern.png", "contains": []},
+    {"path": "/versions/1.3/webfonts/fa-solid-900.woff2", "status": 302, "location": "/webfonts/fa-solid-900.woff2", "file": "webfonts/fa-solid-900.woff2", "contains": ["wOF2"]},
+    {"path": "/versions/1.0/robots.txt", "status": 302, "location": "/robots.txt", "file": "robots.txt", "contains": ["Sitemap:"]},
+    {"path": "/versions/1.7/docs/", "status": 302, "location": "/1.7/docs/", "file": "1.7/docs/index.html", "contains": ["<h1>Documentation</h1>"]},
+    {"path": "/versions/1.5/en/", "status": 302, "location": "/1.5/docs/", "file": "1.5/docs/index.html", "contains": ["<h1>Documentation</h1>"]},
+    {"path": "/versions/1.3/cn/docs/", "status": 302, "location": "/1.3/cn/docs/", "file": "1.3/cn/docs/index.html", "contains": ["<h1>Documentation</h1>"]},
+    {"path": "/versions/1.0/cn/docs/", "status": 302, "location": "/1.0/cn/docs/", "file": "1.0/cn/docs/index.html", "contains": ["<h1>Documentation</h1>"]}
   ]
 }

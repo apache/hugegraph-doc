@@ -2,6 +2,8 @@
 title: "Security Report"
 linkTitle: "Security"
 weight: 7
+# Archives without their own security page link to this latest guide.
+version_shared: true
 ---
 
 ## Reporting New Security Problems with Apache HugeGraph

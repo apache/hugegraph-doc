@@ -2,6 +2,12 @@ title: &siteTitle Apache HugeGraph
 baseURL: https://hugegraph.apache.org/
 defaultContentLanguage: en
 defaultContentLanguageInSubdir: false
+# Native Hugo versions: latest stays at the site root. scripts/versioning.py
+# adds the archived releases from versions.json for multi-version builds.
+defaultContentVersion: latest
+defaultContentVersionInSubdir: false
+versions:
+  latest: { weight: 1 }
 enableGitInfo: true
 enableMissingTranslationPlaceholders: true
 enableRobotsTXT: true
@@ -11,7 +17,6 @@ languages:
   en:
     label: English
     locale: en-US
-    contentDir: content/en
     weight: 1
     title: *siteTitle
     params:
@@ -32,7 +37,6 @@ languages:
   cn:
     label: 简体中文
     locale: zh-CN
-    contentDir: content/cn
     hasCJKLanguage: true
     weight: 2
     title: *siteTitle
@@ -90,27 +94,28 @@ outputs:
   page: [HTML, markdown]
   section: [HTML, RSS, print, markdown]
 
-# Keep the blog's local copy-link action on the native accessible share bar.
-cascade:
-  - target: { path: '/blog/**', kind: page }
-    params:
-      share: [copy]
+# Archived-version cascades (archive notice, noindex, release-branch edit
+# links) are generated per build by scripts/versioning.py: a cascade naming a
+# version the build does not render would match every page.
 
 params:
   # Native module outlines load the local runtime only on pages with Markmap.
   markmap: true
   description: Apache HugeGraph is a full-stack graph database ecosystem for OLTP, OLAP, and graph AI.
   images: [/img/social/hugegraph-apache.png]
-  github_repo: https://github.com/apache/hugegraph-doc
-  github_project_repo: https://github.com/apache/hugegraph
-  github_branch: master
+  repo:
+    url: https://github.com/apache/hugegraph-doc
+    project_url: https://github.com/apache/hugegraph
+    branch: master
   logo: img/logo.svg
   # Visible navigation lockup; keep the longer site title for metadata/SEO.
   brand_name: HugeGraph
   # Brand chrome stays purple; reading presets keep their native accents.
   brand_color: '#532fc9'
   version: latest
-  # Historical entries are enabled only after the aggregate artifact exists.
+  # Older native version homes open their own Docs (/1.7/ -> /1.7/docs/).
+  version_home: /docs
+  # Archived links outside the current build come from versions.json.
   version_menu_pagelinks: false
   archived_version: false
   url_latest_version: https://hugegraph.apache.org/docs/
@@ -169,12 +174,26 @@ params:
     share: false
     feedback: false
     keyboard_nav: true
-    # OINK native Duo View is exposed only for real Docs/Book/Blog translations.
+    # OINK native Duo View: B compares translations, V compares versions.
     compare: true
+    # HugeGraph's homepage language preference owns language choice.
+    language_suggest: false
+    # Unsafe while latest is served at / without /latest/* host routes.
+    version_link: false
 
 module:
   imports:
     - path: github.com/pgsty/oink
+  # Explicit mounts replace per-language contentDir. Multi-version builds
+  # replace this list with one content mount per version and language.
+  mounts:
+    - { source: content/en, target: content, sites: { matrix: { languages: [en], versions: [latest] } } }
+    - { source: content/cn, target: content, sites: { matrix: { languages: [cn], versions: [latest] } } }
+    - { source: assets, target: assets }
+    - { source: data, target: data }
+    - { source: i18n, target: i18n }
+    - { source: layouts, target: layouts }
+    - { source: static, target: static }
   hugoVersion:
     # Theme compatibility floor; the reproducible build pin is in toolchain.json.
     min: 0.169.0

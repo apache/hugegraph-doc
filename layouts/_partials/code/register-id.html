@@ -1,0 +1,20 @@
+{{- /* HugeGraph override (OINK v1.9.0): same duplicate-id rule as upstream,
+       but one Store entry per id. Upstream reads the shared "tdCodeIDOwners"
+       map without a lock while another render writes it with SetInMap, which
+       stops Hugo 0.170.1 with "concurrent map read and map write" in the
+       multi-version build. Store Get/Set are locked. Remove when upstream
+       registers ids without reading a shared inner map. */ -}}
+{{- $page := .page -}}
+{{- $id := printf "%v" .id -}}
+{{- $owner := printf "%v" .owner -}}
+{{- $position := .position | default $page.Path -}}
+{{- $key := printf "tdCodeIDOwner|%s" $id -}}
+{{- with $page.Store.Get $key -}}
+  {{- $existing := printf "%v" . -}}
+  {{- if ne $existing $owner -}}
+    {{- warnf "code component: duplicate id %q at %s (already owned by %s); keeping the first" $id $position $existing -}}
+  {{- end -}}
+{{- else -}}
+  {{- $page.Store.Set $key $owner -}}
+{{- end -}}
+{{- return "" -}}

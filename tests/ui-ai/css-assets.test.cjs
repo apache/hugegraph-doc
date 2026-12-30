@@ -8,8 +8,11 @@ const test = require('node:test');
 const root = path.resolve(__dirname, '../..');
 const assets = JSON.parse(fs.readFileSync(path.join(root, 'data/oink_css_assets.json')));
 
+// OINK v1.9.0 layouts/_partials/css/layers.html: every split bundle name.
+const UPSTREAM_BUNDLES = ['main', 'expo', 'landing-page', 'experimental-presets', 'chrome', 'landing', 'search', 'compare'];
+
 // Exercise the actual Hugo bundle adapter without a theme download or Sass.
-function bundle(css, missingAsset = '') {
+function bundle(css, missingAsset = '', name = 'main') {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hg-css-assets-'));
   function write(file, contents) {
     const destination = path.join(directory, file);
@@ -27,9 +30,13 @@ function bundle(css, missingAsset = '') {
     }
     write('hugo.json', JSON.stringify({ baseURL: 'https://example.org/',
       disableKinds: ['taxonomy', 'term', 'RSS', 'sitemap', 'robotsTXT', '404'] }));
-    write('layouts/_partials/css/layers.html', '{{ return (dict "main" (slice "fixture")) }}');
-    write('assets/css/td/fixture.css', css);
-    write('layouts/home.html', '{{ with partial "css/bundle.html" "main" }}{{ .Content | safeHTML }}{{ end }}');
+    // Same shape as upstream: each bundle names its own layers.
+    const layers = UPSTREAM_BUNDLES.map(bundleName => `"${bundleName}" (slice "fixture-${bundleName}")`).join(' ');
+    write('layouts/_partials/css/layers.html', `{{ return (dict ${layers}) }}`);
+    for (const bundleName of UPSTREAM_BUNDLES) {
+      write(`assets/css/td/fixture-${bundleName}.css`, `/* ${bundleName} */\n${css}`);
+    }
+    write('layouts/home.html', `{{ with partial "css/bundle.html" ${JSON.stringify(name)} }}{{ .RelPermalink }}\n{{ .Content | safeHTML }}{{ end }}`);
     const result = spawnSync(process.env.HUGO_BIN || 'hugo', ['--source', directory], {
       encoding: 'utf8', timeout: 30_000,
     });
@@ -62,4 +69,31 @@ test('missing reviewed local SVG blocks the build', () => {
   const result = bundle(`.close { background: url("${assets.close}"); }`, 'close');
   assert.notEqual(result.status, 0);
   assert.match(result.stderr + result.stdout, /missing reviewed local SVG/);
+});
+
+for (const name of UPSTREAM_BUNDLES) {
+  test(`split bundle ${name} keeps its name and the no-data-URL policy`, () => {
+    const result = bundle(`.close { background: url("${assets.close}"); }`, '', name);
+    assert.equal(result.status, 0, result.stderr + result.stdout);
+    assert.ok(result.css.startsWith(`/css/${name}.css\n`), result.css.slice(0, 80));
+    assert.ok(result.css.includes(`/* ${name} */`));
+    assert.ok(result.css.includes('url("../img/bootstrap-controls/close.svg")'));
+    assert.doesNotMatch(result.css, /data:/i);
+  });
+
+  test(`split bundle ${name} rejects an unreviewed data URI`, () => {
+    const result = bundle('.new { background: url("data:image/png;base64,AAAA"); }', '', name);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr + result.stdout, new RegExp(`unreviewed data URI in OINK ${name};`));
+  });
+}
+
+test('an unknown bundle name fails with the full upstream list', () => {
+  const result = bundle('.keep { color: #123456; }', '', 'print');
+  assert.notEqual(result.status, 0);
+  const output = result.stderr + result.stdout;
+  assert.match(output, /stylesheet: unknown OINK bundle "print"/);
+  const listed = output.match(/expected ([^;\n]+?) or ([a-z-]+)\b/);
+  assert.ok(listed, output);
+  assert.deepEqual([...listed[1].split(', '), listed[2]], UPSTREAM_BUNDLES);
 });

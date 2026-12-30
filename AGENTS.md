@@ -1,17 +1,20 @@
 # HugeGraph documentation
 
 Bilingual Hugo site using OINK as a pinned Go module. English routes live under
-`/docs/`, Chinese routes under `/cn/docs/`; historical releases share the current
-site shell.
+`/docs/`, Chinese routes under `/cn/docs/`; archived releases render natively at
+`/<id>/` in the same Hugo build and share the current site shell.
 
 ## Task entry points
 
-- Preview or build: `scripts/hugo.sh server` / `scripts/hugo.sh build`.
+- Preview or build: `scripts/hugo.sh server` / `scripts/hugo.sh build` (latest
+  only); add `--versions 1.7` or `--all-versions` for archived releases.
 - Content and contribution checks: [contribution.md](contribution.md).
 - OINK upgrades, customization boundaries and recovery:
   [scripts/oink-upgrade.md](scripts/oink-upgrade.md).
-- Version assembly and publishing: `scripts/versioning.py` and
-  `.github/workflows/hugo.yml`; release selection comes from `versions.json`.
+- Version builds and publishing: `scripts/build_versions.py` stages archives,
+  renders every version in one Hugo process and validates once; see
+  `scripts/versioning.py` and `.github/workflows/hugo.yml`. Release selection
+  and the archive repository come from `versions.json`.
 - Browser regression: `tests/e2e/package.json` and its Playwright configuration.
   Node dependencies are for tests, not the Hugo site build.
 - Native component selection, working syntax and site integration:
@@ -31,9 +34,11 @@ upgrade or deployment workflow. Use `go.mod` / `go.sum` for the theme and
 - Keep English and Chinese documentation aligned when a change applies to both.
 - Wrap new Markdown prose at 160 characters; preserve existing one-line paragraphs and use placeholders for generated IDs.
 - Preserve public routes, historical-version navigation and language switching.
+  Old `/versions/<id>/` URLs use a temporary `RedirectMatch 302` in `.htaccess`;
+  change it to 301 only after staging and production confirm every archived route.
 - When removing shared compatibility styles, check archived content against the
-  current shell too. Apply necessary native component markers in the existing
-  temporary historical assembly; do not rewrite release branches or add a runtime controller.
+  current shell too. Apply necessary native component markers in the archived
+  stage migration (`versioning.py stage`); do not rewrite release branches or add a runtime controller.
 - Keep HugeGraph branding and behavior in site configuration, data, hooks and
   public OINK APIs. Do not edit the module cache or vendor a theme fork.
 - Prefer native Markdown and public configuration: Cards for parallel choices,

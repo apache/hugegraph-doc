@@ -67,7 +67,11 @@ for (const locale of ['en', 'cn']) {
     const preview = page.locator('.td-site-header .td-shell-keyboard-help');
     await expect(preview).toBeVisible();
     await expect(preview.locator('.td-shell-keyboard-help__section')).toHaveCount(3);
-    await expect(preview.locator('[data-td-shortcut]')).toHaveCount(29);
+    await expect(preview.locator('[data-td-shortcut]')).toHaveCount(30);
+    // OINK 1.9 keys: C spaces, V version Duo View, X languages, \ commands, B Duo View.
+    for (const [action, key] of [['role', 'C'], ['duo-version', 'V'], ['language', 'X'], ['commands', '\\'], ['duo', 'B']]) {
+      await expect(preview.locator(`[data-td-shortcut="${action}"] kbd`).first()).toHaveText(key);
+    }
     await insideViewport(preview);
     expect(await preview.locator('.td-shell-keyboard-help__body').evaluate(node =>
       getComputedStyle(node).gridTemplateColumns.split(' ').length)).toBe(3);
@@ -89,7 +93,7 @@ for (const locale of ['en', 'cn']) {
     await trigger.click();
     const dialog = page.locator('dialog[data-td-keyboard-dialog]');
     await expect(dialog).toBeVisible();
-    await expect(dialog.locator('[data-td-shortcut]')).toHaveCount(29);
+    await expect(dialog.locator('[data-td-shortcut]')).toHaveCount(30);
     for (const action of ['chatgpt', 'claude']) {
       await expect(dialog.locator(`[data-td-shortcut="${action}"]`)).toHaveClass(/td-is-unavailable/);
     }
@@ -163,8 +167,10 @@ test('native reading width persists, fits mobile and returns to the authored wid
 for (const version of versions) {
   test(`${version} local history is scoped, removable and excludes Duo panes`, async ({ page }) => {
     test.skip(!included.has(version), 'version absent from this artifact');
-    const mount = version === 'latest' ? '' : `/versions/${version}`;
-    const scope = mount + '/';
+    const mount = version === 'latest' ? '' : `/${version}`;
+    // Native versions are one site, so history and the shortcut preference
+    // share the site's base path; entries keep their version path.
+    const scope = '/';
     const key = 'td-history:' + scope;
     await page.goto(`${mount}/docs/`);
     await page.goto(`${mount}/cn/docs/?reading-test=1#top`);

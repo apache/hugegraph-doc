@@ -153,8 +153,13 @@ for (const language of ['en', 'cn']) {
     const zoomIn = dialog.locator('[data-td-diagram-zoom-in]');
     const sourceToggle = dialog.locator('[data-td-diagram-source-toggle]');
     const sourcePane = dialog.locator('[data-td-diagram-zoom-source]');
+    const pictureToggle = dialog.locator('[data-td-diagram-picture]');
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('[data-td-diagram-zoom-close]')).toBeFocused();
+    // OINK 1.9 labels the two views Diagram and Source.
+    await expect(pictureToggle).toHaveText(language === 'cn' ? '图形' : 'Diagram');
+    await expect(sourceToggle).toHaveText(language === 'cn' ? '源码' : 'Source');
+    await expect(pictureToggle).toHaveAttribute('aria-pressed', 'true');
     await expect(canvas.locator('img')).toBeVisible();
     await expect(zoomIn).toBeEnabled();
     const beforeZoom = await canvas.evaluate(node => node.style.transform);
@@ -167,13 +172,17 @@ for (const language of ['en', 'cn']) {
 
     await sourceToggle.click();
     await expect(sourceToggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(pictureToggle).toHaveAttribute('aria-pressed', 'false');
     await expect(sourcePane).toBeVisible();
     expect(await sourcePane.locator('code').textContent()).toBe(source);
-    await expect(zoomIn).toBeDisabled();
+    // The Source view replaces the drawing, including its zoom controls.
+    await expect(zoomIn).toBeHidden();
     await dialog.locator('[data-td-diagram-copy]').click();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(source);
-    await sourceToggle.click();
+    await pictureToggle.click();
+    await expect(pictureToggle).toHaveAttribute('aria-pressed', 'true');
     await expect(sourceToggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(sourcePane).toBeHidden();
     await expect(canvas.locator('img')).toBeVisible();
     await expect(zoomIn).toBeEnabled();
 

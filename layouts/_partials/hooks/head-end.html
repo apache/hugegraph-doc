@@ -3,10 +3,15 @@
   {{- errorf "params.brand_color must be a six-digit hexadecimal color" -}}
 {{- end }}
 <style>:root { --hg-theme-color: {{ $brandColor | safeCSS }}; }</style>
-{{- $targets := partialCached "language-targets.html" . .Site.BaseURL .RelPermalink .Site.Language.Lang -}}
-{{- $auto := and .IsHome (eq .Site.Language.Lang "en") (eq (.Site.Params.version | default "latest") "latest") -}}
+{{- /* Project only the address fields: OINK 1.9 targets also carry Page objects. */ -}}
+{{- $targets := slice -}}
+{{- range partialCached "language-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink .Site.Language.Lang -}}
+  {{- $targets = $targets | append (dict "code" .code "url" .url) -}}
+{{- end -}}
+{{- $auto := and .IsHome (eq .Site.Language.Lang "en") .Site.Version.IsDefault -}}
 <script type="application/json" id="hg-language-config">{{ dict "auto" $auto "locale" .Site.Language.Lang "targets" $targets | jsonify | safeJS }}</script>
-{{- $language := resources.Get "js/language-preference.js" -}}
+{{- /* Named apart from OINK 1.9's native assets/js/language-preference.js. */ -}}
+{{- $language := resources.Get "js/hg-language-preference.js" -}}
 {{- if hugo.IsProduction }}{{ $language = $language | minify | fingerprint }}{{ end }}
 <script src="{{ $language.RelPermalink }}"
   {{- with $language.Data.Integrity }} integrity="{{ . }}" crossorigin="anonymous"{{ end }}></script>

@@ -1,0 +1,73 @@
+{{- /* HugeGraph override (OINK v1.9.0): read the per-version Docs
+       navigation through shell/docs-nav-data.html; otherwise upstream. */ -}}
+{{/* Sidebar tree walked from an explicit data/docs_nav.json tree. A site that
+     keeps a frozen navigation order (a migrated toctree, a hand-curated
+     manual) declares it once and both this sidebar and the pager read it.
+     The row markup lives in shell/sidebar-node.html, shared with the
+     content-tree walker, so the two sources cannot drift apart visually. */ -}}
+{{ $context := .context -}}
+{{ $sidebarRootID := .sidebarRootID -}}
+{{ $sidebarRoot := .sidebarRoot -}}
+{{ $sidebarRootPage := .sidebarRoot.Path -}}
+{{ $cacheSidebar := .cacheSidebar -}}
+{{ $iconPolicy := .iconPolicy -}}
+{{ $foldable := .foldable -}}
+{{ $overflow := .overflow -}}
+{{ $sections := .sections -}}
+
+{{ with $context -}}
+{{ $shouldDelayActive := $cacheSidebar -}}
+{{ $currentURL := printf "/%s" (strings.TrimPrefix .Site.Home.RelPermalink .RelPermalink) -}}
+{{ $docsNav := partial "shell/docs-nav-data.html" . -}}
+{{ $activeByURL := index $docsNav "active_path_by_url" | default dict -}}
+{{ $activeURLs := index $activeByURL $currentURL | default (slice) -}}
+{{ $activePages := slice -}}
+{{ if not $shouldDelayActive -}}
+  {{ $activePages = partial "shell/docs-nav-active-path.html" (dict "page" . "nodes" $sections) -}}
+{{ end -}}
+{{ $sidebarRootURL := printf "/%s" (strings.TrimPrefix .Site.Home.RelPermalink $sidebarRootID) -}}
+
+{{ $rootEnabled := partial "validate.html" (dict "value" .Site.Params.ui.sidebar_root_enabled "kind" "bool" "fallback" true "key" "params.ui.sidebar_root_enabled") -}}
+<div id="td-sidebar-menu" class="td-shell-tree-wrap"{{ if $shouldDelayActive }} data-td-sidebar-hydrate-active{{ end }}>
+  <nav class="td-shell-tree" id="td-section-nav" aria-label="{{ T "ui_sidebar_nav" }}"
+      data-td-sidebar-icon-policy="{{ $iconPolicy }}"
+      {{- if $rootEnabled }} data-td-sidebar-root-id="{{ $sidebarRootID }}"{{ end -}}>
+    <ul class="td-shell-tree__list td-shell-tree__list--1">
+      {{- $hasRoot := false -}}
+      {{- range $sections -}}
+        {{- if eq ($context.Site.GetPage .page) $sidebarRoot -}}
+          {{- $hasRoot = true -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if not $hasRoot -}}
+        {{- partial "shell/docs-sidebar-node.html" (dict
+            "page" $context
+            "node" (dict "page" $sidebarRootPage "url" $sidebarRootURL "children" (slice))
+            "currentURL" $currentURL
+            "activeURLs" $activeURLs
+            "activePages" $activePages
+            "shouldDelayActive" $shouldDelayActive
+            "ulNr" 1
+            "iconPolicy" $iconPolicy
+            "foldable" $foldable
+            "overflow" $overflow
+        ) -}}
+      {{- end -}}
+      {{ range $sections -}}
+        {{ partial "shell/docs-sidebar-node.html" (dict
+            "page" $context
+            "node" .
+            "currentURL" $currentURL
+            "activeURLs" $activeURLs
+            "activePages" $activePages
+            "shouldDelayActive" $shouldDelayActive
+            "ulNr" 1
+            "iconPolicy" $iconPolicy
+            "foldable" $foldable
+            "overflow" $overflow
+        ) }}
+      {{ end -}}
+    </ul>
+  </nav>
+</div>
+{{- end }}

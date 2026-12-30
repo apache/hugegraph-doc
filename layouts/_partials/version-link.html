@@ -1,15 +1,12 @@
-{{- $p := .page -}}
-{{- $version := .version -}}
-{{- $versionID := $version.version | default ($version.name | urlize) -}}
-{{- $target := partial "version-target.html" (dict "page" $p "version" $version) -}}
+{{- $option := .option -}}
 <a class="{{ .class }}"
-  data-hg-version-id="{{ $versionID }}"
-  data-hg-version-equivalent="{{ $target.equivalent }}"
-  data-hg-version-fallback="{{ $target.fallback }}"
-  {{- if .active }} aria-current="page"{{ end }}
-  href="{{ $target.url }}">
+  data-hg-version-id="{{ $option.id }}"
+  data-hg-version-equivalent="{{ $option.equivalent }}"
+  data-hg-version-fallback="{{ $option.fallback }}"
+  {{- if $option.active }} aria-current="page"{{ end }}
+  href="{{ $option.url }}">
   {{- if ne .icon false -}}
     {{- partialCached "shell/icon.html" "code-branch" .iconKey -}}
   {{- end -}}
-  <span>{{ $version.name | default $version.version | markdownify }}</span>
+  <span>{{ $option.title }}</span>
 </a>

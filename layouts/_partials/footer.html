@@ -1,5 +1,5 @@
-{{- /* HugeGraph keeps the compact ASF footer used by the original site.
-       Global utilities live in the site header, so the footer stays focused. */ -}}
+{{- /* HugeGraph override (OINK v1.9.0): the compact ASF footer used by the
+       original site. Global utilities live in the site header. */ -}}
 {{- $style := partial "footer-style.html" . -}}
 {{- if ne $style "none" -}}
   {{- if eq $style "fat" -}}
@@ -25,7 +25,16 @@
         <nav aria-label="{{ $data.nav_label | default "Apache links" }}">
           <ul>
             {{- range . }}
-            <li><a href="{{ if .external }}{{ .url }}{{ else }}{{ .url | relLangURL }}{{ end }}"{{ if .external }} target="_blank" rel="noopener noreferrer"{{ end }}>{{ .label }}</a></li>
+            {{- if .external }}
+            <li><a href="{{ .url }}" target="_blank" rel="noopener noreferrer">{{ .label }}</a></li>
+            {{- else }}
+            {{- /* Native resolver: follows the reader's version, or keeps a
+                   latest-only address such as the shared security guide. */ -}}
+            {{- $href := partial "landing/url.html" (dict "details" true "page" $ "value" .url) }}
+            {{- if (and $href $href.href) }}
+            <li><a href="{{ $href.href }}"{{ with $href.linkAttr }}{{ . }}{{ end }}>{{ .label }}</a></li>
+            {{- end }}
+            {{- end }}
             {{- end }}
           </ul>
         </nav>

@@ -59,7 +59,22 @@ WATCH = ("assets/js/sidebar-state.js", "assets/js/sidebar-nav.js",
          "layouts/_markup/render-heading.html",
          "layouts/_shortcodes/field.html", "layouts/_shortcodes/fields.html",
          "layouts/_partials/share/bar.html", "layouts/_partials/share/items.html",
-         "assets/js/action-registry.js", "assets/js/page-actions.js", "assets/js/base.js")
+         "assets/js/action-registry.js", "assets/js/page-actions.js", "assets/js/base.js",
+         # Native version/language/SEO interfaces consumed by version-options,
+         # version-link, the drawer menu, hg-language-preference and validators.
+         "assets/js/language-preference.js", "assets/js/language-suggest.js",
+         "layouts/_partials/navbar-version-selector.html", "layouts/_partials/version-banner.html",
+         "layouts/_partials/language-targets.html", "layouts/_partials/seo-alternates.html",
+         "layouts/_partials/schema.html",
+         "layouts/_partials/content/version-identity.html", "layouts/_partials/content/version-targets.html",
+         "layouts/_partials/content/version-url.html", "layouts/_partials/content/version-home.html",
+         "layouts/_partials/content/version-shared.html", "layouts/_partials/content/home-redirect.html",
+         # Native search and docs-navigation producers behind local overrides.
+         "layouts/_partials/search/build-index.html", "layouts/_partials/search/index-pages.html",
+         "layouts/_partials/search/config.html", "layouts/_partials/search/page-entry.html",
+         "layouts/_partials/shell/docs-nav-active-path.html", "layouts/_partials/shell/docs-sidebar-node.html",
+         "layouts/_partials/shell/sidebar-root.html", "layouts/_partials/content/manual-target.html",
+         "layouts/_partials/content/navigation-key.html")
 
 # A small, repeatable set of real pages; functional coverage stays in test:ci.
 VISUAL_SELECTION = ("en-upgrade-home-slate-light|en-fields-desktop-light|cn-fields-mobile-dark|"
@@ -91,9 +106,9 @@ def run(args, *, cwd=ROOT, env=None):
             for line in process.stdout:
                 print(line, end="", flush=True)
                 output.write(line)
-                outcome = re.search(r"\[version ([^]]+)\] (cache validated|build validated)", line)
+                outcome = re.search(r"\[version ([^]]+)\] (cache restored and validated|staged)", line)
                 if outcome:
-                    step.setdefault("versions", {})[outcome[1]] = "cache" if outcome[2] == "cache validated" else "built"
+                    step.setdefault("versions", {})[outcome[1]] = "cache" if outcome[2].startswith("cache") else "staged"
             code = process.wait()
             process.stdout.close()
         if code:
@@ -165,11 +180,12 @@ def release_environment():
     env.pop("HUGO_PANICONWARNING", None)
     env.update(GOWORK="off", HUGO_MODULE_WORKSPACE="off", GOTOOLCHAIN="local")
     # Baseline/archived builds change cwd; resolve task-local tools first.
-    for name in ("HUGO_BIN", "GO_BIN"):
+    for name in ("HUGO_BIN", "GO_BIN", "PYTHON_BIN"):
         configured = env.get(name)
         executable = shutil.which(configured) if configured else None
         if executable:
-            env[name] = str(Path(executable).resolve())
+            # Resolving a venv's python symlink would bypass pyvenv.cfg.
+            env[name] = str(Path(executable).absolute())
     name = "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"
     if env.get(name):
         executable = Path(env[name]).expanduser().resolve()
@@ -263,6 +279,51 @@ def snapshot(root, upstream):
                      if p.is_file() and key(p.relative_to(root)) in upstream_paths)
     return {p: hashlib.sha256((upstream / p).read_bytes()).hexdigest()
             if (upstream / p).is_file() else None for p in sorted(paths)}
+
+
+def same_name_overrides(root, upstream):
+    """Upstream layouts/assets/i18n/data files that a local file shadows.
+
+    Paths use the upstream spelling, matching snapshot(); locale names match
+    case-insensitively and with ``_`` equal to ``-``.
+    """
+    found = set()
+    for folder in ("layouts", "assets", "i18n", "data"):
+        def key(relative):
+            name = relative.as_posix()
+            return name.casefold().replace("_", "-") if folder == "i18n" else name
+
+        upstream_paths = {key(p.relative_to(upstream)): p.relative_to(upstream).as_posix()
+                          for p in (upstream / folder).rglob("*") if p.is_file()}
+        found.update(upstream_paths[key(p.relative_to(root))] for p in (root / folder).rglob("*")
+                     if p.is_file() and key(p.relative_to(root)) in upstream_paths)
+    return found
+
+
+def new_collisions(root, prior, target):
+    """Same-name files that only become overrides in the target release.
+
+    An upstream release can add a file whose path a local customization
+    already uses (1.9 added assets/js/language-preference.js). Hugo then
+    silently replaces the new upstream file with the local one, so these
+    need an explicit rename or reconciliation rather than a hash review.
+    """
+    return sorted(same_name_overrides(root, target) - same_name_overrides(root, prior))
+
+
+def override_changes(reviewed, current):
+    """Exact differences between the reviewed and actual same-name override sets.
+
+    WATCH already hashes some upstream files, so a new local shadow of one of
+    them does not change ``files``; the separate set catches it.
+    """
+    reviewed, current = set(reviewed), set(current)
+    return ([f"unreviewed same-name override: {path}" for path in sorted(current - reviewed)]
+            + [f"removed same-name override: {path}" for path in sorted(reviewed - current)])
+
+
+def baseline_document(version, files, overrides):
+    return json.dumps({"version": version, "files": files, "overrides": sorted(overrides)}, indent=2) + "\n"
 
 
 def changes(previous, current):
@@ -438,13 +499,13 @@ def prepare_work(root, baseline, requested, resume, target):
         writable = ("before", "after", "after-site", "logs", "before-browser", "after-browser", "review.json", "report.md",
                     "toolchain.json", "resolved.json", "build-plan.json", "validation-snapshot.json",
                     "before-metrics.json", "after-metrics.json", "ai.json", "ai-disabled.json",
-                    "strict", "artifacts", "site", "ai", "ai-disabled", "baseline-site", "version-cache", "hugo-cache")
+                    "strict", "artifacts", "stages", "site", "ai", "ai-disabled", "baseline-site", "version-cache", "hugo-cache")
         for name in writable:
             destination = work / name
             require_no_symlinked_output_components(destination, "upgrade output", {work})
             if destination.is_dir() and any(path.is_symlink() for path in destination.rglob("*")):
                 raise ValueError(f"upgrade output must not contain a symbolic link: {destination}")
-        for name in ("strict", "artifacts", "site", "ai", "ai-disabled", "baseline-site"):
+        for name in ("strict", "artifacts", "stages", "site", "ai", "ai-disabled", "baseline-site"):
             require_output_outside_git_checkouts(work / name, "upgrade output")
     except SystemExit as error:
         raise ValueError(str(error)) from None
@@ -466,7 +527,7 @@ def prepare_work(root, baseline, requested, resume, target):
             raise ValueError("--work-dir belongs to another target or checkout; use its matching --resume command")
     if not any(present):
         reserved = ("toolchain.json", "resolved.json", "build-plan.json", "validation-snapshot.json",
-                    "strict", "artifacts", "site", "ai", "ai-disabled", "ai.json", "ai-disabled.json",
+                    "strict", "artifacts", "stages", "site", "ai", "ai-disabled", "ai.json", "ai-disabled.json",
                     "hugo-cache", "version-cache", "after", "after-site", "before-source", "baseline-site",
                     "before-browser", "after-browser", "before-metrics.json", "after-metrics.json", "report.md")
         conflicts = [name for name in reserved if (work / name).exists() or (work / name).is_symlink()]
@@ -598,17 +659,18 @@ def validation_snapshot(root, work):
 
     head = git("rev-parse", "HEAD")
     head_tree = git("rev-parse", "HEAD^{tree}")
-    with tempfile.TemporaryDirectory(prefix="oink-validation-index-") as directory:
-        env = dict(os.environ, GIT_INDEX_FILE=str(Path(directory) / "index"))
-        git("read-tree", head, env=env)
-        git("add", "-A", "--", "content", "static", env=env)
-        tree = git("write-tree", env=env)
-        latest = head
-        if tree != head_tree:
-            identity = dict(env, GIT_AUTHOR_NAME="OINK validation", GIT_AUTHOR_EMAIL="validation@localhost",
-                            GIT_COMMITTER_NAME="OINK validation", GIT_COMMITTER_EMAIL="validation@localhost")
-            latest = git("commit-tree", tree, "-p", head, "-m", "chore: snapshot validation sources", "-m",
-                         "- capture current content/static\n- preserve user index and refs\n- feed latest validation artifact", env=identity)
+    # The same tree versioning.require_latest_checkout recomputes before a
+    # local build accepts this snapshot in place of HEAD. Imported here so the
+    # baseline check can still run from a copy without the build modules.
+    import versioning
+
+    tree = versioning.latest_source_tree(Path(root), head)
+    latest = head
+    if tree != head_tree:
+        identity = dict(os.environ, GIT_AUTHOR_NAME="OINK validation", GIT_AUTHOR_EMAIL="validation@localhost",
+                        GIT_COMMITTER_NAME="OINK validation", GIT_COMMITTER_EMAIL="validation@localhost")
+        latest = git("commit-tree", tree, "-p", head, "-m", "chore: snapshot validation sources", "-m",
+                     "- capture current content/static\n- preserve user index and refs\n- feed latest validation artifact", env=identity)
     report = {"baseHead": head, "latestSha": latest, "tree": tree,
               "source": "working tree content/static" if latest != head else "HEAD (content/static unchanged)",
               "scope": ["content", "static"],
@@ -634,8 +696,12 @@ def capture_after(work):
     capture_browser(work, work / "strict", "after")
 
 
+def python_bin():
+    return os.environ.get("PYTHON_BIN") or sys.executable
+
+
 def _validate(work, mode="full"):
-    py = sys.executable
+    py = python_bin()
     cli = [py, "scripts/versioning.py"]
     origin = "https://hugegraph.apache.org/"
     historical = "https://hugegraph.apache.org/"
@@ -649,25 +715,19 @@ def _validate(work, mode="full"):
     resolved = work / "resolved.json"
     latest = validation_snapshot(ROOT, work)
     run([*cli, "prepare", "--latest-sha", latest, "--output", resolved])
-    versions = json.loads((work / "toolchain.json").read_text())
     plan = work / "build-plan.json"
     run([py, "scripts/version_cache.py", "plan", "--resolved-manifest", resolved,
-         "--site-origin", origin, "--historical-origin", historical,
-         "--hugo-version", versions["hugo"],
-         "--go-version", versions["go"], "--webp-version", versions["webp"],
          "--cache-dir", work / "version-cache", "--output", plan])
+    # Stage archives on two workers, render every version in one Hugo process,
+    # then validate the combined site once (the same pipeline as CI).
     run([py, "scripts/build_versions.py", "--resolved-manifest", resolved, "--plan", plan,
-         "--cache-dir", work / "version-cache", "--output", work / "artifacts",
+         "--cache-dir", work / "version-cache", "--stages", work / "stages", "--output", work / "site",
          "--site-origin", origin, "--historical-origin", historical, "--workers", "2"],
         env=dict(os.environ, HUGO_CACHEDIR=str(work / "hugo-cache")))
-    # aggregate validates every version artifact before merging it.
-    run([*cli, "aggregate", "--resolved-manifest", resolved,
-         "--artifacts", work / "artifacts", "--site-origin", origin,
-         "--historical-origin", historical, "--output", work / "site"])
     run([py, "-m", "unittest", "scripts.test_download_data.DownloadDataTest.test_rendered_download_pages_have_verified_rows", "-v"],
         env=dict(os.environ, DOWNLOAD_PUBLIC_DIR=str(work / "site")))
     for name, port, config in [("ai", 4174, "ai-enabled"), ("ai-disabled", 4175, "ai-disabled")]:
-        run([*cli, "config", "--version", "latest", "--site-origin", f"http://127.0.0.1:{port}/",
+        run([*cli, "config", "--select", "latest", "--site-origin", f"http://127.0.0.1:{port}/",
              "--historical-origin", historical, "--output", work / f"{name}.json"])
         run([py, "scripts/hugo_build.py", os.environ.get("HUGO_BIN", "hugo"), "--config",
              f"hugo.yaml,{work / f'{name}.json'},tests/e2e/{config}.yaml",
@@ -715,7 +775,10 @@ def _main():
         module = download_locked(ROOT)
         verify_hugo_graph(ROOT, module["Version"])
         baseline = json.loads(BASELINE.read_text())
+        if not isinstance(baseline.get("overrides"), list):
+            raise ValueError("OINK baseline has no reviewed \"overrides\" list; follow scripts/oink-upgrade.md")
         changed = describe_changes(baseline["files"], snapshot(ROOT, Path(module["Dir"])))
+        changed += override_changes(baseline["overrides"], same_name_overrides(ROOT, Path(module["Dir"])))
         if baseline["version"] != module["Version"] or changed:
             detail = "; ".join(changed) or "no file changes"
             raise ValueError(f"OINK baseline differs (reviewed {baseline['version']}, pinned {module['Version']}): "
@@ -749,7 +812,16 @@ def _main():
     graph = verify_hugo_graph(ROOT, args.version)
     current = snapshot(ROOT, Path(module["Dir"]))
     changed = changes(previous["files"], current)
+    overrides = same_name_overrides(ROOT, Path(module["Dir"]))
+    # Inventories written before the separate list existed have nothing to
+    # compare; newCollisions still reports overrides the target introduced.
+    changed_overrides = override_changes(previous["overrides"], overrides) if "overrides" in previous else []
+    collisions = new_collisions(ROOT, Path((prior_module or module)["Dir"]), Path(module["Dir"]))
+    if collisions:
+        print("New same-name collisions (local files now replace new upstream files): "
+              + ", ".join(collisions), flush=True)
     report = {**json.loads((work / "review.json").read_text()), "from": previous["version"], "reviewRequired": changed,
+              "newCollisions": collisions, "overrideChanges": changed_overrides,
               "priorModuleDir": (prior_module or module)["Dir"], "targetModuleDir": module["Dir"],
               "hugoModuleGraph": graph,
               "changes": [{"path": p, "kind": change_kind(previous["files"], current, p),
@@ -761,14 +833,19 @@ def _main():
     update_report(work, status="validating", error=None)
     validate(work, args.mode)
     update_report(work, performance=performance_comparison(work), validationCompleted=args.mode)
-    if changed and not args.accept_reviewed:
+    if (changed or changed_overrides) and not args.accept_reviewed:
         update_report(work, status="review-required")
-        raise ValueError(f"{args.mode} checks passed; review required for {len(changed)} upstream files before acceptance. "
+        clash = f" including {len(collisions)} new same-name collisions ({', '.join(collisions)})" if collisions else ""
+        clash += f" and {len(changed_overrides)} same-name override changes" if changed_overrides else ""
+        raise ValueError(f"{args.mode} checks passed; review required for {len(changed)} upstream files{clash} before acceptance. "
                          f"Inspect {work / 'report.md'} and review.json, then rerun with {report['resumeCommand']}")
+    if args.mode == "full":
+        if (same_name_overrides(ROOT, Path(module["Dir"])) != overrides
+                or snapshot(ROOT, Path(module["Dir"])) != current):
+            raise ValueError("OINK overrides or watched files changed during validation; review and rerun")
+        BASELINE.write_text(baseline_document(args.version, current, overrides))
     update_report(work, status=args.mode + "-passed",
                   acceptance="local full validation" if args.mode == "full" else "iteration only; full validation still required")
-    if args.mode == "full":
-        BASELINE.write_text(json.dumps({"version": args.version, "files": current}, indent=2) + "\n")
     print(f"{args.mode.title()} checks passed: {args.version}. "
           f"{'Reviewed baseline updated.' if args.mode == 'full' else 'Reviewed baseline unchanged; rerun --mode full for acceptance.'} "
           f"Evidence: {work}. ASF Staging and publication remain separate release gates.")

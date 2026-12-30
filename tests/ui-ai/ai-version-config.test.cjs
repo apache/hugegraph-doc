@@ -25,6 +25,10 @@ function render(version, { enabled = true, sourceGroups = groups } = {}) {
       write(file, fs.readFileSync(path.join(root, file)));
     }
     write('layouts/home.html', '<html><body>{{ partial "hooks/body-end.html" . }}</body></html>');
+    // OINK's content/version-identity.html names .Site.Version.Name in native
+    // version builds and params.version otherwise; this fixture has no theme.
+    write('layouts/_partials/content/version-identity.html',
+      '{{ return (dict "name" .Site.Params.version) }}');
     write('hugo.json', JSON.stringify({
       baseURL: 'https://example.org/', defaultContentLanguage: 'en',
       disableKinds: ['taxonomy', 'term', 'RSS', 'sitemap', 'robotsTXT', '404'],
@@ -116,3 +120,102 @@ for (const version of ['latest', '1.7']) {
     }
   });
 }
+
+// The same partial inside the real site configuration and theme, with native
+// Hugo versions: every version and language root must render its own groups.
+const { ai, aiRequest } = require('./site-ai.cjs');
+const SITE_GROUPS = ai.source_groups;
+const NATIVE_VERSIONS = ['latest', '1.7', '1.5', '1.3', '1.0'];
+
+// Builds tiny Docs roots for every native version; `omitNav` leaves one
+// archived version without its staged navigation data.
+function buildNative(check, { omitNav = '' } = {}) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hg-ai-native-versions-'));
+  const write = (file, value) => {
+    const target = path.join(directory, file);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, value);
+  };
+  try {
+    const mounts = [];
+    for (const version of NATIVE_VERSIONS) {
+      for (const locale of ['en', 'cn']) {
+        write(`content/${version}/${locale}/docs/_index.md`, `---\ntitle: Docs ${version} ${locale}\n---\n\nFixture.\n`);
+        mounts.push({ source: path.join(directory, 'content', version, locale), target: 'content',
+          sites: { matrix: { languages: [locale], versions: [version] } } });
+      }
+      if (version !== 'latest' && version !== omitNav) {
+        write(`nav/${version}.json`, JSON.stringify({ schemaVersion: 1, groups: [] }));
+      }
+    }
+    for (const component of ['assets', 'data', 'i18n', 'layouts', 'static']) {
+      mounts.push({ source: component, target: component });
+    }
+    mounts.push({ source: path.join(directory, 'nav'), target: 'data/docs_nav_versions' });
+    write('fixture.json', JSON.stringify({
+      enableGitInfo: false,
+      versions: Object.fromEntries(NATIVE_VERSIONS.map((version, index) => [version, { weight: index + 1 }])),
+      module: { mounts },
+    }));
+    const result = spawnSync(process.env.HUGO_BIN || 'hugo', [
+      '--config', `hugo.yaml,${path.join(directory, 'fixture.json')}`,
+      '--destination', path.join(directory, 'public'),
+    ], {
+      cwd: root, encoding: 'utf8', timeout: 120_000,
+      env: { ...process.env, HUGO_CACHEDIR: path.join(directory, '.hugo-cache') },
+    });
+    check(result, route => fs.readFileSync(path.join(directory, 'public', route), 'utf8'));
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+test('the AI request guard covers the adapter and every allowed CSP host', () => {
+  const csp = fs.readFileSync(path.join(root, '.htaccess'), 'utf8').match(/^SetEnv CSP_PROJECT_DOMAINS "(.*)"$/m)[1];
+  for (const origin of csp.split(/\s+/)) {
+    assert.match(origin.replace('*.', 'assets.') + '/resource', aiRequest);
+  }
+  assert.doesNotMatch('https://hugegraph.apache.org/js/kapa-adapter.js', aiRequest);
+});
+
+test('native versions respect the candidate AI mode and exact source groups', () => {
+  buildNative((result, read) => {
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    for (const version of NATIVE_VERSIONS) {
+      for (const locale of ['en', 'cn']) {
+        const route = `${version === 'latest' ? '' : `${version}/`}${locale === 'cn' ? 'cn/' : ''}docs/index.html`;
+        const html = read(route);
+        const match = html.match(/id="?hg-ai-config"?>([\s\S]*?)<\/script>/);
+        if (!ai.enabled) {
+          assert.equal(match, null, route);
+          assert.doesNotMatch(html, /data-hg-ask-ai|hg-ask-ai-launcher|kapa-adapter|data-hg-ai-consent/, route);
+          continue;
+        }
+        assert.ok(match, route);
+        const config = JSON.parse(match[1]);
+        assert.equal(config.websiteId, ai.website_id, route);
+        const group = SITE_GROUPS[version]?.[locale] || '';
+        assert.deepEqual([config.version, config.locale, config.sourceGroupId], [version, locale === 'cn' ? 'zh' : 'en', group], route);
+        const unavailable = locale === 'cn'
+          ? `${version} 版本尚未建立 AI 文档索引，请先使用本地搜索。`
+          : `Ask AI has no documentation index for ${version} yet. Please use local search.`;
+        assert.equal(config.labels.unavailable, unavailable, route);
+        if (!group) assert.equal(config.labels.version, unavailable, route);
+        for (const [other, groups] of Object.entries(SITE_GROUPS)) {
+          for (const id of Object.values(groups)) {
+            if (id !== group) assert.equal(html.includes(id), false, `${route} leaks ${other} group ${id}`);
+          }
+        }
+      }
+    }
+  });
+});
+
+// shell/docs-nav-data.html: an archived version never borrows latest's tree.
+test('an archived native version without staged navigation fails the build', () => {
+  buildNative(result => {
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr + result.stdout,
+      /docs navigation: archived version "1\.3" has no data\/docs_nav_versions\/1\.3\.json/);
+  }, { omitNav: '1.3' });
+});

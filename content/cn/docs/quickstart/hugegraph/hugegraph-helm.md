@@ -484,3 +484,4 @@ Chart 在 SeaTunnel Pod 内预置了连接 HugeGraph 的示例作业，并通过
 
 - **拓扑切换**：单机与集群模式切换时直接修改 values 并执行 `helm upgrade`。切换会重置引擎进程，建议在所有批处理任务完成后再执行。
 - **跨图整库迁移**：建议遵循 **Schema 元数据 → 顶点数据 → 边数据** 的标准顺序。可参考 `examples/seatunnel/clone/` 下的自动化脚本与配置模板。迁移含有 `DATE` 类型字段时，务必在 Sink 配置中显式指定与源端 Server 相同的时区（如 `timeZone = "UTC"`），避免跨时区解析偏差。详细配置可参阅 [SeaTunnel 导出与迁移文档](/cn/docs/quickstart/toolchain/export-migration/hugegraph-seatunnel-source/)。
+- **备份到文件**：整图导出为 JSON 文件、再恢复到空图的流程见 [备份与恢复](./hugegraph-helm-backup.md)。单机和分布式部署走同一套流程，文档包含按标签拆分作业模板与校验步骤。

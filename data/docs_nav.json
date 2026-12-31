@@ -268,6 +268,9 @@
           "page": "/docs/quickstart/hugegraph/hugegraph-helm-operations"
         },
         {
+          "page": "/docs/quickstart/hugegraph/hugegraph-helm-backup"
+        },
+        {
           "page": "/docs/config",
           "children": [
             {
@@ -772,6 +775,11 @@
         {
           "page": "/docs/quickstart/hugegraph/hugegraph-helm-operations",
           "url": "/docs/quickstart/hugegraph/hugegraph-helm-operations/",
+          "children": []
+        },
+        {
+          "page": "/docs/quickstart/hugegraph/hugegraph-helm-backup",
+          "url": "/docs/quickstart/hugegraph/hugegraph-helm-backup/",
           "children": []
         },
         {
@@ -1306,6 +1314,10 @@
     "/docs/quickstart/hugegraph/hugegraph-helm-operations/": [
       "@group/operate",
       "/docs/quickstart/hugegraph/hugegraph-helm-operations/"
+    ],
+    "/docs/quickstart/hugegraph/hugegraph-helm-backup/": [
+      "@group/operate",
+      "/docs/quickstart/hugegraph/hugegraph-helm-backup/"
     ],
     "/docs/config/": [
       "@group/operate",

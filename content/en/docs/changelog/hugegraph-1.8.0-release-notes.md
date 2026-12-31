@@ -47,3 +47,40 @@ weight: 1
 - Enable Groovy script policies (`policy`) by default on Server and Store; see the [upgrade guide](/docs/guides/security/#groovy-script-policies).
 - Support Groovy 4.0.25 on Java 17; retain `HugeSecurityManager` only in `legacy` mode.
 - Improve count query visibility inside uncommitted transactions
+
+#### HStore writes and schema updates
+
+- If a Store node changes while the client is staging a transaction, the client stages the entire batch again before sending it
+  ([#3586](https://github.com/apache/hugegraph/pull/3586)).
+- When the deadline expires before Raft confirms a write, the outcome is **unknown**. Check the stored data before retrying,
+  especially for updates that add to an existing value ([#3575](https://github.com/apache/hugegraph/pull/3575)).
+- Concurrent requests to the same Server can now append properties to a vertex or edge label without losing each other's changes
+  ([#3600](https://github.com/apache/hugegraph/pull/3600)). Route concurrent changes to the same label through one Server.
+- Other HStore Servers refresh their schema caches through PD events ([#3481](https://github.com/apache/hugegraph/pull/3481)).
+  This change applies to schema metadata only.
+
+### hugegraph-toolchain
+
+#### Loader
+
+- With one uncompressed local CSV input (file or directory) and default Loader settings, each file has its own checkpoint.
+  After a read limit or an orderly shutdown, remove the limit and set `--incremental-mode true`.
+  Keep the mapping, input, target graph and progress directory unchanged
+  ([#1021](https://github.com/apache/hugegraph-toolchain/pull/1021)).
+  After a forced stop, shutdown timeout or uncertain write, check the graph before resuming.
+  Do not use this [resume procedure](https://github.com/apache/hugegraph-toolchain/blob/9b920563b5/hugegraph-loader/README.md#resume-a-local-csv-import)
+  with split or compressed files, direct or restore mode, a separate vertex pass, data clearing,
+  input ranges, vertex filtering, edge limits or generated short IDs.
+- `--failure-mode true` preserves the source checkpoint. A full replay leaves completed inputs with an empty `.error` file and skips them on the next run.
+  Keep a separate failure directory per graph. Omit file ranges and read limits. Live replay rejects `--clear-all-data`
+  ([#1022](https://github.com/apache/hugegraph-toolchain/pull/1022)).
+  Identical failed lines share a log entry, so check counts against the original input before replay.
+  After an interruption, check the graph and failure files before retrying additive updates.
+- The optional vertex prefilter tracks IDs separately for each import and label
+  ([#979](https://github.com/apache/hugegraph-toolchain/pull/979)).
+
+#### Hubble
+
+- When importing users in batches, quote fields if leading or trailing whitespace matters. Hubble now uses Apache Commons CSV,
+  which trims surrounding Unicode whitespace in unquoted fields and rejects unclosed quotes.
+  This change is specific to Hubble user imports ([#1030](https://github.com/apache/hugegraph-toolchain/pull/1030)).

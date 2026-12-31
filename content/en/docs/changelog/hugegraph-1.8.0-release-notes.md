@@ -221,9 +221,16 @@ A warm welcome to all **74** first-time contributors across the HugeGraph reposi
 
 ---
 
+### Full PR Changelog
+
+> Detailed PR lists are collapsed by default to keep this page easy to scan. Expand any category below to inspect individual PRs.
+
 ### hugegraph
 
 #### API Changes (20)
+
+<details>
+<summary>Show all 20 API change PRs</summary>
 
 - **BREAKING CHANGE**: chore(server): remove outdated ConfigAuthenticator [#2927](https://github.com/apache/hugegraph/pull/2927) (@ChoHee15) — Outdated `ConfigAuthenticator` removed
 - **BREAKING CHANGE**: refactor(server): disable GraphSpaceAPI and ManagerAPI in standalone mode [#2966](https://github.com/apache/hugegraph/pull/2966) (@contrueCT) — `GraphSpaceAPI` and `ManagerAPI` disabled in standalone mode
@@ -246,7 +253,12 @@ A warm welcome to all **74** first-time contributors across the HugeGraph reposi
 - **BREAKING CHANGE**: fix: disable development REST routes by default [#3551](https://github.com/apache/hugegraph/pull/3551) (@imbajin) — PD and Store development `/test` REST routes disabled by default (opt-in via `pd.debug-rest.enabled: true` / `-Dapp.debug-rest.enabled=true`)
 - **BREAKING CHANGE**: feat(server): enforce Groovy script policies by default [#3597](https://github.com/apache/hugegraph/pull/3597) (@imbajin) — Groovy script policies (`hugegraph.script.security.mode=policy`) enabled by default on Server & Store; rejects JVM `SecurityManager`; requires `EXECUTE` permission; caps sync `evaluationTimeout` at 30000 ms
 
+</details>
+
 #### Feature Changes (33)
+
+<details>
+<summary>Show all 33 feature PRs</summary>
 
 - feat(server): add gs profile api [#2950](https://github.com/apache/hugegraph/pull/2950) (@Tsukilc)
 - optimize(api): add warning logs for load-based request rejection [#2972](https://github.com/apache/hugegraph/pull/2972) (@contrueCT)
@@ -282,7 +294,12 @@ A warm welcome to all **74** first-time contributors across the HugeGraph reposi
 - feat(store): prepare & guard legacy GraphID upgrades [#3473](https://github.com/apache/hugegraph/pull/3473) (@imbajin)
 - feat(store): prototype isolated offline GraphID conversion [#3430](https://github.com/apache/hugegraph/pull/3430) (@imbajin)
 
+</details>
+
 #### Option Changes (17)
+
+<details>
+<summary>Show all 17 option change PRs</summary>
 
 - refactor(server): support update TTL in labels & enhance configs [#2938](https://github.com/apache/hugegraph/pull/2938) (@imbajin)
 - refactor(server): unify URL configs when scheme is missing [#2944](https://github.com/apache/hugegraph/pull/2944) (@bitflicker64)
@@ -301,6 +318,8 @@ A warm welcome to all **74** first-time contributors across the HugeGraph reposi
 - fix(common): preserve resource defaults [#3530](https://github.com/apache/hugegraph/pull/3530) (@imbajin)
 - fix(store): apply disk placement threshold [#3548](https://github.com/apache/hugegraph/pull/3548) (@imbajin)
 - fix(docker): scope Server bootstrap credentials [#3619](https://github.com/apache/hugegraph/pull/3619) (@contrueCT)
+
+</details>
 
 #### Bug Fixes (238)
 
@@ -632,6 +651,9 @@ A warm welcome to all **74** first-time contributors across the HugeGraph reposi
 
 #### API Changes (22)
 
+<details>
+<summary>Show all 22 API change PRs</summary>
+
 - fix(client): update Content-Type in GraphsAPI for adding graphs ([#714](https://github.com/apache/hugegraph-toolchain/pull/714)) by @chgjin
 - refactor(client): add graphRequired option in HugeClientBuilder ([#718](https://github.com/apache/hugegraph-toolchain/pull/718)) by @FrostyHec
 - **BREAKING CHANGE**: (hubble) introduce new version V2 ([#632](https://github.com/apache/hugegraph-toolchain/pull/632)) by @FrostyHec
@@ -655,7 +677,12 @@ A warm welcome to all **74** first-time contributors across the HugeGraph reposi
 - fix(hubble): report the packaged backend version from the about API ([#1027](https://github.com/apache/hugegraph-toolchain/pull/1027)) by @Postroggy
 - fix(go-client): expose vertex payload and action aliases to external callers ([#1053](https://github.com/apache/hugegraph-toolchain/pull/1053)) by @bitflicker64
 
+</details>
+
 #### Feature Changes (17)
+
+<details>
+<summary>Show all 17 feature PRs</summary>
 
 - feat(loader): update loading logic & enhance failure case ([#704](https://github.com/apache/hugegraph-toolchain/pull/704)) by @kenssa4eedfd
 - perf(docker): avoid emulated Java builds ([#740](https://github.com/apache/hugegraph-toolchain/pull/740)) by @imbajin
@@ -675,7 +702,12 @@ A warm welcome to all **74** first-time contributors across the HugeGraph reposi
 - feat(hubble): expose remaining Vermeer algorithms ([#890](https://github.com/apache/hugegraph-toolchain/pull/890)) by @imbajin
 - refactor: enhance Vermeer concurrent OLAP preview ([#892](https://github.com/apache/hugegraph-toolchain/pull/892)) by @imbajin
 
+</details>
+
 #### Option Changes (8)
+
+<details>
+<summary>Show all 8 option change PRs</summary>
 
 - fix(loader): accept response file arguments ([#808](https://github.com/apache/hugegraph-toolchain/pull/808)) by @imbajin
 - fix(loader): warn for legacy file options ([#809](https://github.com/apache/hugegraph-toolchain/pull/809)) by @imbajin
@@ -685,6 +717,8 @@ A warm welcome to all **74** first-time contributors across the HugeGraph reposi
 - refactor(hubble): correct profile roles and config log timeout ([#860](https://github.com/apache/hugegraph-toolchain/pull/860)) by @imbajin
 - refactor: use gs validation as Hubble loader name ([#994](https://github.com/apache/hugegraph-toolchain/pull/994)) by @imbajin
 - fix(hubble): align import source options ([#1002](https://github.com/apache/hugegraph-toolchain/pull/1002)) by @imbajin
+
+</details>
 
 #### Bug Fixes (187)
 
@@ -935,6 +969,9 @@ A warm welcome to all **74** first-time contributors across the HugeGraph reposi
 
 #### API Changes (6)
 
+<details>
+<summary>Show all 6 API change PRs</summary>
+
 - **BREAKING CHANGE**: Prepare 1.8.0 for **Java 17** and move Commons/Toolchain dependencies from 1.3.0 to 1.8.0 (shared revision for Commons, Client, and Loader; updated runtime dependencies, JVM options, offline Loader factory, and Hadoop 3.5 HDFS CI) [#363](https://github.com/apache/hugegraph-computer/pull/363)
 - Expose authenticated `GET /api/v1/workers/availability` for scoped worker readiness, add `VERMEER_PD_PASSWORD_FILE` / `pd_password_file` support, and propagate load failures cleanly [#366](https://github.com/apache/hugegraph-computer/pull/366)
 - **BREAKING CHANGE**: Reject unsupported `POST` requests to the Vermeer native task collection with HTTP `405` (`Allow: GET`) instead of returning a success-shaped no-op; direct callers to `/api/v1/tasks/create` (keeping auth ahead of method rejection) [#368](https://github.com/apache/hugegraph-computer/pull/368)
@@ -942,10 +979,17 @@ A warm welcome to all **74** first-time contributors across the HugeGraph reposi
 - **BREAKING CHANGE**: Optimize triangle count and clustering coefficient with degree-oriented adjacency and adaptive intersections; triangle counts now use 64-bit output (**existing `INT` property keys require migration to `LONG`**) [#377](https://github.com/apache/hugegraph-computer/pull/377)
 - **BREAKING CHANGE**: Bound cycle detection search state and correct cycle-length boundaries; boolean output now uses `INT` (**existing `TEXT` property keys require migration**) [#380](https://github.com/apache/hugegraph-computer/pull/380)
 
+</details>
+
 #### Feature Changes (2)
+
+<details>
+<summary>Show all 2 feature PRs</summary>
 
 - Support 5- or 6-part edge ID format introduced in HugeGraph 1.7+ [#349](https://github.com/apache/hugegraph-computer/pull/349)
 - **BREAKING CHANGE**: Support file-backed credentials for Vermeer Helm deployments; switch to versioned HMAC-SHA256 tokens without legacy downgrade and validate file-backed signing configuration before listeners start [#367](https://github.com/apache/hugegraph-computer/pull/367)
+
+</details>
 
 #### Bug Fixes (16)
 
@@ -996,6 +1040,9 @@ A warm welcome to all **74** first-time contributors across the HugeGraph reposi
 
 #### API Changes (9)
 
+<details>
+<summary>Show all 9 API change PRs</summary>
+
 - **BREAKING CHANGE**: Upgrade Python client CI from HugeGraph 1.3.0 to 1.7.0, remove legacy version gates for `/metrics/system`, and add a version guard rejecting servers older than `1.5.0` [#320](https://github.com/apache/hugegraph-ai/pull/320)
 - Add `POST /graph/extract` REST API for programmatic graph extraction [#351](https://github.com/apache/hugegraph-ai/pull/351)
 - Add opt-in model review and bounded repair workflow to property-graph extraction via `POST /graph/extract` (adds per-chunk `chunk_results` and diagnostics) [#372](https://github.com/apache/hugegraph-ai/pull/372)
@@ -1006,7 +1053,12 @@ A warm welcome to all **74** first-time contributors across the HugeGraph reposi
 - Add opt-in HTTP response size limits and request deadlines (`client.session.request_guard`) to `hugegraph-python-client` [#467](https://github.com/apache/hugegraph-ai/pull/467)
 - Add authenticated read-only Streamable HTTP transport on loopback (`127.0.0.1`) to `hugegraph-mcp` (RS256 bearer tokens with `hugegraph:read` scope; exposes `inspect_graph_tool`, `inspect_schema_tool`, `query_graph_data_tool`) [#468](https://github.com/apache/hugegraph-ai/pull/468)
 
+</details>
+
 #### Feature Changes (10)
+
+<details>
+<summary>Show all 10 feature PRs</summary>
 
 - Add basic unit tests for `hugegraph-llm` RAG functions [#311](https://github.com/apache/hugegraph-ai/pull/311)
 - Add Ruff formatting/linting, initial mypy configuration, and pre-commit hooks [#313](https://github.com/apache/hugegraph-ai/pull/313)
@@ -1019,13 +1071,20 @@ A warm welcome to all **74** first-time contributors across the HugeGraph reposi
 - **BREAKING CHANGE**: Require **Python 3.12+** (supporting Python 3.12–3.14) and modernize workspace dependencies (Gradio, MCP, LLM providers, numerical libs, CI, and Docker defaults) [#389](https://github.com/apache/hugegraph-ai/pull/389)
 - Add PEP 561 `py.typed` markers, English `hugegraph-llm-sdk` README, and fix example client close order [#454](https://github.com/apache/hugegraph-ai/pull/454)
 
+</details>
+
 #### Option Changes (5)
+
+<details>
+<summary>Show all 5 option change PRs</summary>
 
 - Make graph extraction `split_type` configurable (optional parameter instead of always forcing `document`) [#359](https://github.com/apache/hugegraph-ai/pull/359)
 - **BREAKING CHANGE** (config precedence): Honor external environment variables and Secrets over retained `.env` values; stop writing effective settings back to mounted files at startup [#396](https://github.com/apache/hugegraph-ai/pull/396)
 - Make `InfoExtract` `max_length` configurable via settings instead of hard-coded `256` [#415](https://github.com/apache/hugegraph-ai/pull/415)
 - Document missing `hugegraph-llm` config keys (`CUR_VECTOR_INDEX`, `EXTRACT_USE_CHAT`, `TEXT2GQL_USE_CHAT`, etc.) and check `config.md` against settings [#445](https://github.com/apache/hugegraph-ai/pull/445)
 - Document `HUGEGRAPH_MCP_MAX_REPEAT_TIMES` (default `10`) and enforce MCP README config table contract tests [#446](https://github.com/apache/hugegraph-ai/pull/446)
+
+</details>
 
 #### Bug Fixes (49)
 

@@ -58,6 +58,9 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
 - **`hugegraph-llm-core` (standalone LLM SDK)**: Independently installable, Pydantic-only SDK for schema design and property-graph extraction.
 - **Modernized Python client (`hugegraph-python`)**: Expanded to **194 REST operations and 17 OLAP algorithms**, aligned with GraphSpace and Python 3.12+.
 
+> [!TIP]
+> **Looking Ahead**: Starting with the next release, HugeGraph plans to gradually introduce **Rust**, moving toward a full Rust-based next-generation architecture in **2.0**.
+
 ### Key Breaking Changes & Compatibility {.update tags="Gremlin, Configuration, Client"}
 
 #### 1. Gremlin Traversal Changes

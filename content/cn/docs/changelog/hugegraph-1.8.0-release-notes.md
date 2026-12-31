@@ -58,6 +58,9 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，共 **112 位贡
 - **`hugegraph-llm-core`（独立 LLM SDK）**：可独立安装的轻量级 SDK（仅依赖 Pydantic），封装 Schema 设计与属性图抽取能力。
 - **Python 客户端焕新（`hugegraph-python`）**：覆盖 **194 个 REST 接口与 17 个 OLAP 算法**，全面对齐 GraphSpace 与 Python 3.12+ 生态。
 
+> [!TIP]
+> **下一步展望**：从下一个版本开始，HugeGraph 计划逐步引入 **Rust**，并期望在 **2.0** 迈向全面 Rust 化的下一代架构。
+
 ### 升级与兼容性重点（Breaking Changes） {.update tags="Gremlin, 配置, 客户端"}
 
 #### 1. Gremlin 查询语法

@@ -463,5 +463,6 @@ Compose defines additional health checks, so `--wait` and `depends_on: condition
 
 Backlinks:
 
+- [Release-1.8.0](/docs/changelog/hugegraph-1.8.0-release-notes/)
 - [Server Startup Guide](/docs/config/config-guide/)
 - [Install/Build HugeGraph Server](/docs/quickstart/hugegraph/hugegraph-server/)

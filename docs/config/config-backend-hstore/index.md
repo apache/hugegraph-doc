@@ -466,4 +466,5 @@ restore can leave `RESTORING` active. Handle authentication, system/OLAP state, 
 
 Backlinks:
 
+- [Release-1.8.0](/docs/changelog/hugegraph-1.8.0-release-notes/)
 - [Server Config](/docs/config/)

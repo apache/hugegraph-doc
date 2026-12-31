@@ -453,5 +453,6 @@ Compose 文件在此之上还定义了自己的健康检查，因此 `--wait` �
 
 反链：
 
+- [Release-1.8.0](/cn/docs/changelog/hugegraph-1.8.0-release-notes/)
 - [Server 启动指南](/cn/docs/config/config-guide/)
 - [安装/构建 HugeGraph Server](/cn/docs/quickstart/hugegraph/hugegraph-server/)

@@ -411,4 +411,5 @@ bin/hugegraph-store-check.sh --check --config /srv/hg/conf --data-path "$root"
 
 反链：
 
+- [Release-1.8.0](/cn/docs/changelog/hugegraph-1.8.0-release-notes/)
 - [Server 配置](/cn/docs/config/)

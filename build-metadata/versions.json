@@ -1,6 +1,6 @@
 {
   "hugoProcesses": 1,
-  "hugoSeconds": 40.528,
+  "hugoSeconds": 54.563,
   "oink": "v1.9.0",
   "schemaVersion": 2,
   "versions": [
@@ -12,7 +12,7 @@
       "name": "latest",
       "publishPath": "",
       "ref": "master",
-      "sha": "2abba3c95e77025ed6329316fd2ff86f8e1f72a9"
+      "sha": "491ebcba54960b9b30f8f626b544dd0e3fb72a1d"
     },
     {
       "archived": true,
@@ -28,7 +28,7 @@
         "docsNavigation": {
           "groups": 5,
           "pages": 85,
-          "removed": 13,
+          "removed": 14,
           "scopedLinks": 0,
           "treeSha256": "c87538b82b0e3506eef59417411686ddc188e0f33d0e3a1cda687de8d6f88747"
         },
@@ -60,7 +60,7 @@
         "docsNavigation": {
           "groups": 5,
           "pages": 77,
-          "removed": 21,
+          "removed": 22,
           "scopedLinks": 0,
           "treeSha256": "ac29ab8f0e7020496a3a1afe480687043d751e32c93ffb848e2210e3500cd483"
         },
@@ -92,7 +92,7 @@
         "docsNavigation": {
           "groups": 5,
           "pages": 68,
-          "removed": 30,
+          "removed": 31,
           "scopedLinks": 0,
           "treeSha256": "e8c9b0a64dac6dd3e47827ec5072697eb7d3ed79659e0b5c4a9c5df8e1408d38"
         },
@@ -124,7 +124,7 @@
         "docsNavigation": {
           "groups": 5,
           "pages": 59,
-          "removed": 27,
+          "removed": 28,
           "scopedLinks": 0,
           "treeSha256": "bd45db511d9b6728e1523bd3c5ebd9d18912ee85aeabf79c77bcca7e511f977a"
         },

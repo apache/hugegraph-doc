@@ -233,5 +233,6 @@ Core SYSTEM-label 写入端保留原有字节。这次迁移不为这些 key 添
 
 反链：
 
+- [Release-1.8.0](/cn/docs/changelog/hugegraph-1.8.0-release-notes/)
 - [贡献流程](/cn/docs/contribution-guidelines/contribute/)
 - [HugeGraph Plugin](/cn/docs/guides/architectural/custom-plugin/)

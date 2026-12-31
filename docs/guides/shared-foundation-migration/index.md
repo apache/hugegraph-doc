@@ -238,5 +238,6 @@ Use matching artifacts and their runtime results to decide when to adopt the mig
 
 Backlinks:
 
+- [Release-1.8.0](/docs/changelog/hugegraph-1.8.0-release-notes/)
 - [Contribution Process](/docs/contribution-guidelines/contribute/)
 - [HugeGraph Plugin](/docs/guides/architectural/custom-plugin/)

@@ -31,7 +31,7 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，共 **112 位贡
 
 ### 核心新功能与亮点
 
-#### 平台底座与核心引擎（Server、PD 与 HStore）
+#### 平台底座与核心引擎（Server、PD、HStore）
 - **全面升级 Java 17**：Server、PD、Store、Toolchain 与 Computer 的运行和源码构建环境整体升级至 **Java 17** 大版本。
 - **Gremlin 3.8 / TinkerPop 3.8.1 与核心算子升级**：脚本引擎同步升级至 **Groovy 4.0.25**，重点支持以下新算子与能力：
   - **Upsert 写入算子**：支持 `mergeV()`、`mergeE()`，简化匹配即更新/不存在即创建
@@ -42,17 +42,17 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，共 **112 位贡
 - **All-in-One Helm + K8s 集成**：推出统一的 `hstore-cluster` Helm Chart，在 Kubernetes 中一站式编排 **Server、PD、Store、Hubble、SeaTunnel、Vermeer 与 GraphRAG**，提供 `easy` / `strict` 两种模式及完整监控指标与就绪探针。
 - **存储与架构生态**：新增 **ToplingDB** 存储引擎选项，并支持 **RISC-V** 架构构建与运行。
 
-#### 全新重构的 Hubble
+#### 全新重构的 Hubble（可视化、查询与集群管理）
 - **前后端架构全面焕新**：基于 **Spring Boot 3.5** 与 **React 19 / `@antv/g6` 5** 全新重构，统一鉴权与 GraphSpace 体验。
 - **集群管理界面与 Text2GQL**：内置完整的**集群管理与运维界面**，并新增 **Text2GQL 自然语言查询**能力。
 - **数据导入与连接器升级**：Loader CDC 升级至 **Flink 2.2 / CDC 3.6**，Spark 连接器升级至 **Spark 3.5**；支持本地 CSV 断点续传与失败行重放，Go 客户端支持 GraphSpace 路由。
 
-#### Vermeer 与 HugeGraph Computer
+#### HugeGraph Computer 与 Vermeer（图计算平台）
 - **与 Hubble 全面打通**：在 **Hubble 集群管理界面**中即可直接完成 Vermeer 集群管理、节点健康监控、OLAP 任务调度与结果预览。
 - **OLAP 运维与安全**：补齐节点可用性与集群健康诊断接口，支持文件化凭证与版本化 Token 签名。
 - **核心图算法增强**：全面优化三角形计数、环检测、介数中心性、接近中心性与 Louvain 等算法的性能与准确性。
 
-#### HugeGraph AI（`hugegraph-ai`）
+#### HugeGraph AI（Graph AI 与 Agent 平台）
 - **开放平台与 Agent 生态**：全新推出 **MCP 服务（`hugegraph-mcp`）**、自演进本体平台 **Ontogeny** 与独立 **`hugegraph-llm-core` SDK**，面向 AI 应用与智能体开放图能力。
 - **GraphRAG 与图抽取升级**：新增 `POST /graph/extract` 抽取接口（支持可选模型评审与修复）、PDF 文档上传以及可选执行链路 `trace`。
 - **Python 客户端焕新**：`hugegraph-python` 覆盖 **194 个 REST 接口与 17 个 OLAP 算法**，全面对齐 GraphSpace 与现代 Python 生态（3.12+）。

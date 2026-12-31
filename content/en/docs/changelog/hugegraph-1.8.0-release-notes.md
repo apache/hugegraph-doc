@@ -31,7 +31,7 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
 
 ### Highlights & New Features
 
-#### Platform & Core Engine (Server, PD & HStore)
+#### Platform & Core Engine (Server, PD, HStore)
 - **Full Java 17 upgrade**: Server, PD, Store, Toolchain, and Computer all move to **Java 17** for both runtime and source builds.
 - **Gremlin 3.8 & TinkerPop 3.8.1**: Major traversal upgrade powered by **Groovy 4.0.25**, bringing key new operators:
   - **Upsert steps**: `mergeV()` and `mergeE()` for concise match-or-create writes
@@ -42,17 +42,17 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
 - **All-in-One Helm + K8s integration**: Unified `hstore-cluster` Helm chart orchestrates **Server, PD, Store, Hubble, SeaTunnel, Vermeer, and GraphRAG** together in Kubernetes with `easy` and `strict` profiles, complete health probes, and observability metrics.
 - **Storage & architecture expansion**: Adds optional **ToplingDB** runtime support and enables **RISC-V** builds and runtime.
 
-#### Completely Rebuilt Hubble
+#### Completely Rebuilt Hubble (UI, Query & Cluster Management)
 - **New full-stack architecture**: Rebuilt from the ground up on **Spring Boot 3.5** and **React 19 / `@antv/g6` 5** with a unified auth and GraphSpace experience.
 - **Cluster management & Text2GQL**: Provides a built-in **cluster management & operations UI** alongside **Text2GQL** natural-language querying.
 - **Data ingestion upgrades**: Loader CDC moves to **Flink 2.2 / CDC 3.6**, Spark Connector moves to **Spark 3.5**, local CSV gains checkpoint resume and failed-row replay, and the Go client supports GraphSpace routing.
 
-#### Vermeer & HugeGraph Computer
+#### HugeGraph Computer & Vermeer (Graph Computing)
 - **Full Hubble integration**: **Vermeer is now fully connected with Hubble** — manage Vermeer clusters, inspect node health, run OLAP tasks, and preview results directly in the Hubble UI.
 - **OLAP operations & security**: Adds worker availability and cluster health diagnostic APIs plus file-backed credentials and versioned token signing.
 - **Core algorithm upgrades**: Improves performance and accuracy across triangle count, cycle detection, betweenness/closeness centrality, and Louvain.
 
-#### HugeGraph AI (`hugegraph-ai`)
+#### HugeGraph AI (Graph AI & Agent Platform)
 - **Open platform & agent ecosystem**: Launches **`hugegraph-mcp`** (MCP server), **Ontogeny** (self-improving ontology platform), and the standalone **`hugegraph-llm-core`** SDK.
 - **GraphRAG & extraction upgrades**: Adds `POST /graph/extract` with optional model review/repair, PDF uploads, and opt-in execution `trace`.
 - **Modernized Python client**: `hugegraph-python` now covers **194 REST operations and 17 OLAP algorithms**, aligned with GraphSpace and Python 3.12+.

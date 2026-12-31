@@ -1172,8 +1172,18 @@ class ReleaseValidationTest(unittest.TestCase):
                 metadata.append(f"{name}>selected-staging=")
             (directory / "_remote.repositories").write_text("\n".join(metadata))
         distribution = self.root / "distribution"
+        with self.assertRaisesRegex(RuntimeError, "Missing Toolchain distribution"):
+            SMOKE.staging_origin(str(self.root / "m2"), "1.8.0", str(distribution), staging_url)
         (distribution / "lib").mkdir(parents=True)
+        with self.assertRaisesRegex(RuntimeError, "No distribution libraries found"):
+            SMOKE.staging_origin(str(self.root / "m2"), "1.8.0", str(distribution), staging_url)
+        (distribution / "lib/unrelated-1.0.jar").write_bytes(b"third-party")
         SMOKE.staging_origin(str(self.root / "m2"), "1.8.0", str(distribution), staging_url)
+        extra = distribution / "lib/hg-pd-new-1.8.0.jar"
+        extra.write_bytes(b"additional SDK")
+        with self.assertRaises(FileNotFoundError):
+            SMOKE.staging_origin(str(self.root / "m2"), "1.8.0", str(distribution), staging_url)
+        extra.unlink()
         qualified = "selected-staging-" + hashlib.sha1(staging_url.encode()).hexdigest()
         for artifact in sdk:
             metadata = self.root / "m2/org/apache/hugegraph" / artifact / "1.8.0/_remote.repositories"

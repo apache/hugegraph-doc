@@ -757,9 +757,11 @@ main() {
     SDK_VERIFIER="$toolchain_source/hugegraph-client/assembly/travis/verify_candidate_image_sdk.py"
     [[ -f "$SDK_VERIFIER" ]] || SDK_VERIFIER="$toolchain_source/.github/scripts/verify_candidate_image_sdk.py"
     [[ -f "$SDK_VERIFIER" ]] || { info 'Toolchain source archive is missing the release SDK verifier'; return 1; }
+    # Inspect the built tarball: the build need not keep an exploded directory.
+    extract_package "$toolchain_source/target/apache-hugegraph-toolchain-$RELEASE_VERSION.tar.gz" "$RUN_DIR/compiled/toolchain"
     if [[ -z "$SDK_REPOSITORY" ]]; then
         python3 "$SCRIPT_DIR/release-smoke.py" staging-origin "$RUN_DIR/m2/toolchain" "$RELEASE_VERSION" \
-            "$toolchain_source/apache-hugegraph-toolchain-$RELEASE_VERSION" "$STAGING_REPOSITORY"
+            "$RUN_DIR/compiled/toolchain/apache-hugegraph-toolchain-$RELEASE_VERSION" "$STAGING_REPOSITORY"
     fi
     local computer_source="$RUN_DIR/source/extra/apache-hugegraph-computer-$RELEASE_VERSION-src"
     if [[ -d "$computer_source" ]]; then
@@ -770,7 +772,6 @@ main() {
     fi
     local server toolchain
     extract_package "$server_source/target/apache-hugegraph-$RELEASE_VERSION.tar.gz" "$RUN_DIR/compiled/server"
-    extract_package "$toolchain_source/target/apache-hugegraph-toolchain-$RELEASE_VERSION.tar.gz" "$RUN_DIR/compiled/toolchain"
     server=$(unique_directory "$RUN_DIR/compiled/server" "apache-hugegraph-server-$RELEASE_VERSION")
     toolchain="$RUN_DIR/compiled/toolchain/apache-hugegraph-toolchain-$RELEASE_VERSION"
     run_packages "$server" "$toolchain" source

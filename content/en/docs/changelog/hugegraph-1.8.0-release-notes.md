@@ -48,7 +48,9 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
 - **Storage & architecture expansion**: Optional **ToplingDB** runtime and **RISC-V** build/runtime support.
 
 #### Completely Rebuilt Hubble (UI, Query & Cluster Management)
-- **New full-stack architecture**: Rebuilt on **Spring Boot 2.1 → 3.5**, **React 18 → 19**, and **`@antv/g6` 4 → 5** with unified auth and GraphSpace management.
+- **New full-stack architecture**:
+  - **Backend**: **Spring Boot 2.1 → 3.5** (Java 17) with unified auth and GraphSpace management
+  - **Frontend**: **Node 18 → 24**, **Yarn → pnpm 12**, **Webpack → Vite 8**, **React 18 → 19**, **TypeScript 4 → 6**, and **`@antv/g6` 4 → 5**
 - **Cluster management & Text2GQL**: Built-in **cluster management & operations UI** plus **Text2GQL** natural-language querying.
 - **Data ingestion upgrades**:
   - **CDC**: **Flink 1.13 → 2.2 / CDC 2.2 → 3.6**

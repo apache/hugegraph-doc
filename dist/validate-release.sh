@@ -781,9 +781,12 @@ main() {
     toolchain="$RUN_DIR/binary/toolchain/apache-hugegraph-toolchain-$RELEASE_VERSION"
     CURRENT_STEP='Hubble frontend notices'
     # Keep runtime evidence even when the inventory requires release follow-up.
-    python3 "$SCRIPT_DIR/release-smoke.py" frontend-licenses "$toolchain_source" "$toolchain" "$RELEASE_VERSION" \
-        "$RUN_DIR/license-review-hubble.txt" ||
+    if ! python3 "$SCRIPT_DIR/release-smoke.py" frontend-licenses "$toolchain_source" "$toolchain" "$RELEASE_VERSION" \
+        "$RUN_DIR/license-review-hubble.txt"; then
         collect_error "Hubble frontend notices failed validation. See validation.log and license-review-hubble.txt."
+    elif [[ -s "$RUN_DIR/license-review-hubble.txt" ]]; then
+        collect_warning "Review missing upstream MIT/ISC texts in license-review-hubble.txt."
+    fi
     run_packages "$server" "$toolchain" binary
     VALIDATION_COMPLETE=1
 }

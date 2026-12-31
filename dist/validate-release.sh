@@ -32,6 +32,7 @@ SVN_PATH=''
 RELEASE_YEAR=$(date -u +%Y)
 STAGING_REPOSITORY=https://repository.apache.org/content/groups/staging/
 SOURCE_PREVALIDATION=0
+SIGNED_CORE=0
 WITH_AI=0
 WITH_COMPUTER=0
 WITH_VERMEER=0
@@ -53,6 +54,7 @@ mark_check_passed() { PASSED_CHECKS=$((PASSED_CHECKS + 1)); }
 usage() {
     cat <<'EOF'
 Usage: validate-release.sh [options] <version> <gpg-user> [local-path] [java-version]
+  --signed-core            Only check signed Server and Toolchain packages (partial validation)
   --release-year YYYY      Expected end year of the HugeGraph NOTICE (default: current UTC year)
   --svn-path PATH           Candidate path below dev/hugegraph (default: version)
   --staging-repository URL  Maven staging repository URL
@@ -89,7 +91,8 @@ summary() {
     elif [[ $SOURCE_PREVALIDATION -eq 1 ]]; then
         info 'SOURCE PREVALIDATION AUTOMATED CHECKS PASSED'
     else
-        info 'AUTOMATED RELEASE CHECKS PASSED'
+        if [[ $SIGNED_CORE -eq 1 ]]; then info 'SIGNED CORE CHECKS PASSED (partial coverage, extras excluded)'
+        else info 'AUTOMATED RELEASE CHECKS PASSED'; fi
     fi
     info "Release: ${RELEASE_VERSION:-not selected}"
     info "Expected NOTICE end year: $RELEASE_YEAR"
@@ -515,6 +518,16 @@ require_packages() {
     for archive in "${PACKAGES[@]}"; do
         [[ -f "$archive" ]] || { info "Missing required package: $archive"; return 1; }
     done
+    if [[ $SIGNED_CORE -eq 1 ]]; then
+        [[ "$STAGING_REPOSITORY" =~ ^https://repository\.apache\.org/content/repositories/orgapachehugegraph-[0-9]+/?$ ]] || {
+            info 'Signed core checks require a specific Server staging repository'; return 1;
+        }
+        [[ $SOURCE_PREVALIDATION == 0 && $WITH_AI == 0 && $WITH_COMPUTER == 0 && $WITH_VERMEER == 0 ]] || {
+            info 'Signed core checks cannot include extras or unsigned sources'; return 1;
+        }
+        info 'Partial coverage: only signed Server and Toolchain packages will be checked'
+        return 0
+    fi
     # Select the same components from SVN and a local directory. In RC mode even
     # one Vermeer binary requires the full pair and its corresponding source.
     if [[ $SOURCE_PREVALIDATION -eq 0 ]]; then
@@ -678,6 +691,39 @@ run_packages() {
     success "$label Server, Client, ordinary Loader, Tools and Hubble"
 }
 
+build_module() (
+    local directory=$1 module=$2 goal=$3
+    cd "$directory" || exit 1
+    mvn clean "${MAVEN_ARGS[@]}" -Dmaven.repo.local="$RUN_DIR/m2/$module" &&
+        mvn "$goal" "${MAVEN_ARGS[@]}" -Dmaven.repo.local="$RUN_DIR/m2/$module"
+)
+
+build_core() {
+    CURRENT_PACKAGE='Server'
+    if [[ $SIGNED_CORE -eq 0 ]]; then
+        build_module "$1" server package || return $?
+        CURRENT_PACKAGE='Toolchain'
+        build_module "$2" toolchain install || return $?
+        return 0
+    fi
+    # Each reactor has its own source and local repository. Toolchain uses the staged SDK.
+    local server_pid toolchain_pid server_rc=0 toolchain_rc=0
+    mkdir -p "$RUN_DIR/logs"
+    info 'Rebuilding Server and Toolchain in parallel'
+    build_module "$1" server package >"$RUN_DIR/logs/server-build.log" 2>&1 &
+    server_pid=$!
+    build_module "$2" toolchain install >"$RUN_DIR/logs/toolchain-build.log" 2>&1 &
+    toolchain_pid=$!
+    wait "$server_pid" || server_rc=$?
+    wait "$toolchain_pid" || toolchain_rc=$?
+    info "Build exit codes: Server=$server_rc Toolchain=$toolchain_rc"
+    if [[ $server_rc != 0 ]]; then tail -40 "$RUN_DIR/logs/server-build.log"; fi
+    if [[ $toolchain_rc != 0 ]]; then tail -40 "$RUN_DIR/logs/toolchain-build.log"; fi
+    if [[ $server_rc != 0 ]]; then return "$server_rc"; fi
+    CURRENT_PACKAGE='Toolchain'
+    return "$toolchain_rc"
+}
+
 main() {
     local work_parent=${RELEASE_WORK_DIR:-"$SCRIPT_DIR/validation"}
     while [[ $# -gt 0 ]]; do
@@ -685,6 +731,7 @@ main() {
             --help|-h) usage; return;;
             --version|-v) info 'Release validation 3.0'; return;;
             --non-interactive) shift;;
+            --signed-core) SIGNED_CORE=1; shift;;
             --source-prevalidation) SOURCE_PREVALIDATION=1; shift;;
             --release-year) RELEASE_YEAR=${2:?Missing release year}; shift 2;;
             --svn-path) SVN_PATH=${2:?Missing SVN path}; shift 2;;
@@ -729,7 +776,7 @@ main() {
     CURRENT_STEP='integrity'
     # Package set is exact; reject legacy/incubating names before any build.
     local archive
-    for archive in "$DIST_DIR"/*.tar.gz; do check_package_name "$(basename "$archive")"; done
+    for archive in "${PACKAGES[@]}"; do check_package_name "$(basename "$archive")"; done
     if [[ $SOURCE_PREVALIDATION -eq 0 ]]; then
         mkdir -m 700 "$RUN_DIR/gnupg"
         curl -fsSL "$KEYS_URL" -o "$RUN_DIR/KEYS"
@@ -748,12 +795,8 @@ main() {
     CURRENT_PACKAGE='Toolchain'
     python3 "$SCRIPT_DIR/release-smoke.py" check-node "$toolchain_source"
     CURRENT_STEP='source build'
-    CURRENT_PACKAGE='Server'
-    (cd "$server_source" && mvn clean "${MAVEN_ARGS[@]}" -Dmaven.repo.local="$RUN_DIR/m2/server" && \
-        mvn package "${MAVEN_ARGS[@]}" -Dmaven.repo.local="$RUN_DIR/m2/server")
+    build_core "$server_source" "$toolchain_source"
     CURRENT_PACKAGE='Toolchain'
-    (cd "$toolchain_source" && mvn clean "${MAVEN_ARGS[@]}" -Dmaven.repo.local="$RUN_DIR/m2/toolchain" && \
-        mvn install "${MAVEN_ARGS[@]}" -Dmaven.repo.local="$RUN_DIR/m2/toolchain")
     SDK_VERIFIER="$toolchain_source/hugegraph-client/assembly/travis/verify_candidate_image_sdk.py"
     [[ -f "$SDK_VERIFIER" ]] || SDK_VERIFIER="$toolchain_source/.github/scripts/verify_candidate_image_sdk.py"
     [[ -f "$SDK_VERIFIER" ]] || { info 'Toolchain source archive is missing the release SDK verifier'; return 1; }

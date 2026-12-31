@@ -6,7 +6,7 @@ on:
       mode:
         description: Validation mode
         type: choice
-        options: [rc, source-prevalidation]
+        options: [rc, signed-core, source-prevalidation]
         default: rc
       release_version:
         description: Release version
@@ -39,7 +39,7 @@ on:
       toolchain_sha:
         description: Toolchain commit (prevalidation)
       all_platforms:
-        description: Expand source prevalidation to Linux x64, Linux Arm64 and macOS Arm64
+        description: Expand signed-core or source prevalidation to Linux x64, Linux Arm64 and macOS Arm64
         type: boolean
         default: false
   push:
@@ -71,6 +71,12 @@ jobs:
           INPUT_VERSION: ${{ inputs.release_version }}
           RELEASE_BRANCH: ${{ github.base_ref || github.ref_name }}
         run: |
+          if [[ "$MODE" == signed-core ]]; then
+            [[ "$OPTIONAL_COMPONENTS" == auto ]] || { echo "signed-core excludes extras"; exit 1; }
+            [[ "$STAGING_REPOSITORY" =~ ^https://repository\.apache\.org/content/repositories/orgapachehugegraph-[0-9]+/?$ ]] || {
+              echo "Select a specific HugeGraph staging repository"; exit 1;
+            }
+          fi
           if [[ "$MODE" == source-prevalidation && "$OPTIONAL_COMPONENTS" != auto ]]; then
             echo "The source-prevalidation workflow builds only the core packages. Use the CLI for extras."
             exit 1
@@ -89,7 +95,7 @@ jobs:
           [[ "$year" =~ ^[1-9][0-9]{3}$ ]] || { echo "Expected a four-digit release year"; exit 1; }
           echo "year=$year" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [[ "$MODE" == source-prevalidation && "$ALL_PLATFORMS" != true ]]; then
+          if [[ "$MODE" != rc && "$ALL_PLATFORMS" != true ]]; then
             echo 'value=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
           else
             echo 'value=["ubuntu-latest","ubuntu-26.04-arm","macos-latest"]' >> "$GITHUB_OUTPUT"
@@ -97,7 +103,7 @@ jobs:
 
   validate:
     needs: prepare
-    name: Validate on ${{ matrix.os }} (Java 17)
+    name: ${{ inputs.mode || 'rc' }} on ${{ matrix.os }} (Java 17)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     strategy:
@@ -170,6 +176,7 @@ jobs:
             fi
             bash dist/validate-release.sh "${args[@]}" "$RELEASE_VERSION" "$GPG_USER" "$RUNNER_TEMP/prevalidation/packages" 17
           else
+            if [[ "$MODE" == signed-core ]]; then args+=(--signed-core); fi
             case "$OPTIONAL_COMPONENTS" in
               auto) ;;
               ai) args+=(--with-ai) ;;

@@ -62,13 +62,13 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
 
 #### 1. Gremlin Traversal Changes
 
-| Change | Impact | Migration |
+| Change | Migration | Impact |
 | --- | --- | --- |
-| Removed `has(key, traversal)` | Fails with `Invalid data type of query value` in Groovy | Use `has('age', gt(30))` or `filter(__.values('age').is(gt(30)))` |
-| Removed `store()` & scoped `aggregate()` | Legacy step syntax no longer available | Use `aggregate('x')` (global) or `local(__.aggregate('x'))` (per-object) |
-| `none()` renamed to `discard()` | Avoids conflict with collection predicate `none(P)` | Replace no-arg `none()` with `discard()` |
-| Strict `by()` on missing properties | Drops vertices in `order().by()`, omits keys in `project().by()`, drops paths in `path().by()` | Wrap with `coalesce()` to supply explicit defaults |
-| `choose()` branch semantics | Runs only the first matching branch; passes elements through when unmatched | Add `Pick.none` / `Pick.unproductive` with `discard()` if filtering is needed |
+| Removed `has(key, traversal)` | Use `has('age', gt(30))` or `filter(__.values('age').is(gt(30)))` | Fails with `Invalid data type of query value` in Groovy |
+| Removed `store()` & scoped `aggregate()` | Use `aggregate('x')` (global) or `local(__.aggregate('x'))` (per-object) | Legacy step syntax no longer available |
+| `none()` renamed to `discard()` | Replace no-arg `none()` with `discard()` | Avoids conflict with collection predicate `none(P)` |
+| Strict `by()` on missing properties | Wrap with `coalesce()` to supply explicit defaults | Drops vertices in `order().by()`, omits keys in `project().by()`, drops paths in `path().by()` |
+| `choose()` branch semantics | Add `Pick.none` / `Pick.unproductive` with `discard()` if filtering is needed | Runs only the first matching branch; passes elements through when unmatched |
 {.wide .expand}
 
 > Full query comparisons and migration checklist: [HugeGraph 1.8.0 Gremlin Migration & Compatibility Guide](../guides/gremlin-migration-3.8).

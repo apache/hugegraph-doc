@@ -62,13 +62,13 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，共 **112 位贡
 
 #### 1. Gremlin 查询语法
 
-| 变更项 | 影响 | 替代写法 |
+| 变更项 | 替代写法 | 影响 |
 | --- | --- | --- |
-| 移除 `has(key, traversal)` | Groovy 下直接报错 `Invalid data type of query value` | 简单条件用 `has('age', gt(30))`；子遍历用 `filter(__.values('age').is(gt(30)))` |
-| 移除 `store()` 与带 Scope 的 `aggregate()` | 旧步骤语法不可用 | 全局收集用 `aggregate('x')`；局部收集用 `local(__.aggregate('x'))` |
-| `none()` 更名为 `discard()` | 避免与新谓词 `none(P)` 冲突 | 将无参 `none()` 改为 `discard()` |
-| `by()` 缺失属性严检 | `order().by()` 过滤顶点、`project().by()` 省略 key、`path().by()` 过滤路径 | 需保留缺失值时用 `coalesce()` 补默认值 |
-| `choose()` 分支语义 | 多条件重叠只走首个匹配分支；无匹配默认放行 | 需过滤请显式加 `Pick.none` / `Pick.unproductive` 配合 `discard()` |
+| 移除 `has(key, traversal)` | 简单条件用 `has('age', gt(30))`；子遍历用 `filter(__.values('age').is(gt(30)))` | Groovy 下直接报错 `Invalid data type of query value` |
+| 移除 `store()` 与带 Scope 的 `aggregate()` | 全局收集用 `aggregate('x')`；局部收集用 `local(__.aggregate('x'))` | 旧步骤语法不可用 |
+| `none()` 更名为 `discard()` | 将无参 `none()` 改为 `discard()` | 避免与新谓词 `none(P)` 冲突 |
+| `by()` 缺失属性严检 | 需保留缺失值时用 `coalesce()` 补默认值 | `order().by()` 过滤顶点、`project().by()` 省略 key、`path().by()` 过滤路径 |
+| `choose()` 分支语义 | 需过滤请显式加 `Pick.none` / `Pick.unproductive` 配合 `discard()` | 多条件重叠只走首个匹配分支；无匹配默认放行 |
 {.wide .expand}
 
 > 完整改写对照与细则请参阅：[HugeGraph 1.8.0 Gremlin 迁移与兼容性指南](../guides/gremlin-migration-3.8)。

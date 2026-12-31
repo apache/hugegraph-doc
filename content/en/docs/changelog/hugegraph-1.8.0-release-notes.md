@@ -27,7 +27,7 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
 | [`apache/hugegraph-toolchain`](https://github.com/apache/hugegraph-toolchain) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-toolchain/compare/1.7.0...1.8.0) | 276 | 27 (23) |
 | [`apache/hugegraph-computer`](https://github.com/apache/hugegraph-computer) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-computer/compare/1.7.0...1.8.0) | 37 | 8 (6) |
 | [`apache/hugegraph-ai`](https://github.com/apache/hugegraph-ai) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-ai/compare/1.7.0...1.8.0) | 106 | 36 (31) |
-| **Total** | — | **799** | **112 (95)** |
+| **Total** | | **799** | **112 (95)** |
 
 ### Highlights & New Features
 

@@ -77,7 +77,10 @@ python3 "$(dirname "${BASH_SOURCE[0]}")/release-smoke.py" check-node "$OUTPUT/so
 
 if [[ -n "$STAGING_REPOSITORY" ]]; then
     toolchain_source="$OUTPUT/source/apache-hugegraph-toolchain-$VERSION-src"
-    distribution="$toolchain_source/apache-hugegraph-toolchain-$VERSION"
+    # Recent Toolchain builds retain the tarball, not an exploded distribution.
+    distribution="$OUTPUT/compiled/apache-hugegraph-toolchain-$VERSION"
+    python3 "$(dirname "${BASH_SOURCE[0]}")/release-smoke.py" extract \
+        "$toolchain_source/target/apache-hugegraph-toolchain-$VERSION.tar.gz" "$OUTPUT/compiled"
     sdk_verifier="$toolchain_source/hugegraph-client/assembly/travis/verify_candidate_image_sdk.py"
     [[ -f "$sdk_verifier" ]] || sdk_verifier="$toolchain_source/.github/scripts/verify_candidate_image_sdk.py"
     python3 "$(dirname "${BASH_SOURCE[0]}")/release-smoke.py" staging-origin "$OUTPUT/m2" "$VERSION" \

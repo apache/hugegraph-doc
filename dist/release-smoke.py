@@ -512,7 +512,11 @@ def staging_origin(repository, version, distribution, staging_url):
     url_hash = hashlib.sha1(staging_url.encode()).hexdigest()
     origins = ("selected-staging", f"selected-staging-{url_hash}")
     required = {"hugegraph-common", "hg-pd-common", "hg-pd-client", "hg-pd-grpc", "hugegraph-core"}
-    for library in Path(distribution).rglob("lib/*.jar"):
+    distribution = Path(distribution)
+    require(distribution.is_dir(), f"Missing Toolchain distribution: {distribution}")
+    libraries = list(distribution.rglob("lib/*.jar"))
+    require(libraries, f"No distribution libraries found: {distribution}")
+    for library in libraries:
         if library.name.startswith(("hugegraph-client-", "hugegraph-loader-", "hugegraph-tools-")):
             require(library.name.endswith(f"-{version}.jar"), f"Mixed Toolchain version: {library.name}")
             continue

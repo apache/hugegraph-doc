@@ -22,7 +22,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from prose_only import git, prose_only
+from prose_only import git, page_is_prose, prose_only
 
 
 class ProseTest(unittest.TestCase):
@@ -38,15 +38,15 @@ class ProseTest(unittest.TestCase):
         self.archive = {"id": "1.7", "sha": "a" * 40}
         metadata = Path("build-metadata/versions.json")
         metadata.parent.mkdir()
-        metadata.write_text(json.dumps(self.manifest(self.base)))
+        metadata.write_text(json.dumps(self.manifest(self.base, schema=2)))
         git("add", str(metadata))
         git("-c", "user.name=CI", "-c", "user.email=ci@example.org", "commit", "-qm", "published")
         git("update-ref", "refs/remotes/origin/asf-site", "HEAD")
         git("reset", "--hard", self.base)
         self.page.write_text(self.original.replace("旧文案", "新文案"))
 
-    def manifest(self, sha):
-        return {"schemaVersion": 2, "versions": [{"id": "latest", "sha": sha}, self.archive]}
+    def manifest(self, sha, schema=1):
+        return {"schemaVersion": schema, "versions": [{"id": "latest", "sha": sha}, self.archive]}
 
     def commit(self):
         git("add", "-A", "content")
@@ -108,3 +108,32 @@ class ProseTest(unittest.TestCase):
         self.page.chmod(0o755)
         self.commit()
         self.assertFalse(prose_only())
+
+    def test_ordinary_edits_keep_fast_path_even_with_existing_issues(self):
+        text = self.original + "\n##Legacy\n\n| A | B |\n|---|---|\n| old | example |\n"
+        self.assertTrue(page_is_prose(self.page, text, text.replace("old", "new")))
+        styled = self.original + "\n{.wide .expand}\n"
+        self.assertTrue(page_is_prose(self.page, styled, styled.replace("旧", "新")))
+        self.assertFalse(page_is_prose(self.page, styled, styled.replace(".wide", ".cards")))
+        html = self.original + "<pre>\n##example\n</pre>\n"
+        self.assertFalse(page_is_prose(self.page, self.original, html))
+        code = self.original.replace("print(1)", "##Example\n| A | B |\n|---|")
+        self.assertTrue(page_is_prose(self.page, code, code.replace("旧", "新")))
+
+    def test_markdown_structure_requires_browsers(self):
+        for old, new in [("## Start", "Start"), ("[guide](a)", "[guide](b)"),
+                         ("text", "![diagram](x.png)"), ("**bold**", "**bold*"),
+                         ("text", "text\n==="), ("text", "- text"), ("text", "> text")]:
+            with self.subTest(new=new):
+                self.assertFalse(page_is_prose(self.page, self.original + old, self.original + new))
+
+    def test_new_damage_blocks_even_in_a_mixed_diff(self):
+        Path("app.js").write_text("console.log(1)")
+        git("add", "app.js")
+        for body, message in [("##Start", "heading marker"), ("| A | B |\n|---|", "table header"),
+                              ("```text\nexample", "unclosed code fence"), ("~~~\ntext", "unclosed code fence")]:
+            with self.subTest(body=body):
+                self.page.write_text(self.original + "\n" + body)
+                self.commit()
+                with self.assertRaisesRegex(SystemExit, "guide.md .*line .*" + message):
+                    prose_only()

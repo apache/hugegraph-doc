@@ -121,8 +121,18 @@ For pushes to `master`, it compares the checkout to the source recorded in
 `asf-site:build-metadata/versions.json`, including any unpublished changes from
 cancelled runs. Archived source commits must still match. Only edits to existing
 English or Chinese Markdown bodies under docs, blog, community or about qualify.
-Front matter and code blocks must stay unchanged. Pages containing shortcodes or
-raw HTML outside code, uncertain comparisons and manual builds take the full path.
+The comparison protects front matter, code blocks, ATX headings, lines with
+Markdown links or images, and common formatting markers. Editing a table cell
+or fixing prose beside an unchanged `{.steps}` class can still qualify.
+Shortcodes, raw HTML outside code, uncertain comparisons and manual builds take
+the full path.
+
+The same step checks added and modified plain Markdown pages for an increase in missing spaces
+after heading markers (`##` through `######`), mismatched column counts between
+pipe-delimited headers and separators, and unclosed top-level code fences.
+These errors stop the build and report the file and line. Code examples are
+excluded from heading and table checks. Existing errors do not block unrelated
+wording edits.
 
 Qualifying edits skip browser setup, AI fixtures, browser suites and advisory
 visual captures. All other builds require Chromium and focused Firefox/WebKit

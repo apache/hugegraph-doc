@@ -177,6 +177,25 @@ class ReleaseValidationTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Unresolved Hubble"):
                 check()
             self.assertIn("example@2.0.0", report.read_text())
+        absent = {**item, "status": "upstream-license-text-required", "texts": []}
+        for license_id in ("MIT", "ISC"):
+            inventory["packages"] = [{**absent, "declaredLicense": license_id}]
+            write_all()
+            check()
+            self.assertIn(f"example@2.0.0 ({license_id})", report.read_text())
+            with self.assertRaisesRegex(RuntimeError, "Missing Hubble inventory entries"):
+                check({"other": {"version": "1.0.0"}})
+        for change in ({"declaredLicense": None}, {"declaredLicense": "GPL-3.0"},
+                       {"discrepancy": "ISC vs MIT"}, {"texts": None}):
+            inventory["packages"] = [{**absent, **change}]
+            write_all()
+            with self.assertRaisesRegex(RuntimeError, "Unresolved Hubble"):
+                check()
+        inventory["packages"] = [item]
+        write_all()
+        report.unlink()
+        check()
+        self.assertFalse(report.exists())
         lock.write_text("different lock")
         with self.assertRaisesRegex(RuntimeError, "pnpm-lock"):
             check()

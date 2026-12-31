@@ -66,6 +66,12 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
 - **`hugegraph-llm-core` (standalone LLM SDK)**: Independently installable, Pydantic-only SDK for schema design and property-graph extraction.
 - **Modernized Python client (`hugegraph-python`)**: Expanded to **194 REST operations and 17 OLAP algorithms**, aligned with GraphSpace and **Python 3.10 → 3.12+** (Python client `3.9 → 3.12+`).
 
+#### HugeGraph Website & Docs (Redesigned Experience)
+- **Redesigned homepage & reading experience**: New landing page with **6 reading presets** (`Paper`, `Slate`, `GitHub`, `Ink`, `News`, `Terminal`), dark/light mode, adjustable reading width, and local browsing history.
+- **Ask AI & 30 keyboard shortcuts**: Consent-gated **Ask AI** (`Ctrl/Cmd+K`) scoped by language and version, alongside **30 single-key shortcuts** for navigation, switching languages (`X`), and command palette (`\`).
+- **Side-by-side Duo View**: Compare English and Chinese translations (`B`) or different release versions (`V`) side by side with optional **Sync Scroll**.
+- **Upgraded full-text search**: Local BM25 search now indexes body-level configuration keys and error messages across both languages with direct anchor jumps.
+
 > [!TIP]
 > **Looking Ahead**: Starting with the next release, HugeGraph plans to gradually introduce **Rust**, moving toward a full Rust-based next-generation architecture in **2.0**.
 

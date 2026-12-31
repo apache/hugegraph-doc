@@ -81,15 +81,23 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，并迎来 **74 �
 
 #### 3. 升级与数据安全核对清单
 
+> [!WARNING]
+> - **不支持混布滚动升级**：因 `hugegraph-struct` 与 OLAP 物理键（`[property ID][vertex ID]`）变更，Server、PD、Store 不可混布 `1.7.0` 与 `1.8.0`（[#3270](https://github.com/apache/hugegraph/pull/3270)）。
+> - **Hubble 元数据库不自动迁移**：不支持从 H2 `1.4.199` 自动迁移至 `2.3.232`，请使用新库启动，旧文件会保留（[toolchain#781](https://github.com/apache/hugegraph-toolchain/pull/781)）。
+
+**1.7.0 → 1.8.0 HStore 推荐升级步骤**
+
+1. 正常停机所有 `1.7.0` 的 Server、PD 与 Store 进程。
+1. 在每个已停机的 Store 上离线运行 `bin/hugegraph-store-check.sh --check`，排查遗留的 `0xFFFE` 行（[#3473](https://github.com/apache/hugegraph/pull/3473)、[#3664](https://github.com/apache/hugegraph/pull/3664)、[#3669](https://github.com/apache/hugegraph/pull/3669)）。
+1. 若使用 Docker Compose 部署，先备份数据或改用显式卷（1.7.0 使用匿名卷；[#3622](https://github.com/apache/hugegraph/pull/3622)）。
+1. 将 Server、PD、Store 同步升级至 `1.8.0` 并启动。
+{.steps .td-steps-compact}
+
 **HStore**
-- **需协同升级**：因 `hugegraph-struct` 与 OLAP 物理键（`[property ID][vertex ID]`）变更，不支持 1.7.0 与 1.8.0 混布滚动升级（[#3270](https://github.com/apache/hugegraph/pull/3270)）。
-- **离线 GraphID 检查**：启动 1.8.0 前，在已停机的 1.7.0 Store 上运行 `bin/hugegraph-store-check.sh --check`，排查遗留的 `0xFFFE` 行（[#3473](https://github.com/apache/hugegraph/pull/3473)、[#3664](https://github.com/apache/hugegraph/pull/3664)、[#3669](https://github.com/apache/hugegraph/pull/3669)）。
-- **Docker 卷提醒**：1.7.0 Docker Compose 使用匿名卷，升级前请备份或改用显式卷（[#3622](https://github.com/apache/hugegraph/pull/3622)）。
 - **写入与重试**：准备期间若 Store 节点变化，客户端会重准备整批写入（[#3586](https://github.com/apache/hugegraph/pull/3586)）。超时前 Raft 未确认时结果**未知**，重试累加等操作前请先核对数据（[#3575](https://github.com/apache/hugegraph/pull/3575)）。
 - **Schema 更新**：同一标签的并发属性追加需发往同一 Server 才会全部保留（[#3600](https://github.com/apache/hugegraph/pull/3600)）；其他 Server 通过 PD 事件刷新 Schema 缓存（仅限 Schema 元数据，[#3481](https://github.com/apache/hugegraph/pull/3481)）。
 
 **全新重构的 Hubble**
-- **H2 元数据库不自动迁移**：不支持从 H2 `1.4.199` 自动迁移至 `2.3.232`，请使用新库启动，旧文件会保留（[toolchain#781](https://github.com/apache/hugegraph-toolchain/pull/781)）。
 - **用户 CSV 导入**：如需保留首尾空白请加引号；Apache Commons CSV 会裁剪未加引号的 Unicode 空白并拒绝未闭合引号（[toolchain#1030](https://github.com/apache/hugegraph-toolchain/pull/1030)）。
 
 **Loader 与 CDC**

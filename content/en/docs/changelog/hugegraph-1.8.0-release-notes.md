@@ -81,15 +81,23 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs** and we
 
 #### 3. Upgrade & Data Safety Checklist
 
+> [!WARNING]
+> - **No mixed-version rolling upgrades**: Server, PD, and Store cannot mix `1.7.0` and `1.8.0` because `hugegraph-struct` and OLAP keys (`[property ID][vertex ID]`) changed ([#3270](https://github.com/apache/hugegraph/pull/3270)).
+> - **Hubble metadata DB does not auto-migrate**: Automatic migration from H2 `1.4.199` to H2 `2.3.232` is not supported — start with a fresh metadata DB; old files are preserved ([toolchain#781](https://github.com/apache/hugegraph-toolchain/pull/781)).
+
+**Recommended 1.7.0 → 1.8.0 HStore upgrade flow**
+
+1. Stop all `1.7.0` Server, PD, and Store processes cleanly.
+1. Run `bin/hugegraph-store-check.sh --check` offline on every stopped Store to check for legacy reserved GraphID `0xFFFE` rows ([#3473](https://github.com/apache/hugegraph/pull/3473), [#3664](https://github.com/apache/hugegraph/pull/3664), [#3669](https://github.com/apache/hugegraph/pull/3669)).
+1. If deploying with Docker Compose, back up data or switch to explicit volumes (1.7.0 used anonymous volumes; [#3622](https://github.com/apache/hugegraph/pull/3622)).
+1. Upgrade and start Server, PD, and Store together on `1.8.0`.
+{.steps .td-steps-compact}
+
 **HStore**
-- **No mixed-version rolling upgrades**: Server, PD, and Store must upgrade together because `hugegraph-struct` and OLAP keys (`[property ID][vertex ID]`) changed ([#3270](https://github.com/apache/hugegraph/pull/3270)).
-- **Pre-upgrade GraphID check**: Run `bin/hugegraph-store-check.sh --check` offline on every stopped 1.7.0 Store to check for legacy reserved GraphID `0xFFFE` rows ([#3473](https://github.com/apache/hugegraph/pull/3473), [#3664](https://github.com/apache/hugegraph/pull/3664), [#3669](https://github.com/apache/hugegraph/pull/3669)).
-- **Docker volumes**: 1.7.0 Docker Compose used anonymous volumes — back up or mount explicit volumes before upgrading ([#3622](https://github.com/apache/hugegraph/pull/3622)).
 - **Write retries**: If a Store node changes while staging a transaction, the client re-stages the full batch ([#3586](https://github.com/apache/hugegraph/pull/3586)). If a deadline expires before Raft confirms, the write outcome is **unknown** — check stored data before retrying, especially additive updates ([#3575](https://github.com/apache/hugegraph/pull/3575)).
 - **Schema updates**: Concurrent property appends to the same label are preserved when routed to the same Server ([#3600](https://github.com/apache/hugegraph/pull/3600)). Other HStore Servers refresh schema caches via PD events (schema metadata only; [#3481](https://github.com/apache/hugegraph/pull/3481)).
 
 **Hubble (rebuilt)**
-- **Fresh H2 metadata DB required**: Automatic migration from H2 `1.4.199` to H2 `2.3.232` is not supported; start with a fresh metadata DB (old files are preserved; [toolchain#781](https://github.com/apache/hugegraph-toolchain/pull/781)).
 - **User CSV import**: Quote fields if leading/trailing whitespace matters. Apache Commons CSV trims unquoted Unicode whitespace and rejects unclosed quotes ([toolchain#1030](https://github.com/apache/hugegraph-toolchain/pull/1030)).
 
 **Loader & CDC**

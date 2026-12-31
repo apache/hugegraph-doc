@@ -352,6 +352,9 @@
             },
             {
               "page": "/docs/changelog/hugegraph-1.7.0-release-notes"
+            },
+            {
+              "page": "/docs/changelog/hugegraph-1.8.0-release-notes"
             }
           ]
         },
@@ -893,6 +896,11 @@
               "page": "/docs/changelog/hugegraph-1.7.0-release-notes",
               "url": "/docs/changelog/hugegraph-1.7.0-release-notes/",
               "children": []
+            },
+            {
+              "page": "/docs/changelog/hugegraph-1.8.0-release-notes",
+              "url": "/docs/changelog/hugegraph-1.8.0-release-notes/",
+              "children": []
             }
           ]
         },
@@ -1413,6 +1421,11 @@
       "/docs/changelog/",
       "/docs/changelog/hugegraph-1.7.0-release-notes/"
     ],
+    "/docs/changelog/hugegraph-1.8.0-release-notes/": [
+      "@group/reference",
+      "/docs/changelog/",
+      "/docs/changelog/hugegraph-1.8.0-release-notes/"
+    ],
     "/docs/download/download/": [
       "@group/reference",
       "/docs/download/download/"
@@ -1565,7 +1578,8 @@
       "/docs/changelog/hugegraph-1.2.0-release-notes",
       "/docs/changelog/hugegraph-1.3.0-release-notes",
       "/docs/changelog/hugegraph-1.5.0-release-notes",
-      "/docs/changelog/hugegraph-1.7.0-release-notes"
+      "/docs/changelog/hugegraph-1.7.0-release-notes",
+      "/docs/changelog/hugegraph-1.8.0-release-notes"
     ],
     "/docs/contribution-guidelines/": [
       "/docs/contribution-guidelines/contribute",

@@ -159,7 +159,7 @@ jobs:
         run: |
           mkdir -p setup-site-tools
           cp .github/actions/setup-site-tools/action.yml setup-site-tools/action.yml
-          cp scripts/hugo_build.py setup-site-tools/hugo_build.py
+          cp scripts/hugo_build.py scripts/browser_contracts.sh setup-site-tools/
       - name: Upload resolved version manifest
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
@@ -183,7 +183,8 @@ jobs:
     timeout-minutes: 55
     permissions: { contents: read }
     outputs:
-      prose_only: ${{ steps.changes.outputs.prose_only }}
+      browser_mode: ${{ steps.changes.outputs.browser_mode || 'block' }}
+      selection: ${{ needs.prepare.outputs.selection || steps.tools.outputs.selection }}
       go_version: ${{ needs.prepare.outputs.go_version || steps.tools.outputs.go_version }}
       hugo_version: ${{ needs.prepare.outputs.hugo_version || steps.tools.outputs.hugo_version }}
       e2e_result: ${{ steps.e2e.outcome }}
@@ -215,7 +216,7 @@ jobs:
         run: |
           python3 scripts/site_toolchain.py --github-output >> "$GITHUB_OUTPUT"
           mkdir -p resolved/setup-site-tools
-          cp .github/actions/setup-site-tools/action.yml scripts/hugo_build.py resolved/setup-site-tools/
+          cp .github/actions/setup-site-tools/action.yml scripts/hugo_build.py scripts/browser_contracts.sh resolved/setup-site-tools/
           selection="$(jq -er '[.versions[].id] | join(",")' versions.json)"
           echo "selection=$selection" >> "$GITHUB_OUTPUT"
           python3 scripts/versioning.py prepare --latest-sha "$(git rev-parse HEAD)" \
@@ -256,7 +257,7 @@ jobs:
           echo "key=$(jq -r .cacheKey cache-plan.json)" >> "$GITHUB_OUTPUT"
           echo "prefix=$(jq -r .cachePrefix cache-plan.json)" >> "$GITHUB_OUTPUT"
           mv resolved-versions.json cache-plan.json resolved/
-      - name: Check for prose-only changes
+      - name: Select browser checks
         id: changes
         if: github.event_name != 'workflow_dispatch'
         env:
@@ -354,54 +355,19 @@ jobs:
       - name: Install test dependencies
         working-directory: tests/e2e
         run: npm ci
-      - name: Run non-browser checks for prose
-        if: steps.changes.outputs.prose_only == 'true'
+      - name: Run non-browser checks
+        if: steps.changes.outputs.browser_mode == 'skip' || steps.changes.outputs.browser_mode == 'defer'
         working-directory: tests/e2e
         run: npm run test:unit
-      - name: Install browsers
-        if: steps.changes.outputs.prose_only != 'true'
-        working-directory: tests/e2e
-        run: npx playwright install --with-deps chromium firefox webkit
-      - name: Build manifest-derived AI fixture
-        if: steps.changes.outputs.prose_only != 'true'
-        run: |
-          python3 scripts/versioning.py config \
-            --select latest \
-            --site-origin http://127.0.0.1:4174/ \
-            --historical-origin "$PRODUCTION_ORIGIN" \
-            --output "${RUNNER_TEMP}/ai-version-config.json"
-          python3 resolved/setup-site-tools/hugo_build.py hugo \
-            --config "hugo.yaml,${RUNNER_TEMP}/ai-version-config.json,tests/e2e/ai-enabled.yaml" \
-            --destination "${RUNNER_TEMP}/ai-site" \
-            --cleanDestinationDir --gc --minify --environment production \
-            --printPathWarnings --printI18nWarnings --logLevel info
-      - name: Build AI-disabled rollback fixture
-        if: steps.changes.outputs.prose_only != 'true'
-        run: |
-          python3 scripts/versioning.py config \
-            --select latest \
-            --site-origin http://127.0.0.1:4175/ \
-            --historical-origin "$PRODUCTION_ORIGIN" \
-            --output "${RUNNER_TEMP}/ai-disabled-version-config.json"
-          python3 resolved/setup-site-tools/hugo_build.py hugo \
-            --config "hugo.yaml,${RUNNER_TEMP}/ai-disabled-version-config.json,tests/e2e/ai-disabled.yaml" \
-            --destination "${RUNNER_TEMP}/ai-disabled-site" \
-            --cleanDestinationDir --gc --minify --environment production \
-            --printPathWarnings --printI18nWarnings --logLevel info
       - name: Run blocking browser contracts
-        if: steps.changes.outputs.prose_only != 'true'
+        if: steps.changes.outputs.browser_mode != 'skip' && steps.changes.outputs.browser_mode != 'defer'
         id: e2e
-        working-directory: tests/e2e
         env:
           SITE_ROOT: ${{ runner.temp }}/public-site
-          AI_SITE_ROOT: ${{ runner.temp }}/ai-site
-          AI_DISABLED_SITE_ROOT: ${{ runner.temp }}/ai-disabled-site
           EXPECTED_VERSIONS: ${{ needs.prepare.outputs.selection || steps.tools.outputs.selection }}
-        run: |
-          npm run test:browsers
-          npm run test:ci
+        run: bash resolved/setup-site-tools/browser_contracts.sh test:ci
       - name: Upload E2E report
-        if: ${{ !cancelled() && steps.changes.outputs.prose_only != 'true' }}
+        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: playwright-report-${{ github.run_id }}-${{ github.run_attempt }}
@@ -416,11 +382,13 @@ jobs:
   visual:
     if: >-
       !cancelled() && needs.build.result == 'success' &&
-      needs.build.outputs.prose_only != 'true'
-    needs: [prepare, build]
+      (needs.build.outputs.browser_mode == 'block' ||
+       needs.build.outputs.browser_mode == 'defer' && github.event_name == 'push' && needs.publish.result == 'success')
+    needs: [prepare, build, publish]
+    name: ${{ needs.build.outputs.browser_mode == 'defer' && 'Post-publication browser checks' || 'visual' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    continue-on-error: true
+    timeout-minutes: 55
+    continue-on-error: ${{ needs.build.outputs.browser_mode != 'defer' }}
     permissions: { contents: read }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -435,16 +403,16 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python3 scripts/capture_oink_evidence.py --pr-base "$PR_BASE_SHA" --plan >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        if: steps.upgrade-evidence.outputs.changed == 'true'
+        if: steps.upgrade-evidence.outputs.changed == 'true' || needs.build.outputs.browser_mode == 'defer'
         with:
           python-version: "3.13"
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
-        if: steps.upgrade-evidence.outputs.changed == 'true'
+        if: steps.upgrade-evidence.outputs.changed == 'true' || needs.build.outputs.browser_mode == 'defer'
         with:
           go-version: ${{ needs.build.outputs.go_version }}
           cache: true
       - name: Setup evidence compiler
-        if: steps.upgrade-evidence.outputs.changed == 'true'
+        if: steps.upgrade-evidence.outputs.changed == 'true' || needs.build.outputs.browser_mode == 'defer'
         uses: ./.github/actions/setup-site-tools
         with:
           hugo-version: ${{ needs.build.outputs.hugo_version }}
@@ -456,14 +424,38 @@ jobs:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
           name: hugegraph-site-${{ needs.prepare.outputs.artifact_prefix || 'production' }}-${{ github.run_id }}
-          path: public-site
+          path: ${{ runner.temp }}/public-site
+      - name: Install test dependencies
+        working-directory: tests/e2e
+        run: npm ci
+      - name: Check the published documentation artifact
+        if: needs.build.outputs.browser_mode == 'defer'
+        env:
+          SITE_ROOT: ${{ runner.temp }}/public-site
+          EXPECTED_VERSIONS: ${{ needs.build.outputs.selection }}
+        run: bash scripts/browser_contracts.sh test:chromium
+      - name: Upload post-publication E2E report
+        if: ${{ !cancelled() && needs.build.outputs.browser_mode == 'defer' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: playwright-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            tests/e2e/playwright-report
+            tests/e2e/test-results
+            tests/e2e/playwright-compat-report
+            tests/e2e/test-results-compat
+          retention-days: 7
+          if-no-files-found: warn
       - name: Capture advisory visual states
+        continue-on-error: true
         working-directory: tests/e2e
         env:
-          SITE_ROOT: ${{ github.workspace }}/public-site
+          SITE_ROOT: ${{ runner.temp }}/public-site
+          BROWSER_MODE: ${{ needs.build.outputs.browser_mode }}
         run: |
-          npm ci
-          npx playwright install --with-deps chromium
+          if [[ "$BROWSER_MODE" != defer ]]; then
+            npx playwright install --with-deps chromium
+          fi
           npm run test:visual
       - name: Capture paired OINK evidence
         if: ${{ !cancelled() && steps.upgrade-evidence.outputs.changed == 'true' }}
@@ -496,7 +488,8 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/master' ||
        needs.prepare.result == 'success' && needs.prepare.outputs.publish_branch != '') &&
       (needs.build.outputs.e2e_result == 'success' ||
-       github.event_name == 'push' && needs.build.outputs.prose_only == 'true' &&
+       github.event_name == 'push' &&
+       (needs.build.outputs.browser_mode == 'skip' || needs.build.outputs.browser_mode == 'defer') &&
        needs.build.outputs.e2e_result == 'skipped')
     needs: [prepare, build]
     runs-on: ubuntu-latest
@@ -511,14 +504,17 @@ jobs:
         env:
           TARGET: ${{ github.event_name == 'push' && 'asf-site' || needs.prepare.outputs.publish_branch }}
           PREFIX: ${{ needs.prepare.outputs.artifact_prefix || 'production' }}
-          PROSE_ONLY: ${{ needs.build.outputs.prose_only }}
+          BROWSER_MODE: ${{ needs.build.outputs.browser_mode }}
           E2E_RESULT: ${{ needs.build.outputs.e2e_result }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME:$GITHUB_REF:$PROSE_ONLY:$PREFIX:$TARGET" == push:refs/heads/master:true:production:asf-site ]]; then
-            test "$E2E_RESULT" = skipped
-          else
-            test "$E2E_RESULT" = success
-          fi
+          case "$BROWSER_MODE" in
+            skip|defer)
+              test "$GITHUB_EVENT_NAME:$GITHUB_REF:$PREFIX:$TARGET" = push:refs/heads/master:production:asf-site
+              test "$E2E_RESULT" = skipped
+              ;;
+            block) test "$E2E_RESULT" = success ;;
+            *) exit 1 ;;
+          esac
           case "$PREFIX:$TARGET" in
             production:asf-site|staging:asf-staging-oink) ;;
             *) exit 1 ;;

@@ -8,6 +8,8 @@ const workflow = fs.readFileSync(
   "utf8"
 );
 
+const browsers = fs.readFileSync(path.resolve(__dirname, "../../scripts/browser_contracts.sh"), "utf8");
+
 test("only publish receives write permission", () => {
   const jobsStart = workflow.indexOf("\njobs:\n");
   const jobsSource = jobsStart < 0 ? "" : workflow.slice(jobsStart + 7);
@@ -118,12 +120,14 @@ test("manual candidate sources receive the trusted tool action via prepared arti
     const helper = fs.readFileSync(path.resolve(__dirname, "../../scripts/hugo_build.py"));
     fs.mkdirSync(path.join(directory, "scripts"));
     fs.writeFileSync(path.join(directory, "scripts/hugo_build.py"), helper);
+    fs.writeFileSync(path.join(directory, "scripts/browser_contracts.sh"), browsers);
     const result = spawnSync("bash", ["-e", "-c", stepScript("Package trusted compiler setup for candidate builds")], {
       cwd: directory, env: {...process.env, BASH_ENV: ""}
     });
     assert.equal(result.status, 0, result.stderr.toString());
     assert.deepEqual(fs.readFileSync(path.join(directory, "setup-site-tools/action.yml")), action);
     assert.deepEqual(fs.readFileSync(path.join(directory, "setup-site-tools/hugo_build.py")), helper);
+    assert.equal(fs.readFileSync(path.join(directory, "setup-site-tools/browser_contracts.sh"), "utf8"), browsers);
     assert.match(stepBody("Upload resolved version manifest"), /path: \|[\s\S]*^            setup-site-tools\//m);
     // Consumers download the trusted bundle after checking out the candidate;
     // setup therefore works even when its source has no local action directory.
@@ -138,11 +142,10 @@ test("manual candidate sources receive the trusted tool action via prepared arti
 });
 
 test("AI fixtures retain strict warning checks from the trusted artifact", () => {
-  for (const name of ["Build manifest-derived AI fixture", "Build AI-disabled rollback fixture"]) {
-    const body = stepBody(name);
-    assert.match(body, /python3 resolved\/setup-site-tools\/hugo_build\.py hugo/);
-    assert.match(body, /--printPathWarnings --printI18nWarnings --logLevel info/);
-  }
+  assert.match(browsers, /python3 "\$tools\/hugo_build\.py" hugo/);
+  assert.match(browsers, /--printPathWarnings --printI18nWarnings --logLevel info/);
+  assert.match(browsers, /build_fixture enabled 4174/);
+  assert.match(browsers, /build_fixture disabled 4175/);
 });
 
 test("stage keys and the Hugo resource cache follow their own inputs", () => {
@@ -213,27 +216,29 @@ test("the build job runs blocking browser tests on its local site", () => {
   assert.doesNotMatch(workflow, /^  aggregate:/m);
   assert.match(build, /SITE_ROOT: \$\{\{ runner.temp \}\}\/public-site/);
   assert.match(build, /id: e2e/);
-  assert.match(build, /run: \|\n\s+npm run test:browsers\n\s+npm run test:ci/);
-  assert.match(build, /playwright install --with-deps chromium firefox webkit/);
+  assert.match(build, /run: bash resolved\/setup-site-tools\/browser_contracts.sh test:ci/);
+  assert.match(browsers, /playwright install --with-deps chromium firefox webkit/);
   assert.ok(build.indexOf("- name: Upload publishable site") < build.indexOf("id: e2e"));
   assert.match(build, /^    name: deploy$/m);
   assert.match(build, /^    needs: prepare$/m);
   assert.doesNotMatch(workflow, /^  deploy:/m);
   assert.match(jobBody("publish"), /needs: \[prepare, build\]/);
-  assert.match(jobBody("visual"), /needs: \[prepare, build\]/);
+  assert.match(jobBody("visual"), /needs: \[prepare, build, publish\]/);
 });
 
 test("browser gate fails early on compatibility errors and requires both suites", () => {
   const { spawnSync } = require("node:child_process");
-  const script = 'npm() { printf "%s\\n" "$*"; test "$2" != "$FAIL_SUITE"; }\n'
-    + stepScript("Run blocking browser contracts");
-  for (const failure of ["", "test:browsers", "test:ci"]) {
-    const result = spawnSync("bash", ["--noprofile", "--norc", "-p", "-e", "-c", script], {
-      encoding: "utf8", env: {...process.env, BASH_ENV: "", FAIL_SUITE: failure}
-    });
-    assert.equal(result.status === 0, failure === "", result.stderr);
-    assert.deepEqual(result.stdout.trim().split("\n"), failure === "test:browsers"
-      ? ["run test:browsers"] : ["run test:browsers", "run test:ci"]);
+  const script = 'npx() { :; }\npython3() { :; }\nnpm() { echo "$*"; test "$2" != "$FAIL_SUITE"; }\n' + browsers;
+  for (const suite of ["test:ci", "test:chromium"]) {
+    for (const failure of ["", "test:browsers", suite]) {
+      const result = spawnSync("bash", ["-c", script, "browser_contracts.sh", suite], {
+        cwd: path.resolve(__dirname, "../.."), encoding: "utf8",
+        env: {...process.env, BASH_ENV: "", RUNNER_TEMP: "/tmp", PRODUCTION_ORIGIN: "https://example.org/", FAIL_SUITE: failure}
+      });
+      assert.equal(result.status === 0, failure === "", result.stderr);
+      assert.deepEqual(result.stdout.trim().split("\n"), failure === "test:browsers"
+        ? ["run test:browsers"] : ["run test:browsers", `run ${suite}`]);
+    }
   }
 });
 
@@ -512,22 +517,23 @@ test("manual candidate tools come from immutable data, never its executable help
   }
 });
 
-test("only a positive prose decision skips browser setup, suites and visual evidence", () => {
+test("only documented changes bypass pre-publication browsers", () => {
   const build = jobBody("build");
-  assert.match(stepBody("Run non-browser checks for prose"), /if: steps\.changes\.outputs\.prose_only == 'true'[\s\S]+npm run test:unit/);
-  const browserSteps = build.slice(build.indexOf("      - name: Install browsers")).split(/\n      - /);
-  assert.equal(browserSteps.length, 5);
-  for (const step of browserSteps) assert.match(step, /if: .*steps\.changes\.outputs\.prose_only != 'true'/);
-  assert.match(stepBody("Check for prose-only changes"), /if: github\.event_name != 'workflow_dispatch'/);
-  assert.match(build, /prose_only: \$\{\{ steps\.changes\.outputs\.prose_only \}\}/);
-  assert.match(jobBody("visual"), /needs\.build\.outputs\.prose_only != 'true'/);
-  assert.match(jobBody("publish"), /github\.event_name == 'push' && needs\.build\.outputs\.prose_only == 'true' &&\s+needs\.build\.outputs\.e2e_result == 'skipped'/);
+  const visual = jobBody("visual");
+  assert.match(stepBody("Run non-browser checks"), /browser_mode == 'skip' \|\| steps.changes.outputs.browser_mode == 'defer'[\s\S]+npm run test:unit/);
+  assert.match(stepBody("Run blocking browser contracts"), /browser_mode != 'skip' && steps.changes.outputs.browser_mode != 'defer'/);
+  assert.match(stepBody("Select browser checks"), /if: github\.event_name != 'workflow_dispatch'/);
+  assert.match(build, /browser_mode: \$\{\{ steps.changes.outputs.browser_mode \|\| 'block' \}\}/);
+  assert.match(visual, /browser_mode == 'defer' && github.event_name == 'push' && needs.publish.result == 'success'/);
+  assert.match(visual, /continue-on-error: \$\{\{ needs.build.outputs.browser_mode != 'defer' \}\}/);
+  assert.match(stepBody("Check the published documentation artifact"), /browser_mode == 'defer'[\s\S]+bash scripts\/browser_contracts.sh test:chromium/);
+  assert.match(jobBody("publish"), /browser_mode == 'skip' \|\| needs.build.outputs.browser_mode == 'defer'\) &&\s+needs.build.outputs.e2e_result == 'skipped'/);
   for (const job of ["visual", "publish"]) {
     assert.match(jobBody(job), /!cancelled\(\) && needs\.build\.result == 'success'/);
   }
 });
 
-test("only an explicit production prose push can publish with skipped browsers", () => {
+test("only explicit production doc pushes can publish with skipped browsers", () => {
   const { spawnSync } = require("node:child_process");
   const os = require("node:os");
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "publication-browser-gate-"));
@@ -536,15 +542,18 @@ test("only an explicit production prose push can publish with skipped browsers",
   try {
     fs.mkdirSync(path.join(directory, "public-site/build-metadata"), {recursive: true});
     fs.writeFileSync(path.join(directory, "public-site/build-metadata/versions.json"), "{}");
-    const production = {TARGET: "asf-site", PREFIX: "production", GITHUB_REF: "refs/heads/master", GITHUB_EVENT_NAME: "push", PROSE_ONLY: "true"};
-    for (const override of [{}, {PROSE_ONLY: ""}, {PROSE_ONLY: "false"}, {GITHUB_REF: "refs/heads/other"},
-      {GITHUB_EVENT_NAME: "workflow_dispatch"}, {TARGET: "asf-staging-oink", PREFIX: "staging"}]) {
-      const fast = Object.keys(override).length === 0;
-      for (const result of ["success", "failure", "skipped", "cancelled", ""]) {
-        const child = spawnSync("bash", ["--noprofile", "--norc", "-p", "-e", "-c", stepScript("Verify fixed publication target")], {
-          cwd: directory, env: {...process.env, BASH_ENV: "", E2E_RESULT: result, ...production, ...override}
-        });
-        assert.equal(child.status === 0, result === (fast ? "skipped" : "success"), JSON.stringify({override, result}));
+    const production = {TARGET: "asf-site", PREFIX: "production", GITHUB_REF: "refs/heads/master", GITHUB_EVENT_NAME: "push"};
+    for (const override of [{}, {GITHUB_REF: "refs/heads/other"}, {GITHUB_EVENT_NAME: "workflow_dispatch"},
+      {TARGET: "asf-staging-oink", PREFIX: "staging"}]) {
+      for (const mode of ["skip", "defer", "block", ""]) {
+        for (const result of ["success", "failure", "skipped", "cancelled", ""]) {
+          const child = spawnSync("bash", ["--noprofile", "--norc", "-p", "-e", "-c", stepScript("Verify fixed publication target")], {
+            cwd: directory, env: {...process.env, BASH_ENV: "", BROWSER_MODE: mode, E2E_RESULT: result, ...production, ...override}
+          });
+          const expected = mode === "block" ? result === "success"
+            : mode !== "" && Object.keys(override).length === 0 && result === "skipped";
+          assert.equal(child.status === 0, expected, JSON.stringify({override, mode, result}));
+        }
       }
     }
   } finally {

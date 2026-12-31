@@ -22,7 +22,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from prose_only import git, page_is_prose, prose_only
+from prose_only import browser_mode, git, page_is_prose
 
 
 class ProseTest(unittest.TestCase):
@@ -59,13 +59,13 @@ class ProseTest(unittest.TestCase):
 
     def test_body_only_on_push_and_pr(self):
         self.commit()
-        self.assertTrue(prose_only())
+        self.assertEqual(browser_mode(), "skip")
         with patch.dict(os.environ, GITHUB_EVENT_NAME="pull_request", PR_BASE_SHA=self.base):
-            self.assertTrue(prose_only())
+            self.assertEqual(browser_mode(), "skip")
         with patch.dict(os.environ, GITHUB_EVENT_NAME="workflow_dispatch"):
-            self.assertFalse(prose_only())
+            self.assertEqual(browser_mode(), "block")
         with patch.dict(os.environ, GITHUB_REF="refs/heads/other"):
-            self.assertFalse(prose_only())
+            self.assertEqual(browser_mode(), "block")
 
     def test_unpublished_change_is_included(self):
         Path("script.js").write_text("alert(1)")
@@ -73,16 +73,16 @@ class ProseTest(unittest.TestCase):
         self.commit()
         self.page.write_text(self.original + "More prose")
         self.commit()
-        self.assertFalse(prose_only())
+        self.assertEqual(browser_mode(), "block")
 
     def test_uncertain_baseline_or_archive_drift(self):
         self.commit()
         self.archive["sha"] = "b" * 40
         self.page.write_text(self.original + "More prose")
         self.commit()
-        self.assertFalse(prose_only())
+        self.assertEqual(browser_mode(), "block")
         Path("resolved/resolved-versions.json").write_text("invalid")
-        self.assertFalse(prose_only())
+        self.assertEqual(browser_mode(), "block")
 
     def test_non_prose_changes(self):
         for text in ["<script>run()</script>", "{{< card >}}", "{.wide}", "[x](javascript:run())",
@@ -91,23 +91,23 @@ class ProseTest(unittest.TestCase):
                 field = "title: Guide" if text.startswith("title") else "print(1)" if text == "print(2)" else "旧文案"
                 self.page.write_text(self.original.replace(field, text))
                 self.commit()
-                self.assertFalse(prose_only())
+                self.assertEqual(browser_mode(), "defer")
 
     def test_new_deleted_renamed_and_executable_files(self):
         new = self.page.with_name("new.md")
         new.write_text(self.original)
         self.commit()
-        self.assertFalse(prose_only())
+        self.assertEqual(browser_mode(), "defer")
         self.page.unlink()
         self.commit()
-        self.assertFalse(prose_only())
+        self.assertEqual(browser_mode(), "defer")
         new.unlink()
         self.commit()
-        self.assertFalse(prose_only())
+        self.assertEqual(browser_mode(), "defer")
         self.page.write_text(self.original + "More prose")
         self.page.chmod(0o755)
         self.commit()
-        self.assertFalse(prose_only())
+        self.assertEqual(browser_mode(), "block")
 
     def test_ordinary_edits_keep_fast_path_even_with_existing_issues(self):
         text = self.original + "\n##Legacy\n\n| A | B |\n|---|---|\n| old | example |\n"
@@ -136,4 +136,40 @@ class ProseTest(unittest.TestCase):
                 self.page.write_text(self.original + "\n" + body)
                 self.commit()
                 with self.assertRaisesRegex(SystemExit, "guide.md .*line .*" + message):
-                    prose_only()
+                    browser_mode()
+
+    def test_component_and_link_context(self):
+        for component in ("`Consumer<Client.Builder>`", "<https://example.org>",
+                          "{{< release-card >}}", "{{< tabs >}}\ntext\n{{< /tabs >}}",
+                          "<div>\ntext\n</div>", '<img src="logo.png">', "<pre>\n##example\n</pre>"):
+            with self.subTest(component=component):
+                text = self.original + component + "\n\n> - Fix typo [#42](https://example.org/42)\n"
+                self.assertTrue(page_is_prose(self.page, text, text.replace("typo", "wording")))
+                self.assertFalse(page_is_prose(self.page, text, text.replace("/42)", "/43)")))
+                self.assertFalse(page_is_prose(self.page, text, text.replace("> - ", "")))
+                self.assertFalse(page_is_prose(self.page, text, text.replace("> - ", "> ")))
+                self.assertFalse(page_is_prose(self.page, text, text.replace(component, "")))
+                if "text" in component:
+                    self.assertFalse(page_is_prose(self.page, text, text.replace("text", "changed")))
+
+    def test_release_note_with_refreshed_navigation_stats(self):
+        script = Path("scripts/versioning.py")
+        nav = Path("data/docs_nav.json")
+        script.parent.mkdir()
+        nav.parent.mkdir()
+        source = 'header = 1\nDOCS_NAV_EXPECTED_STATS = {\n        "pages": 100,\n}\n'
+        script.write_text(source)
+        nav.write_text("{}")
+        git("add", "data", "scripts")
+        base = self.commit()
+        with patch.dict(os.environ, GITHUB_EVENT_NAME="pull_request", PR_BASE_SHA=base):
+            self.page.write_text(self.original + "New release")
+            nav.write_text('{"page": "new"}')
+            script.write_text(source.replace("100", "101"))
+            git("add", "data", "scripts")
+            self.commit()
+            self.assertEqual(browser_mode(), "defer")
+            script.write_text(source.replace("100", "101") + "run()\n")
+            git("add", "scripts")
+            self.commit()
+            self.assertEqual(browser_mode(), "block")

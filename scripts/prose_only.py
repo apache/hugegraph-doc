@@ -14,7 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Allow browser-free builds only for edits to existing Markdown prose."""
+"""Decide whether browsers run before publication, after it, or not at all."""
 
 import json
 import os
@@ -62,8 +62,10 @@ def inspect_page(text):
     protected = [text[:front.end]]
     issues = {}
     previous = ""
-    if "{{" in text:
-        return None, {}
+    # Compare component content, including inner lines, without disqualifying
+    # prose elsewhere on the page. Unknown multiline markup defers to browsers.
+    closers = []
+    paired = set(re.findall(r"\{\{[<%]\s*/([\w-]+)", text))
 
     def unclosed(start):
         issues["unclosed code fence"] = [offset + start]
@@ -74,13 +76,27 @@ def inspect_page(text):
             protected.append(line)
             previous = ""
             continue
-        # Existing OINK classes such as {.steps} are common on otherwise plain pages.
-        if re.fullmatch(r"\s*\{(?:\.[\w-]+\s*)+\}\s*", line):
+        if closers or "<" in line or "{" in line:
             protected.append(line)
             previous = ""
+            markup = re.sub(r"`[^`\n]*`|<https?://[^>]+>", "", line, flags=re.I)
+            if closers and closers[-1] in markup.lower():
+                closers.pop()
+                continue
+            if ("{{" in markup and "}}" not in markup) or ("<" in markup and ">" not in markup):
+                return None, {}
+            for name in re.findall(r"\{\{[<%]\s*([\w-]+)", markup):
+                if name in paired and f"/{name} " not in markup:
+                    closers.append(f"/{name.lower()} ")
+            # Preserve raw HTML bodies as well as opening tags and attributes.
+            html = re.sub(r"\{\{.*?\}\}", "", markup.lower())
+            if "<!--" in html and "-->" not in html:
+                closers.append("-->")
+            for name in re.findall(r"<([a-z][\w-]*)\b", html):
+                if name not in {"br", "hr", "img", "input", "source", "wbr"} and f"</{name}>" not in html:
+                    closers.append(f"</{name}>")
             continue
-        if re.search(r"<|\{|\b(?:javascript|data|vbscript)\s*:", line, re.I):
-            # Markdown inside raw HTML may be literal (for example, in <pre>).
+        if re.search(r"\b(?:javascript|data|vbscript)\s*:", line, re.I):
             return None, {}
         if re.match(r"^ {0,3}#{2,6}[^#\s]", line):
             issues.setdefault("missing space after heading marker", []).append(number)
@@ -90,15 +106,22 @@ def inspect_page(text):
                     and previous.count("|") != row.count("|")):
                 issues.setdefault("table header and separator have different widths", []).append(number)
             protected.append(row)
-        elif re.match(r"^ {0,3}#{1,6}(?:\s|$)", line) or "[" in line or "]" in line:
-            # Headings generate anchors. Links and images can change destinations.
+        elif re.match(r"^ {0,3}#{1,6}(?:\s|$)", line):
+            # Headings generate anchors.
             protected.append(line)
         elif re.fullmatch(r" {0,3}(?:=+|-+)\s*", line):
             protected.append((previous, row))  # Setext headings
-        elif markers := re.findall(r"^ {0,3}(?:>|(?:[-+*]|\d{1,9}[.)])(?=\s))|[|`*~]|_{2,}", line):
-            protected.append(markers)
+        else:
+            # Keep list and quote prefixes even on release notes ending in a PR link.
+            prefix = re.match(r"^(?: {0,3}>[ \t]?)*(?: {0,3}(?:[-+*]|\d{1,9}[.)])(?=\s))?", line)[0]
+            markers = re.findall(r"[|`*~]|_{2,}", line)
+            links = re.findall(r"!?\[[^\[\]]*\]\([^()]*\)", line)
+            if len(links) != line.count("[") or len(links) != line.count("]"):
+                protected.append(line)
+            elif prefix or links or markers:
+                protected.append((prefix, links, markers))
         previous = row
-    return protected, issues
+    return (None if closers else protected), issues
 
 
 def page_is_prose(path, before, after):
@@ -111,36 +134,58 @@ def page_is_prose(path, before, after):
     return old is not None and old == new
 
 
-def prose_only():
+def navigation_stats_only(before, after):
+    """Only literal counts and fingerprints in the pinned navigation table may vary."""
+    def mask(source):
+        prefix, marker, tail = source.partition("\nDOCS_NAV_EXPECTED_STATS = {\n")
+        stats, end, suffix = tail.partition("\n}\n")
+        if not marker or not end:
+            return None
+        stats = re.sub(r'(?m)^(        "(?:pages|removed)": )\d+,$', r'\1N,', stats)
+        stats = re.sub(r'(?m)^(        "treeSha256": )"[0-9a-f]{64}",$', r'\1HASH,', stats)
+        return prefix, stats, suffix
+
+    old = mask(before)
+    return old is not None and old == mask(after)
+
+
+def browser_mode():
     try:
         base = comparison_base()
         if not base or not SHA_RE.fullmatch(base):
-            return False
+            return "block"
         git("merge-base", "--is-ancestor", base, "HEAD")
-        # NUL delimiters preserve unusual paths. Require normal files on both
-        # sides and reject additions, removals, mode changes and renames.
         changes = git("diff", "--raw", "-z", "--no-renames", base, "HEAD", "--")
-        if not changes:
-            return False
         entries = iter(changes.rstrip("\0").split("\0"))
+        pages = set()
+        other = set()
         only_prose = True
         for header, path in zip(entries, entries, strict=True):
+            old, new, _, _, status = header[1:].split()
+            if (old, new, status) not in {("100644", "100644", "M"), ("000000", "100644", "A"),
+                                         ("100644", "000000", "D")}:
+                return "block"
             if not re.fullmatch(r"content/(cn|en)/(docs|blog|community|about)/[^\n]+\.md", path):
-                only_prose = False
+                other.add(path if status == "M" else "non-modification")
                 continue
-            if not header.startswith(":100644 100644 ") or not header.endswith(" M"):
+            pages.add(path)
+            before = git("show", f"{base}:{path}") if status != "A" else ""
+            after = git("show", f"HEAD:{path}") if status != "D" else ""
+            if not page_is_prose(path, before, after):
                 only_prose = False
-                if header.startswith(":000000 100644 ") and header.endswith(" A"):
-                    page_is_prose(path, "", git("show", f"HEAD:{path}"))
-                continue
-            # Inspect other modified pages even when a mixed diff already needs browsers.
-            if not page_is_prose(path, git("show", f"{base}:{path}"), git("show", f"HEAD:{path}")):
-                only_prose = False
-        return only_prose
+
+        if not pages:
+            return "block"
+        if not other:
+            return "skip" if only_prose else "defer"
+        # A release note may also register a page and refresh its pinned stats.
+        if other == {"data/docs_nav.json", "scripts/versioning.py"} and navigation_stats_only(
+                git("show", f"{base}:scripts/versioning.py"), git("show", "HEAD:scripts/versioning.py")):
+            return "defer"
     except (OSError, subprocess.CalledProcessError, ValueError, KeyError, TypeError, IndexError):
-        print("Cannot establish a prose-only diff. Running browser tests.", file=sys.stderr)
-        return False
+        print("Cannot establish a documentation diff. Requiring browser checks.", file=sys.stderr)
+    return "block"
 
 
 if __name__ == "__main__":
-    print(f"prose_only={str(prose_only()).lower()}")
+    print(f"browser_mode={browser_mode()}")

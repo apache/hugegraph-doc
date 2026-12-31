@@ -119,26 +119,32 @@ trusted `prepare` job. Only `publish` receives write permission.
 For pull requests, `scripts/prose_only.py` checks changes since the merge base.
 For pushes to `master`, it compares the checkout to the source recorded in
 `asf-site:build-metadata/versions.json`, including any unpublished changes from
-cancelled runs. Archived source commits must still match. Only edits to existing
-English or Chinese Markdown bodies under docs, blog, community or about qualify.
-The comparison protects front matter, code blocks, ATX headings, lines with
-Markdown links or images, and common formatting markers. Editing a table cell
-or fixing prose beside an unchanged `{.steps}` class can still qualify.
-Shortcodes, raw HTML outside code, uncertain comparisons and manual builds take
-the full path.
+cancelled runs. Archived source commits must still match. All paths require
+the validated site and Node checks to pass before publication.
 
-The same step checks added and modified plain Markdown pages for an increase in missing spaces
+| Changes | Browser checks |
+| --- | --- |
+| Wording in existing English or Chinese Markdown under docs, blog, community or about | Skip browsers and visual captures when protected markup stays unchanged. |
+| Page additions, removals, headings, links, code blocks or component changes in those directories | Run once after a successful push publication. PRs build and validate without browsers. |
+| Site code, other mixed changes, unknown baselines or manual dispatches | Require browsers before publication. |
+
+The classifier compares component lines and bodies, so a release card elsewhere on
+the page does not disqualify a typo fix. A release note may include edits to
+`data/docs_nav.json` and updates to the literal page counts, removal counts and
+tree hashes in `DOCS_NAV_EXPECTED_STATS`. This combination uses post-publication
+checks. Any other change to the script requires browsers before publication.
+
+The same step checks added and modified Markdown for an increase in missing spaces
 after heading markers (`##` through `######`), mismatched column counts between
 pipe-delimited headers and separators, and unclosed top-level code fences.
-These errors stop the build and report the file and line. Code examples are
-excluded from heading and table checks. Existing errors do not block unrelated
-wording edits.
+These errors stop the build and report the file and line. Existing counts are
+the baseline. Code examples are excluded from heading and table checks.
 
-Qualifying edits skip browser setup, AI fixtures, browser suites and advisory
-visual captures. All other builds require Chromium and focused Firefox/WebKit
-checks to pass before publication. Visual captures remain advisory. For a test
-failure, rerun failed jobs after inspecting the cause. Artifact names remain
-stable within the run.
+The read-only post-publication job downloads the same artifact published to
+`asf-site`. A failed browser suite marks the workflow red and leaves the site
+live. Inspect the Playwright report and fix or revert the source change on
+`master` as appropriate. Visual captures remain advisory. A newer push may
+cancel a superseded run, including unfinished post-publication checks.
 
 ## SeaTunnel documentation versions
 

@@ -53,51 +53,171 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，并迎来 **74 �
 
 ### 升级与兼容性重点（Breaking Changes） {.update tags="Gremlin, 配置, 客户端"}
 
-#### 1. Gremlin 查询语法重要破坏性变更
-- **移除 `has(key, traversal)` 重载**：Groovy 下旧写法在 HugeGraph 1.8 下会因强类型校验直接抛出 `Invalid data type of query value` 异常报错（纯 TinkerGraph 下会返回空结果）。简单条件直写谓词 `has('age', gt(30))`，复杂过滤改用 `filter(__.values('age').is(gt(30)))`。
-- **移除 `store()` 与带 Scope 的 `aggregate()`**：全局贪心收集统一改用 `aggregate('x')`，局部/逐对象收集改用 `local(__.aggregate('x'))`。
-- **无参 `none()` 更名为 `discard()`**：丢弃输入遍历必须使用 `discard()`（避免与新集合过滤 `none(P)` 冲突）。
-- **`by()` 缺失属性严检**：缺失属性在 `order().by()` 下直接过滤顶点，在 `project().by()` 下不再返回该 key，在 `path().by()` 下直接过滤路径；需保留缺失字段请在 `by()` 中显式使用 `coalesce()` 补默认值。
-- **`choose()` 分支语义收敛**：多条件重叠仅执行首个匹配分支；无匹配或属性缺失默认原样放行穿透（需过滤请显式加 `Pick.none` / `Pick.unproductive` 分支配合 `discard()`）。
+#### 1. Gremlin 查询语法
 
-> 完整改写代码对照与全量细则速查表请参阅：[HugeGraph 1.8.0 Gremlin 迁移与兼容性指南](../guides/gremlin-migration-3.8)。
+| 变更项 | 影响 | 替代写法 |
+| --- | --- | --- |
+| 移除 `has(key, traversal)` | Groovy 下直接报错 `Invalid data type of query value` | 简单条件用 `has('age', gt(30))`；子遍历用 `filter(__.values('age').is(gt(30)))` |
+| 移除 `store()` 与带 Scope 的 `aggregate()` | 旧步骤语法不可用 | 全局收集用 `aggregate('x')`；局部收集用 `local(__.aggregate('x'))` |
+| `none()` 更名为 `discard()` | 避免与新谓词 `none(P)` 冲突 | 将无参 `none()` 改为 `discard()` |
+| `by()` 缺失属性严检 | `order().by()` 过滤顶点、`project().by()` 省略 key、`path().by()` 过滤路径 | 需保留缺失值时用 `coalesce()` 补默认值 |
+| `choose()` 分支语义 | 多条件重叠只走首个匹配分支；无匹配默认放行 | 需过滤请显式加 `Pick.none` / `Pick.unproductive` 配合 `discard()` |
 
-#### 2. 服务端配置、基础模块与客户端兼容
-- **Java 17 与 Python 3.12+**：Server、PD、Store、Toolchain（Client、Loader、Tools、Hubble、CDC、Spark Connector）与 Computer 统一要求 **Java 17** 运行与构建环境（[hugegraph#3261](https://github.com/apache/hugegraph/pull/3261)、[toolchain#783](https://github.com/apache/hugegraph-toolchain/pull/783)、[computer#363](https://github.com/apache/hugegraph-computer/pull/363)）。`hugegraph-ai` 最低运行版本提升至 **Python 3.12+**（支持 3.12–3.14；[ai#389](https://github.com/apache/hugegraph-ai/pull/389)）。
-- **共享基础模块（`hugegraph-struct`）**：共享的 ID、Schema 元数据、查询、索引及编解码器迁入 `hugegraph-struct`（[hugegraph#3270](https://github.com/apache/hugegraph/pull/3270)、[hugegraph#3257](https://github.com/apache/hugegraph/pull/3257)）。自定义插件与扩展需迁移包路径（`id`、`struct.schema`、`query`、`serializer`、`structure.Index`、`exception.HugeException`、`backend.Shard`、`backend.BackendColumn`），更新 `classImports`（`IdGenerator`），并适配变更后的 SPI 与异常名（`HubbleException`、`ClientNotSupportException`）。详见[共享基础模块迁移指南](../guides/shared-foundation-migration)。
-- **默认启用 Groovy 脚本策略（`policy`）**：Server 和 Store 默认启用 `-Dhugegraph.script.security.mode=policy`（[hugegraph#3597](https://github.com/apache/hugegraph/pull/3597)），拒绝已安装的 JVM `SecurityManager`，要求 `EXECUTE` 图权限，将同步 `evaluationTimeout` 上限限制为 `30000` ms，并新增 `task.gremlin_timeout`（默认 `300` s）。临时回退参数：`-Dhugegraph.script.security.mode=legacy`。升级步骤见[安全升级指南](/cn/docs/guides/security/#groovy-script-policies)。
-- **Serializer 类名迁移**：`conf/gremlin-server.yaml` 中序列化器包路径由 `org.apache.tinkerpop.gremlin.driver.ser.*` 迁移至 `org.apache.tinkerpop.gremlin.util.ser.*`。
-- **HugeGraph Client 1.5.0**：服务端提供向后兼容适配，1.5.0 客户端常规 CRUD 与 Schema 操作可正常连通 1.8.0；但 Gremlin 查询因别名缺少 GraphSpace 前缀会执行失败，且鉴权路径变更，需升级客户端或改用 HTTP 接口。Hubble 的 Schema 克隆改用显式 Server 1.8.0 接口（旧版服务端返回 `404`；[toolchain#870](https://github.com/apache/hugegraph-toolchain/pull/870)）。
-- **移除遗留后端、单机 API 与开发路由**：移除遗留后端模块（MySQL/PG/Cassandra 等）、`ConfigAuthenticator` 及旧版 master-worker 调度代码（[hugegraph#3116](https://github.com/apache/hugegraph/pull/3116)、[hugegraph#2927](https://github.com/apache/hugegraph/pull/2927)、[hugegraph#3082](https://github.com/apache/hugegraph/pull/3082)、[hugegraph#3244](https://github.com/apache/hugegraph/pull/3244)、[hugegraph#3246](https://github.com/apache/hugegraph/pull/3246)）。单机模式禁用 `GraphSpaceAPI` 与 `ManagerAPI`（[hugegraph#2966](https://github.com/apache/hugegraph/pull/2966)）。PD 和 Store 的 `/test` 开发路由默认关闭（需通过 `pd.debug-rest.enabled: true` / `-Dapp.debug-rest.enabled=true` 显式开启；[hugegraph#3551](https://github.com/apache/hugegraph/pull/3551)）。
-- **不再默认捆绑的可选依赖**：默认发行包不再捆绑 GPLv3 的 `word-1.3.jar`（[hugegraph#3295](https://github.com/apache/hugegraph/pull/3295)）；配置了 `search.text_analyzer=word` 的图只需将 `word-1.3.jar` 放入 Server 的 `lib/` 目录即可继续使用，或切换为内置 IK/SmartCN（切换分词器后需重建搜索索引）。`hugegraph-ai` 移除了 `python-igraph`（[ai#314](https://github.com/apache/hugegraph-ai/pull/314)）。
+> 完整改写对照与细则请参阅：[HugeGraph 1.8.0 Gremlin 迁移与兼容性指南](../guides/gremlin-migration-3.8)。
 
-#### 3. 升级、恢复与数据安全核对清单
-- **Server/PD/Store 需协同升级**：由于 `hugegraph-struct` 重构及 HStore OLAP 物理键格式变更（`[property ID][vertex ID]`），不支持 1.7.0 与 1.8.0 混布滚动升级（[hugegraph#3270](https://github.com/apache/hugegraph/pull/3270)）。
-- **HStore 1.7.0 → 1.8.0 GraphID 检查与 Docker 卷提醒**：启动 1.8.0 前，请对每个已停机的 1.7.0 Store 离线运行 `bin/hugegraph-store-check.sh --check`，以检测遗留的保留 GraphID `0xFFFE` 行（[hugegraph#3473](https://github.com/apache/hugegraph/pull/3473)、[hugegraph#3430](https://github.com/apache/hugegraph/pull/3430)、[hugegraph#3664](https://github.com/apache/hugegraph/pull/3664)、[hugegraph#3669](https://github.com/apache/hugegraph/pull/3669)）。另需注意 1.7.0 的 Docker Compose 使用了匿名卷（[hugegraph#3622](https://github.com/apache/hugegraph/pull/3622)）。
-- **HStore 写入与 Schema 更新**：
-  - 事务准备期间如果 Store 节点发生变化，客户端会在发送前重新准备整批写入（[hugegraph#3586](https://github.com/apache/hugegraph/pull/3586)）。
-  - 如果超时前 Raft 尚未确认写入，写入结果为**未知**。重试前请先核对库中数据，尤其要避免重复累加（[hugegraph#3575](https://github.com/apache/hugegraph/pull/3575)）。
-  - 同一台 Server 收到并发请求时，向同一个顶点标签或边标签追加的属性可以同时保留（[hugegraph#3600](https://github.com/apache/hugegraph/pull/3600)）。对同一标签的并发修改仍应发往同一台 Server。
-  - 使用 HStore 时，其他 Server 会通过 PD 事件刷新 Schema 缓存（[hugegraph#3481](https://github.com/apache/hugegraph/pull/3481)）。这项改动仅适用于 Schema 元数据。
-- **Hubble V2 元数据库与用户 CSV 导入**：**不支持从旧版 H2 `1.4.199` 自动迁移元数据至 H2 `2.3.232`**，请使用全新元数据库启动（旧文件会保留；[toolchain#781](https://github.com/apache/hugegraph-toolchain/pull/781)）。批量导入用户时，如需保留字段首尾的空白字符，请用引号包裹字段：Hubble 改用 Apache Commons CSV，会去除未加引号字段首尾的 Unicode 空白字符，并拒绝引号未闭合的输入（[toolchain#1030](https://github.com/apache/hugegraph-toolchain/pull/1030)）。
-- **Loader 续传与 CDC 行为变更**：
-  - 在 CDC Loader（Flink `2.2.1` / CDC `3.6.0-2.2`）中，变更主键身份的 `UPDATE` 会在写入/删除前直接失败（[toolchain#786](https://github.com/apache/hugegraph-toolchain/pull/786)）。
-  - 使用 Loader 默认设置导入一份未压缩的本地 CSV 输入（文件或目录）时，每个文件分别记录进度。达到读取上限或正常停机后，移除读取上限并设置 `--incremental-mode true`，保持映射、输入、目标图和进度目录不变（[toolchain#1021](https://github.com/apache/hugegraph-toolchain/pull/1021)）。如果进程被强制终止、停机超时或写入结果不确定，请先核对图中数据再续传。该[续传流程](https://github.com/apache/hugegraph-toolchain/blob/9b920563b5/hugegraph-loader/README.md#resume-a-local-csv-import)不适用于分片文件、压缩文件、直写模式或恢复模式，也不适用于单独导入顶点、清空数据、指定输入范围、过滤顶点、限制边数或生成短 ID。
-  - 使用 `--failure-mode true` 重放失败行时，源文件的续传进度保持不变。完整重放后，已完成的输入会留下空的 `.error` 文件，下次重放会跳过它。每个目标图请使用独立的失败记录目录，不设置文件范围和读取上限，且实际重放会拒绝 `--clear-all-data`（[toolchain#1022](https://github.com/apache/hugegraph-toolchain/pull/1022)）。相同的失败行只留一条记录，重放前请对照原始输入核对次数；中断后重试累加操作前，请先核对图中数据和失败记录。
-  - 启用顶点预过滤时，Loader 按导入任务和顶点标签分别记录 ID（[toolchain#979](https://github.com/apache/hugegraph-toolchain/pull/979)）。
-- **Computer / Vermeer**：Vermeer Master 会拒绝版本不匹配的 Worker，请同步部署 `1.8.0` 的 Master 与 Worker 镜像（[computer#370](https://github.com/apache/hugegraph-computer/pull/370)）。请将现有 Triangle Count 输出属性键由 `INT` 迁移为 `LONG`（[computer#377](https://github.com/apache/hugegraph-computer/pull/377)），并将 Cycle Detection 布尔输出键由 `TEXT` 迁移为 `INT`（[computer#380](https://github.com/apache/hugegraph-computer/pull/380)）。原任务集合路径的 `POST` 请求现返回 HTTP `405`，请改用 `/api/v1/tasks/create`（[computer#368](https://github.com/apache/hugegraph-computer/pull/368)）。注意停止脚本不再按主机级进程名匹配终止进程（[computer#390](https://github.com/apache/hugegraph-computer/pull/390)）。
-- **HugeGraph AI / Python Client**：PyPI 包名恢复为 `hugegraph-python`（[ai#374](https://github.com/apache/hugegraph-ai/pull/374)）；最低支持 Server `1.5.0`（[ai#320](https://github.com/apache/hugegraph-ai/pull/320)）；新 API 统一使用 `snake_case`，并移除 manager 级 `close()` 方法（[ai#392](https://github.com/apache/hugegraph-ai/pull/392)）。`hugegraph-ml` 保持 `1.7.0` 版本（[ai#379](https://github.com/apache/hugegraph-ai/pull/379)）。`hugegraph-ai` 中重复的 RAG Helm Chart 已下线，请迁移至统一的 HugeGraph 系统 Helm Chart（[ai#393](https://github.com/apache/hugegraph-ai/pull/393)）。外部环境变量与 Secrets 现优先于 `.env` 文件，启动时不再回写挂载配置文件（[ai#396](https://github.com/apache/hugegraph-ai/pull/396)）。
+#### 2. 运行环境、配置与客户端兼容
+
+| 变更项 | 主要变化 | 迁移建议 |
+| --- | --- | --- |
+| **Java 17 / Python 3.12+** | Server、PD、Store、Toolchain、Computer 统一要求 **Java 17**；`hugegraph-ai` 要求 **Python 3.12–3.14** ([#3261](https://github.com/apache/hugegraph/pull/3261)、[toolchain#783](https://github.com/apache/hugegraph-toolchain/pull/783)、[computer#363](https://github.com/apache/hugegraph-computer/pull/363)、[ai#389](https://github.com/apache/hugegraph-ai/pull/389)) | 升级运行与构建环境 |
+| **共享基础模块（`hugegraph-struct`）** | 共享 ID、Schema、查询、索引与编解码迁入 `hugegraph-struct`；SPI 与异常名调整（`HubbleException`、`ClientNotSupportException`）（[#3270](https://github.com/apache/hugegraph/pull/3270)） | 更新插件包路径与 `classImports`（`IdGenerator`），详见[迁移指南](../guides/shared-foundation-migration) |
+| **Groovy 脚本策略** | 默认启用 `policy` 模式：拒绝 JVM `SecurityManager`、要求 `EXECUTE` 权限、同步超时上限 `30000` ms，新增 `task.gremlin_timeout`（默认 `300` s）（[#3597](https://github.com/apache/hugegraph/pull/3597)） | 按需授予 `EXECUTE`；临时回退可设 `legacy`（[安全指南](/cn/docs/guides/security/#groovy-script-policies)） |
+| **Serializer 类名** | 包路径由 `...driver.ser.*` 迁至 `...util.ser.*` | 更新 `conf/gremlin-server.yaml` 中的类名 |
+| **Client 1.5.0 与 Schema 克隆** | 常规 CRUD/Schema 可用；Gremlin 因缺少 GraphSpace 别名会失败，鉴权路径变更；Hubble Schema 克隆调用 1.8.0 新接口（旧版返回 `404`；[toolchain#870](https://github.com/apache/hugegraph-toolchain/pull/870)） | 升级客户端或改用 HTTP 接口 |
+| **移除遗留 API 与开发路由** | 移除旧后端、`ConfigAuthenticator` 与旧调度器（[#3116](https://github.com/apache/hugegraph/pull/3116)、[#2927](https://github.com/apache/hugegraph/pull/2927)）；单机禁用 `GraphSpaceAPI`/`ManagerAPI`（[#2966](https://github.com/apache/hugegraph/pull/2966)）；PD/Store `/test` 默认关闭（[#3551](https://github.com/apache/hugegraph/pull/3551)） | 仅调试时显式开启 `pd.debug-rest.enabled: true` / `-Dapp.debug-rest.enabled=true` |
+| **可选依赖移除** | Server 不再默认捆绑 GPLv3 `word-1.3.jar`（[#3295](https://github.com/apache/hugegraph/pull/3295)）；`hugegraph-ai` 移除 `python-igraph`（[ai#314](https://github.com/apache/hugegraph-ai/pull/314)） | 使用 `word` 分词需自行放入 `lib/`，或改用 IK/SmartCN 并重建搜索索引 |
+
+#### 3. 升级与数据安全核对清单
+
+**HStore**
+- **需协同升级**：因 `hugegraph-struct` 与 OLAP 物理键（`[property ID][vertex ID]`）变更，不支持 1.7.0 与 1.8.0 混布滚动升级（[#3270](https://github.com/apache/hugegraph/pull/3270)）。
+- **离线 GraphID 检查**：启动 1.8.0 前，在已停机的 1.7.0 Store 上运行 `bin/hugegraph-store-check.sh --check`，排查遗留的 `0xFFFE` 行（[#3473](https://github.com/apache/hugegraph/pull/3473)、[#3664](https://github.com/apache/hugegraph/pull/3664)、[#3669](https://github.com/apache/hugegraph/pull/3669)）。
+- **Docker 卷提醒**：1.7.0 Docker Compose 使用匿名卷，升级前请备份或改用显式卷（[#3622](https://github.com/apache/hugegraph/pull/3622)）。
+- **写入与重试**：准备期间若 Store 节点变化，客户端会重准备整批写入（[#3586](https://github.com/apache/hugegraph/pull/3586)）。超时前 Raft 未确认时结果**未知**，重试累加等操作前请先核对数据（[#3575](https://github.com/apache/hugegraph/pull/3575)）。
+- **Schema 更新**：同一标签的并发属性追加需发往同一 Server 才会全部保留（[#3600](https://github.com/apache/hugegraph/pull/3600)）；其他 Server 通过 PD 事件刷新 Schema 缓存（仅限 Schema 元数据，[#3481](https://github.com/apache/hugegraph/pull/3481)）。
+
+**Hubble V2**
+- **H2 元数据库不自动迁移**：不支持从 H2 `1.4.199` 自动迁移至 `2.3.232`，请使用新库启动，旧文件会保留（[toolchain#781](https://github.com/apache/hugegraph-toolchain/pull/781)）。
+- **用户 CSV 导入**：如需保留首尾空白请加引号；Apache Commons CSV 会裁剪未加引号的 Unicode 空白并拒绝未闭合引号（[toolchain#1030](https://github.com/apache/hugegraph-toolchain/pull/1030)）。
+
+**Loader 与 CDC**
+- **CDC `UPDATE` 行为**：在 Flink `2.2.1` / CDC `3.6.0-2.2` 下，修改主键身份的 `UPDATE` 会在写入/删除前失败（[toolchain#786](https://github.com/apache/hugegraph-toolchain/pull/786)）。
+- **本地 CSV 续传**：仅限默认设置下的单个未压缩本地 CSV 输入（文件或目录），按文件记录进度。达读取上限或正常停机后，移除上限并加 `--incremental-mode true`，保持映射、输入、目标图与进度目录不变（[toolchain#1021](https://github.com/apache/hugegraph-toolchain/pull/1021)）。强制停机、超时或写入不确定时请先核对数据；不适用于分片/压缩文件、直写/恢复模式、单独导入顶点、清空数据、输入范围、顶点过滤、边限制或短 ID（[续传说明](https://github.com/apache/hugegraph-toolchain/blob/9b920563b5/hugegraph-loader/README.md#resume-a-local-csv-import)）。
+- **失败重放（`--failure-mode true`）**：不改源文件进度，已完成的输入会留空 `.error` 文件并在下次跳过。每个目标图需独立失败目录、不设文件范围/读取上限，实际重放会拒绝 `--clear-all-data`（[toolchain#1022](https://github.com/apache/hugegraph-toolchain/pull/1022)）。相同失败行只记一条，重放前请核对原始次数；中断后重试累加前请先核对数据与失败记录。
+- **顶点预过滤**：按导入任务和顶点标签分别记录 ID（[toolchain#979](https://github.com/apache/hugegraph-toolchain/pull/979)）。
+
+**Computer / Vermeer**
+- **版本对齐**：Master 会拒绝版本不匹配的 Worker，请同步部署 `1.8.0` 镜像（[computer#370](https://github.com/apache/hugegraph-computer/pull/370)）。
+- **输出属性迁移**：Triangle Count 输出键由 `INT` 改为 `LONG`（[computer#377](https://github.com/apache/hugegraph-computer/pull/377)）；Cycle Detection 布尔键由 `TEXT` 改为 `INT`（[computer#380](https://github.com/apache/hugegraph-computer/pull/380)）。
+- **任务接口与停止脚本**：原任务集合路径 `POST` 返回 HTTP `405`，请改用 `/api/v1/tasks/create`（[computer#368](https://github.com/apache/hugegraph-computer/pull/368)）；停止脚本不再按主机级进程名终止进程（[computer#390](https://github.com/apache/hugegraph-computer/pull/390)）。
+
+**HugeGraph AI 与 Python Client**
+- **包名与 API**：PyPI 包名恢复为 `hugegraph-python`（[ai#374](https://github.com/apache/hugegraph-ai/pull/374)），最低支持 Server `1.5.0`（[ai#320](https://github.com/apache/hugegraph-ai/pull/320)），默认 `snake_case` 并移除 manager `close()`（[ai#392](https://github.com/apache/hugegraph-ai/pull/392)）；`hugegraph-ml` 保持 `1.7.0`（[ai#379](https://github.com/apache/hugegraph-ai/pull/379)）。
+- **部署与配置**：重复的 RAG Helm Chart 已下线，请迁移至统一的 HugeGraph 系统 Helm Chart（[ai#393](https://github.com/apache/hugegraph-ai/pull/393)）；外部环境变量与 Secrets 优先于 `.env` 且启动时不回写挂载文件（[ai#396](https://github.com/apache/hugegraph-ai/pull/396)）。
 
 ---
 
 ### 新晋贡献者
 
-感谢在 1.8.0 周期首次向 HugeGraph 各仓库提交贡献的 **74** 位新晋贡献者（括号内为在该仓库的首个 PR）：
+感谢在 1.8.0 周期首次向 HugeGraph 各仓库提交贡献的 **74** 位新晋贡献者：
 
-- **hugegraph** (35): [@kenssa4eedfd](https://github.com/kenssa4eedfd) ([#2918](https://github.com/apache/hugegraph/pull/2918))、[@bitflicker64](https://github.com/bitflicker64) ([#2925](https://github.com/apache/hugegraph/pull/2925))、[@ChoHee15](https://github.com/ChoHee15) ([#2927](https://github.com/apache/hugegraph/pull/2927))、[@slightsharp](https://github.com/slightsharp) ([#2943](https://github.com/apache/hugegraph/pull/2943))、[@lokidundun](https://github.com/lokidundun) ([#2969](https://github.com/apache/hugegraph/pull/2969))、[@pjfanning](https://github.com/pjfanning) ([#2973](https://github.com/apache/hugegraph/pull/2973))、[@utafrali](https://github.com/utafrali) ([#2987](https://github.com/apache/hugegraph/pull/2987))、[@caglareker](https://github.com/caglareker) ([#3003](https://github.com/apache/hugegraph/pull/3003))、[@dpol1](https://github.com/dpol1) ([#2997](https://github.com/apache/hugegraph/pull/2997))、[@vaijosh](https://github.com/vaijosh) ([#3021](https://github.com/apache/hugegraph/pull/3021))、[@LegendPei](https://github.com/LegendPei) ([#3034](https://github.com/apache/hugegraph/pull/3034))、[@Yeaury](https://github.com/Yeaury) ([#3008](https://github.com/apache/hugegraph/pull/3008))、[@hingu-8103](https://github.com/hingu-8103) ([#3089](https://github.com/apache/hugegraph/pull/3089))、[@Seanium](https://github.com/Seanium) ([#3102](https://github.com/apache/hugegraph/pull/3102))、[@WaterWhisperer](https://github.com/WaterWhisperer) ([#3173](https://github.com/apache/hugegraph/pull/3173))、[@1fanwang](https://github.com/1fanwang) ([#3178](https://github.com/apache/hugegraph/pull/3178))、[@SebastianGruza](https://github.com/SebastianGruza) ([#3204](https://github.com/apache/hugegraph/pull/3204))、[@byteayan](https://github.com/byteayan) ([#3244](https://github.com/apache/hugegraph/pull/3244))、[@kalayciburak](https://github.com/kalayciburak) ([#3291](https://github.com/apache/hugegraph/pull/3291))、[@arshilkxwork](https://github.com/arshilkxwork) ([#3290](https://github.com/apache/hugegraph/pull/3290))、[@sadwitdastreetz](https://github.com/sadwitdastreetz) ([#2825](https://github.com/apache/hugegraph/pull/2825))、[@Mihir-Rabari](https://github.com/Mihir-Rabari) ([#3367](https://github.com/apache/hugegraph/pull/3367))、[@pallavithegod](https://github.com/pallavithegod) ([#3358](https://github.com/apache/hugegraph/pull/3358))、[@vaidikgarg-bit](https://github.com/vaidikgarg-bit) ([#3404](https://github.com/apache/hugegraph/pull/3404))、[@ShryukGrandhi](https://github.com/ShryukGrandhi) ([#3409](https://github.com/apache/hugegraph/pull/3409))、[@Postroggy](https://github.com/Postroggy) ([#3449](https://github.com/apache/hugegraph/pull/3449))、[@alexMarian704](https://github.com/alexMarian704) ([#3483](https://github.com/apache/hugegraph/pull/3483))、[@arimu1](https://github.com/arimu1) ([#3488](https://github.com/apache/hugegraph/pull/3488))、[@yuangu-chengzi](https://github.com/yuangu-chengzi) ([#3560](https://github.com/apache/hugegraph/pull/3560))、[@sharanggupta](https://github.com/sharanggupta) ([#3558](https://github.com/apache/hugegraph/pull/3558))、[@Anurag-S1ngh](https://github.com/Anurag-S1ngh) ([#3528](https://github.com/apache/hugegraph/pull/3528))、[@WhelanLabs](https://github.com/WhelanLabs) ([#3600](https://github.com/apache/hugegraph/pull/3600))、[@Muzimi006](https://github.com/Muzimi006) ([#3578](https://github.com/apache/hugegraph/pull/3578))、[@tommyquak](https://github.com/tommyquak) ([#3485](https://github.com/apache/hugegraph/pull/3485))、[@dragonknightk](https://github.com/dragonknightk) ([#3663](https://github.com/apache/hugegraph/pull/3663))
-- **hugegraph-toolchain** (23): [@kenssa4eedfd](https://github.com/kenssa4eedfd) ([#704](https://github.com/apache/hugegraph-toolchain/pull/704))、[@contrueCT](https://github.com/contrueCT) ([#716](https://github.com/apache/hugegraph-toolchain/pull/716))、[@lokidundun](https://github.com/lokidundun) ([#724](https://github.com/apache/hugegraph-toolchain/pull/724))、[@peakxy](https://github.com/peakxy) ([#725](https://github.com/apache/hugegraph-toolchain/pull/725))、[@SYaoJun](https://github.com/SYaoJun) ([#726](https://github.com/apache/hugegraph-toolchain/pull/726))、[@chgjin](https://github.com/chgjin) ([#714](https://github.com/apache/hugegraph-toolchain/pull/714))、[@bitflicker64](https://github.com/bitflicker64) ([#755](https://github.com/apache/hugegraph-toolchain/pull/755))、[@skrcode](https://github.com/skrcode) ([#763](https://github.com/apache/hugegraph-toolchain/pull/763))、[@looksaw2](https://github.com/looksaw2) ([#760](https://github.com/apache/hugegraph-toolchain/pull/760))、[@hingu-8103](https://github.com/hingu-8103) ([#796](https://github.com/apache/hugegraph-toolchain/pull/796))、[@diaohancai](https://github.com/diaohancai) ([#577](https://github.com/apache/hugegraph-toolchain/pull/577))、[@arshilkxwork](https://github.com/arshilkxwork) ([#828](https://github.com/apache/hugegraph-toolchain/pull/828))、[@bosprimigenious](https://github.com/bosprimigenious) ([#894](https://github.com/apache/hugegraph-toolchain/pull/894))、[@darkyellowcat](https://github.com/darkyellowcat) ([#902](https://github.com/apache/hugegraph-toolchain/pull/902))、[@IG-ABHINAV](https://github.com/IG-ABHINAV) ([#903](https://github.com/apache/hugegraph-toolchain/pull/903))、[@koyr-exem](https://github.com/koyr-exem) ([#909](https://github.com/apache/hugegraph-toolchain/pull/909))、[@n24q02m](https://github.com/n24q02m) ([#913](https://github.com/apache/hugegraph-toolchain/pull/913))、[@enonnay](https://github.com/enonnay) ([#1018](https://github.com/apache/hugegraph-toolchain/pull/1018))、[@Postroggy](https://github.com/Postroggy) ([#1025](https://github.com/apache/hugegraph-toolchain/pull/1025))、[@WaterWhisperer](https://github.com/WaterWhisperer) ([#1023](https://github.com/apache/hugegraph-toolchain/pull/1023))、[@dragonknightk](https://github.com/dragonknightk) ([#1029](https://github.com/apache/hugegraph-toolchain/pull/1029))、[@WhelanLabs](https://github.com/WhelanLabs) ([#1040](https://github.com/apache/hugegraph-toolchain/pull/1040))、[@scy7796](https://github.com/scy7796) ([#914](https://github.com/apache/hugegraph-toolchain/pull/914))
-- **hugegraph-computer** (6): [@contrueCT](https://github.com/contrueCT) ([#346](https://github.com/apache/hugegraph-computer/pull/346))、[@lokidundun](https://github.com/lokidundun) ([#348](https://github.com/apache/hugegraph-computer/pull/348))、[@hutiefang76](https://github.com/hutiefang76) ([#349](https://github.com/apache/hugegraph-computer/pull/349))、[@hingu-8103](https://github.com/hingu-8103) ([#352](https://github.com/apache/hugegraph-computer/pull/352))、[@cruelyf](https://github.com/cruelyf) ([#356](https://github.com/apache/hugegraph-computer/pull/356))、[@bitflicker64](https://github.com/bitflicker64) ([#382](https://github.com/apache/hugegraph-computer/pull/382))
-- **hugegraph-ai** (31): [@zyxxoo](https://github.com/zyxxoo) ([#314](https://github.com/apache/hugegraph-ai/pull/314))、[@contrueCT](https://github.com/contrueCT) ([#318](https://github.com/apache/hugegraph-ai/pull/318))、[@Muawiya-contact](https://github.com/Muawiya-contact) ([#320](https://github.com/apache/hugegraph-ai/pull/320))、[@lokidundun](https://github.com/lokidundun) ([#328](https://github.com/apache/hugegraph-ai/pull/328))、[@linmengmeng-1314](https://github.com/linmengmeng-1314) ([#338](https://github.com/apache/hugegraph-ai/pull/338))、[@zxuexingzhijie](https://github.com/zxuexingzhijie) ([#335](https://github.com/apache/hugegraph-ai/pull/335))、[@nw9663644-eng](https://github.com/nw9663644-eng) ([#356](https://github.com/apache/hugegraph-ai/pull/356))、[@Nishieee](https://github.com/Nishieee) ([#351](https://github.com/apache/hugegraph-ai/pull/351))、[@Gardenia-zx](https://github.com/Gardenia-zx) ([#323](https://github.com/apache/hugegraph-ai/pull/323))、[@neoblackcap](https://github.com/neoblackcap) ([#329](https://github.com/apache/hugegraph-ai/pull/329))、[@bitflicker64](https://github.com/bitflicker64) ([#367](https://github.com/apache/hugegraph-ai/pull/367))、[@PNHD](https://github.com/PNHD) ([#375](https://github.com/apache/hugegraph-ai/pull/375))、[@UIengF](https://github.com/UIengF) ([#368](https://github.com/apache/hugegraph-ai/pull/368))、[@JesusMan0529](https://github.com/JesusMan0529) ([#377](https://github.com/apache/hugegraph-ai/pull/377))、[@lplalbert](https://github.com/lplalbert) ([#423](https://github.com/apache/hugegraph-ai/pull/423))、[@iiiiSaber](https://github.com/iiiiSaber) ([#438](https://github.com/apache/hugegraph-ai/pull/438))、[@PDGGK](https://github.com/PDGGK) ([#433](https://github.com/apache/hugegraph-ai/pull/433))、[@scy7796](https://github.com/scy7796) ([#446](https://github.com/apache/hugegraph-ai/pull/446))、[@Rohan-Dedhia](https://github.com/Rohan-Dedhia) ([#448](https://github.com/apache/hugegraph-ai/pull/448))、[@kbob3687-hub](https://github.com/kbob3687-hub) ([#444](https://github.com/apache/hugegraph-ai/pull/444))、[@n24q02m](https://github.com/n24q02m) ([#454](https://github.com/apache/hugegraph-ai/pull/454))、[@zlh123123](https://github.com/zlh123123) ([#485](https://github.com/apache/hugegraph-ai/pull/485))、[@WaterWhisperer](https://github.com/WaterWhisperer) ([#496](https://github.com/apache/hugegraph-ai/pull/496))、[@skpandey885](https://github.com/skpandey885) ([#480](https://github.com/apache/hugegraph-ai/pull/480))、[@cyy081021](https://github.com/cyy081021) ([#475](https://github.com/apache/hugegraph-ai/pull/475))、[@lux-liang](https://github.com/lux-liang) ([#495](https://github.com/apache/hugegraph-ai/pull/495))、[@Gowtham-nekkala](https://github.com/Gowtham-nekkala) ([#487](https://github.com/apache/hugegraph-ai/pull/487))、[@YuxiaLumen](https://github.com/YuxiaLumen) ([#490](https://github.com/apache/hugegraph-ai/pull/490))、[@enonnay](https://github.com/enonnay) ([#466](https://github.com/apache/hugegraph-ai/pull/466))、[@2532249744](https://github.com/2532249744) ([#497](https://github.com/apache/hugegraph-ai/pull/497))、[@bosprimigenious](https://github.com/bosprimigenious) ([#411](https://github.com/apache/hugegraph-ai/pull/411))
+- **hugegraph** (35): [@kenssa4eedfd](https://github.com/kenssa4eedfd) · [@bitflicker64](https://github.com/bitflicker64) · [@ChoHee15](https://github.com/ChoHee15) · [@slightsharp](https://github.com/slightsharp) · [@lokidundun](https://github.com/lokidundun) · [@pjfanning](https://github.com/pjfanning) · [@utafrali](https://github.com/utafrali) · [@caglareker](https://github.com/caglareker) · [@dpol1](https://github.com/dpol1) · [@vaijosh](https://github.com/vaijosh) · [@LegendPei](https://github.com/LegendPei) · [@Yeaury](https://github.com/Yeaury) · [@hingu-8103](https://github.com/hingu-8103) · [@Seanium](https://github.com/Seanium) · [@WaterWhisperer](https://github.com/WaterWhisperer) · [@1fanwang](https://github.com/1fanwang) · [@SebastianGruza](https://github.com/SebastianGruza) · [@byteayan](https://github.com/byteayan) · [@kalayciburak](https://github.com/kalayciburak) · [@arshilkxwork](https://github.com/arshilkxwork) · [@sadwitdastreetz](https://github.com/sadwitdastreetz) · [@Mihir-Rabari](https://github.com/Mihir-Rabari) · [@pallavithegod](https://github.com/pallavithegod) · [@vaidikgarg-bit](https://github.com/vaidikgarg-bit) · [@ShryukGrandhi](https://github.com/ShryukGrandhi) · [@Postroggy](https://github.com/Postroggy) · [@alexMarian704](https://github.com/alexMarian704) · [@arimu1](https://github.com/arimu1) · [@yuangu-chengzi](https://github.com/yuangu-chengzi) · [@sharanggupta](https://github.com/sharanggupta) · [@Anurag-S1ngh](https://github.com/Anurag-S1ngh) · [@WhelanLabs](https://github.com/WhelanLabs) · [@Muzimi006](https://github.com/Muzimi006) · [@tommyquak](https://github.com/tommyquak) · [@dragonknightk](https://github.com/dragonknightk)
+- **hugegraph-toolchain** (23): [@kenssa4eedfd](https://github.com/kenssa4eedfd) · [@contrueCT](https://github.com/contrueCT) · [@lokidundun](https://github.com/lokidundun) · [@peakxy](https://github.com/peakxy) · [@SYaoJun](https://github.com/SYaoJun) · [@chgjin](https://github.com/chgjin) · [@bitflicker64](https://github.com/bitflicker64) · [@skrcode](https://github.com/skrcode) · [@looksaw2](https://github.com/looksaw2) · [@hingu-8103](https://github.com/hingu-8103) · [@diaohancai](https://github.com/diaohancai) · [@arshilkxwork](https://github.com/arshilkxwork) · [@bosprimigenious](https://github.com/bosprimigenious) · [@darkyellowcat](https://github.com/darkyellowcat) · [@IG-ABHINAV](https://github.com/IG-ABHINAV) · [@koyr-exem](https://github.com/koyr-exem) · [@n24q02m](https://github.com/n24q02m) · [@enonnay](https://github.com/enonnay) · [@Postroggy](https://github.com/Postroggy) · [@WaterWhisperer](https://github.com/WaterWhisperer) · [@dragonknightk](https://github.com/dragonknightk) · [@WhelanLabs](https://github.com/WhelanLabs) · [@scy7796](https://github.com/scy7796)
+- **hugegraph-computer** (6): [@contrueCT](https://github.com/contrueCT) · [@lokidundun](https://github.com/lokidundun) · [@hutiefang76](https://github.com/hutiefang76) · [@hingu-8103](https://github.com/hingu-8103) · [@cruelyf](https://github.com/cruelyf) · [@bitflicker64](https://github.com/bitflicker64)
+- **hugegraph-ai** (31): [@zyxxoo](https://github.com/zyxxoo) · [@contrueCT](https://github.com/contrueCT) · [@Muawiya-contact](https://github.com/Muawiya-contact) · [@lokidundun](https://github.com/lokidundun) · [@linmengmeng-1314](https://github.com/linmengmeng-1314) · [@zxuexingzhijie](https://github.com/zxuexingzhijie) · [@nw9663644-eng](https://github.com/nw9663644-eng) · [@Nishieee](https://github.com/Nishieee) · [@Gardenia-zx](https://github.com/Gardenia-zx) · [@neoblackcap](https://github.com/neoblackcap) · [@bitflicker64](https://github.com/bitflicker64) · [@PNHD](https://github.com/PNHD) · [@UIengF](https://github.com/UIengF) · [@JesusMan0529](https://github.com/JesusMan0529) · [@lplalbert](https://github.com/lplalbert) · [@iiiiSaber](https://github.com/iiiiSaber) · [@PDGGK](https://github.com/PDGGK) · [@scy7796](https://github.com/scy7796) · [@Rohan-Dedhia](https://github.com/Rohan-Dedhia) · [@kbob3687-hub](https://github.com/kbob3687-hub) · [@n24q02m](https://github.com/n24q02m) · [@zlh123123](https://github.com/zlh123123) · [@WaterWhisperer](https://github.com/WaterWhisperer) · [@skpandey885](https://github.com/skpandey885) · [@cyy081021](https://github.com/cyy081021) · [@lux-liang](https://github.com/lux-liang) · [@Gowtham-nekkala](https://github.com/Gowtham-nekkala) · [@YuxiaLumen](https://github.com/YuxiaLumen) · [@enonnay](https://github.com/enonnay) · [@2532249744](https://github.com/2532249744) · [@bosprimigenious](https://github.com/bosprimigenious)
+
+<details>
+<summary>展开查看每位新晋贡献者的首个 PR</summary>
+
+| 仓库 | 贡献者 | 首个 PR |
+| --- | --- | --- |
+| `hugegraph` | [@kenssa4eedfd](https://github.com/kenssa4eedfd) | [#2918](https://github.com/apache/hugegraph/pull/2918) |
+| `hugegraph` | [@bitflicker64](https://github.com/bitflicker64) | [#2925](https://github.com/apache/hugegraph/pull/2925) |
+| `hugegraph` | [@ChoHee15](https://github.com/ChoHee15) | [#2927](https://github.com/apache/hugegraph/pull/2927) |
+| `hugegraph` | [@slightsharp](https://github.com/slightsharp) | [#2943](https://github.com/apache/hugegraph/pull/2943) |
+| `hugegraph` | [@lokidundun](https://github.com/lokidundun) | [#2969](https://github.com/apache/hugegraph/pull/2969) |
+| `hugegraph` | [@pjfanning](https://github.com/pjfanning) | [#2973](https://github.com/apache/hugegraph/pull/2973) |
+| `hugegraph` | [@utafrali](https://github.com/utafrali) | [#2987](https://github.com/apache/hugegraph/pull/2987) |
+| `hugegraph` | [@caglareker](https://github.com/caglareker) | [#3003](https://github.com/apache/hugegraph/pull/3003) |
+| `hugegraph` | [@dpol1](https://github.com/dpol1) | [#2997](https://github.com/apache/hugegraph/pull/2997) |
+| `hugegraph` | [@vaijosh](https://github.com/vaijosh) | [#3021](https://github.com/apache/hugegraph/pull/3021) |
+| `hugegraph` | [@LegendPei](https://github.com/LegendPei) | [#3034](https://github.com/apache/hugegraph/pull/3034) |
+| `hugegraph` | [@Yeaury](https://github.com/Yeaury) | [#3008](https://github.com/apache/hugegraph/pull/3008) |
+| `hugegraph` | [@hingu-8103](https://github.com/hingu-8103) | [#3089](https://github.com/apache/hugegraph/pull/3089) |
+| `hugegraph` | [@Seanium](https://github.com/Seanium) | [#3102](https://github.com/apache/hugegraph/pull/3102) |
+| `hugegraph` | [@WaterWhisperer](https://github.com/WaterWhisperer) | [#3173](https://github.com/apache/hugegraph/pull/3173) |
+| `hugegraph` | [@1fanwang](https://github.com/1fanwang) | [#3178](https://github.com/apache/hugegraph/pull/3178) |
+| `hugegraph` | [@SebastianGruza](https://github.com/SebastianGruza) | [#3204](https://github.com/apache/hugegraph/pull/3204) |
+| `hugegraph` | [@byteayan](https://github.com/byteayan) | [#3244](https://github.com/apache/hugegraph/pull/3244) |
+| `hugegraph` | [@kalayciburak](https://github.com/kalayciburak) | [#3291](https://github.com/apache/hugegraph/pull/3291) |
+| `hugegraph` | [@arshilkxwork](https://github.com/arshilkxwork) | [#3290](https://github.com/apache/hugegraph/pull/3290) |
+| `hugegraph` | [@sadwitdastreetz](https://github.com/sadwitdastreetz) | [#2825](https://github.com/apache/hugegraph/pull/2825) |
+| `hugegraph` | [@Mihir-Rabari](https://github.com/Mihir-Rabari) | [#3367](https://github.com/apache/hugegraph/pull/3367) |
+| `hugegraph` | [@pallavithegod](https://github.com/pallavithegod) | [#3358](https://github.com/apache/hugegraph/pull/3358) |
+| `hugegraph` | [@vaidikgarg-bit](https://github.com/vaidikgarg-bit) | [#3404](https://github.com/apache/hugegraph/pull/3404) |
+| `hugegraph` | [@ShryukGrandhi](https://github.com/ShryukGrandhi) | [#3409](https://github.com/apache/hugegraph/pull/3409) |
+| `hugegraph` | [@Postroggy](https://github.com/Postroggy) | [#3449](https://github.com/apache/hugegraph/pull/3449) |
+| `hugegraph` | [@alexMarian704](https://github.com/alexMarian704) | [#3483](https://github.com/apache/hugegraph/pull/3483) |
+| `hugegraph` | [@arimu1](https://github.com/arimu1) | [#3488](https://github.com/apache/hugegraph/pull/3488) |
+| `hugegraph` | [@yuangu-chengzi](https://github.com/yuangu-chengzi) | [#3560](https://github.com/apache/hugegraph/pull/3560) |
+| `hugegraph` | [@sharanggupta](https://github.com/sharanggupta) | [#3558](https://github.com/apache/hugegraph/pull/3558) |
+| `hugegraph` | [@Anurag-S1ngh](https://github.com/Anurag-S1ngh) | [#3528](https://github.com/apache/hugegraph/pull/3528) |
+| `hugegraph` | [@WhelanLabs](https://github.com/WhelanLabs) | [#3600](https://github.com/apache/hugegraph/pull/3600) |
+| `hugegraph` | [@Muzimi006](https://github.com/Muzimi006) | [#3578](https://github.com/apache/hugegraph/pull/3578) |
+| `hugegraph` | [@tommyquak](https://github.com/tommyquak) | [#3485](https://github.com/apache/hugegraph/pull/3485) |
+| `hugegraph` | [@dragonknightk](https://github.com/dragonknightk) | [#3663](https://github.com/apache/hugegraph/pull/3663) |
+| `hugegraph-toolchain` | [@kenssa4eedfd](https://github.com/kenssa4eedfd) | [#704](https://github.com/apache/hugegraph-toolchain/pull/704) |
+| `hugegraph-toolchain` | [@contrueCT](https://github.com/contrueCT) | [#716](https://github.com/apache/hugegraph-toolchain/pull/716) |
+| `hugegraph-toolchain` | [@lokidundun](https://github.com/lokidundun) | [#724](https://github.com/apache/hugegraph-toolchain/pull/724) |
+| `hugegraph-toolchain` | [@peakxy](https://github.com/peakxy) | [#725](https://github.com/apache/hugegraph-toolchain/pull/725) |
+| `hugegraph-toolchain` | [@SYaoJun](https://github.com/SYaoJun) | [#726](https://github.com/apache/hugegraph-toolchain/pull/726) |
+| `hugegraph-toolchain` | [@chgjin](https://github.com/chgjin) | [#714](https://github.com/apache/hugegraph-toolchain/pull/714) |
+| `hugegraph-toolchain` | [@bitflicker64](https://github.com/bitflicker64) | [#755](https://github.com/apache/hugegraph-toolchain/pull/755) |
+| `hugegraph-toolchain` | [@skrcode](https://github.com/skrcode) | [#763](https://github.com/apache/hugegraph-toolchain/pull/763) |
+| `hugegraph-toolchain` | [@looksaw2](https://github.com/looksaw2) | [#760](https://github.com/apache/hugegraph-toolchain/pull/760) |
+| `hugegraph-toolchain` | [@hingu-8103](https://github.com/hingu-8103) | [#796](https://github.com/apache/hugegraph-toolchain/pull/796) |
+| `hugegraph-toolchain` | [@diaohancai](https://github.com/diaohancai) | [#577](https://github.com/apache/hugegraph-toolchain/pull/577) |
+| `hugegraph-toolchain` | [@arshilkxwork](https://github.com/arshilkxwork) | [#828](https://github.com/apache/hugegraph-toolchain/pull/828) |
+| `hugegraph-toolchain` | [@bosprimigenious](https://github.com/bosprimigenious) | [#894](https://github.com/apache/hugegraph-toolchain/pull/894) |
+| `hugegraph-toolchain` | [@darkyellowcat](https://github.com/darkyellowcat) | [#902](https://github.com/apache/hugegraph-toolchain/pull/902) |
+| `hugegraph-toolchain` | [@IG-ABHINAV](https://github.com/IG-ABHINAV) | [#903](https://github.com/apache/hugegraph-toolchain/pull/903) |
+| `hugegraph-toolchain` | [@koyr-exem](https://github.com/koyr-exem) | [#909](https://github.com/apache/hugegraph-toolchain/pull/909) |
+| `hugegraph-toolchain` | [@n24q02m](https://github.com/n24q02m) | [#913](https://github.com/apache/hugegraph-toolchain/pull/913) |
+| `hugegraph-toolchain` | [@enonnay](https://github.com/enonnay) | [#1018](https://github.com/apache/hugegraph-toolchain/pull/1018) |
+| `hugegraph-toolchain` | [@Postroggy](https://github.com/Postroggy) | [#1025](https://github.com/apache/hugegraph-toolchain/pull/1025) |
+| `hugegraph-toolchain` | [@WaterWhisperer](https://github.com/WaterWhisperer) | [#1023](https://github.com/apache/hugegraph-toolchain/pull/1023) |
+| `hugegraph-toolchain` | [@dragonknightk](https://github.com/dragonknightk) | [#1029](https://github.com/apache/hugegraph-toolchain/pull/1029) |
+| `hugegraph-toolchain` | [@WhelanLabs](https://github.com/WhelanLabs) | [#1040](https://github.com/apache/hugegraph-toolchain/pull/1040) |
+| `hugegraph-toolchain` | [@scy7796](https://github.com/scy7796) | [#914](https://github.com/apache/hugegraph-toolchain/pull/914) |
+| `hugegraph-computer` | [@contrueCT](https://github.com/contrueCT) | [#346](https://github.com/apache/hugegraph-computer/pull/346) |
+| `hugegraph-computer` | [@lokidundun](https://github.com/lokidundun) | [#348](https://github.com/apache/hugegraph-computer/pull/348) |
+| `hugegraph-computer` | [@hutiefang76](https://github.com/hutiefang76) | [#349](https://github.com/apache/hugegraph-computer/pull/349) |
+| `hugegraph-computer` | [@hingu-8103](https://github.com/hingu-8103) | [#352](https://github.com/apache/hugegraph-computer/pull/352) |
+| `hugegraph-computer` | [@cruelyf](https://github.com/cruelyf) | [#356](https://github.com/apache/hugegraph-computer/pull/356) |
+| `hugegraph-computer` | [@bitflicker64](https://github.com/bitflicker64) | [#382](https://github.com/apache/hugegraph-computer/pull/382) |
+| `hugegraph-ai` | [@zyxxoo](https://github.com/zyxxoo) | [#314](https://github.com/apache/hugegraph-ai/pull/314) |
+| `hugegraph-ai` | [@contrueCT](https://github.com/contrueCT) | [#318](https://github.com/apache/hugegraph-ai/pull/318) |
+| `hugegraph-ai` | [@Muawiya-contact](https://github.com/Muawiya-contact) | [#320](https://github.com/apache/hugegraph-ai/pull/320) |
+| `hugegraph-ai` | [@lokidundun](https://github.com/lokidundun) | [#328](https://github.com/apache/hugegraph-ai/pull/328) |
+| `hugegraph-ai` | [@linmengmeng-1314](https://github.com/linmengmeng-1314) | [#338](https://github.com/apache/hugegraph-ai/pull/338) |
+| `hugegraph-ai` | [@zxuexingzhijie](https://github.com/zxuexingzhijie) | [#335](https://github.com/apache/hugegraph-ai/pull/335) |
+| `hugegraph-ai` | [@nw9663644-eng](https://github.com/nw9663644-eng) | [#356](https://github.com/apache/hugegraph-ai/pull/356) |
+| `hugegraph-ai` | [@Nishieee](https://github.com/Nishieee) | [#351](https://github.com/apache/hugegraph-ai/pull/351) |
+| `hugegraph-ai` | [@Gardenia-zx](https://github.com/Gardenia-zx) | [#323](https://github.com/apache/hugegraph-ai/pull/323) |
+| `hugegraph-ai` | [@neoblackcap](https://github.com/neoblackcap) | [#329](https://github.com/apache/hugegraph-ai/pull/329) |
+| `hugegraph-ai` | [@bitflicker64](https://github.com/bitflicker64) | [#367](https://github.com/apache/hugegraph-ai/pull/367) |
+| `hugegraph-ai` | [@PNHD](https://github.com/PNHD) | [#375](https://github.com/apache/hugegraph-ai/pull/375) |
+| `hugegraph-ai` | [@UIengF](https://github.com/UIengF) | [#368](https://github.com/apache/hugegraph-ai/pull/368) |
+| `hugegraph-ai` | [@JesusMan0529](https://github.com/JesusMan0529) | [#377](https://github.com/apache/hugegraph-ai/pull/377) |
+| `hugegraph-ai` | [@lplalbert](https://github.com/lplalbert) | [#423](https://github.com/apache/hugegraph-ai/pull/423) |
+| `hugegraph-ai` | [@iiiiSaber](https://github.com/iiiiSaber) | [#438](https://github.com/apache/hugegraph-ai/pull/438) |
+| `hugegraph-ai` | [@PDGGK](https://github.com/PDGGK) | [#433](https://github.com/apache/hugegraph-ai/pull/433) |
+| `hugegraph-ai` | [@scy7796](https://github.com/scy7796) | [#446](https://github.com/apache/hugegraph-ai/pull/446) |
+| `hugegraph-ai` | [@Rohan-Dedhia](https://github.com/Rohan-Dedhia) | [#448](https://github.com/apache/hugegraph-ai/pull/448) |
+| `hugegraph-ai` | [@kbob3687-hub](https://github.com/kbob3687-hub) | [#444](https://github.com/apache/hugegraph-ai/pull/444) |
+| `hugegraph-ai` | [@n24q02m](https://github.com/n24q02m) | [#454](https://github.com/apache/hugegraph-ai/pull/454) |
+| `hugegraph-ai` | [@zlh123123](https://github.com/zlh123123) | [#485](https://github.com/apache/hugegraph-ai/pull/485) |
+| `hugegraph-ai` | [@WaterWhisperer](https://github.com/WaterWhisperer) | [#496](https://github.com/apache/hugegraph-ai/pull/496) |
+| `hugegraph-ai` | [@skpandey885](https://github.com/skpandey885) | [#480](https://github.com/apache/hugegraph-ai/pull/480) |
+| `hugegraph-ai` | [@cyy081021](https://github.com/cyy081021) | [#475](https://github.com/apache/hugegraph-ai/pull/475) |
+| `hugegraph-ai` | [@lux-liang](https://github.com/lux-liang) | [#495](https://github.com/apache/hugegraph-ai/pull/495) |
+| `hugegraph-ai` | [@Gowtham-nekkala](https://github.com/Gowtham-nekkala) | [#487](https://github.com/apache/hugegraph-ai/pull/487) |
+| `hugegraph-ai` | [@YuxiaLumen](https://github.com/YuxiaLumen) | [#490](https://github.com/apache/hugegraph-ai/pull/490) |
+| `hugegraph-ai` | [@enonnay](https://github.com/enonnay) | [#466](https://github.com/apache/hugegraph-ai/pull/466) |
+| `hugegraph-ai` | [@2532249744](https://github.com/2532249744) | [#497](https://github.com/apache/hugegraph-ai/pull/497) |
+| `hugegraph-ai` | [@bosprimigenious](https://github.com/bosprimigenious) | [#411](https://github.com/apache/hugegraph-ai/pull/411) |
+
+</details>
 
 ---
 

@@ -53,9 +53,10 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
 - **Core algorithm upgrades**: Improves performance and accuracy across triangle count, cycle detection, betweenness/closeness centrality, and Louvain.
 
 #### HugeGraph AI (Graph AI & Agent Platform)
-- **Open platform & agent ecosystem**: Launches **`hugegraph-mcp`** (MCP server), **Ontogeny** (self-improving ontology platform), and the standalone **`hugegraph-llm-core`** SDK.
-- **GraphRAG & extraction upgrades**: Adds `POST /graph/extract` with optional model review/repair, PDF uploads, and opt-in execution `trace`.
-- **Modernized Python client**: `hugegraph-python` now covers **194 REST operations and 17 OLAP algorithms**, aligned with GraphSpace and Python 3.12+.
+- **Ontogeny (standalone ontology platform)**: New self-improving ontology platform for building and evolving domain knowledge models.
+- **`hugegraph-mcp` (MCP service)**: Dedicated Model Context Protocol server exposing graph inspection, querying, and confirmed write plans to AI agents (including read-only Streamable HTTP with RS256 auth).
+- **`hugegraph-llm-core` (standalone LLM SDK)**: Independently installable, Pydantic-only SDK for schema design and property-graph extraction.
+- **Modernized Python client (`hugegraph-python`)**: Expanded to **194 REST operations and 17 OLAP algorithms**, aligned with GraphSpace and Python 3.12+.
 
 ### Key Breaking Changes & Compatibility {.update tags="Gremlin, Configuration, Client"}
 

@@ -53,9 +53,10 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，共 **112 位贡
 - **核心图算法增强**：全面优化三角形计数、环检测、介数中心性、接近中心性与 Louvain 等算法的性能与准确性。
 
 #### HugeGraph AI（Graph AI 与 Agent 平台）
-- **开放平台与 Agent 生态**：全新推出 **MCP 服务（`hugegraph-mcp`）**、自演进本体平台 **Ontogeny** 与独立 **`hugegraph-llm-core` SDK**，面向 AI 应用与智能体开放图能力。
-- **GraphRAG 与图抽取升级**：新增 `POST /graph/extract` 抽取接口（支持可选模型评审与修复）、PDF 文档上传以及可选执行链路 `trace`。
-- **Python 客户端焕新**：`hugegraph-python` 覆盖 **194 个 REST 接口与 17 个 OLAP 算法**，全面对齐 GraphSpace 与现代 Python 生态（3.12+）。
+- **Ontogeny（独立本体平台）**：全新推出的自演进本体平台，支持领域知识模型的构建与持续演化。
+- **`hugegraph-mcp`（MCP 服务）**：独立的 Model Context Protocol 服务端，面向 AI 智能体提供图查询、Schema 检查与可确认写计划（支持基于 RS256 鉴权的只读 Streamable HTTP）。
+- **`hugegraph-llm-core`（独立 LLM SDK）**：可独立安装的轻量级 SDK（仅依赖 Pydantic），封装 Schema 设计与属性图抽取能力。
+- **Python 客户端焕新（`hugegraph-python`）**：覆盖 **194 个 REST 接口与 17 个 OLAP 算法**，全面对齐 GraphSpace 与 Python 3.12+ 生态。
 
 ### 升级与兼容性重点（Breaking Changes） {.update tags="Gremlin, 配置, 客户端"}
 

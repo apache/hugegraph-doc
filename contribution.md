@@ -78,8 +78,7 @@ the generated local origin.
 
 The shared `scripts/hugo_build.py` gate streams complete diagnostics and fails builds on
 every Hugo warning, including retired Sass hooks, missing translations and duplicate target
-paths. Full output and Hugo failure status are preserved. The source, output
-and browser validators also remain blocking.
+paths. Full output and Hugo failure status are preserved. Source and rendered output validation remain mandatory for every build.
 
 A successful command proves that Hugo rendered the configured outputs. It does not replace browser checks for navigation, search, language switching, accessibility, mobile layout, print, or Content Security Policy behavior.
 
@@ -96,7 +95,7 @@ Archived stages are reused only when the stage key (release SHA and staging
 inputs) and stage digest match, and each restored stage is validated again.
 Missing or invalid cache entries restage automatically; manual dispatches never
 read or write the stage or Hugo resource caches. Pull requests and pushes must
-reproduce the stage keys computed by the trusted `prepare` job, while a manual
+reproduce the stage keys computed earlier on the same runner, while a manual
 candidate plans its own keys because its stage inputs may differ from `master`. The trusted workflow on `master`
 resolves the candidate branch to an immutable SHA and reads its numeric `toolchain.json`
 pins as data. Its Go directive must match. Candidate scripts and tests run only in
@@ -113,14 +112,23 @@ Output validation checks pages on at most two processes, then runs the
 cross-version checks (search indexes, version switches, URL contract and the
 legacy redirect). All checks remain enabled. Stage timings are printed as
 `timing <stage>: <seconds>s`; nested timings are included in their parent
-duration and must not be added twice. The build and blocking browser tests share
-one runner and the same local site. That job carries the required `deploy` check
-name, avoiding a separate gate runner and its queue time. Its first step requires
-successful preparation, and all build and browser checks remain blocking.
-Publication also explicitly requires the browser step's success output, covering
-the full Chromium suite and focused Firefox/WebKit contracts. Visual captures remain advisory and publication
-alone receives write permission. For a test failure, rerun failed
-jobs after inspecting the cause; artifact names remain stable within the run.
+duration and must not be added twice. Pull requests and pushes prepare and build on
+one runner under the required `deploy` check. Manual dispatches retain a separate
+trusted `prepare` job. Only `publish` receives write permission.
+
+For pull requests, `scripts/prose_only.py` checks changes since the merge base.
+For pushes to `master`, it compares the checkout to the source recorded in
+`asf-site:build-metadata/versions.json`, including any unpublished changes from
+cancelled runs. Archived source commits must still match. Only edits to existing
+English or Chinese Markdown bodies under docs, blog, community or about qualify.
+Front matter and code blocks must stay unchanged. Pages containing shortcodes or
+raw HTML outside code, uncertain comparisons and manual builds take the full path.
+
+Qualifying edits skip browser setup, AI fixtures, browser suites and advisory
+visual captures. All other builds require Chromium and focused Firefox/WebKit
+checks to pass before publication. Visual captures remain advisory. For a test
+failure, rerun failed jobs after inspecting the cause. Artifact names remain
+stable within the run.
 
 ## SeaTunnel documentation versions
 

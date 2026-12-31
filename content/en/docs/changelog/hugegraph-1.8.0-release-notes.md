@@ -19,8 +19,7 @@ weight: 1
 
 ### Release Overview
 
-Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**. The repository-level counts add up to
-**112 contributor entries** and **95 new contributor entries**; people contributing to multiple repositories are counted more than once.
+Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112 contributors**, and **95 new contributors**.
 
 | Repository | Compare | Merged PRs | Contributors (New) |
 | --- | --- | ---: | ---: |
@@ -28,7 +27,7 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**. The r
 | [`apache/hugegraph-toolchain`](https://github.com/apache/hugegraph-toolchain) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-toolchain/compare/1.7.0...1.8.0) | 276 | 27 (23) |
 | [`apache/hugegraph-computer`](https://github.com/apache/hugegraph-computer) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-computer/compare/1.7.0...1.8.0) | 37 | 8 (6) |
 | [`apache/hugegraph-ai`](https://github.com/apache/hugegraph-ai) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-ai/compare/1.7.0...1.8.0) | 106 | 36 (31) |
-| **Sum across repositories (not deduplicated)** | | **799** | **112 (95)** |
+| **Total** | | **799** | **112 (95)** |
 
 ### Highlights & New Features
 

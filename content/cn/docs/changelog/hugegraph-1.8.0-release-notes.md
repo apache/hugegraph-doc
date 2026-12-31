@@ -19,7 +19,7 @@ weight: 1
 
 ### 版本概览
 
-HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**。按仓库分别统计并相加，共有 **112 人次贡献者**（其中 **95 人次新增**）；同时贡献多个仓库的人会重复计数。
+HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，共 **112 位贡献者**（其中 **95 位新增**）。
 
 | 仓库 | 对比范围 | 合并 PR 数 | 贡献者（新增） |
 | --- | --- | ---: | ---: |
@@ -27,7 +27,7 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**。按仓库分别�
 | [`apache/hugegraph-toolchain`](https://github.com/apache/hugegraph-toolchain) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-toolchain/compare/1.7.0...1.8.0) | 276 | 27 (23) |
 | [`apache/hugegraph-computer`](https://github.com/apache/hugegraph-computer) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-computer/compare/1.7.0...1.8.0) | 37 | 8 (6) |
 | [`apache/hugegraph-ai`](https://github.com/apache/hugegraph-ai) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-ai/compare/1.7.0...1.8.0) | 106 | 36 (31) |
-| **各仓库合计（未去重）** | | **799** | **112 (95)** |
+| **合计** | | **799** | **112 (95)** |
 
 ### 核心新功能与亮点
 

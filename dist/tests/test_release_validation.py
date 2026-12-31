@@ -1316,6 +1316,33 @@ class ReleaseValidationTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 SMOKE.check_revision(pom, "1.8.0")
 
+    def test_signed_core_is_partial_and_requires_signatures(self):
+        for stem in ("apache-hugegraph", "apache-hugegraph-toolchain"):
+            for suffix in ("", "-src"):
+                f = self.root / f"{stem}-1.8.0{suffix}.tar.gz"
+                f.write_bytes(b"test")
+                Path(str(f) + ".sha512").write_text(hashlib.sha512(b"test").hexdigest())
+        (self.root / "apache-hugegraph-ai-1.8.0-src.tar.gz").touch()
+        code = (f'DIST_DIR={shlex.quote(str(self.root))}; RUN_DIR=$DIST_DIR; RELEASE_VERSION=1.8.0; '
+                'STAGING_REPOSITORY=https://repository.apache.org/content/repositories/orgapachehugegraph-1177/; '
+                'SIGNED_CORE=1; require_packages; ')
+        result = self.shell(code + 'verify_integrity')
+        self.assertIn("Missing signature", result.stdout)
+        self.assertNotEqual(result.returncode, 0)
+        result = self.shell(code + 'VALIDATION_COMPLETE=1; summary 0')
+        self.assertIn("Packages selected: 4", result.stdout)
+        self.assertIn("SIGNED CORE CHECKS PASSED", result.stdout)
+        self.assertNotIn("AUTOMATED RELEASE CHECKS PASSED", result.stdout)
+        self.assertNotEqual(self.shell(code + "WITH_AI=1; require_packages").returncode, 0)
+
+    def test_parallel_build_waits_for_both_and_propagates_errors(self):
+        for code1, code2 in [(0, 0), (7, 0), (0, 8), (7, 8)]:
+            result = self.shell(f'RUN_DIR={shlex.quote(str(self.root))}; SIGNED_CORE=1; '
+                                'build_module() { if [[ $2 == server ]]; then return ' + str(code1) +
+                                '; else return ' + str(code2) + '; fi; }; build_core server toolchain')
+            self.assertEqual(result.returncode, code1 or code2, result.stdout + result.stderr)
+            self.assertIn(f"Server={code1} Toolchain={code2}", result.stdout)
+
     def test_ci_matrix_and_preflight(self):
         workflow = (DIST.parent / ".github/workflows/validate-release.yml").read_text()
         prepare = textwrap.dedent(workflow.split("run: |\n", 1)[1].split("\n  validate:", 1)[0])
@@ -1330,6 +1357,11 @@ class ReleaseValidationTest(unittest.TestCase):
                 return result.stdout
             return json.loads(dict(line.split("=", 1) for line in output.read_text().splitlines())["value"])
         platforms = ["ubuntu-latest", "ubuntu-26.04-arm", "macos-latest"]
+        url = "https://repository.apache.org/content/repositories/orgapachehugegraph-1177/"
+        self.assertEqual(plan("signed-core", STAGING_REPOSITORY=url), ["ubuntu-latest"])
+        self.assertEqual(plan("signed-core", STAGING_REPOSITORY=url, ALL_PLATFORMS="true"), platforms)
+        self.assertIn("specific", plan("signed-core"))
+        self.assertIn("excludes extras", plan("signed-core", OPTIONAL_COMPONENTS="ai"))
         self.assertEqual(plan("rc"), platforms)
         self.assertEqual(plan("rc", INPUT_YEAR="2027"), platforms)
         self.assertIn("year=2027", output.read_text().splitlines())

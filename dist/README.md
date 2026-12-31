@@ -132,3 +132,11 @@ python3 -m unittest discover -s dist/tests
 [ASF 发布策略](https://www.apache.org/legal/release-policy.html)。
 
 控制台和 GitHub Job Summary 汇总结果、失败阶段、复核提示及日志位置；源码预验证不会显示为 RC 验收通过。
+
+## 单独验证 Server 和 Toolchain 签名包
+
+在 Actions 手动选择 `signed-core`，保持可选组件为 `auto`，填写本轮 Server 的独立 Maven 暂存地址。
+默认运行 Linux x64，勾选 `all_platforms` 可扩展到三个平台。命令行对应 `--signed-core`。
+此模式仅选取 Server 和 Toolchain 各自的源码包与二进制包，检查签名、SHA-512、许可和 SDK 来源。
+两次 Maven 构建使用独立本地仓库并行执行，日志保存在 `logs/`。运行检查仍按顺序执行以避免端口冲突。
+此结果仅覆盖四个核心包。投票前仍需用 `rc` 模式核对完整发布清单。

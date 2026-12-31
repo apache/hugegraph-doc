@@ -5,7 +5,7 @@ weight: 1
 ---
 
 > [!NOTE]
-> WIP: This page is still being updated and may be refined anytime before the final 1.8.0 release.
+> WIP: This page is still being updated and may be refined anytime before the final 1.8.0 release. 🚧
 
 ### Runtime & Version Requirements
 

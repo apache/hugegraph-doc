@@ -108,7 +108,8 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，共 **112 位贡
 #### 3. 升级与数据安全核对清单
 
 > [!WARNING]
-> - **不支持混布滚动升级**：因 `hugegraph-struct` 与 OLAP 物理键（`[property ID][vertex ID]`）变更，Server、PD、Store 不可混布 `1.7.0` 与 `1.8.0`（[#3270](https://github.com/apache/hugegraph/pull/3270)）。
+> - **不支持混布滚动升级**：因 `hugegraph-struct` 与 OLAP 物理键（`[property ID][vertex ID]`）变更，Server、PD、Store 不可混布 `1.7.0` 与
+>   `1.8.0`（[#3270](https://github.com/apache/hugegraph/pull/3270)）。
 > - **Hubble 元数据库不自动迁移**：不支持从 H2 `1.4.199` 自动迁移至 `2.3.232`，请使用新库启动，旧文件会保留（[toolchain#781](https://github.com/apache/hugegraph-toolchain/pull/781)）。
 
 **1.7.0 → 1.8.0 HStore 推荐升级步骤**
@@ -123,26 +124,36 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，共 **112 位贡
 {.steps .td-steps-compact}
 
 **HStore**
-- **写入与重试**：准备期间若 Store 节点变化，客户端会重准备整批写入（[#3586](https://github.com/apache/hugegraph/pull/3586)）。超时前 Raft 未确认时结果**未知**，重试累加等操作前请先核对数据（[#3575](https://github.com/apache/hugegraph/pull/3575)）。
-- **Schema 更新**：同一标签的并发属性追加需发往同一 Server 才会全部保留（[#3600](https://github.com/apache/hugegraph/pull/3600)）；其他 Server 通过 PD 事件刷新 Schema 缓存（仅限 Schema 元数据，[#3481](https://github.com/apache/hugegraph/pull/3481)）。
+- **写入与重试**：准备期间若 Store 节点变化，客户端会重准备整批写入（[#3586](https://github.com/apache/hugegraph/pull/3586)）。超时前 Raft
+  未确认时结果**未知**，重试累加等操作前请先核对数据（[#3575](https://github.com/apache/hugegraph/pull/3575)）。
+- **Schema 更新**：同一标签的并发属性追加需发往同一 Server 才会全部保留（[#3600](https://github.com/apache/hugegraph/pull/3600)）；其他 Server 通过 PD 事件刷新 Schema 缓存（仅限 Schema
+  元数据，[#3481](https://github.com/apache/hugegraph/pull/3481)）。
 
 **全新重构的 Hubble**
 - **用户 CSV 导入**：如需保留首尾空白请加引号；Apache Commons CSV 会裁剪未加引号的 Unicode 空白并拒绝未闭合引号（[toolchain#1030](https://github.com/apache/hugegraph-toolchain/pull/1030)）。
 
 **Loader 与 CDC**
-- **CDC `UPDATE` 行为**：在 Flink `1.13 → 2.2` / CDC `2.2 → 3.6` 下，修改主键身份的 `UPDATE` 会在写入/删除前失败（[toolchain#786](https://github.com/apache/hugegraph-toolchain/pull/786)）。
-- **本地 CSV 续传**：仅限默认设置下的单个未压缩本地 CSV 输入（文件或目录），按文件记录进度。达读取上限或正常停机后，移除上限并加 `--incremental-mode true`，保持映射、输入、目标图与进度目录不变（[toolchain#1021](https://github.com/apache/hugegraph-toolchain/pull/1021)）。强制停机、超时或写入不确定时请先核对数据；不适用于分片/压缩文件、直写/恢复模式、单独导入顶点、清空数据、输入范围、顶点过滤、边限制或短 ID（[续传说明](https://github.com/apache/hugegraph-toolchain/blob/9b920563b5/hugegraph-loader/README.md#resume-a-local-csv-import)）。
-- **失败重放（`--failure-mode true`）**：不改源文件进度，已完成的输入会留空 `.error` 文件并在下次跳过。每个目标图需独立失败目录、不设文件范围/读取上限，实际重放会拒绝 `--clear-all-data`（[toolchain#1022](https://github.com/apache/hugegraph-toolchain/pull/1022)）。相同失败行只记一条，重放前请核对原始次数；中断后重试累加前请先核对数据与失败记录。
+- **CDC `UPDATE` 行为**：在 Flink `1.13 → 2.2` / CDC `2.2 → 3.6` 下，修改主键身份的 `UPDATE`
+  会在写入/删除前失败（[toolchain#786](https://github.com/apache/hugegraph-toolchain/pull/786)）。
+- **本地 CSV 续传**：仅限默认设置下的单个未压缩本地 CSV 输入（文件或目录），按文件记录进度。达读取上限或正常停机后，移除上限并加
+  `--incremental-mode true`，保持映射、输入、目标图与进度目录不变（[toolchain#1021](https://github.com/apache/hugegraph-toolchain/pull/1021)）。强制停机、超时或写入不确定时请先核对数据；不适用于分片/压缩文件、直写/恢复模式、单独导入顶点、清空数据、输入范围、顶点过滤、边限制或短 ID（[续传说明](https://github.com/apache/hugegraph-toolchain/blob/9b920563b5/hugegraph-loader/README.md#resume-a-local-csv-import)）。
+- **失败重放（`--failure-mode true`）**：不改源文件进度，已完成的输入会留空 `.error` 文件并在下次跳过。每个目标图需独立失败目录、不设文件范围/读取上限，实际重放会拒绝
+  `--clear-all-data`（[toolchain#1022](https://github.com/apache/hugegraph-toolchain/pull/1022)）。相同失败行只记一条，重放前请核对原始次数；中断后重试累加前请先核对数据与失败记录。
 - **顶点预过滤**：按导入任务和顶点标签分别记录 ID（[toolchain#979](https://github.com/apache/hugegraph-toolchain/pull/979)）。
 
 **Computer / Vermeer**
 - **版本对齐**：Master 会拒绝版本不匹配的 Worker，请同步部署 `1.8.0` 镜像（[computer#370](https://github.com/apache/hugegraph-computer/pull/370)）。
-- **输出属性迁移**：Triangle Count 输出键由 `INT` 改为 `LONG`（[computer#377](https://github.com/apache/hugegraph-computer/pull/377)）；Cycle Detection 布尔键由 `TEXT` 改为 `INT`（[computer#380](https://github.com/apache/hugegraph-computer/pull/380)）。
-- **任务接口与停止脚本**：原任务集合路径 `POST` 返回 HTTP `405`，请改用 `/api/v1/tasks/create`（[computer#368](https://github.com/apache/hugegraph-computer/pull/368)）；停止脚本不再按主机级进程名终止进程（[computer#390](https://github.com/apache/hugegraph-computer/pull/390)）。
+- **输出属性迁移**：Triangle Count 输出键由 `INT` 改为 `LONG`（[computer#377](https://github.com/apache/hugegraph-computer/pull/377)）；Cycle Detection 布尔键由 `TEXT` 改为
+  `INT`（[computer#380](https://github.com/apache/hugegraph-computer/pull/380)）。
+- **任务接口与停止脚本**：原任务集合路径 `POST` 返回 HTTP `405`，请改用
+  `/api/v1/tasks/create`（[computer#368](https://github.com/apache/hugegraph-computer/pull/368)）；停止脚本不再按主机级进程名终止进程（[computer#390](https://github.com/apache/hugegraph-computer/pull/390)）。
 
 **HugeGraph AI 与 Python Client**
-- **包名与 API**：PyPI 包名恢复为 `hugegraph-python`（[ai#374](https://github.com/apache/hugegraph-ai/pull/374)），最低支持 Server `1.5.0`（[ai#320](https://github.com/apache/hugegraph-ai/pull/320)），默认 `snake_case` 并移除 manager `close()`（[ai#392](https://github.com/apache/hugegraph-ai/pull/392)）；`hugegraph-ml` 保持 `1.7.0`（[ai#379](https://github.com/apache/hugegraph-ai/pull/379)）。
-- **部署与配置**：重复的 RAG Helm Chart 已下线，请迁移至统一的 HugeGraph 系统 Helm Chart（[ai#393](https://github.com/apache/hugegraph-ai/pull/393)）；外部环境变量与 Secrets 优先于 `.env` 且启动时不回写挂载文件（[ai#396](https://github.com/apache/hugegraph-ai/pull/396)）。
+- **包名与 API**：PyPI 包名恢复为 `hugegraph-python`（[ai#374](https://github.com/apache/hugegraph-ai/pull/374)），最低支持 Server
+  `1.5.0`（[ai#320](https://github.com/apache/hugegraph-ai/pull/320)），默认 `snake_case` 并移除 manager
+  `close()`（[ai#392](https://github.com/apache/hugegraph-ai/pull/392)）；`hugegraph-ml` 保持 `1.7.0`（[ai#379](https://github.com/apache/hugegraph-ai/pull/379)）。
+- **部署与配置**：重复的 RAG Helm Chart 已下线，请迁移至统一的 HugeGraph 系统 Helm Chart（[ai#393](https://github.com/apache/hugegraph-ai/pull/393)）；外部环境变量与 Secrets 优先于 `.env`
+  且启动时不回写挂载文件（[ai#396](https://github.com/apache/hugegraph-ai/pull/396)）。
 
 ---
 

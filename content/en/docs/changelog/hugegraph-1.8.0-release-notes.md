@@ -58,25 +58,30 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
   - **Loader & Go client**: Local CSV checkpoint resume, failed-row replay, and GraphSpace routing
 
 #### HugeGraph Computer & Vermeer (Graph Computing)
-- **Full Hubble integration**: **Vermeer is now fully connected with Hubble** — manage Vermeer clusters, inspect node health, run OLAP tasks, and preview results directly in the Hubble UI.
+- **Full Hubble integration**: **Vermeer is now fully connected with Hubble** — manage Vermeer clusters, inspect node health, run OLAP tasks, and preview
+  results directly in the Hubble UI.
 - **OLAP operations & security**: Adds worker availability and cluster health diagnostic APIs plus file-backed credentials and versioned token signing.
 - **Core algorithm upgrades**: Improves performance and accuracy across triangle count, cycle detection, betweenness/closeness centrality, and Louvain.
 
 #### HugeGraph AI (Graph AI & Agent Platform)
 - **Ontogeny (standalone ontology platform)**: New self-improving ontology platform for building and evolving domain knowledge models.
-- **`hugegraph-mcp` (MCP service)**: Dedicated Model Context Protocol server exposing graph inspection, querying, and confirmed write plans to AI agents (including read-only Streamable HTTP with RS256 auth).
+- **`hugegraph-mcp` (MCP service)**: Dedicated Model Context Protocol server exposing graph inspection, querying, and confirmed write plans to AI agents
+  (including read-only Streamable HTTP with RS256 auth).
 - **`hugegraph-llm-sdk` (standalone LLM SDK)**: Independently installable, Pydantic-only SDK for schema design and property-graph extraction.
-- **Modernized Python client (`hugegraph-python`)**: Expanded to **194 REST operations and 17 OLAP algorithms**, aligned with GraphSpace and **Python 3.10 → 3.12+** (Python client `3.9 → 3.12+`).
+- **Modernized Python client (`hugegraph-python`)**: Expanded to **194 REST operations and 17 OLAP algorithms**, aligned with GraphSpace and **Python 3.10 →
+  3.12+** (Python client `3.9 → 3.12+`).
 
 #### HugeGraph Website & Docs (Redesigned Experience)
-- **Redesigned homepage & reading experience**: New landing page with **6 reading presets** (`Paper`, `Slate`, `GitHub`, `Ink`, `News`, `Terminal`), dark/light mode, adjustable reading width, and local browsing history.
+- **Redesigned homepage & reading experience**: New landing page with **6 reading presets** (`Paper`, `Slate`, `GitHub`, `Ink`, `News`, `Terminal`), dark/light
+  mode, adjustable reading width, and local browsing history.
 - **Ask AI & 30 keyboard shortcuts**: Open search with `Ctrl/Cmd+K`, enter a question and select **Ask AI**; consent is required and the answer is scoped
   by language and version. There are also **30 single-key shortcuts** for navigation, switching languages (`X`), and the command palette (`\`).
 - **Side-by-side Duo View**: Compare English and Chinese translations (`B`) or different release versions (`V`) side by side with optional **Sync Scroll**.
 - **Upgraded full-text search**: Local BM25 search now indexes body-level configuration keys and error messages across both languages with direct anchor jumps.
 
 > [!TIP]
-> **Roadmap**: Starting with the next release, HugeGraph plans to gradually introduce **Rust**, moving toward a full Rust-based next-generation architecture in **2.0**.
+> **Roadmap**: Starting with the next release, HugeGraph plans to gradually introduce **Rust**, moving toward a full Rust-based next-generation architecture in
+> **2.0**.
 
 ### Key Breaking Changes & Compatibility {.update tags="Gremlin, Configuration, Client"}
 
@@ -109,17 +114,21 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
 #### 3. Upgrade & Data Safety Checklist
 
 > [!WARNING]
-> - **No mixed-version rolling upgrades**: Server, PD, and Store cannot mix `1.7.0` and `1.8.0` because `hugegraph-struct` and OLAP keys (`[property ID][vertex ID]`) changed ([#3270](https://github.com/apache/hugegraph/pull/3270)).
-> - **Hubble metadata DB does not auto-migrate**: Automatic migration from H2 `1.4.199` to H2 `2.3.232` is not supported — start with a fresh metadata DB; old files are preserved ([toolchain#781](https://github.com/apache/hugegraph-toolchain/pull/781)).
+> - **No mixed-version rolling upgrades**: Server, PD, and Store cannot mix `1.7.0` and `1.8.0` because `hugegraph-struct` and OLAP keys
+>   (`[property ID][vertex ID]`) changed ([#3270](https://github.com/apache/hugegraph/pull/3270)).
+> - **Hubble metadata DB does not auto-migrate**: Automatic migration from H2 `1.4.199` to H2 `2.3.232` is not supported — start with a fresh metadata DB; old
+>   files are preserved ([toolchain#781](https://github.com/apache/hugegraph-toolchain/pull/781)).
 
 **Recommended 1.7.0 → 1.8.0 HStore upgrade flow**
 
-1. Follow the [HStore upgrade guide](../config/config-backend-hstore) to fence writers, preserve history, take and verify snapshots, stop the processes in order,
+1. Follow the [HStore upgrade guide](../config/config-backend-hstore) to fence writers, preserve history, take and verify snapshots, stop the processes in
+   order,
    and retain matching cold backups.
 1. From the 1.8.0 Store package, run `bin/hugegraph-store-check.sh --check` offline on each stopped Store with the original `--config` and absolute
    `--data-path`; compare reported database and snapshot counts with the inventory. Stop if the check fails, reports incompatible data, or the inventory does
    not match; follow the guide before proceeding. It also covers multiple roots and container settings
-   ([#3473](https://github.com/apache/hugegraph/pull/3473), [#3664](https://github.com/apache/hugegraph/pull/3664), [#3669](https://github.com/apache/hugegraph/pull/3669)).
+   ([#3473](https://github.com/apache/hugegraph/pull/3473), [#3664](https://github.com/apache/hugegraph/pull/3664),
+   [#3669](https://github.com/apache/hugegraph/pull/3669)).
 1. For Docker Compose, preserve and back up existing data. Anonymous volumes do not automatically reattach after `docker compose down`; ensure existing data
    remains attached or is migrated and verified before switching to explicit volumes. See the [Docker guide](../guides/hugegraph-docker-cluster)
    ([#3622](https://github.com/apache/hugegraph/pull/3622)).
@@ -127,26 +136,48 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
 {.steps .td-steps-compact}
 
 **HStore**
-- **Write retries**: If a Store node changes while staging a transaction, the client re-stages the full batch ([#3586](https://github.com/apache/hugegraph/pull/3586)). If a deadline expires before Raft confirms, the write outcome is **unknown** — check stored data before retrying, especially additive updates ([#3575](https://github.com/apache/hugegraph/pull/3575)).
-- **Schema updates**: Concurrent property appends to the same label are preserved when routed to the same Server ([#3600](https://github.com/apache/hugegraph/pull/3600)). Other HStore Servers refresh schema caches via PD events (schema metadata only; [#3481](https://github.com/apache/hugegraph/pull/3481)).
+- **Write retries**: If a Store node changes while staging a transaction, the client re-stages the full batch
+  ([#3586](https://github.com/apache/hugegraph/pull/3586)). If a deadline expires before Raft confirms, the write outcome is **unknown** — check stored data
+  before retrying, especially additive updates ([#3575](https://github.com/apache/hugegraph/pull/3575)).
+- **Schema updates**: Concurrent property appends to the same label are preserved when routed to the same Server
+  ([#3600](https://github.com/apache/hugegraph/pull/3600)). Other HStore Servers refresh schema caches via PD events (schema metadata only;
+  [#3481](https://github.com/apache/hugegraph/pull/3481)).
 
 **Hubble (rebuilt)**
-- **User CSV import**: Quote fields if leading/trailing whitespace matters. Apache Commons CSV trims unquoted Unicode whitespace and rejects unclosed quotes ([toolchain#1030](https://github.com/apache/hugegraph-toolchain/pull/1030)).
+- **User CSV import**: Quote fields if leading/trailing whitespace matters. Apache Commons CSV trims unquoted Unicode whitespace and rejects unclosed quotes
+  ([toolchain#1030](https://github.com/apache/hugegraph-toolchain/pull/1030)).
 
 **Loader & CDC**
-- **CDC `UPDATE` behavior**: Under Flink `1.13 → 2.2` / CDC `2.2 → 3.6`, identity-changing `UPDATE` events fail before any writes or deletes ([toolchain#786](https://github.com/apache/hugegraph-toolchain/pull/786)).
-- **Local CSV resume**: For one uncompressed local CSV input (file or directory) with default settings, each file tracks its own checkpoint. After a read limit or orderly shutdown, remove the limit and pass `--incremental-mode true` with the same mapping, input, graph, and progress directory ([toolchain#1021](https://github.com/apache/hugegraph-toolchain/pull/1021)). After a forced stop, timeout, or uncertain write, verify the graph first. Do not use this [resume procedure](https://github.com/apache/hugegraph-toolchain/blob/9b920563b5/hugegraph-loader/README.md#resume-a-local-csv-import) with split/compressed files, direct/restore mode, separate vertex pass, data clearing, input ranges, vertex filtering, edge limits, or generated short IDs.
-- **Failure replay (`--failure-mode true`)**: Keeps the source checkpoint unchanged and leaves an empty `.error` file for completed inputs so the next run skips them. Use a dedicated failure directory per graph, omit file ranges/read limits, and note live replay rejects `--clear-all-data` ([toolchain#1022](https://github.com/apache/hugegraph-toolchain/pull/1022)). Identical failed lines share one entry — verify counts against the original input before replaying, and check graph/failure files before retrying additive updates after an interruption.
-- **Vertex prefilter**: Optional prefilter tracks IDs separately per import and vertex label ([toolchain#979](https://github.com/apache/hugegraph-toolchain/pull/979)).
+- **CDC `UPDATE` behavior**: Under Flink `1.13 → 2.2` / CDC `2.2 → 3.6`, identity-changing `UPDATE` events fail before any writes or deletes
+  ([toolchain#786](https://github.com/apache/hugegraph-toolchain/pull/786)).
+- **Local CSV resume**: For one uncompressed local CSV input (file or directory) with default settings, each file tracks its own checkpoint. After a read limit
+  or orderly shutdown, remove the limit and pass `--incremental-mode true` with the same mapping, input, graph, and progress directory
+  ([toolchain#1021](https://github.com/apache/hugegraph-toolchain/pull/1021)). After a forced stop, timeout, or uncertain write, verify the graph first. Do not
+  use this [resume procedure](https://github.com/apache/hugegraph-toolchain/blob/9b920563b5/hugegraph-loader/README.md#resume-a-local-csv-import) with
+  split/compressed files, direct/restore mode, separate vertex pass, data clearing, input ranges, vertex filtering, edge limits, or generated short IDs.
+- **Failure replay (`--failure-mode true`)**: Keeps the source checkpoint unchanged and leaves an empty `.error` file for completed inputs so the next run skips
+  them. Use a dedicated failure directory per graph, omit file ranges/read limits, and note live replay rejects `--clear-all-data`
+  ([toolchain#1022](https://github.com/apache/hugegraph-toolchain/pull/1022)). Identical failed lines share one entry — verify counts against the original input
+  before replaying, and check graph/failure files before retrying additive updates after an interruption.
+- **Vertex prefilter**: Optional prefilter tracks IDs separately per import and vertex label
+  ([toolchain#979](https://github.com/apache/hugegraph-toolchain/pull/979)).
 
 **Computer / Vermeer**
-- **Matched versions**: Master rejects Workers reporting a different version — deploy `1.8.0` Master and Worker images together ([computer#370](https://github.com/apache/hugegraph-computer/pull/370)).
-- **Output schema migrations**: Triangle count keys change from `INT` to `LONG` ([computer#377](https://github.com/apache/hugegraph-computer/pull/377)); cycle detection boolean keys change from `TEXT` to `INT` ([computer#380](https://github.com/apache/hugegraph-computer/pull/380)).
-- **Task API & stop script**: `POST` on the native task collection now returns HTTP `405` — use `/api/v1/tasks/create` ([computer#368](https://github.com/apache/hugegraph-computer/pull/368)). Stop scripts no longer kill by host-wide process name ([computer#390](https://github.com/apache/hugegraph-computer/pull/390)).
+- **Matched versions**: Master rejects Workers reporting a different version — deploy `1.8.0` Master and Worker images together
+  ([computer#370](https://github.com/apache/hugegraph-computer/pull/370)).
+- **Output schema migrations**: Triangle count keys change from `INT` to `LONG` ([computer#377](https://github.com/apache/hugegraph-computer/pull/377)); cycle
+  detection boolean keys change from `TEXT` to `INT` ([computer#380](https://github.com/apache/hugegraph-computer/pull/380)).
+- **Task API & stop script**: `POST` on the native task collection now returns HTTP `405` — use `/api/v1/tasks/create`
+  ([computer#368](https://github.com/apache/hugegraph-computer/pull/368)). Stop scripts no longer kill by host-wide process name
+  ([computer#390](https://github.com/apache/hugegraph-computer/pull/390)).
 
 **HugeGraph AI & Python Client**
-- **Package & API**: PyPI name reverts to `hugegraph-python` ([ai#374](https://github.com/apache/hugegraph-ai/pull/374)); minimum Server is `1.5.0` ([ai#320](https://github.com/apache/hugegraph-ai/pull/320)); `snake_case` is canonical and manager `close()` is removed ([ai#392](https://github.com/apache/hugegraph-ai/pull/392)). `hugegraph-ml` stays at `1.7.0` ([ai#379](https://github.com/apache/hugegraph-ai/pull/379)).
-- **Deployment & config**: Duplicate RAG Helm chart is retired in favor of the unified HugeGraph system Helm chart ([ai#393](https://github.com/apache/hugegraph-ai/pull/393)). External env vars/Secrets override `.env` and startup no longer writes back to mounted files ([ai#396](https://github.com/apache/hugegraph-ai/pull/396)).
+- **Package & API**: PyPI name reverts to `hugegraph-python` ([ai#374](https://github.com/apache/hugegraph-ai/pull/374)); minimum Server is `1.5.0`
+  ([ai#320](https://github.com/apache/hugegraph-ai/pull/320)); `snake_case` is canonical and manager `close()` is removed
+  ([ai#392](https://github.com/apache/hugegraph-ai/pull/392)). `hugegraph-ml` stays at `1.7.0` ([ai#379](https://github.com/apache/hugegraph-ai/pull/379)).
+- **Deployment & config**: Duplicate RAG Helm chart is retired in favor of the unified HugeGraph system Helm chart
+  ([ai#393](https://github.com/apache/hugegraph-ai/pull/393)). External env vars/Secrets override `.env` and startup no longer writes back to mounted files
+  ([ai#396](https://github.com/apache/hugegraph-ai/pull/396)).
 
 ---
 

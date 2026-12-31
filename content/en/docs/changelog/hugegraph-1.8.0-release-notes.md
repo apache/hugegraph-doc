@@ -19,7 +19,8 @@ weight: 1
 
 ### Release Overview
 
-Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112 contributors**, and **95 new contributors**.
+Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**. The repository-level counts add up to
+**112 contributor entries** and **95 new contributor entries**; people contributing to multiple repositories are counted more than once.
 
 | Repository | Compare | Merged PRs | Contributors (New) |
 | --- | --- | ---: | ---: |
@@ -27,7 +28,7 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
 | [`apache/hugegraph-toolchain`](https://github.com/apache/hugegraph-toolchain) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-toolchain/compare/1.7.0...1.8.0) | 276 | 27 (23) |
 | [`apache/hugegraph-computer`](https://github.com/apache/hugegraph-computer) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-computer/compare/1.7.0...1.8.0) | 37 | 8 (6) |
 | [`apache/hugegraph-ai`](https://github.com/apache/hugegraph-ai) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-ai/compare/1.7.0...1.8.0) | 106 | 36 (31) |
-| **Total** | | **799** | **112 (95)** |
+| **Sum across repositories (not deduplicated)** | | **799** | **112 (95)** |
 
 ### Highlights & New Features
 
@@ -65,12 +66,13 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
 #### HugeGraph AI (Graph AI & Agent Platform)
 - **Ontogeny (standalone ontology platform)**: New self-improving ontology platform for building and evolving domain knowledge models.
 - **`hugegraph-mcp` (MCP service)**: Dedicated Model Context Protocol server exposing graph inspection, querying, and confirmed write plans to AI agents (including read-only Streamable HTTP with RS256 auth).
-- **`hugegraph-llm-core` (standalone LLM SDK)**: Independently installable, Pydantic-only SDK for schema design and property-graph extraction.
+- **`hugegraph-llm-sdk` (standalone LLM SDK)**: Independently installable, Pydantic-only SDK for schema design and property-graph extraction.
 - **Modernized Python client (`hugegraph-python`)**: Expanded to **194 REST operations and 17 OLAP algorithms**, aligned with GraphSpace and **Python 3.10 → 3.12+** (Python client `3.9 → 3.12+`).
 
 #### HugeGraph Website & Docs (Redesigned Experience)
 - **Redesigned homepage & reading experience**: New landing page with **6 reading presets** (`Paper`, `Slate`, `GitHub`, `Ink`, `News`, `Terminal`), dark/light mode, adjustable reading width, and local browsing history.
-- **Ask AI & 30 keyboard shortcuts**: Consent-gated **Ask AI** (`Ctrl/Cmd+K`) scoped by language and version, alongside **30 single-key shortcuts** for navigation, switching languages (`X`), and command palette (`\`).
+- **Ask AI & 30 keyboard shortcuts**: Open search with `Ctrl/Cmd+K`, enter a question and select **Ask AI**; consent is required and the answer is scoped
+  by language and version. There are also **30 single-key shortcuts** for navigation, switching languages (`X`), and the command palette (`\`).
 - **Side-by-side Duo View**: Compare English and Chinese translations (`B`) or different release versions (`V`) side by side with optional **Sync Scroll**.
 - **Upgraded full-text search**: Local BM25 search now indexes body-level configuration keys and error messages across both languages with direct anchor jumps.
 
@@ -99,7 +101,7 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
 | **Java 17 & Python 3.12+** | Server, PD, Store, Toolchain, and Computer move **Java 11 → 17**; `hugegraph-ai` moves **Python 3.10 → 3.12+** (`hugegraph-python`: `3.9 → 3.12+`, supports `3.12–3.14`) ([#3261](https://github.com/apache/hugegraph/pull/3261), [toolchain#783](https://github.com/apache/hugegraph-toolchain/pull/783), [computer#363](https://github.com/apache/hugegraph-computer/pull/363), [ai#389](https://github.com/apache/hugegraph-ai/pull/389)) | Upgrade runtime and build toolchains |
 | **Shared foundation (`hugegraph-struct`)** | Core IDs, schema, queries, indexes, and codecs relocated; SPI and exception names changed (`HubbleException`, `ClientNotSupportException`) ([#3270](https://github.com/apache/hugegraph/pull/3270)) | Update plugin imports and `classImports` (`IdGenerator`); see [Shared Foundation Migration](../guides/shared-foundation-migration) |
 | **Groovy script policies** | Default `hugegraph.script.security.mode=policy` rejects JVM `SecurityManager`, requires `EXECUTE`, caps sync `evaluationTimeout` at `30000` ms, adds `task.gremlin_timeout` (default `300` s) ([#3597](https://github.com/apache/hugegraph/pull/3597)) | Grant `EXECUTE` where needed; temporary rollback: `legacy` mode ([Security Guide](/docs/guides/security/#groovy-script-policies)) |
-| **Serializer packages** | Moved from `...driver.ser.*` to `...util.ser.*` | Update serializer class names in `conf/gremlin-server.yaml` |
+| **Serializer packages** | Moved from `...driver.ser.*` to `...util.ser.*` | Start with the 1.8.0 `conf/gremlin-server.yaml` and merge custom settings; keep the required HugeGraph serializer builders and registries. See the [migration guide](../guides/gremlin-migration-3.8#1-serializer-configuration-in-confgremlin-serveryaml) |
 | **Client 1.5.0 & schema clone** | CRUD/schema work on Server 1.8.0; Gremlin fails without GraphSpace aliases and auth paths changed; Hubble schema clone calls the explicit 1.8.0 endpoint (`404` on older servers; [toolchain#870](https://github.com/apache/hugegraph-toolchain/pull/870)) | Upgrade Client or use HTTP endpoints |
 | **Removed APIs & dev routes** | Legacy backends, `ConfigAuthenticator`, and old scheduler removed ([#3116](https://github.com/apache/hugegraph/pull/3116), [#2927](https://github.com/apache/hugegraph/pull/2927)); standalone disables `GraphSpaceAPI`/`ManagerAPI` ([#2966](https://github.com/apache/hugegraph/pull/2966)); PD/Store `/test` routes off by default ([#3551](https://github.com/apache/hugegraph/pull/3551)) | Opt in to debug routes only when needed (`pd.debug-rest.enabled: true` / `-Dapp.debug-rest.enabled=true`) |
 | **Optional GPL dependencies** | `word-1.3.jar` is no longer bundled in Server ([#3295](https://github.com/apache/hugegraph/pull/3295)); `python-igraph` removed from `hugegraph-ai` ([ai#314](https://github.com/apache/hugegraph-ai/pull/314)) | Place `word-1.3.jar` in Server `lib/` if using `search.text_analyzer=word`, or switch to IK/SmartCN and rebuild search indexes |
@@ -113,9 +115,15 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
 
 **Recommended 1.7.0 → 1.8.0 HStore upgrade flow**
 
-1. Stop all `1.7.0` Server, PD, and Store processes cleanly.
-1. Run `bin/hugegraph-store-check.sh --check` offline on every stopped Store to check for legacy reserved GraphID `0xFFFE` rows ([#3473](https://github.com/apache/hugegraph/pull/3473), [#3664](https://github.com/apache/hugegraph/pull/3664), [#3669](https://github.com/apache/hugegraph/pull/3669)).
-1. If deploying with Docker Compose, back up data or switch to explicit volumes (1.7.0 used anonymous volumes; [#3622](https://github.com/apache/hugegraph/pull/3622)).
+1. Follow the [HStore upgrade guide](../config/config-backend-hstore) to fence writers, preserve history, take and verify snapshots, stop the processes in order,
+   and retain matching cold backups.
+1. From the 1.8.0 Store package, run `bin/hugegraph-store-check.sh --check` offline on each stopped Store with the original `--config` and absolute
+   `--data-path`; compare reported database and snapshot counts with the inventory. Stop if the check fails, reports incompatible data, or the inventory does
+   not match; follow the guide before proceeding. It also covers multiple roots and container settings
+   ([#3473](https://github.com/apache/hugegraph/pull/3473), [#3664](https://github.com/apache/hugegraph/pull/3664), [#3669](https://github.com/apache/hugegraph/pull/3669)).
+1. For Docker Compose, preserve and back up existing data. Anonymous volumes do not automatically reattach after `docker compose down`; ensure existing data
+   remains attached or is migrated and verified before switching to explicit volumes. See the [Docker guide](../guides/hugegraph-docker-cluster)
+   ([#3622](https://github.com/apache/hugegraph/pull/3622)).
 1. Upgrade and start Server, PD, and Store together on `1.8.0`.
 {.steps .td-steps-compact}
 
@@ -1037,7 +1045,7 @@ A warm welcome to all **95** first-time repository contributions across the Huge
 > - Add `POST /graph/extract` REST API for programmatic graph extraction [#351](https://github.com/apache/hugegraph-ai/pull/351)
 > - Add opt-in model review and bounded repair workflow to property-graph extraction via `POST /graph/extract` (adds per-chunk `chunk_results` and diagnostics) [#372](https://github.com/apache/hugegraph-ai/pull/372)
 > - Align `hugegraph-mcp` toolsets and harden AI refresh contracts [#382](https://github.com/apache/hugegraph-ai/pull/382)
-> - Extract standalone `hugegraph-llm-core` SDK for schema design and property-graph extraction (Pydantic-only base dependency, sync/async APIs, compatibility adapters) [#387](https://github.com/apache/hugegraph-ai/pull/387)
+> - Extract standalone `hugegraph-llm-sdk` for schema design and property-graph extraction (Pydantic-only base dependency, sync/async APIs, compatibility adapters) [#387](https://github.com/apache/hugegraph-ai/pull/387)
 > - **BREAKING CHANGE**: Complete Python client REST coverage (194 explicit REST operations + 17 named OLAP job algorithms); new code uses `snake_case` (public `CamelCase` methods remain direct aliases), **parameter and return-value changes require migration**, and **manager-owned `close()` is removed** (close `PyHugeClient` directly) [#392](https://github.com/apache/hugegraph-ai/pull/392)
 > - Add opt-in `trace` to `POST /rag` response via `RAGRequest.include_trace` (default `False`) [#411](https://github.com/apache/hugegraph-ai/pull/411)
 > - Add opt-in HTTP response size limits and request deadlines (`client.session.request_guard`) to `hugegraph-python-client` [#467](https://github.com/apache/hugegraph-ai/pull/467)

@@ -19,7 +19,7 @@ weight: 1
 
 ### 版本概览
 
-HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，共 **112 位贡献者**（其中 **95 位新增**）。
+HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**。按仓库分别统计并相加，共有 **112 人次贡献者**（其中 **95 人次新增**）；同时贡献多个仓库的人会重复计数。
 
 | 仓库 | 对比范围 | 合并 PR 数 | 贡献者（新增） |
 | --- | --- | ---: | ---: |
@@ -27,7 +27,7 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，共 **112 位贡
 | [`apache/hugegraph-toolchain`](https://github.com/apache/hugegraph-toolchain) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-toolchain/compare/1.7.0...1.8.0) | 276 | 27 (23) |
 | [`apache/hugegraph-computer`](https://github.com/apache/hugegraph-computer) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-computer/compare/1.7.0...1.8.0) | 37 | 8 (6) |
 | [`apache/hugegraph-ai`](https://github.com/apache/hugegraph-ai) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-ai/compare/1.7.0...1.8.0) | 106 | 36 (31) |
-| **合计** | | **799** | **112 (95)** |
+| **各仓库合计（未去重）** | | **799** | **112 (95)** |
 
 ### 核心新功能与亮点
 
@@ -65,12 +65,12 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，共 **112 位贡
 #### HugeGraph AI（Graph AI 与 Agent 平台）
 - **Ontogeny（独立本体平台）**：全新推出的自演进本体平台，支持领域知识模型的构建与持续演化。
 - **`hugegraph-mcp`（MCP 服务）**：独立的 Model Context Protocol 服务端，面向 AI 智能体提供图查询、Schema 检查与可确认写计划（支持基于 RS256 鉴权的只读 Streamable HTTP）。
-- **`hugegraph-llm-core`（独立 LLM SDK）**：可独立安装的轻量级 SDK（仅依赖 Pydantic），封装 Schema 设计与属性图抽取能力。
+- **`hugegraph-llm-sdk`（独立 LLM SDK）**：可独立安装的轻量级 SDK（仅依赖 Pydantic），封装 Schema 设计与属性图抽取能力。
 - **Python 客户端焕新（`hugegraph-python`）**：覆盖 **194 个 REST 接口与 17 个 OLAP 算法**，全面对齐 GraphSpace 与 **Python 3.10 → 3.12+**（客户端自身由 `3.9 → 3.12+`）。
 
 #### HugeGraph 官网与文档（全新体验）
 - **首页重构与阅读体验升级**：全新设计的首页，提供 **6 套阅读预设**（`Paper`、`Slate`、`GitHub`、`Ink`、`News`、`Terminal`）、明暗主题切换、阅读宽度调节与本地浏览历史。
-- **Ask AI 与 30 个快捷键**：集成按版本和语言隔离的 **Ask AI**（`Ctrl/Cmd+K`），并内置 **30 个单键快捷键**（如 `X` 切换语言、`\` 打开命令面板）。
+- **Ask AI 与 30 个快捷键**：通过 `Ctrl/Cmd+K` 打开搜索，输入问题并选择 **Ask AI**；同意后可获得按版本和语言限定的回答。另有 **30 个单键快捷键**（如 `X` 切换语言、`\` 打开命令面板）。
 - **双列视图（Duo View）**：支持中英文双语对照（`B`）及跨版本对照（`V`），并提供可选的**同步滚动**。
 - **全文搜索升级**：本地 BM25 全文检索覆盖正文配置项与报错信息，支持双语检索与锚点直达。
 
@@ -99,7 +99,7 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，共 **112 位贡
 | **Java 17 与 Python 3.12+** | Server、PD、Store、Toolchain、Computer 统一由 **Java 11 → 17**；`hugegraph-ai` 由 **Python 3.10 → 3.12+**（`hugegraph-python`：`3.9 → 3.12+`，支持 `3.12–3.14`）（[#3261](https://github.com/apache/hugegraph/pull/3261)、[toolchain#783](https://github.com/apache/hugegraph-toolchain/pull/783)、[computer#363](https://github.com/apache/hugegraph-computer/pull/363)、[ai#389](https://github.com/apache/hugegraph-ai/pull/389)） | 升级运行与构建环境 |
 | **共享基础模块（`hugegraph-struct`）** | 共享 ID、Schema、查询、索引与编解码迁入 `hugegraph-struct`；SPI 与异常名调整（`HubbleException`、`ClientNotSupportException`）（[#3270](https://github.com/apache/hugegraph/pull/3270)） | 更新插件包路径与 `classImports`（`IdGenerator`），详见[迁移指南](../guides/shared-foundation-migration) |
 | **Groovy 脚本策略** | 默认启用 `policy` 模式：拒绝 JVM `SecurityManager`、要求 `EXECUTE` 权限、同步超时上限 `30000` ms，新增 `task.gremlin_timeout`（默认 `300` s）（[#3597](https://github.com/apache/hugegraph/pull/3597)） | 按需授予 `EXECUTE`；临时回退可设 `legacy`（[安全指南](/cn/docs/guides/security/#groovy-script-policies)） |
-| **Serializer 类名** | 包路径由 `...driver.ser.*` 迁至 `...util.ser.*` | 更新 `conf/gremlin-server.yaml` 中的类名 |
+| **Serializer 类名** | 包路径由 `...driver.ser.*` 迁至 `...util.ser.*` | 以 1.8.0 自带的 `conf/gremlin-server.yaml` 为基础合并自定义配置，并保留 HugeGraph 所需的 serializer builder 和 registry；参见[迁移指南](../guides/gremlin-migration-3.8) |
 | **Client 1.5.0 与 Schema 克隆** | 常规 CRUD/Schema 可用；Gremlin 因缺少 GraphSpace 别名会失败，鉴权路径变更；Hubble Schema 克隆调用 1.8.0 新接口（旧版返回 `404`；[toolchain#870](https://github.com/apache/hugegraph-toolchain/pull/870)） | 升级客户端或改用 HTTP 接口 |
 | **移除遗留 API 与开发路由** | 移除旧后端、`ConfigAuthenticator` 与旧调度器（[#3116](https://github.com/apache/hugegraph/pull/3116)、[#2927](https://github.com/apache/hugegraph/pull/2927)）；单机禁用 `GraphSpaceAPI`/`ManagerAPI`（[#2966](https://github.com/apache/hugegraph/pull/2966)）；PD/Store `/test` 默认关闭（[#3551](https://github.com/apache/hugegraph/pull/3551)） | 仅调试时显式开启 `pd.debug-rest.enabled: true` / `-Dapp.debug-rest.enabled=true` |
 | **可选依赖移除** | Server 不再默认捆绑 GPLv3 `word-1.3.jar`（[#3295](https://github.com/apache/hugegraph/pull/3295)）；`hugegraph-ai` 移除 `python-igraph`（[ai#314](https://github.com/apache/hugegraph-ai/pull/314)） | 使用 `word` 分词需自行放入 `lib/`，或改用 IK/SmartCN 并重建搜索索引 |
@@ -113,9 +113,12 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，共 **112 位贡
 
 **1.7.0 → 1.8.0 HStore 推荐升级步骤**
 
-1. 正常停机所有 `1.7.0` 的 Server、PD 与 Store 进程。
-1. 在每个已停机的 Store 上离线运行 `bin/hugegraph-store-check.sh --check`，排查遗留的 `0xFFFE` 行（[#3473](https://github.com/apache/hugegraph/pull/3473)、[#3664](https://github.com/apache/hugegraph/pull/3664)、[#3669](https://github.com/apache/hugegraph/pull/3669)）。
-1. 若使用 Docker Compose 部署，先备份数据或改用显式卷（1.7.0 使用匿名卷；[#3622](https://github.com/apache/hugegraph/pull/3622)）。
+1. 按 [HStore 升级指南](../config/config-backend-hstore)隔离写入、保留历史、创建并核对快照，按顺序停机并保留匹配的冷备份。
+1. 使用 1.8.0 Store 包，在每个已停机的 Store 上离线运行 `bin/hugegraph-store-check.sh --check`，通过 `--config` 和绝对路径 `--data-path`
+   指定原配置和数据根目录，并将报告的数据库、快照数量与清单核对。若检查失败、发现不兼容数据或清单不符，应停止并按指南处理后再继续。
+   多根目录和容器配置参见上述指南（[#3473](https://github.com/apache/hugegraph/pull/3473)、[#3664](https://github.com/apache/hugegraph/pull/3664)、[#3669](https://github.com/apache/hugegraph/pull/3669)）。
+1. 若使用 Docker Compose，保留并备份现有数据。`docker compose down` 后匿名卷不会自动重新挂载；改用显式卷前，确保旧数据仍已挂载或完成迁移并验证。
+   参见 [Docker 指南](../guides/hugegraph-docker-cluster)（[#3622](https://github.com/apache/hugegraph/pull/3622)）。
 1. 将 Server、PD、Store 同步升级至 `1.8.0` 并启动。
 {.steps .td-steps-compact}
 
@@ -1037,7 +1040,7 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，共 **112 位贡
 > - Add `POST /graph/extract` REST API for programmatic graph extraction [#351](https://github.com/apache/hugegraph-ai/pull/351)
 > - Add opt-in model review and bounded repair workflow to property-graph extraction via `POST /graph/extract` (adds per-chunk `chunk_results` and diagnostics) [#372](https://github.com/apache/hugegraph-ai/pull/372)
 > - Align `hugegraph-mcp` toolsets and harden AI refresh contracts [#382](https://github.com/apache/hugegraph-ai/pull/382)
-> - Extract standalone `hugegraph-llm-core` SDK for schema design and property-graph extraction (Pydantic-only base dependency, sync/async APIs, compatibility adapters) [#387](https://github.com/apache/hugegraph-ai/pull/387)
+> - Extract standalone `hugegraph-llm-sdk` for schema design and property-graph extraction (Pydantic-only base dependency, sync/async APIs, compatibility adapters) [#387](https://github.com/apache/hugegraph-ai/pull/387)
 > - **BREAKING CHANGE**: Complete Python client REST coverage (194 explicit REST operations + 17 named OLAP job algorithms); new code uses `snake_case` (public `CamelCase` methods remain direct aliases), **parameter and return-value changes require migration**, and **manager-owned `close()` is removed** (close `PyHugeClient` directly) [#392](https://github.com/apache/hugegraph-ai/pull/392)
 > - Add opt-in `trace` to `POST /rag` response via `RAGRequest.include_trace` (default `False`) [#411](https://github.com/apache/hugegraph-ai/pull/411)
 > - Add opt-in HTTP response size limits and request deadlines (`client.session.request_guard`) to `hugegraph-python-client` [#467](https://github.com/apache/hugegraph-ai/pull/467)

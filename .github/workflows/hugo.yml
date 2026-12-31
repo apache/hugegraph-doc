@@ -47,7 +47,7 @@ jobs:
     timeout-minutes: 80
     permissions: { contents: read }
     outputs:
-      e2e_result: ${{ steps.site.outputs.e2e_result }}
+      artifact_id: ${{ steps.site.outputs.artifact_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -171,16 +171,6 @@ jobs:
           MANUAL_ARTIFACT_PREFIX: ${{ steps.plan.outputs.artifact_prefix }}
           MANUAL_SITE_ORIGIN: ${{ steps.plan.outputs.site_origin }}
           MANUAL_HISTORICAL_ORIGIN: ${{ steps.plan.outputs.historical_origin }}
-      - name: Upload publishable site
-        if: github.event_name == 'workflow_dispatch' && steps.site.outputs.e2e_result == 'success'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: hugegraph-site-${{ steps.plan.outputs.artifact_prefix }}-${{ github.run_id }}
-          path: ${{ runner.temp }}/public-site
-          include-hidden-files: true
-          retention-days: 7
-          if-no-files-found: error
-          overwrite: true
       - name: Capture advisory visual states
         if: steps.site.outputs.browser_mode == 'block'
         continue-on-error: true
@@ -220,84 +210,59 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
-  # A push builds on this runner. Only dispatches download a read-only
-  # candidate's static artifact, and never check out or run candidate code here.
-  publish:
-    needs: build
-    if: >-
-      !cancelled() && github.ref == 'refs/heads/master' &&
-      (github.event_name == 'push' ||
-       github.event_name == 'workflow_dispatch' && needs.build.result == 'success' &&
-       needs.build.outputs.e2e_result == 'success')
+  # The existing token is job-scoped. This job can publish documentation
+  # directly, so it has write access even when site changes require a handoff.
+  master:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 80
     permissions: { contents: write }
+    outputs:
+      artifact_id: ${{ steps.site.outputs.artifact_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        if: github.event_name == 'push'
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        if: github.event_name == 'push'
         with:
           python-version: "3.13"
       - name: Build and check master
-        if: github.event_name == 'push'
         id: site
         uses: ./.github/actions/build-site
-      - name: Download validated manual site
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
-        with:
-          name: hugegraph-site-${{ inputs.operation == 'staging-next' && 'staging' || 'production' }}-${{ github.run_id }}
-          path: ${{ runner.temp }}/public-site
-      - name: Verify fixed publication target
-        id: target
+      - name: Verify master publication path
+        id: route
         env:
-          OPERATION: ${{ inputs.operation }}
-          CONFIRMATION: ${{ inputs.confirmation }}
           BROWSER_MODE: ${{ steps.site.outputs.browser_mode }}
           E2E_RESULT: ${{ steps.site.outputs.e2e_result }}
-          MANUAL_RESULT: ${{ needs.build.outputs.e2e_result }}
+          ARTIFACT_ID: ${{ steps.site.outputs.artifact_id }}
         run: |
-          test "$GITHUB_REF" = refs/heads/master
-          test -s "$RUNNER_TEMP/public-site/build-metadata/versions.json"
-          case "$GITHUB_EVENT_NAME:$OPERATION" in
-            push:)
-              case "$BROWSER_MODE:$E2E_RESULT" in
-                skip:skipped|defer:skipped|block:success) ;;
-                *) exit 1 ;;
-              esac
-              # A rerun of an old post-publication failure must not roll back master.
+          case "$BROWSER_MODE:$E2E_RESULT" in
+            skip:skipped|defer:skipped)
+              test -z "$ARTIFACT_ID"
+              test -s "$RUNNER_TEMP/public-site/build-metadata/versions.json"
               test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
-              target=asf-site ;;
-            workflow_dispatch:staging-next)
-              test "$MANUAL_RESULT" = success
-              test "$CONFIRMATION" = "publish asf-staging-oink"
-              target=asf-staging-oink ;;
-            workflow_dispatch:production-history-refresh)
-              test "$MANUAL_RESULT" = success
-              test "$CONFIRMATION" = "publish asf-site"
-              target=asf-site ;;
+              echo "direct=true" >> "$GITHUB_OUTPUT" ;;
+            block:success) test -n "$ARTIFACT_ID" ;;
             *) exit 1 ;;
           esac
-          echo "branch=$target" >> "$GITHUB_OUTPUT"
-      - name: Publish clean site
+      - name: Publish documentation
+        if: steps.route.outputs.direct == 'true'
         id: publication
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ${{ runner.temp }}/public-site
-          publish_branch: ${{ steps.target.outputs.branch }}
+          publish_branch: asf-site
           keep_files: false
           force_orphan: false
-          commit_message: Deploy ${{ steps.target.outputs.branch }} from run ${{ github.run_id }} attempt ${{ github.run_attempt }}
+          commit_message: Deploy asf-site from run ${{ github.run_id }} attempt ${{ github.run_attempt }}
       - name: Record successful publication
-        run: echo "Published to ${{ steps.target.outputs.branch }} before any remaining checks." >> "$GITHUB_STEP_SUMMARY"
+        if: steps.publication.outcome == 'success'
+        run: echo "Published to asf-site before any remaining checks." >> "$GITHUB_STEP_SUMMARY"
       - name: Check the published documentation
-        if: github.event_name == 'push' && steps.site.outputs.browser_mode == 'defer'
+        if: steps.publication.outcome == 'success' && steps.site.outputs.browser_mode == 'defer'
         id: deferred
         env:
           SITE_ROOT: ${{ runner.temp }}/public-site
@@ -316,14 +281,14 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
       - name: Capture advisory visual states
-        if: github.event_name == 'push' && steps.site.outputs.browser_mode != 'skip'
+        if: steps.site.outputs.browser_mode != 'skip'
         continue-on-error: true
         working-directory: tests/e2e
         env:
           SITE_ROOT: ${{ runner.temp }}/public-site
         run: npm run test:visual
       - name: Upload advisory visual evidence
-        if: ${{ !cancelled() && github.event_name == 'push' && steps.site.outputs.browser_mode != 'skip' && steps.publication.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.site.outputs.browser_mode != 'skip' }}
         continue-on-error: true
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
@@ -332,3 +297,52 @@ jobs:
             tests/e2e/visual-results
           retention-days: 7
           if-no-files-found: warn
+
+  # Only one upstream job runs per event. A nonempty artifact ID is emitted
+  # only for a fully tested site. This runner never checks out source code.
+  publish:
+    needs: [build, master]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/master' &&
+      ((github.event_name == 'push' && needs.master.result == 'success' && needs.master.outputs.artifact_id != '') ||
+       (github.event_name == 'workflow_dispatch' && needs.build.result == 'success' && needs.build.outputs.artifact_id != ''))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: write }
+    steps:
+      - name: Download validated site
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          artifact-ids: ${{ needs.master.outputs.artifact_id || needs.build.outputs.artifact_id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/public-site
+      - name: Verify fixed publication target
+        id: target
+        env:
+          OPERATION: ${{ inputs.operation }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          test -s "$RUNNER_TEMP/public-site/build-metadata/versions.json"
+          case "$GITHUB_EVENT_NAME:$OPERATION" in
+            push:)
+              # A retry of the publisher must not roll back a newer master.
+              test "$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" refs/heads/master | cut -f1)" = "$GITHUB_SHA"
+              target=asf-site ;;
+            workflow_dispatch:staging-next)
+              test "$CONFIRMATION" = "publish asf-staging-oink"
+              target=asf-staging-oink ;;
+            workflow_dispatch:production-history-refresh)
+              test "$CONFIRMATION" = "publish asf-site"
+              target=asf-site ;;
+            *) exit 1 ;;
+          esac
+          echo "branch=$target" >> "$GITHUB_OUTPUT"
+      - name: Publish clean site
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ${{ runner.temp }}/public-site
+          publish_branch: ${{ steps.target.outputs.branch }}
+          keep_files: false
+          force_orphan: false
+          commit_message: Deploy ${{ steps.target.outputs.branch }} from run ${{ github.run_id }} attempt ${{ github.run_attempt }}

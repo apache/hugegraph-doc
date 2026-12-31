@@ -7,6 +7,9 @@ outputs:
   selection:
     description: Versions in the site
     value: ${{ env.MANUAL_SELECTION || steps.tools.outputs.selection }}
+  artifact_id:
+    description: Static site for the separate publisher, only after blocking browser checks
+    value: ${{ steps.bundle.outputs.artifact-id }}
   e2e_result:
     description: Outcome of the pre-publication browser step
     value: ${{ steps.e2e.outcome }}
@@ -182,3 +185,14 @@ runs:
           tests/e2e/test-results-compat
         retention-days: 7
         if-no-files-found: warn
+    - name: Upload publishable site
+      id: bundle
+      if: github.event_name != 'pull_request' && steps.e2e.outcome == 'success'
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+      with:
+        name: hugegraph-site-${{ env.MANUAL_ARTIFACT_PREFIX || 'production' }}-${{ github.run_id }}
+        path: ${{ runner.temp }}/public-site
+        include-hidden-files: true
+        retention-days: 7
+        if-no-files-found: error
+        overwrite: true

@@ -112,12 +112,19 @@ Output validation checks pages on at most two processes, then runs the
 cross-version checks (search indexes, version switches, URL contract and the
 legacy redirect). All checks remain enabled. Stage timings are printed as
 `timing <stage>: <seconds>s`; nested timings are included in their parent
-duration and must not be added twice. Each automatic run uses one runner. PRs use the
-read-only `deploy` check. A push to `master` builds and publishes from the same
-local output directory in `publish`. This job has `contents: write` throughout,
-including during builds and tests. Checkout does not persist credentials.
-Manual dispatches use both runners to isolate candidate execution from publication.
-Only manual dispatches transfer the site between jobs.
+duration and must not be added twice. Each event uses at most two runners.
+
+- PRs run only the read-only `deploy` check.
+- A push to `master` runs one build. For documentation, the same runner publishes
+  the local site. For site code, the build uploads the site after the blocking
+  browser suite passes. A separate `publish` job downloads that artifact by ID.
+- Manual dispatches build the candidate in `deploy` and use the same separate
+  publisher. The publisher never checks out source or runs candidate scripts.
+
+Both the `master` and `publish` jobs have `contents: write`. The second runner
+lets maintainers retry publication without rebuilding. The master build retains
+write permission because it can publish documentation directly. Checkout does
+not persist credentials.
 
 For pull requests, `scripts/prose_only.py` checks changes since the merge base.
 For pushes to `master`, it compares the checkout to the source recorded in
@@ -147,9 +154,10 @@ Deferred browser checks run on the same runner after publishing to `asf-site`.
 The job summary records publication before those checks start. A failed suite
 marks the workflow red and leaves the site live. Inspect the Playwright report and fix or revert the source change on
 `master` as appropriate. Visual captures remain advisory. A newer push may
-cancel a superseded run, including unfinished post-publication checks. Rerunning
-a failed push repeats the build and publication. Publication requires the original
-commit to still be the tip of `master`.
+cancel a superseded run, including unfinished post-publication checks. Rerunning a
+documentation job repeats the build and publication. For site code, rerun only
+the failed `publish` job while the artifact is available. For either push path,
+publication requires the original commit to still be the tip of `master`.
 
 ## SeaTunnel documentation versions
 

@@ -11,52 +11,33 @@ const workflow = fs.readFileSync(
 const site = fs.readFileSync(path.resolve(__dirname, "../../.github/actions/build-site/action.yml"), "utf8");
 const browsers = fs.readFileSync(path.resolve(__dirname, "../../scripts/browser_contracts.sh"), "utf8");
 
-test("only publish receives write permission", () => {
-  const jobsStart = workflow.indexOf("\njobs:\n");
-  const jobsSource = jobsStart < 0 ? "" : workflow.slice(jobsStart + 7);
-  const jobs = [
-    ...jobsSource.matchAll(
-      /^  ([A-Za-z0-9_-]+):\s*\n((?:(?!^  [A-Za-z0-9_-]+:)[\s\S])*)/gm
-    )
-  ];
-  const permissions = jobs.flatMap(([, job, body]) => {
-    const inline = body.match(/^    permissions:\s*\{([^}]*)\}/m);
-    const block = body.match(
-      /^    permissions:\s*\n((?:^      [^\n]+\n?)+)/m
-    );
-    return [...(inline?.[1] ?? block?.[1] ?? "").matchAll(
-      /\b([A-Za-z0-9_-]+):\s*(read|write)\b/g
-    )].map(([, scope, level]) => ({ job, scope, level }));
-  });
-  assert.ok(jobs.length > 0);
-  assert.ok(permissions.length > 0);
-  assert.equal(
-    permissions.filter((permission) => permission.level === "write").length,
-    1
-  );
-  assert.deepEqual(
-    permissions.filter((permission) => permission.level === "write"),
-    [{ job: "publish", scope: "contents", level: "write" }]
-  );
-  assert.doesNotMatch(workflow, /write-all/);
-});
-
-test("one runner per automatic event and two for manual publication", () => {
-  assert.deepEqual([...workflow.split("\njobs:\n")[1].matchAll(/^  (\w+):$/gm)].map(m => m[1]), ["build", "publish"]);
+test("each event starts one build and at most one separate publisher", () => {
+  const jobs = workflow.split("\njobs:\n")[1];
+  assert.deepEqual([...jobs.matchAll(/^  (\w+):$/gm)].map(m => m[1]), ["build", "master", "publish"]);
   const read = jobBody("build");
-  const write = jobBody("publish");
+  const master = jobBody("master");
+  const publish = jobBody("publish");
   assert.match(read, /^    name: deploy$/m);
   assert.match(read, /^    if: github.event_name == 'pull_request' \|\| \(github.event_name == 'workflow_dispatch' && github.ref == 'refs\/heads\/master'\)$/m);
   assert.match(read, /permissions: \{ contents: read \}/);
   assert.match(read, /ref: \$\{\{ github.event.pull_request.head.sha \|\| github.sha \}\}/);
-  assert.match(write, /needs: build\n    if: >-\n      !cancelled\(\) && github.ref == 'refs\/heads\/master' &&\s+\(github.event_name == 'push' \|\|\s+github.event_name == 'workflow_dispatch' && needs.build.result == 'success' &&\s+needs.build.outputs.e2e_result == 'success'\)/);
-  assert.match(write, /actions\/checkout@.*\n        if: github.event_name == 'push'\n        with:\n          ref: \$\{\{ github.sha \}\}/);
-  assert.equal((workflow.match(/persist-credentials: false/g) ?? []).length, 2);
   assert.match(read, /uses: \.\/resolved\/build-site/);
-  assert.match(write, /uses: \.\/\.github\/actions\/build-site/);
-  assert.match(stepBody("Build and check master"), /if: github.event_name == 'push'/);
-  assert.doesNotMatch(write, /candidate_branch|MANUAL_SHA/);
-  assert.doesNotMatch(site, /actions\/checkout|contents: write|secrets\./);
+  assert.match(master, /^    if: github.event_name == 'push' && github.ref == 'refs\/heads\/master'$/m);
+  assert.match(master, /ref: \$\{\{ github.sha \}\}/);
+  assert.match(master, /uses: \.\/\.github\/actions\/build-site/);
+  assert.equal((workflow.match(/persist-credentials: false/g) ?? []).length, 2);
+  assert.match(publish, /needs: \[build, master\]\s+if: >-\s+!cancelled\(\) && github.ref == 'refs\/heads\/master'/);
+  for (const [event, job] of [["push", "master"], ["workflow_dispatch", "build"]]) {
+    assert.ok(publish.includes(`github.event_name == '${event}' && needs.${job}.result == 'success' && needs.${job}.outputs.artifact_id != ''`));
+    assert.match(jobBody(job), /artifact_id: \$\{\{ steps.site.outputs.artifact_id \}\}/);
+  }
+  for (const job of [master, publish]) {
+    assert.match(job, /permissions: \{ contents: write \}/);
+    assert.doesNotMatch(job, /candidate_branch|MANUAL_SHA/);
+  }
+  assert.doesNotMatch(read + site, /actions-gh-pages|contents: write|secrets\./);
+  assert.doesNotMatch(publish, /pull_request|actions\/checkout|build-site|npm |hugo /);
+  assert.doesNotMatch(workflow, /write-all/);
 });
 
 test("trusted workflow bounds the candidate module graph without pinning its version", () => {
@@ -70,13 +51,16 @@ test("trusted workflow bounds the candidate module graph without pinning its ver
   assert.equal((site.match(/update_oink\.py --check-baseline/g) ?? []).length, 1);
 });
 
-test("only manual dispatch transfers a site between runners", () => {
-  assert.match(stepBody("Upload publishable site"), /if: github.event_name == 'workflow_dispatch' && steps.site.outputs.e2e_result == 'success'/);
-  assert.match(stepBody("Download validated manual site"), /if: github.event_name == 'workflow_dispatch'/);
-  assert.equal((workflow.match(/name: hugegraph-site-.*-\$\{\{ github.run_id \}\}$/gm) ?? []).length, 2);
+test("handoff uses the exact artifact from a successful blocking browser run", () => {
+  const upload = stepBody("Upload publishable site");
+  assert.match(upload, /if: github.event_name != 'pull_request' && steps.e2e.outcome == 'success'/);
+  assert.match(upload, /include-hidden-files: true/);
+  assert.match(upload, /overwrite: true/);
+  assert.match(site, /value: \$\{\{ steps.bundle.outputs.artifact-id \}\}/);
+  assert.match(stepBody("Download validated site"), /artifact-ids: \$\{\{ needs.master.outputs.artifact_id \|\| needs.build.outputs.artifact_id \}\}/);
+  assert.match(stepBody("Publish documentation"), /if: steps.route.outputs.direct == 'true'/);
+  assert.match(stepBody("Publish documentation"), /publish_branch: asf-site/);
   assert.match(stepBody("Publish clean site"), /publish_dir: \$\{\{ runner.temp \}\}\/public-site/);
-  assert.match(stepBody("Upload publishable site"), /overwrite: true/);
-  assert.doesNotMatch(workflow, /resolved-versions-\$\{\{/);
 });
 
 function jobBody(name) {
@@ -504,15 +488,15 @@ test("manual candidate tools come from immutable data, never its executable help
 });
 
 test("deferred checks run only after publication, in the same workspace", () => {
-  const write = jobBody("publish");
+  const write = jobBody("master");
   assert.match(stepBody("Run non-browser checks"), /browser_mode == 'skip' \|\| steps.changes.outputs.browser_mode == 'defer'[\s\S]+npm run test:unit/);
   assert.match(stepBody("Run blocking browser contracts"), /browser_mode != 'skip' && steps.changes.outputs.browser_mode != 'defer'/);
   assert.match(stepBody("Select browser checks"), /if: github.event_name != 'workflow_dispatch'/);
   assert.match(site, /value: \$\{\{ steps.changes.outputs.browser_mode \|\| 'block' \}\}/);
   assert.match(site, /value: \$\{\{ steps.e2e.outcome \}\}/);
-  assert.ok(write.indexOf("Build and check master") < write.indexOf("Publish clean site"));
-  assert.ok(write.indexOf("Publish clean site") < write.indexOf("Check the published documentation"));
-  assert.match(stepBody("Check the published documentation"), /if: github.event_name == 'push' && steps.site.outputs.browser_mode == 'defer'/);
+  assert.ok(write.indexOf("Build and check master") < write.indexOf("Publish documentation"));
+  assert.ok(write.indexOf("Publish documentation") < write.indexOf("Check the published documentation"));
+  assert.match(stepBody("Check the published documentation"), /if: steps.publication.outcome == 'success' && steps.site.outputs.browser_mode == 'defer'/);
   assert.match(stepBody("Check the published documentation"), /SITE_ROOT: \$\{\{ runner.temp \}\}\/public-site/);
   assert.doesNotMatch(stepBody("Check the published documentation"), /continue-on-error/);
 });
@@ -522,9 +506,9 @@ test("publication requires current master, matching browser outcome and a fixed 
   const os = require("node:os");
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "publication-browser-gate-"));
   const output = path.join(directory, "output");
-  function run(extra) {
+  function run(step, extra) {
     fs.writeFileSync(output, "");
-    const command = 'git() { echo current; }\n' + stepScript("Verify fixed publication target");
+    const command = 'git() { echo current; }\n' + stepScript(step);
     const child = spawnSync("bash", ["--noprofile", "--norc", "-p", "-e", "-c", command], {
       cwd: directory, env: {...process.env, BASH_ENV: "", RUNNER_TEMP: directory, GITHUB_OUTPUT: output,
         GITHUB_SHA: "current", GITHUB_REF: "refs/heads/master", GITHUB_EVENT_NAME: "push", OPERATION: "", ...extra}
@@ -534,21 +518,26 @@ test("publication requires current master, matching browser outcome and a fixed 
   try {
     fs.mkdirSync(path.join(directory, "public-site/build-metadata"), {recursive: true});
     fs.writeFileSync(path.join(directory, "public-site/build-metadata/versions.json"), "{}");
+    const route = extra => run("Verify master publication path", extra);
+    const target = extra => run("Verify fixed publication target", extra);
     for (const mode of ["skip", "defer", "block", ""]) {
       for (const result of ["success", "failure", "skipped", "cancelled", ""]) {
-        const valid = mode === "block" ? result === "success" : mode !== "" && result === "skipped";
-        assert.equal(run({BROWSER_MODE: mode, E2E_RESULT: result}), valid ? "branch=asf-site" : null);
+        for (const id of ["", "123"]) {
+          const direct = ["skip", "defer"].includes(mode) && result === "skipped" && !id;
+          const handoff = mode === "block" && result === "success" && id;
+          assert.equal(route({BROWSER_MODE: mode, E2E_RESULT: result, ARTIFACT_ID: id}),
+            direct ? "direct=true" : handoff ? "" : null, JSON.stringify({mode, result, id}));
+        }
       }
     }
-    for (const extra of [{GITHUB_REF: "refs/heads/other"}, {GITHUB_SHA: "stale"}, {GITHUB_EVENT_NAME: "pull_request"}]) {
-      assert.equal(run({BROWSER_MODE: "skip", E2E_RESULT: "skipped", ...extra}), null);
-    }
+    assert.equal(route({BROWSER_MODE: "skip", E2E_RESULT: "skipped", ARTIFACT_ID: "", GITHUB_SHA: "stale"}), null);
+    assert.equal(target({}), "branch=asf-site");
+    assert.equal(target({GITHUB_SHA: "stale"}), null);
+    assert.equal(target({GITHUB_EVENT_NAME: "pull_request"}), null);
     for (const [operation, branch] of [["staging-next", "asf-staging-oink"], ["production-history-refresh", "asf-site"]]) {
-      const manual = {GITHUB_EVENT_NAME: "workflow_dispatch", OPERATION: operation,
-        CONFIRMATION: "publish " + branch, MANUAL_RESULT: "success"};
-      assert.equal(run(manual), "branch=" + branch);
-      assert.equal(run({...manual, MANUAL_RESULT: "skipped"}), null);
-      assert.equal(run({...manual, CONFIRMATION: ""}), null);
+      const manual = {GITHUB_EVENT_NAME: "workflow_dispatch", OPERATION: operation, CONFIRMATION: "publish " + branch};
+      assert.equal(target(manual), "branch=" + branch);
+      assert.equal(target({...manual, CONFIRMATION: ""}), null);
     }
   } finally {
     fs.rmSync(directory, {recursive: true, force: true});

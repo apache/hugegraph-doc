@@ -76,7 +76,7 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
 - **Upgraded full-text search**: Local BM25 search now indexes body-level configuration keys and error messages across both languages with direct anchor jumps.
 
 > [!TIP]
-> **Looking Ahead**: Starting with the next release, HugeGraph plans to gradually introduce **Rust**, moving toward a full Rust-based next-generation architecture in **2.0**.
+> **Roadmap**: Starting with the next release, HugeGraph plans to gradually introduce **Rust**, moving toward a full Rust-based next-generation architecture in **2.0**.
 
 ### Key Breaking Changes & Compatibility {.update tags="Gremlin, Configuration, Client"}
 

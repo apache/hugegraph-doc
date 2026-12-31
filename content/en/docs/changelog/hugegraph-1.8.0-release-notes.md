@@ -38,14 +38,22 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
   - **Flow & predicate steps**: `discard()` (replacing no-arg `none()`) and collection predicates such as `none(P)`
   - **Date & time steps**: `datetime()`, `dateAdd()`, and `dateDiff()`
   - **Query improvements**: safer parameterized Cypher queries and better count visibility inside uncommitted transactions
-- **Built-in REST Gremlin & Groovy security refactor**: Local REST Gremlin now executes **in process** without an extra network hop. Script execution moves to a refactored **Groovy script security policy (`policy` mode by default)** replacing legacy JVM `SecurityManager`, enforcing `EXECUTE` permissions, capping timeouts, and strengthening shared auth, logout state, IP allowlists, and schema cache coordination across Servers.
-- **All-in-One Helm + K8s integration**: Unified `hstore-cluster` Helm chart orchestrates **Server, PD, Store, Hubble, SeaTunnel, Vermeer, and GraphRAG** together in Kubernetes with `easy` and `strict` profiles, complete health probes, and observability metrics.
-- **Storage & architecture expansion**: Adds optional **ToplingDB** runtime support and enables **RISC-V** builds and runtime.
+- **Built-in REST Gremlin & Groovy security refactor**:
+  - **In-process REST Gremlin**: Runs locally without an extra network hop
+  - **Groovy security policy**: Default `policy` mode replaces legacy JVM `SecurityManager`, enforcing `EXECUTE` permissions and timeout caps
+  - **Multi-Server consistency**: Shared auth, logout state, IP allowlists, and schema cache coordination
+- **All-in-One Helm + K8s integration**:
+  - Unified `hstore-cluster` chart orchestrates Server, PD, Store, Hubble, SeaTunnel, Vermeer, and GraphRAG
+  - Supports `easy` and `strict` profiles with built-in health probes and metrics
+- **Storage & architecture expansion**: Optional **ToplingDB** runtime and **RISC-V** build/runtime support.
 
 #### Completely Rebuilt Hubble (UI, Query & Cluster Management)
-- **New full-stack architecture**: Rebuilt from the ground up on **Spring Boot 2.1 → 3.5**, **React 18 → 19**, and **`@antv/g6` 4 → 5** with a unified auth and GraphSpace experience.
-- **Cluster management & Text2GQL**: Provides a built-in **cluster management & operations UI** alongside **Text2GQL** natural-language querying.
-- **Data ingestion upgrades**: Loader CDC moves to **Flink 1.13 → 2.2 / CDC 2.2 → 3.6**, Spark Connector moves to **Spark 3.2 → 3.5**, local CSV gains checkpoint resume and failed-row replay, and the Go client supports GraphSpace routing.
+- **New full-stack architecture**: Rebuilt on **Spring Boot 2.1 → 3.5**, **React 18 → 19**, and **`@antv/g6` 4 → 5** with unified auth and GraphSpace management.
+- **Cluster management & Text2GQL**: Built-in **cluster management & operations UI** plus **Text2GQL** natural-language querying.
+- **Data ingestion upgrades**:
+  - **CDC**: **Flink 1.13 → 2.2 / CDC 2.2 → 3.6**
+  - **Spark Connector**: **Spark 3.2 → 3.5**
+  - **Loader & Go client**: Local CSV checkpoint resume, failed-row replay, and GraphSpace routing
 
 #### HugeGraph Computer & Vermeer (Graph Computing)
 - **Full Hubble integration**: **Vermeer is now fully connected with Hubble** — manage Vermeer clusters, inspect node health, run OLAP tasks, and preview results directly in the Hubble UI.

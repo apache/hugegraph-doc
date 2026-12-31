@@ -16,6 +16,18 @@ weight: 1
 : The graph traversal framework upgrades to **Apache TinkerPop 3.8.1** and the script engine to **Groovy 4.0.25**.
 {.timeline}
 
+### Release Overview
+
+Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs** and welcomes **74 new contributors** (deduplicated across repositories).
+
+| Repository | Compare | Merged PRs | Contributors (New) |
+| --- | --- | ---: | ---: |
+| [`apache/hugegraph`](https://github.com/apache/hugegraph) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph/compare/1.7.0...1.8.0) | 380 | 41 (35) |
+| [`apache/hugegraph-toolchain`](https://github.com/apache/hugegraph-toolchain) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-toolchain/compare/1.7.0...1.8.0) | 276 | 27 (23) |
+| [`apache/hugegraph-computer`](https://github.com/apache/hugegraph-computer) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-computer/compare/1.7.0...1.8.0) | 37 | 8 (6) |
+| [`apache/hugegraph-ai`](https://github.com/apache/hugegraph-ai) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-ai/compare/1.7.0...1.8.0) | 106 | 36 (31) |
+| **Total** | — | **799** | **74 unique new** |
+
 ### Highlights & New Features
 
 #### HugeGraph Server, PD & HStore
@@ -75,15 +87,6 @@ weight: 1
   - The optional vertex prefilter tracks IDs separately for each import and label ([toolchain#979](https://github.com/apache/hugegraph-toolchain/pull/979)).
 - **Computer / Vermeer**: Vermeer Master rejects Workers reporting a different version — deploy matching `1.8.0` Master and Worker images together ([computer#370](https://github.com/apache/hugegraph-computer/pull/370)). Migrate existing triangle count output property keys from `INT` to `LONG` ([computer#377](https://github.com/apache/hugegraph-computer/pull/377)) and cycle detection boolean output keys from `TEXT` to `INT` ([computer#380](https://github.com/apache/hugegraph-computer/pull/380)). Switch callers from `POST` on the native task collection (now HTTP `405`) to `/api/v1/tasks/create` ([computer#368](https://github.com/apache/hugegraph-computer/pull/368)). Note that the stop script no longer kills processes by host-wide name match ([computer#390](https://github.com/apache/hugegraph-computer/pull/390)).
 - **HugeGraph AI / Python Client**: PyPI distribution name reverts to `hugegraph-python` ([ai#374](https://github.com/apache/hugegraph-ai/pull/374)); minimum Server version is `1.5.0` ([ai#320](https://github.com/apache/hugegraph-ai/pull/320)); `snake_case` is canonical and manager-owned `close()` is removed ([ai#392](https://github.com/apache/hugegraph-ai/pull/392)). `hugegraph-ml` stays at `1.7.0` ([ai#379](https://github.com/apache/hugegraph-ai/pull/379)). The duplicate RAG Helm chart in `hugegraph-ai` is retired in favor of the canonical system Helm chart ([ai#393](https://github.com/apache/hugegraph-ai/pull/393)). External environment variables and Secrets now override `.env` values without writing back to mounted files ([ai#396](https://github.com/apache/hugegraph-ai/pull/396)).
-
-### Release Overview
-
-| Repository | Compare | Merged PRs | Contributors (New) |
-| --- | --- | ---: | ---: |
-| [`apache/hugegraph`](https://github.com/apache/hugegraph) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph/compare/1.7.0...1.8.0) | 380 | 41 (35) |
-| [`apache/hugegraph-toolchain`](https://github.com/apache/hugegraph-toolchain) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-toolchain/compare/1.7.0...1.8.0) | 276 | 27 (23) |
-| [`apache/hugegraph-computer`](https://github.com/apache/hugegraph-computer) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-computer/compare/1.7.0...1.8.0) | 37 | 8 (6) |
-| [`apache/hugegraph-ai`](https://github.com/apache/hugegraph-ai) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-ai/compare/1.7.0...1.8.0) | 106 | 36 (31) |
 
 ---
 

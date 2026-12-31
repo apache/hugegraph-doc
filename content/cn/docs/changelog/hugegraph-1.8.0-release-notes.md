@@ -16,6 +16,18 @@ weight: 1
 : 图遍历与查询框架升级至 **Apache TinkerPop 3.8.1**，脚本引擎升级至 **Groovy 4.0.25**。
 {.timeline}
 
+### 版本概览
+
+HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，并迎来 **74 位新晋贡献者**（跨仓库去重）。
+
+| 仓库 | 对比范围 | 合并 PR 数 | 贡献者（新增） |
+| --- | --- | ---: | ---: |
+| [`apache/hugegraph`](https://github.com/apache/hugegraph) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph/compare/1.7.0...1.8.0) | 380 | 41 (35) |
+| [`apache/hugegraph-toolchain`](https://github.com/apache/hugegraph-toolchain) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-toolchain/compare/1.7.0...1.8.0) | 276 | 27 (23) |
+| [`apache/hugegraph-computer`](https://github.com/apache/hugegraph-computer) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-computer/compare/1.7.0...1.8.0) | 37 | 8 (6) |
+| [`apache/hugegraph-ai`](https://github.com/apache/hugegraph-ai) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-ai/compare/1.7.0...1.8.0) | 106 | 36 (31) |
+| **合计** | — | **799** | **74 位去重新增** |
+
 ### 核心新功能与亮点
 
 #### HugeGraph Server、PD 与 HStore
@@ -75,15 +87,6 @@ weight: 1
   - 启用顶点预过滤时，Loader 按导入任务和顶点标签分别记录 ID（[toolchain#979](https://github.com/apache/hugegraph-toolchain/pull/979)）。
 - **Computer / Vermeer**：Vermeer Master 会拒绝版本不匹配的 Worker，请同步部署 `1.8.0` 的 Master 与 Worker 镜像（[computer#370](https://github.com/apache/hugegraph-computer/pull/370)）。请将现有 Triangle Count 输出属性键由 `INT` 迁移为 `LONG`（[computer#377](https://github.com/apache/hugegraph-computer/pull/377)），并将 Cycle Detection 布尔输出键由 `TEXT` 迁移为 `INT`（[computer#380](https://github.com/apache/hugegraph-computer/pull/380)）。原任务集合路径的 `POST` 请求现返回 HTTP `405`，请改用 `/api/v1/tasks/create`（[computer#368](https://github.com/apache/hugegraph-computer/pull/368)）。注意停止脚本不再按主机级进程名匹配终止进程（[computer#390](https://github.com/apache/hugegraph-computer/pull/390)）。
 - **HugeGraph AI / Python Client**：PyPI 包名恢复为 `hugegraph-python`（[ai#374](https://github.com/apache/hugegraph-ai/pull/374)）；最低支持 Server `1.5.0`（[ai#320](https://github.com/apache/hugegraph-ai/pull/320)）；新 API 统一使用 `snake_case`，并移除 manager 级 `close()` 方法（[ai#392](https://github.com/apache/hugegraph-ai/pull/392)）。`hugegraph-ml` 保持 `1.7.0` 版本（[ai#379](https://github.com/apache/hugegraph-ai/pull/379)）。`hugegraph-ai` 中重复的 RAG Helm Chart 已下线，请迁移至统一的 HugeGraph 系统 Helm Chart（[ai#393](https://github.com/apache/hugegraph-ai/pull/393)）。外部环境变量与 Secrets 现优先于 `.env` 文件，启动时不再回写挂载配置文件（[ai#396](https://github.com/apache/hugegraph-ai/pull/396)）。
-
-### 版本概览
-
-| 仓库 | 对比范围 | 合并 PR 数 | 贡献者（新增） |
-| --- | --- | ---: | ---: |
-| [`apache/hugegraph`](https://github.com/apache/hugegraph) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph/compare/1.7.0...1.8.0) | 380 | 41 (35) |
-| [`apache/hugegraph-toolchain`](https://github.com/apache/hugegraph-toolchain) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-toolchain/compare/1.7.0...1.8.0) | 276 | 27 (23) |
-| [`apache/hugegraph-computer`](https://github.com/apache/hugegraph-computer) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-computer/compare/1.7.0...1.8.0) | 37 | 8 (6) |
-| [`apache/hugegraph-ai`](https://github.com/apache/hugegraph-ai) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-ai/compare/1.7.0...1.8.0) | 106 | 36 (31) |
 
 ---
 

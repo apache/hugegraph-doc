@@ -629,6 +629,43 @@ class ReleaseValidationTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Undocumented binary file: ./docs/images/compiled.jar", result.stdout)
 
+    def test_google_proto_glob_checks_root_and_nested_headers(self):
+        licenses = self.root / "LICENSE"
+        pattern = "vermeer/tools/protoc/*/include/google/protobuf/**/*.proto"
+        includes = self.root / "vermeer/tools/protoc/linux64/include/google/protobuf"
+        (includes / "compiler").mkdir(parents=True)
+        files = [includes / "any.proto", includes / "compiler/plugin.proto"]
+        notice = """// Copyright 2008 Google Inc.
+// Redistribution and use in source and binary forms
+// Redistributions of source code must retain
+// Redistributions in binary form must reproduce
+// Neither the name of Google Inc.
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+// OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+"""
+        for path in files:
+            path.write_text(notice)
+        licenses.write_text("  " + pattern + "\n")
+        SMOKE.source_headers(self.root)
+        for path in files:
+            path.write_text("// Licensed to the Apache Software Foundation licenses/LICENSE-2.0\n" + notice)
+            with self.assertRaisesRegex(RuntimeError, "unexpected ASF header"):
+                SMOKE.source_headers(self.root)
+            path.write_text(notice.replace("Neither the name of Google Inc.", ""))
+            with self.assertRaisesRegex(RuntimeError, "missing Google Protobuf BSD"):
+                SMOKE.source_headers(self.root)
+            path.write_text(notice)
+        outside = self.root / "any.proto"
+        outside.write_text(notice)
+        with self.assertRaisesRegex(RuntimeError, "any.proto: missing ASF"):
+            SMOKE.source_headers(self.root)
+        outside.unlink()
+        licenses.write_text("**/*.proto")
+        with self.assertRaisesRegex(RuntimeError, "missing third-party attribution"):
+            SMOKE.source_headers(self.root)
+        licenses.write_text("\n".join(str(p.relative_to(self.root)) for p in files))
+        SMOKE.source_headers(self.root)
+
     def test_ai_source_accepts_empty_inline_typing_markers(self):
         for location in ("hugegraph-llm-sdk/src/hugegraph_llm_sdk",
                          "hugegraph-mcp/hugegraph_mcp",

@@ -32,25 +32,24 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，并迎来 **74 �
 ### 核心新功能与亮点
 
 #### HugeGraph Server、PD 与 HStore
-- **TinkerPop 3.8.1 与 Groovy 4.0.25**：支持 `discard()`、`mergeV()`、`mergeE()` 以及日期步骤（`datetime()`、`dateAdd()`、`dateDiff()`），并改善未提交事务内的 count 查询可见性（[hugegraph#3263](https://github.com/apache/hugegraph/pull/3263)）。
-- **查询性能与新 API**：支持进程内直接执行本地 REST Gremlin 查询（[hugegraph#3388](https://github.com/apache/hugegraph/pull/3388)）、安全的 Cypher 绑定参数查询（[hugegraph#3289](https://github.com/apache/hugegraph/pull/3289)）、否定标签查询索引（[hugegraph#3617](https://github.com/apache/hugegraph/pull/3617)），并新增显式图 Schema 克隆 API（[hugegraph#3439](https://github.com/apache/hugegraph/pull/3439)）、`SameNeighborsBatchAPI`（[hugegraph#2825](https://github.com/apache/hugegraph/pull/2825)）和 GraphSpace Profile API（[hugegraph#2950](https://github.com/apache/hugegraph/pull/2950)）。
-- **存储与平台扩展**：升级至 HBase `2.6.5`（替代 `hbase-shaded`；[hugegraph#3021](https://github.com/apache/hugegraph/pull/3021)），新增显式 ToplingDB 运行时选择（[hugegraph#3275](https://github.com/apache/hugegraph/pull/3275)），支持 RISC-V 平台 RocksDB 与 Store gRPC 构建（[hugegraph#3102](https://github.com/apache/hugegraph/pull/3102)、[hugegraph#3666](https://github.com/apache/hugegraph/pull/3666)）。
-- **云原生与可观测性**：新增 `hstore-cluster` Helm Chart，支持 `easy`/`strict` 模式及可选 SeaTunnel、Vermeer 与 RAG 集成（[hugegraph#3218](https://github.com/apache/hugegraph/pull/3218)、[hugegraph#3338](https://github.com/apache/hugegraph/pull/3338)、[hugegraph#3402](https://github.com/apache/hugegraph/pull/3402)、[hugegraph#3422](https://github.com/apache/hugegraph/pull/3422)、[hugegraph#3450](https://github.com/apache/hugegraph/pull/3450)）；PD/Store/Server 容器默认以非 root 用户运行（[hugegraph#3381](https://github.com/apache/hugegraph/pull/3381)）；PD 新增 quorum 感知的 `/v1/ready` 以及 Store/Leader/恢复进度监控指标（[hugegraph#3185](https://github.com/apache/hugegraph/pull/3185)、[hugegraph#3357](https://github.com/apache/hugegraph/pull/3357)、[hugegraph#3528](https://github.com/apache/hugegraph/pull/3528)）。
-- **安全与多 Server 一致性**：登出状态与 IP 白名单迁入共享存储/PD（[hugegraph#3577](https://github.com/apache/hugegraph/pull/3577)、[hugegraph#3589](https://github.com/apache/hugegraph/pull/3589)），校验 HTTPS 证书身份（[hugegraph#3307](https://github.com/apache/hugegraph/pull/3307)），并全面加固 REST、Gremlin 会话和算法任务的鉴权与 GraphSpace 权限校验（[hugegraph#3189](https://github.com/apache/hugegraph/pull/3189)、[hugegraph#3590](https://github.com/apache/hugegraph/pull/3590)、[hugegraph#3616](https://github.com/apache/hugegraph/pull/3616)、[hugegraph#3618](https://github.com/apache/hugegraph/pull/3618)、[hugegraph#3658](https://github.com/apache/hugegraph/pull/3658)）。
+- **新一代查询引擎**：全面升级至 **Apache TinkerPop 3.8.1** 与 **Groovy 4.0.25**，支持 `mergeV()`、`mergeE()`、`discard()` 及日期函数；本地 REST Gremlin 改为进程内直执，并支持安全参数化的 Cypher 查询。
+- **分布式与云原生部署**：推出 **`hstore-cluster` Helm Chart**，一键编排 Server/PD/Store，并可选集成 SeaTunnel、Vermeer 与 GraphRAG；监控指标与就绪探针全面补齐。
+- **存储与多平台生态**：升级至 **HBase 2.6.5**，新增 **ToplingDB** 存储引擎选项，并支持 **RISC-V** 架构构建与运行。
+- **安全与多节点一致性**：默认启用 Groovy 脚本安全策略（`policy`），强化多 Server 间的鉴权、登出态、IP 白名单与 Schema 缓存协同。
 
-#### HugeGraph Toolchain（Hubble V2、Loader、客户端与连接器）
-- **Hubble V2 全面升级**：后端升级至 Spring Boot `3.5.16`，前端基于 React `19.3.1`、Vite `8.3.4`、TypeScript `6.0.3` 和 `@antv/g6` `5.1.1` 重构，统一鉴权与 GraphSpace 权限模型（[toolchain#632](https://github.com/apache/hugegraph-toolchain/pull/632)、[toolchain#743](https://github.com/apache/hugegraph-toolchain/pull/743)、[toolchain#758](https://github.com/apache/hugegraph-toolchain/pull/758)、[toolchain#781](https://github.com/apache/hugegraph-toolchain/pull/781)、[toolchain#826](https://github.com/apache/hugegraph-toolchain/pull/826)）。
-- **Text2GQL 与 OLAP 工作台**：支持 Schema 感知的 Text2GQL 查询（[toolchain#824](https://github.com/apache/hugegraph-toolchain/pull/824)、[toolchain#873](https://github.com/apache/hugegraph-toolchain/pull/873)），分离 OLTP 与 OLAP 算法工作流（[toolchain#861](https://github.com/apache/hugegraph-toolchain/pull/861)），并集成 Vermeer 健康检查、Personalized PageRank 与 OLAP 结果采样预览（[toolchain#868](https://github.com/apache/hugegraph-toolchain/pull/868)、[toolchain#871](https://github.com/apache/hugegraph-toolchain/pull/871)、[toolchain#890](https://github.com/apache/hugegraph-toolchain/pull/890)、[toolchain#891](https://github.com/apache/hugegraph-toolchain/pull/891)）。
-- **Loader、CDC 与 Spark 升级**：CDC Loader 升级至 **Flink `2.2.1` / CDC `3.6.0-2.2`（Sink V2）**（[toolchain#786](https://github.com/apache/hugegraph-toolchain/pull/786)），Spark Connector 升级至 **Spark `3.5.8`**（[toolchain#782](https://github.com/apache/hugegraph-toolchain/pull/782)）；新增本地 CSV 按文件断点续传（[toolchain#1021](https://github.com/apache/hugegraph-toolchain/pull/1021)）、`--failure-mode true` 失败重放（[toolchain#1022](https://github.com/apache/hugegraph-toolchain/pull/1022)）、ORC/Parquet 偏移量续传（[toolchain#1014](https://github.com/apache/hugegraph-toolchain/pull/1014)）、PostgreSQL JDBC 流式读取（[toolchain#909](https://github.com/apache/hugegraph-toolchain/pull/909)）以及 Go 客户端 GraphSpace Schema 路由（[toolchain#799](https://github.com/apache/hugegraph-toolchain/pull/799)）。
+#### HugeGraph Toolchain（Hubble、Loader、连接器）
+- **全新重构的 Hubble**：基于 Spring Boot 3.5 与 React 19 / `@antv/g6` 5 全面重构，统一鉴权与 GraphSpace 体验，并新增 **Text2GQL 自然语言查询**与**集群管理界面**。
+- **与 Vermeer 全面打通**：在 Hubble 中即可直接完成 Vermeer 集群管理、健康监控与端到端 OLAP 图分析。
+- **数据导入与生态升级**：CDC 升级至 **Flink 2.2 / CDC 3.6**，Spark 连接器升级至 **Spark 3.5**；新增本地 CSV 断点续传与失败行重放能力，Go 客户端支持 GraphSpace 路由。
 
 #### HugeGraph Computer 与 Vermeer
-- **Vermeer 运维与安全**：新增 Vermeer Web UI 构建流水线（[computer#348](https://github.com/apache/hugegraph-computer/pull/348)）、`GET /api/v1/workers/availability`（[computer#366](https://github.com/apache/hugegraph-computer/pull/366)）、`GET /api/v1/admin/cluster`（[computer#369](https://github.com/apache/hugegraph-computer/pull/369)），以及基于文件的凭证与版本化 HMAC-SHA256 Token（[computer#367](https://github.com/apache/hugegraph-computer/pull/367)）。
-- **算法精度与兼容性**：支持 HugeGraph 1.7+ 的 5/6 段式 edgeId（[computer#349](https://github.com/apache/hugegraph-computer/pull/349)）；优化 Triangle Count / Clustering（[computer#377](https://github.com/apache/hugegraph-computer/pull/377)）、Cycle Detection（[computer#380](https://github.com/apache/hugegraph-computer/pull/380)）、Betweenness Centrality（[computer#375](https://github.com/apache/hugegraph-computer/pull/375)）、Closeness Centrality（[computer#374](https://github.com/apache/hugegraph-computer/pull/374)）以及 Louvain 输出发布安全性（[computer#371](https://github.com/apache/hugegraph-computer/pull/371)、[computer#372](https://github.com/apache/hugegraph-computer/pull/372)、[computer#373](https://github.com/apache/hugegraph-computer/pull/373)）。
+- **OLAP 运维与安全**：补齐节点可用性与集群健康诊断接口，支持文件化凭证管理，并全面接入 Hubble 集群管理界面。
+- **图算法增强**：全面优化三角形计数、环检测、介数中心性、接近中心性与 Louvain 等核心算法的性能与准确性。
 
 #### HugeGraph AI（`hugegraph-ai`）
-- **全新 AI 与本体模块**：新增独立 MCP 服务 **`hugegraph-mcp`** V1（默认 16 个 `v2_core` 工具、持久化确认写计划及回环地址 RS256 只读 Streamable HTTP；[ai#368](https://github.com/apache/hugegraph-ai/pull/368)、[ai#382](https://github.com/apache/hugegraph-ai/pull/382)、[ai#468](https://github.com/apache/hugegraph-ai/pull/468)）、独立本体平台 **Ontogeny**（[ai#380](https://github.com/apache/hugegraph-ai/pull/380)），以及可独立安装的 **`hugegraph-llm-core`** SDK（[ai#387](https://github.com/apache/hugegraph-ai/pull/387)、[ai#454](https://github.com/apache/hugegraph-ai/pull/454)）。
-- **GraphRAG 与图抽取 API**：新增 `POST /graph/extract` 并支持可选模型评审与有界修复（[ai#351](https://github.com/apache/hugegraph-ai/pull/351)、[ai#372](https://github.com/apache/hugegraph-ai/pull/372)），支持文本型 PDF 上传（[ai#356](https://github.com/apache/hugegraph-ai/pull/356)）、`/rag` 可选 `trace` 输出（[ai#411](https://github.com/apache/hugegraph-ai/pull/411)）与数值型顶点 ID 查询（[ai#329](https://github.com/apache/hugegraph-ai/pull/329)）。
-- **Python 客户端（`hugegraph-python`）**：覆盖 **194 个 REST 操作与 17 个具名 OLAP 算法**（[ai#392](https://github.com/apache/hugegraph-ai/pull/392)），支持 GraphSpace 鉴权路由（[ai#325](https://github.com/apache/hugegraph-ai/pull/325)）与可选 HTTP 响应大小/超时保护（[ai#467](https://github.com/apache/hugegraph-ai/pull/467)）。
+- **开放平台与 Agent 生态**：全新推出 **MCP 服务（`hugegraph-mcp`）**、自演进本体平台 **Ontogeny** 与独立 **`hugegraph-llm-core` SDK**，面向 AI 应用与智能体开放图能力。
+- **GraphRAG 与图抽取升级**：新增 `POST /graph/extract` 抽取接口（支持可选模型评审与修复）、PDF 文档上传以及可选执行链路 `trace`。
+- **Python 客户端焕新**：`hugegraph-python` 覆盖 **194 个 REST 接口与 17 个 OLAP 算法**，全面对齐 GraphSpace 与现代 Python 生态（3.12+）。
 
 ### 升级与兼容性重点（Breaking Changes） {.update tags="Gremlin, 配置, 客户端"}
 
@@ -89,7 +88,7 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，并迎来 **74 �
 - **写入与重试**：准备期间若 Store 节点变化，客户端会重准备整批写入（[#3586](https://github.com/apache/hugegraph/pull/3586)）。超时前 Raft 未确认时结果**未知**，重试累加等操作前请先核对数据（[#3575](https://github.com/apache/hugegraph/pull/3575)）。
 - **Schema 更新**：同一标签的并发属性追加需发往同一 Server 才会全部保留（[#3600](https://github.com/apache/hugegraph/pull/3600)）；其他 Server 通过 PD 事件刷新 Schema 缓存（仅限 Schema 元数据，[#3481](https://github.com/apache/hugegraph/pull/3481)）。
 
-**Hubble V2**
+**全新重构的 Hubble**
 - **H2 元数据库不自动迁移**：不支持从 H2 `1.4.199` 自动迁移至 `2.3.232`，请使用新库启动，旧文件会保留（[toolchain#781](https://github.com/apache/hugegraph-toolchain/pull/781)）。
 - **用户 CSV 导入**：如需保留首尾空白请加引号；Apache Commons CSV 会裁剪未加引号的 Unicode 空白并拒绝未闭合引号（[toolchain#1030](https://github.com/apache/hugegraph-toolchain/pull/1030)）。
 

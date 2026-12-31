@@ -19,7 +19,7 @@ weight: 1
 
 ### 版本概览
 
-HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，并迎来 **74 位新晋贡献者**（跨仓库去重）。
+HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，共 **112 位贡献者**（其中 **95 位新增**）。
 
 | 仓库 | 对比范围 | 合并 PR 数 | 贡献者（新增） |
 | --- | --- | ---: | ---: |
@@ -27,7 +27,7 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，并迎来 **74 �
 | [`apache/hugegraph-toolchain`](https://github.com/apache/hugegraph-toolchain) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-toolchain/compare/1.7.0...1.8.0) | 276 | 27 (23) |
 | [`apache/hugegraph-computer`](https://github.com/apache/hugegraph-computer) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-computer/compare/1.7.0...1.8.0) | 37 | 8 (6) |
 | [`apache/hugegraph-ai`](https://github.com/apache/hugegraph-ai) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-ai/compare/1.7.0...1.8.0) | 106 | 36 (31) |
-| **合计** | — | **799** | **74 位去重新增** |
+| **合计** | — | **799** | **112 (95)** |
 
 ### 核心新功能与亮点
 
@@ -119,7 +119,7 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，并迎来 **74 �
 
 ### 新晋贡献者
 
-感谢在 1.8.0 周期首次向 HugeGraph 各仓库提交贡献的 **74** 位新晋贡献者：
+感谢在 1.8.0 周期首次向 HugeGraph 各仓库提交贡献的 **95** 位新晋贡献者：
 
 - **hugegraph** (35): [@kenssa4eedfd](https://github.com/kenssa4eedfd) · [@bitflicker64](https://github.com/bitflicker64) · [@ChoHee15](https://github.com/ChoHee15) · [@slightsharp](https://github.com/slightsharp) · [@lokidundun](https://github.com/lokidundun) · [@pjfanning](https://github.com/pjfanning) · [@utafrali](https://github.com/utafrali) · [@caglareker](https://github.com/caglareker) · [@dpol1](https://github.com/dpol1) · [@vaijosh](https://github.com/vaijosh) · [@LegendPei](https://github.com/LegendPei) · [@Yeaury](https://github.com/Yeaury) · [@hingu-8103](https://github.com/hingu-8103) · [@Seanium](https://github.com/Seanium) · [@WaterWhisperer](https://github.com/WaterWhisperer) · [@1fanwang](https://github.com/1fanwang) · [@SebastianGruza](https://github.com/SebastianGruza) · [@byteayan](https://github.com/byteayan) · [@kalayciburak](https://github.com/kalayciburak) · [@arshilkxwork](https://github.com/arshilkxwork) · [@sadwitdastreetz](https://github.com/sadwitdastreetz) · [@Mihir-Rabari](https://github.com/Mihir-Rabari) · [@pallavithegod](https://github.com/pallavithegod) · [@vaidikgarg-bit](https://github.com/vaidikgarg-bit) · [@ShryukGrandhi](https://github.com/ShryukGrandhi) · [@Postroggy](https://github.com/Postroggy) · [@alexMarian704](https://github.com/alexMarian704) · [@arimu1](https://github.com/arimu1) · [@yuangu-chengzi](https://github.com/yuangu-chengzi) · [@sharanggupta](https://github.com/sharanggupta) · [@Anurag-S1ngh](https://github.com/Anurag-S1ngh) · [@WhelanLabs](https://github.com/WhelanLabs) · [@Muzimi006](https://github.com/Muzimi006) · [@tommyquak](https://github.com/tommyquak) · [@dragonknightk](https://github.com/dragonknightk)
 - **hugegraph-toolchain** (23): [@kenssa4eedfd](https://github.com/kenssa4eedfd) · [@contrueCT](https://github.com/contrueCT) · [@lokidundun](https://github.com/lokidundun) · [@peakxy](https://github.com/peakxy) · [@SYaoJun](https://github.com/SYaoJun) · [@chgjin](https://github.com/chgjin) · [@bitflicker64](https://github.com/bitflicker64) · [@skrcode](https://github.com/skrcode) · [@looksaw2](https://github.com/looksaw2) · [@hingu-8103](https://github.com/hingu-8103) · [@diaohancai](https://github.com/diaohancai) · [@arshilkxwork](https://github.com/arshilkxwork) · [@bosprimigenious](https://github.com/bosprimigenious) · [@darkyellowcat](https://github.com/darkyellowcat) · [@IG-ABHINAV](https://github.com/IG-ABHINAV) · [@koyr-exem](https://github.com/koyr-exem) · [@n24q02m](https://github.com/n24q02m) · [@enonnay](https://github.com/enonnay) · [@Postroggy](https://github.com/Postroggy) · [@WaterWhisperer](https://github.com/WaterWhisperer) · [@dragonknightk](https://github.com/dragonknightk) · [@WhelanLabs](https://github.com/WhelanLabs) · [@scy7796](https://github.com/scy7796)

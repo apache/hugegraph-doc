@@ -19,7 +19,7 @@ weight: 1
 
 ### Release Overview
 
-Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs** and welcomes **74 new contributors** (deduplicated across repositories).
+Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112 contributors**, and **95 new contributors**.
 
 | Repository | Compare | Merged PRs | Contributors (New) |
 | --- | --- | ---: | ---: |
@@ -27,7 +27,7 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs** and we
 | [`apache/hugegraph-toolchain`](https://github.com/apache/hugegraph-toolchain) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-toolchain/compare/1.7.0...1.8.0) | 276 | 27 (23) |
 | [`apache/hugegraph-computer`](https://github.com/apache/hugegraph-computer) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-computer/compare/1.7.0...1.8.0) | 37 | 8 (6) |
 | [`apache/hugegraph-ai`](https://github.com/apache/hugegraph-ai) | [`1.7.0...1.8.0`](https://github.com/apache/hugegraph-ai/compare/1.7.0...1.8.0) | 106 | 36 (31) |
-| **Total** | — | **799** | **74 unique new** |
+| **Total** | — | **799** | **112 (95)** |
 
 ### Highlights & New Features
 
@@ -119,7 +119,7 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs** and we
 
 ### New Contributors
 
-A warm welcome to all **74** first-time contributors across the HugeGraph repositories in 1.8.0:
+A warm welcome to all **95** new contributors across the HugeGraph repositories in 1.8.0:
 
 - **hugegraph** (35): [@kenssa4eedfd](https://github.com/kenssa4eedfd) · [@bitflicker64](https://github.com/bitflicker64) · [@ChoHee15](https://github.com/ChoHee15) · [@slightsharp](https://github.com/slightsharp) · [@lokidundun](https://github.com/lokidundun) · [@pjfanning](https://github.com/pjfanning) · [@utafrali](https://github.com/utafrali) · [@caglareker](https://github.com/caglareker) · [@dpol1](https://github.com/dpol1) · [@vaijosh](https://github.com/vaijosh) · [@LegendPei](https://github.com/LegendPei) · [@Yeaury](https://github.com/Yeaury) · [@hingu-8103](https://github.com/hingu-8103) · [@Seanium](https://github.com/Seanium) · [@WaterWhisperer](https://github.com/WaterWhisperer) · [@1fanwang](https://github.com/1fanwang) · [@SebastianGruza](https://github.com/SebastianGruza) · [@byteayan](https://github.com/byteayan) · [@kalayciburak](https://github.com/kalayciburak) · [@arshilkxwork](https://github.com/arshilkxwork) · [@sadwitdastreetz](https://github.com/sadwitdastreetz) · [@Mihir-Rabari](https://github.com/Mihir-Rabari) · [@pallavithegod](https://github.com/pallavithegod) · [@vaidikgarg-bit](https://github.com/vaidikgarg-bit) · [@ShryukGrandhi](https://github.com/ShryukGrandhi) · [@Postroggy](https://github.com/Postroggy) · [@alexMarian704](https://github.com/alexMarian704) · [@arimu1](https://github.com/arimu1) · [@yuangu-chengzi](https://github.com/yuangu-chengzi) · [@sharanggupta](https://github.com/sharanggupta) · [@Anurag-S1ngh](https://github.com/Anurag-S1ngh) · [@WhelanLabs](https://github.com/WhelanLabs) · [@Muzimi006](https://github.com/Muzimi006) · [@tommyquak](https://github.com/tommyquak) · [@dragonknightk](https://github.com/dragonknightk)
 - **hugegraph-toolchain** (23): [@kenssa4eedfd](https://github.com/kenssa4eedfd) · [@contrueCT](https://github.com/contrueCT) · [@lokidundun](https://github.com/lokidundun) · [@peakxy](https://github.com/peakxy) · [@SYaoJun](https://github.com/SYaoJun) · [@chgjin](https://github.com/chgjin) · [@bitflicker64](https://github.com/bitflicker64) · [@skrcode](https://github.com/skrcode) · [@looksaw2](https://github.com/looksaw2) · [@hingu-8103](https://github.com/hingu-8103) · [@diaohancai](https://github.com/diaohancai) · [@arshilkxwork](https://github.com/arshilkxwork) · [@bosprimigenious](https://github.com/bosprimigenious) · [@darkyellowcat](https://github.com/darkyellowcat) · [@IG-ABHINAV](https://github.com/IG-ABHINAV) · [@koyr-exem](https://github.com/koyr-exem) · [@n24q02m](https://github.com/n24q02m) · [@enonnay](https://github.com/enonnay) · [@Postroggy](https://github.com/Postroggy) · [@WaterWhisperer](https://github.com/WaterWhisperer) · [@dragonknightk](https://github.com/dragonknightk) · [@WhelanLabs](https://github.com/WhelanLabs) · [@scy7796](https://github.com/scy7796)

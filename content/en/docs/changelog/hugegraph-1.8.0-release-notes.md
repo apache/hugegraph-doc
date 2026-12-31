@@ -32,8 +32,8 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
 ### Highlights & New Features
 
 #### Platform & Core Engine (Server, PD, HStore)
-- **Full Java 17 upgrade**: Server, PD, Store, Toolchain, and Computer all move to **Java 17** for both runtime and source builds.
-- **Gremlin 3.8 & TinkerPop 3.8.1**: Major traversal upgrade powered by **Groovy 4.0.25**, bringing key new operators:
+- **Full Java 11 → 17 upgrade**: Server, PD, Store, Toolchain, and Computer all move from **Java 11** to **Java 17** for both runtime and source builds.
+- **TinkerPop 3.5 → 3.8 & Groovy 2 → 4**: Major graph traversal and script engine upgrade, bringing key new operators:
   - **Upsert steps**: `mergeV()` and `mergeE()` for concise match-or-create writes
   - **Flow & predicate steps**: `discard()` (replacing no-arg `none()`) and collection predicates such as `none(P)`
   - **Date & time steps**: `datetime()`, `dateAdd()`, and `dateDiff()`
@@ -43,9 +43,9 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
 - **Storage & architecture expansion**: Adds optional **ToplingDB** runtime support and enables **RISC-V** builds and runtime.
 
 #### Completely Rebuilt Hubble (UI, Query & Cluster Management)
-- **New full-stack architecture**: Rebuilt from the ground up on **Spring Boot 3.5** and **React 19 / `@antv/g6` 5** with a unified auth and GraphSpace experience.
+- **New full-stack architecture**: Rebuilt from the ground up on **Spring Boot 2.1 → 3.5**, **React 18 → 19**, and **`@antv/g6` 4 → 5** with a unified auth and GraphSpace experience.
 - **Cluster management & Text2GQL**: Provides a built-in **cluster management & operations UI** alongside **Text2GQL** natural-language querying.
-- **Data ingestion upgrades**: Loader CDC moves to **Flink 2.2 / CDC 3.6**, Spark Connector moves to **Spark 3.5**, local CSV gains checkpoint resume and failed-row replay, and the Go client supports GraphSpace routing.
+- **Data ingestion upgrades**: Loader CDC moves to **Flink 1.13 → 2.2 / CDC 2.2 → 3.6**, Spark Connector moves to **Spark 3.2 → 3.5**, local CSV gains checkpoint resume and failed-row replay, and the Go client supports GraphSpace routing.
 
 #### HugeGraph Computer & Vermeer (Graph Computing)
 - **Full Hubble integration**: **Vermeer is now fully connected with Hubble** — manage Vermeer clusters, inspect node health, run OLAP tasks, and preview results directly in the Hubble UI.
@@ -56,7 +56,7 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
 - **Ontogeny (standalone ontology platform)**: New self-improving ontology platform for building and evolving domain knowledge models.
 - **`hugegraph-mcp` (MCP service)**: Dedicated Model Context Protocol server exposing graph inspection, querying, and confirmed write plans to AI agents (including read-only Streamable HTTP with RS256 auth).
 - **`hugegraph-llm-core` (standalone LLM SDK)**: Independently installable, Pydantic-only SDK for schema design and property-graph extraction.
-- **Modernized Python client (`hugegraph-python`)**: Expanded to **194 REST operations and 17 OLAP algorithms**, aligned with GraphSpace and Python 3.12+.
+- **Modernized Python client (`hugegraph-python`)**: Expanded to **194 REST operations and 17 OLAP algorithms**, aligned with GraphSpace and **Python 3.10 → 3.12+** (Python client `3.9 → 3.12+`).
 
 > [!TIP]
 > **Looking Ahead**: Starting with the next release, HugeGraph plans to gradually introduce **Rust**, moving toward a full Rust-based next-generation architecture in **2.0**.
@@ -80,7 +80,7 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
 
 | Area | What Changed | Action Required |
 | --- | --- | --- |
-| **Java 17 / Python 3.12+** | Server, PD, Store, Toolchain, and Computer require **Java 17**; `hugegraph-ai` requires **Python 3.12–3.14** ([#3261](https://github.com/apache/hugegraph/pull/3261), [toolchain#783](https://github.com/apache/hugegraph-toolchain/pull/783), [computer#363](https://github.com/apache/hugegraph-computer/pull/363), [ai#389](https://github.com/apache/hugegraph-ai/pull/389)) | Upgrade runtime and build toolchains |
+| **Java 17 & Python 3.12+** | Server, PD, Store, Toolchain, and Computer move **Java 11 → 17**; `hugegraph-ai` moves **Python 3.10 → 3.12+** (`hugegraph-python`: `3.9 → 3.12+`, supports `3.12–3.14`) ([#3261](https://github.com/apache/hugegraph/pull/3261), [toolchain#783](https://github.com/apache/hugegraph-toolchain/pull/783), [computer#363](https://github.com/apache/hugegraph-computer/pull/363), [ai#389](https://github.com/apache/hugegraph-ai/pull/389)) | Upgrade runtime and build toolchains |
 | **Shared foundation (`hugegraph-struct`)** | Core IDs, schema, queries, indexes, and codecs relocated; SPI and exception names changed (`HubbleException`, `ClientNotSupportException`) ([#3270](https://github.com/apache/hugegraph/pull/3270)) | Update plugin imports and `classImports` (`IdGenerator`); see [Shared Foundation Migration](../guides/shared-foundation-migration) |
 | **Groovy script policies** | Default `hugegraph.script.security.mode=policy` rejects JVM `SecurityManager`, requires `EXECUTE`, caps sync `evaluationTimeout` at `30000` ms, adds `task.gremlin_timeout` (default `300` s) ([#3597](https://github.com/apache/hugegraph/pull/3597)) | Grant `EXECUTE` where needed; temporary rollback: `legacy` mode ([Security Guide](/docs/guides/security/#groovy-script-policies)) |
 | **Serializer packages** | Moved from `...driver.ser.*` to `...util.ser.*` | Update serializer class names in `conf/gremlin-server.yaml` |
@@ -111,7 +111,7 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
 - **User CSV import**: Quote fields if leading/trailing whitespace matters. Apache Commons CSV trims unquoted Unicode whitespace and rejects unclosed quotes ([toolchain#1030](https://github.com/apache/hugegraph-toolchain/pull/1030)).
 
 **Loader & CDC**
-- **CDC `UPDATE` behavior**: Under Flink `2.2.1` / CDC `3.6.0-2.2`, identity-changing `UPDATE` events fail before any writes or deletes ([toolchain#786](https://github.com/apache/hugegraph-toolchain/pull/786)).
+- **CDC `UPDATE` behavior**: Under Flink `1.13 → 2.2` / CDC `2.2 → 3.6`, identity-changing `UPDATE` events fail before any writes or deletes ([toolchain#786](https://github.com/apache/hugegraph-toolchain/pull/786)).
 - **Local CSV resume**: For one uncompressed local CSV input (file or directory) with default settings, each file tracks its own checkpoint. After a read limit or orderly shutdown, remove the limit and pass `--incremental-mode true` with the same mapping, input, graph, and progress directory ([toolchain#1021](https://github.com/apache/hugegraph-toolchain/pull/1021)). After a forced stop, timeout, or uncertain write, verify the graph first. Do not use this [resume procedure](https://github.com/apache/hugegraph-toolchain/blob/9b920563b5/hugegraph-loader/README.md#resume-a-local-csv-import) with split/compressed files, direct/restore mode, separate vertex pass, data clearing, input ranges, vertex filtering, edge limits, or generated short IDs.
 - **Failure replay (`--failure-mode true`)**: Keeps the source checkpoint unchanged and leaves an empty `.error` file for completed inputs so the next run skips them. Use a dedicated failure directory per graph, omit file ranges/read limits, and note live replay rejects `--clear-all-data` ([toolchain#1022](https://github.com/apache/hugegraph-toolchain/pull/1022)). Identical failed lines share one entry — verify counts against the original input before replaying, and check graph/failure files before retrying additive updates after an interruption.
 - **Vertex prefilter**: Optional prefilter tracks IDs separately per import and vertex label ([toolchain#979](https://github.com/apache/hugegraph-toolchain/pull/979)).

@@ -32,8 +32,8 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，共 **112 位贡
 ### 核心新功能与亮点
 
 #### 平台底座与核心引擎（Server、PD、HStore）
-- **全面升级 Java 17**：Server、PD、Store、Toolchain 与 Computer 的运行和源码构建环境整体升级至 **Java 17** 大版本。
-- **Gremlin 3.8 / TinkerPop 3.8.1 与核心算子升级**：脚本引擎同步升级至 **Groovy 4.0.25**，重点支持以下新算子与能力：
+- **全面升级 Java 11 → 17**：Server、PD、Store、Toolchain 与 Computer 的运行和源码构建环境整体由 **Java 11** 升级至 **Java 17**。
+- **TinkerPop 3.5 → 3.8 与 Groovy 2 → 4**：图遍历框架与脚本引擎大幅升级，重点支持以下新算子与能力：
   - **Upsert 写入算子**：支持 `mergeV()`、`mergeE()`，简化匹配即更新/不存在即创建
   - **流控与集合谓词**：新增 `discard()`（替代无参 `none()`）以及 `none(P)` 等集合过滤谓词
   - **日期与时间算子**：新增 `datetime()`、`dateAdd()`、`dateDiff()`
@@ -43,9 +43,9 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，共 **112 位贡
 - **存储与架构生态**：新增 **ToplingDB** 存储引擎选项，并支持 **RISC-V** 架构构建与运行。
 
 #### 全新重构的 Hubble（可视化、查询与集群管理）
-- **前后端架构全面焕新**：基于 **Spring Boot 3.5** 与 **React 19 / `@antv/g6` 5** 全新重构，统一鉴权与 GraphSpace 体验。
+- **前后端架构全面焕新**：基于 **Spring Boot 2.1 → 3.5**、**React 18 → 19** 与 **`@antv/g6` 4 → 5** 全新重构，统一鉴权与 GraphSpace 体验。
 - **集群管理界面与 Text2GQL**：内置完整的**集群管理与运维界面**，并新增 **Text2GQL 自然语言查询**能力。
-- **数据导入与连接器升级**：Loader CDC 升级至 **Flink 2.2 / CDC 3.6**，Spark 连接器升级至 **Spark 3.5**；支持本地 CSV 断点续传与失败行重放，Go 客户端支持 GraphSpace 路由。
+- **数据导入与连接器升级**：Loader CDC 升级至 **Flink 1.13 → 2.2 / CDC 2.2 → 3.6**，Spark 连接器升级至 **Spark 3.2 → 3.5**；支持本地 CSV 断点续传与失败行重放，Go 客户端支持 GraphSpace 路由。
 
 #### HugeGraph Computer 与 Vermeer（图计算平台）
 - **与 Hubble 全面打通**：在 **Hubble 集群管理界面**中即可直接完成 Vermeer 集群管理、节点健康监控、OLAP 任务调度与结果预览。
@@ -56,7 +56,7 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，共 **112 位贡
 - **Ontogeny（独立本体平台）**：全新推出的自演进本体平台，支持领域知识模型的构建与持续演化。
 - **`hugegraph-mcp`（MCP 服务）**：独立的 Model Context Protocol 服务端，面向 AI 智能体提供图查询、Schema 检查与可确认写计划（支持基于 RS256 鉴权的只读 Streamable HTTP）。
 - **`hugegraph-llm-core`（独立 LLM SDK）**：可独立安装的轻量级 SDK（仅依赖 Pydantic），封装 Schema 设计与属性图抽取能力。
-- **Python 客户端焕新（`hugegraph-python`）**：覆盖 **194 个 REST 接口与 17 个 OLAP 算法**，全面对齐 GraphSpace 与 Python 3.12+ 生态。
+- **Python 客户端焕新（`hugegraph-python`）**：覆盖 **194 个 REST 接口与 17 个 OLAP 算法**，全面对齐 GraphSpace 与 **Python 3.10 → 3.12+**（客户端自身由 `3.9 → 3.12+`）。
 
 > [!TIP]
 > **下一步展望**：从下一个版本开始，HugeGraph 计划逐步引入 **Rust**，并期望在 **2.0** 迈向全面 Rust 化的下一代架构。
@@ -80,7 +80,7 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，共 **112 位贡
 
 | 变更项 | 主要变化 | 迁移建议 |
 | --- | --- | --- |
-| **Java 17 / Python 3.12+** | Server、PD、Store、Toolchain、Computer 统一要求 **Java 17**；`hugegraph-ai` 要求 **Python 3.12–3.14** ([#3261](https://github.com/apache/hugegraph/pull/3261)、[toolchain#783](https://github.com/apache/hugegraph-toolchain/pull/783)、[computer#363](https://github.com/apache/hugegraph-computer/pull/363)、[ai#389](https://github.com/apache/hugegraph-ai/pull/389)) | 升级运行与构建环境 |
+| **Java 17 与 Python 3.12+** | Server、PD、Store、Toolchain、Computer 统一由 **Java 11 → 17**；`hugegraph-ai` 由 **Python 3.10 → 3.12+**（`hugegraph-python`：`3.9 → 3.12+`，支持 `3.12–3.14`）（[#3261](https://github.com/apache/hugegraph/pull/3261)、[toolchain#783](https://github.com/apache/hugegraph-toolchain/pull/783)、[computer#363](https://github.com/apache/hugegraph-computer/pull/363)、[ai#389](https://github.com/apache/hugegraph-ai/pull/389)） | 升级运行与构建环境 |
 | **共享基础模块（`hugegraph-struct`）** | 共享 ID、Schema、查询、索引与编解码迁入 `hugegraph-struct`；SPI 与异常名调整（`HubbleException`、`ClientNotSupportException`）（[#3270](https://github.com/apache/hugegraph/pull/3270)） | 更新插件包路径与 `classImports`（`IdGenerator`），详见[迁移指南](../guides/shared-foundation-migration) |
 | **Groovy 脚本策略** | 默认启用 `policy` 模式：拒绝 JVM `SecurityManager`、要求 `EXECUTE` 权限、同步超时上限 `30000` ms，新增 `task.gremlin_timeout`（默认 `300` s）（[#3597](https://github.com/apache/hugegraph/pull/3597)） | 按需授予 `EXECUTE`；临时回退可设 `legacy`（[安全指南](/cn/docs/guides/security/#groovy-script-policies)） |
 | **Serializer 类名** | 包路径由 `...driver.ser.*` 迁至 `...util.ser.*` | 更新 `conf/gremlin-server.yaml` 中的类名 |
@@ -111,7 +111,7 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，共 **112 位贡
 - **用户 CSV 导入**：如需保留首尾空白请加引号；Apache Commons CSV 会裁剪未加引号的 Unicode 空白并拒绝未闭合引号（[toolchain#1030](https://github.com/apache/hugegraph-toolchain/pull/1030)）。
 
 **Loader 与 CDC**
-- **CDC `UPDATE` 行为**：在 Flink `2.2.1` / CDC `3.6.0-2.2` 下，修改主键身份的 `UPDATE` 会在写入/删除前失败（[toolchain#786](https://github.com/apache/hugegraph-toolchain/pull/786)）。
+- **CDC `UPDATE` 行为**：在 Flink `1.13 → 2.2` / CDC `2.2 → 3.6` 下，修改主键身份的 `UPDATE` 会在写入/删除前失败（[toolchain#786](https://github.com/apache/hugegraph-toolchain/pull/786)）。
 - **本地 CSV 续传**：仅限默认设置下的单个未压缩本地 CSV 输入（文件或目录），按文件记录进度。达读取上限或正常停机后，移除上限并加 `--incremental-mode true`，保持映射、输入、目标图与进度目录不变（[toolchain#1021](https://github.com/apache/hugegraph-toolchain/pull/1021)）。强制停机、超时或写入不确定时请先核对数据；不适用于分片/压缩文件、直写/恢复模式、单独导入顶点、清空数据、输入范围、顶点过滤、边限制或短 ID（[续传说明](https://github.com/apache/hugegraph-toolchain/blob/9b920563b5/hugegraph-loader/README.md#resume-a-local-csv-import)）。
 - **失败重放（`--failure-mode true`）**：不改源文件进度，已完成的输入会留空 `.error` 文件并在下次跳过。每个目标图需独立失败目录、不设文件范围/读取上限，实际重放会拒绝 `--clear-all-data`（[toolchain#1022](https://github.com/apache/hugegraph-toolchain/pull/1022)）。相同失败行只记一条，重放前请核对原始次数；中断后重试累加前请先核对数据与失败记录。
 - **顶点预过滤**：按导入任务和顶点标签分别记录 ID（[toolchain#979](https://github.com/apache/hugegraph-toolchain/pull/979)）。

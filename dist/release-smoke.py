@@ -224,23 +224,54 @@ def documented_file(licenses, relative):
                for token in (relative.as_posix(), relative.name))
 
 
+# Only this compiler include tree may use a wildcard in LICENSE.
+PROTOBUF_INCLUDES = "vermeer/tools/protoc/*/include/google/protobuf/**/*.proto"
+
+
+def check_protobuf_header(header):
+    # Google distributes these definitions with the BSD notice in each file.
+    return all(marker in header for marker in (
+        "Copyright 2008 Google Inc.",
+        "Redistribution and use in source and binary forms",
+        "Redistributions of source code must retain",
+        "Redistributions in binary form must reproduce",
+        "Neither the name of Google Inc.",
+        'THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS',
+        "OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
+    ))
+
+
 def source_headers(directory):
     root = Path(directory)
     licenses = (root / "LICENSE").read_text(encoding="utf-8-sig")
     extensions = {".java", ".sh", ".py", ".go", ".js", ".ts", ".jsx", ".tsx", ".c", ".h",
                   ".cpp", ".cc", ".cxx", ".hpp", ".scala", ".groovy", ".gradle", ".rs", ".kt", ".proto"}
     excluded = {"node_modules", "target", "build", "generated", "third_party", "vendor"}
+    # Expand a fixed path rather than interpreting arbitrary patterns from an archive.
+    protobuf = set(root.glob(PROTOBUF_INCLUDES))
+    declared = PROTOBUF_INCLUDES in {line.strip() for line in licenses.splitlines()}
     checked = documented = 0
     problems = []
     for path in root.rglob("*"):
         if path.suffix not in extensions or not path.is_file():
             continue
         relative = path.relative_to(root)
-        if excluded.intersection(relative.parts[:-1]) or path.name.endswith((".min.js", ".pb.go")):
+        if path not in protobuf and (excluded.intersection(relative.parts[:-1]) or
+                                     path.name.endswith((".min.js", ".pb.go"))):
             continue
         checked += 1
         with path.open(encoding="utf-8", errors="replace") as source:
             header = "".join(islice(source, 30))
+        if path in protobuf:
+            if "Licensed to the Apache Software Foundation" in header:
+                problems.append(f"{relative}: unexpected ASF header on third-party Protobuf source")
+            elif not check_protobuf_header(header):
+                problems.append(f"{relative}: missing Google Protobuf BSD notice")
+            elif declared or documented_file(licenses, relative):
+                documented += 1
+            else:
+                problems.append(f"{relative}: missing third-party attribution in LICENSE")
+            continue
         if "Licensed to the Apache Software Foundation" in header and "licenses/LICENSE-2.0" in header:
             if re.search(r"SPDX-License-Identifier:\s*(?:AGPL|LGPL|GPL)(?:v?[0-9]+)?\b", header, re.I):
                 problems.append(f"{relative}: conflicting SPDX and ASF headers")

@@ -99,8 +99,8 @@ reproduce the stage keys computed earlier on the same runner, while a manual
 candidate plans its own keys because its stage inputs may differ from `master`. The trusted workflow on `master`
 resolves the candidate branch to an immutable SHA and reads its numeric `toolchain.json`
 pins as data. Its Go directive must match. Candidate scripts and tests run only in
-jobs with read-only repository permissions; the publication job consumes static artifacts
-and receives no candidate executable code. Candidates must include the current toolchain
+the read-only job. The manual publisher downloads only static files and never
+checks out candidate code. Candidates must include the current toolchain
 manifest and use native CSS; old Sass-based site shells require their original workflow.
 The trusted workflow must already support a new toolchain before staging that candidate.
 An upgrade PR cannot change the `master` workflow used by its own pre-merge staging run;
@@ -112,9 +112,12 @@ Output validation checks pages on at most two processes, then runs the
 cross-version checks (search indexes, version switches, URL contract and the
 legacy redirect). All checks remain enabled. Stage timings are printed as
 `timing <stage>: <seconds>s`; nested timings are included in their parent
-duration and must not be added twice. Pull requests and pushes prepare and build on
-one runner under the required `deploy` check. Manual dispatches retain a separate
-trusted `prepare` job. Only `publish` receives write permission.
+duration and must not be added twice. Each automatic run uses one runner. PRs use the
+read-only `deploy` check. A push to `master` builds and publishes from the same
+local output directory in `publish`. This job has `contents: write` throughout,
+including during builds and tests. Checkout does not persist credentials.
+Manual dispatches use both runners to isolate candidate execution from publication.
+Only manual dispatches transfer the site between jobs.
 
 For pull requests, `scripts/prose_only.py` checks changes since the merge base.
 For pushes to `master`, it compares the checkout to the source recorded in
@@ -140,11 +143,13 @@ pipe-delimited headers and separators, and unclosed top-level code fences.
 These errors stop the build and report the file and line. Existing counts are
 the baseline. Code examples are excluded from heading and table checks.
 
-The read-only post-publication job downloads the same artifact published to
-`asf-site`. A failed browser suite marks the workflow red and leaves the site
-live. Inspect the Playwright report and fix or revert the source change on
+Deferred browser checks run on the same runner after publishing to `asf-site`.
+The job summary records publication before those checks start. A failed suite
+marks the workflow red and leaves the site live. Inspect the Playwright report and fix or revert the source change on
 `master` as appropriate. Visual captures remain advisory. A newer push may
-cancel a superseded run, including unfinished post-publication checks.
+cancel a superseded run, including unfinished post-publication checks. Rerunning
+a failed push repeats the build and publication. Publication requires the original
+commit to still be the tip of `master`.
 
 ## SeaTunnel documentation versions
 

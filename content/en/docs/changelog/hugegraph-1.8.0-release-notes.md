@@ -31,20 +31,26 @@ Across all four repositories, HugeGraph 1.8.0 includes **799 merged PRs**, **112
 
 ### Highlights & New Features
 
-#### HugeGraph Server, PD & HStore
-- **Next-gen query engine**: Upgraded to **Apache TinkerPop 3.8.1** and **Groovy 4.0.25** with `mergeV()`, `mergeE()`, `discard()`, and date steps, plus in-process local REST Gremlin execution and safer parameterized Cypher queries.
-- **Cloud-native deployment**: Introduces the **`hstore-cluster` Helm chart** for unified Server/PD/Store orchestration with optional SeaTunnel, Vermeer, and GraphRAG integrations, alongside richer health probes and observability metrics.
-- **Storage & platform support**: Upgrades to **HBase 2.6.5**, adds optional **ToplingDB** runtime support, and enables **RISC-V** builds and runtime.
-- **Security & multi-Server consistency**: Enables Groovy script policies (`policy`) by default and strengthens shared auth, logout state, IP allowlists, and schema cache coordination across Servers.
+#### Platform & Core Engine (Server, PD & HStore)
+- **Full Java 17 upgrade**: Server, PD, Store, Toolchain, and Computer all move to **Java 17** for both runtime and source builds.
+- **Gremlin 3.8 & TinkerPop 3.8.1**: Major traversal upgrade powered by **Groovy 4.0.25**, bringing key new operators:
+  - **Upsert steps**: `mergeV()` and `mergeE()` for concise match-or-create writes
+  - **Flow & predicate steps**: `discard()` (replacing no-arg `none()`) and collection predicates such as `none(P)`
+  - **Date & time steps**: `datetime()`, `dateAdd()`, and `dateDiff()`
+  - **Query improvements**: safer parameterized Cypher queries and better count visibility inside uncommitted transactions
+- **Built-in REST Gremlin & Groovy security refactor**: Local REST Gremlin now executes **in process** without an extra network hop. Script execution moves to a refactored **Groovy script security policy (`policy` mode by default)** replacing legacy JVM `SecurityManager`, enforcing `EXECUTE` permissions, capping timeouts, and strengthening shared auth, logout state, IP allowlists, and schema cache coordination across Servers.
+- **All-in-One Helm + K8s integration**: Unified `hstore-cluster` Helm chart orchestrates **Server, PD, Store, Hubble, SeaTunnel, Vermeer, and GraphRAG** together in Kubernetes with `easy` and `strict` profiles, complete health probes, and observability metrics.
+- **Storage & architecture expansion**: Adds optional **ToplingDB** runtime support and enables **RISC-V** builds and runtime.
 
-#### HugeGraph Toolchain (Hubble, Loader & Connectors)
-- **Completely rebuilt Hubble**: Rebuilt on Spring Boot 3.5 and React 19 / `@antv/g6` 5 with unified auth and GraphSpace management, **Text2GQL** natural-language querying, and a built-in **cluster management & operations UI**.
-- **Full Vermeer integration**: Hubble connects directly to Vermeer for cluster management, health monitoring, and end-to-end OLAP graph analysis.
-- **Ingestion & ecosystem upgrades**: Migrates CDC to **Flink 2.2 / CDC 3.6** and Spark Connector to **Spark 3.5**, adds local CSV checkpoint resume and failed-row replay, and adds GraphSpace routing in the Go client.
+#### Completely Rebuilt Hubble
+- **New full-stack architecture**: Rebuilt from the ground up on **Spring Boot 3.5** and **React 19 / `@antv/g6` 5** with a unified auth and GraphSpace experience.
+- **Cluster management & Text2GQL**: Provides a built-in **cluster management & operations UI** alongside **Text2GQL** natural-language querying.
+- **Data ingestion upgrades**: Loader CDC moves to **Flink 2.2 / CDC 3.6**, Spark Connector moves to **Spark 3.5**, local CSV gains checkpoint resume and failed-row replay, and the Go client supports GraphSpace routing.
 
-#### HugeGraph Computer & Vermeer
-- **OLAP operations & security**: Adds worker availability and cluster health APIs plus file-backed credentials, fully integrated with Hubble's cluster management UI.
-- **Stronger graph algorithms**: Improves accuracy and performance across triangle count, cycle detection, betweenness/closeness centrality, and Louvain.
+#### Vermeer & HugeGraph Computer
+- **Full Hubble integration**: **Vermeer is now fully connected with Hubble** — manage Vermeer clusters, inspect node health, run OLAP tasks, and preview results directly in the Hubble UI.
+- **OLAP operations & security**: Adds worker availability and cluster health diagnostic APIs plus file-backed credentials and versioned token signing.
+- **Core algorithm upgrades**: Improves performance and accuracy across triangle count, cycle detection, betweenness/closeness centrality, and Louvain.
 
 #### HugeGraph AI (`hugegraph-ai`)
 - **Open platform & agent ecosystem**: Launches **`hugegraph-mcp`** (MCP server), **Ontogeny** (self-improving ontology platform), and the standalone **`hugegraph-llm-core`** SDK.

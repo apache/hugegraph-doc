@@ -31,20 +31,26 @@ HugeGraph 1.8.0 跨四个仓库共包含 **799 个合并 PR**，共 **112 位贡
 
 ### 核心新功能与亮点
 
-#### HugeGraph Server、PD 与 HStore
-- **新一代查询引擎**：全面升级至 **Apache TinkerPop 3.8.1** 与 **Groovy 4.0.25**，支持 `mergeV()`、`mergeE()`、`discard()` 及日期函数；本地 REST Gremlin 改为进程内直执，并支持安全参数化的 Cypher 查询。
-- **分布式与云原生部署**：推出 **`hstore-cluster` Helm Chart**，一键编排 Server/PD/Store，并可选集成 SeaTunnel、Vermeer 与 GraphRAG；监控指标与就绪探针全面补齐。
-- **存储与多平台生态**：升级至 **HBase 2.6.5**，新增 **ToplingDB** 存储引擎选项，并支持 **RISC-V** 架构构建与运行。
-- **安全与多节点一致性**：默认启用 Groovy 脚本安全策略（`policy`），强化多 Server 间的鉴权、登出态、IP 白名单与 Schema 缓存协同。
+#### 平台底座与核心引擎（Server、PD 与 HStore）
+- **全面升级 Java 17**：Server、PD、Store、Toolchain 与 Computer 的运行和源码构建环境整体升级至 **Java 17** 大版本。
+- **Gremlin 3.8 / TinkerPop 3.8.1 与核心算子升级**：脚本引擎同步升级至 **Groovy 4.0.25**，重点支持以下新算子与能力：
+  - **Upsert 写入算子**：支持 `mergeV()`、`mergeE()`，简化匹配即更新/不存在即创建
+  - **流控与集合谓词**：新增 `discard()`（替代无参 `none()`）以及 `none(P)` 等集合过滤谓词
+  - **日期与时间算子**：新增 `datetime()`、`dateAdd()`、`dateDiff()`
+  - **查询能力增强**：支持安全参数化的 Cypher 查询，并改善未提交事务内的 count 查询可见性
+- **内置 REST Gremlin 与 Groovy 安全体系重构**：本地 REST Gremlin 支持**进程内直接执行**，减少额外网络开销；同时重构 **Groovy 脚本安全策略体系**（默认启用 `policy` 模式替代旧版 JVM `SecurityManager`），强制 `EXECUTE` 图权限与超时上限，并统一多 Server 间的鉴权、登出态、IP 白名单与 Schema 缓存协同。
+- **All-in-One Helm + K8s 集成**：推出统一的 `hstore-cluster` Helm Chart，在 Kubernetes 中一站式编排 **Server、PD、Store、Hubble、SeaTunnel、Vermeer 与 GraphRAG**，提供 `easy` / `strict` 两种模式及完整监控指标与就绪探针。
+- **存储与架构生态**：新增 **ToplingDB** 存储引擎选项，并支持 **RISC-V** 架构构建与运行。
 
-#### HugeGraph Toolchain（Hubble、Loader、连接器）
-- **全新重构的 Hubble**：基于 Spring Boot 3.5 与 React 19 / `@antv/g6` 5 全面重构，统一鉴权与 GraphSpace 体验，并新增 **Text2GQL 自然语言查询**与**集群管理界面**。
-- **与 Vermeer 全面打通**：在 Hubble 中即可直接完成 Vermeer 集群管理、健康监控与端到端 OLAP 图分析。
-- **数据导入与生态升级**：CDC 升级至 **Flink 2.2 / CDC 3.6**，Spark 连接器升级至 **Spark 3.5**；新增本地 CSV 断点续传与失败行重放能力，Go 客户端支持 GraphSpace 路由。
+#### 全新重构的 Hubble
+- **前后端架构全面焕新**：基于 **Spring Boot 3.5** 与 **React 19 / `@antv/g6` 5** 全新重构，统一鉴权与 GraphSpace 体验。
+- **集群管理界面与 Text2GQL**：内置完整的**集群管理与运维界面**，并新增 **Text2GQL 自然语言查询**能力。
+- **数据导入与连接器升级**：Loader CDC 升级至 **Flink 2.2 / CDC 3.6**，Spark 连接器升级至 **Spark 3.5**；支持本地 CSV 断点续传与失败行重放，Go 客户端支持 GraphSpace 路由。
 
-#### HugeGraph Computer 与 Vermeer
-- **OLAP 运维与安全**：补齐节点可用性与集群健康诊断接口，支持文件化凭证管理，并全面接入 Hubble 集群管理界面。
-- **图算法增强**：全面优化三角形计数、环检测、介数中心性、接近中心性与 Louvain 等核心算法的性能与准确性。
+#### Vermeer 与 HugeGraph Computer
+- **与 Hubble 全面打通**：在 **Hubble 集群管理界面**中即可直接完成 Vermeer 集群管理、节点健康监控、OLAP 任务调度与结果预览。
+- **OLAP 运维与安全**：补齐节点可用性与集群健康诊断接口，支持文件化凭证与版本化 Token 签名。
+- **核心图算法增强**：全面优化三角形计数、环检测、介数中心性、接近中心性与 Louvain 等算法的性能与准确性。
 
 #### HugeGraph AI（`hugegraph-ai`）
 - **开放平台与 Agent 生态**：全新推出 **MCP 服务（`hugegraph-mcp`）**、自演进本体平台 **Ontogeny** 与独立 **`hugegraph-llm-core` SDK**，面向 AI 应用与智能体开放图能力。

@@ -50,8 +50,8 @@ flowchart TD
 | 1. `[VOTE]` | Nominating PMC member | `To: private@hugegraph.apache.org` (`lists.apache.org` UI or mail client) | Combined discussion + vote thread with contribution summary | **≥ 72 hours**, **≥ 3 PMC `+1`**, no unresolved `-1` |
 | 2. `[RESULTS][VOTE]` | Nominating PMC member | `To: private@hugegraph.apache.org` (`lists.apache.org` UI or mail client) | Optional closing reply on `[VOTE]`, then new `[RESULTS][VOTE]` thread | Vote marked `PASSED and closed` |
 | 3. `INVITE` | Nominating PMC member (or Chair) | **Personal `@apache.org` mail client** (`To: <candidate>`, `Cc: private@`) | Send latest ASF invite template (includes A.1 / A.2 / A.3 branches) | Do **not** use `lists.apache.org` web UI (`To:` locked to `private@`) |
-| 4. `ACCEPT` | Candidate | Reply All to `private@hugegraph.apache.org` | Confirm acceptance and ICLA / Apache ID status | If candidate replies only to you, CC `private@` in your reply |
-| 5. Account & Whimsy | Chair / Member (`acreq`) + PMC (`roster`) | `acreq.cgi` (new ID with existing ICLA) / Whimsy Roster (grant access) | Check ID availability; create account if missing; add to committers | `acreq.cgi` requires **PMC Chair / ASF Member**; Roster allows any PMC member |
+| 4. `ACCEPT` | Candidate | Reply All to `private@hugegraph.apache.org` | Confirm acceptance and ICLA / Apache ID status | If Reply All missed `private@`, reply once with `Cc: private@` (and **PMC Chair** for A.2 `acreq.cgi`) |
+| 5. Account & Whimsy | Chair / Member (`acreq`) + PMC (`roster`) | `acreq.cgi` (A.2 only) / Whimsy Roster (grant access) | Check ID availability; create account if missing; add to committers | `acreq.cgi` requires **PMC Chair / ASF Member**; Roster allows any PMC member |
 | 6. `WELCOME` | Nominating PMC member | `To: private@hugegraph.apache.org, <id>@apache.org` | Send welcome mail reminding GitHub link at `boxer` (2FA required) | Candidate links GitHub account |
 | 7. `[ANNOUNCE]` | **PMC** (nominating member or Chair) | `To: dev@hugegraph.apache.org` | Publish public announcement (candidate replies to introduce themselves) | Public announcement sent |
 | 8. Governance Sync | Maintainer / PMC member | `apache/hugegraph-doc` (`scripts/community_roster.py`) | Verify ASF committee/Whimsy data and refresh website roster snapshot | Website member list up to date |
@@ -66,7 +66,7 @@ flowchart TD
 > 3. **Assuming any PMC member can submit `acreq.cgi`** — `https://whimsy.apache.org/officers/acreq.cgi` enforces `Basic realm="ASF Committers with extra karma"` and is restricted to **PMC Chairs and ASF Members**.
 
 1. **Get consent first & stay confidential until `[ANNOUNCE]`.** Confirm privately before posting `[VOTE]`, and neither PMC members nor the candidate should announce publicly before the official `[ANNOUNCE]` on `dev@hugegraph.apache.org`.
-2. **Watch for missing `Reply All` on acceptance.** Candidates sometimes reply only to the sender instead of Reply All. Check the `To:`/`Cc:` headers on their acceptance email—if `private@hugegraph.apache.org` was dropped, CC `private@hugegraph.apache.org` when replying so the acceptance is permanently archived.
+2. **Watch for missing `Reply All` — and handle Chair `acreq.cgi` in the same thread.** Candidates sometimes reply only to the sender instead of Reply All. In your acknowledgment reply, always ensure `private@hugegraph.apache.org` is CC'd so the acceptance is archived. If the candidate is **branch A.2 (ICLA on file, no Apache ID)**, also CC the **PMC Chair** in that exact same reply with the `acreq.cgi` details so you don't have to send a second separate email.
 3. **Post-graduation `acreq.cgi` vs. pre-graduation behavior.**
    - On a **new ICLA submission**, the ASF Secretary records the ICLA and requests the account automatically.
    - When an **ICLA is already on file with no Apache ID** (branch A.2), the account must be requested **separately** via `acreq.cgi`.
@@ -315,7 +315,7 @@ continue to actively participate in Apache HugeGraph.
 
 xxx
 ```
-```text {tab="PMC Acknowledgment (if Reply All was missed)" lineNos=false}
+```text {tab="PMC Reply (A.1 / B)" lineNos=false}
 To: <candidate-email>
 Cc: private@hugegraph.apache.org
 Subject: Re: Invitation to become HugeGraph committer: xxx
@@ -324,10 +324,38 @@ Hi xxx,
 
 Welcome aboard! We're really happy to have you join us as a HugeGraph committer.
 
-Got your ICLA details and confirmed "<apache-id>" is available. I've copied
-private@hugegraph.apache.org here for our records.
+I've copied private@hugegraph.apache.org here for our records. We'll follow up
+with the next steps once your Apache ID / ICLA is ready.
 
-We'll follow up with the next steps once the account is ready.
+Best,
+[Your Name]
+```
+```text {tab="PMC Reply + Chair acreq (A.2)" lineNos=false}
+To: <candidate-email>
+Cc: private@hugegraph.apache.org, <chair-id>@apache.org
+Subject: Re: Invitation to become HugeGraph committer: xxx
+
+Hi xxx,
+
+Welcome aboard! We're really happy to have you join us as a HugeGraph committer.
+
+Got your ICLA details (<YYYY-MM-DD>) and confirmed "<apache-id>" is available—no
+need to submit a new ICLA. I've copied private@hugegraph.apache.org and our PMC
+Chair ([Chair Name]) here so we can handle this in one thread.
+
+@[Chair Name]: Since the ICLA is already on file, please help submit the new
+account request here (requires PMC Chair / ASF Member karma):
+https://whimsy.apache.org/officers/acreq.cgi
+
+- Public name: xxx
+- Email: <icla-email>
+- ICLA date: <YYYY-MM-DD>
+- Requested Apache ID: <apache-id>
+- Project: hugegraph
+- Vote thread: https://lists.apache.org/thread/<vote-thread-id>
+
+Once the account is created, I'll add you to the committers roster and follow up
+with the next steps.
 
 Best,
 [Your Name]
@@ -375,6 +403,9 @@ https://whimsy.apache.org/roster/committee/hugegraph
 Click "Add" -> enter <apache-id> -> add as Committer.
 ```
 ```text {tab="A.2: ICLA on file, no ID (Chair / Member)" lineNos=false}
+Normally already requested in the Step 4 reply thread (Cc: private@, <chair-id>@apache.org).
+If a separate follow-up email is needed instead:
+
 To: <chair-id>@apache.org
 Cc: private@hugegraph.apache.org
 Subject: Request new ASF account for xxx (<apache-id>)

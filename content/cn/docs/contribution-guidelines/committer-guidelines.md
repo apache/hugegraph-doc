@@ -50,8 +50,8 @@ flowchart TD
 | 1. `[VOTE]` | 提名 PMC 成员 | `To: private@hugegraph.apache.org`（`lists.apache.org` 或邮件客户端） | 合并讨论与投票，附贡献汇总与链接 | **≥ 72 小时**、**≥ 3 PMC `+1`**、无未解决 `-1` |
 | 2. `[RESULTS][VOTE]` | 提名 PMC 成员 | `To: private@hugegraph.apache.org`（`lists.apache.org` 或邮件客户端） | 可选：原 `[VOTE]` 线程提示即将关闭；再新发 `[RESULTS][VOTE]` | 宣布 `PASSED and closed` |
 | 3. `INVITE` | 提名 PMC 成员（或 Chair） | **个人 `@apache.org` 邮箱**（`To: <候选人>`，`Cc: private@`） | 按 ASF 最新模板发邀请（含 A.1 / A.2 / A.3 分支） | **不要**用 `lists.apache.org` 网页端（`To:` 锁死为 `private@`） |
-| 4. `ACCEPT` | 候选人 | 全部回复至 `private@hugegraph.apache.org` | 确认接受并说明现有 ICLA / Apache ID 状态 | 若对方只单回了你，回信时补 `Cc: private@` |
-| 5. 建号与授权 | Chair / Member（`acreq`）+ PMC（`roster`） | `acreq.cgi`（已有 ICLA 补建号）/ Whimsy Roster（授权） | 查重 ID；缺账号先申请；建好后加入 committers | `acreq.cgi` 仅限 **PMC Chair / ASF Member**；Roster 任意 PMC 成员可操作 |
+| 4. `ACCEPT` | 候选人 | 全部回复至 `private@hugegraph.apache.org` | 确认接受并说明现有 ICLA / Apache ID 状态 | 若漏了 `private@`，回信时补 `Cc: private@`（A.2 分支同时 `Cc:` **PMC Chair** 申请 `acreq.cgi`） |
+| 5. 建号与授权 | Chair / Member（`acreq`）+ PMC（`roster`） | `acreq.cgi`（仅 A.2）/ Whimsy Roster（授权） | 查重 ID；缺账号先申请；建好后加入 committers | `acreq.cgi` 仅限 **PMC Chair / ASF Member**；Roster 任意 PMC 成员可操作 |
 | 6. `WELCOME` | 提名 PMC 成员 | `To: private@hugegraph.apache.org, <id>@apache.org` | 发欢迎邮件，提醒在 `boxer` 绑定 GitHub（需 2FA） | 候选人完成 GitHub 绑定 |
 | 7. `[ANNOUNCE]` | **PMC**（提名成员或 Chair） | `To: dev@hugegraph.apache.org` | 正式公开宣布（鼓励候选人回复自我介绍） | 公告邮件发出 |
 | 8. 治理信息同步 | 维护者 / PMC 成员 | `apache/hugegraph-doc`（`scripts/community_roster.py`） | 核对 Whimsy / ASF 数据并刷新官网快照 | 官网成员列表保持最新 |
@@ -66,7 +66,7 @@ flowchart TD
 > 3. **误以为普通 PMC 成员都能提 `acreq.cgi`** — `https://whimsy.apache.org/officers/acreq.cgi` 使用 `Basic realm="ASF Committers with extra karma"`，严格限定仅 **PMC Chair 或 ASF Member** 可访问提交。
 
 1. **先私下确认意愿，并在 `[ANNOUNCE]` 前保密。** 发起 `[VOTE]` 前先私下确认意愿；正式公告发到 `dev@hugegraph.apache.org` 之前，PMC 与候选人均不得提前在社交平台/GitHub 公开。
-2. **留意候选人是否漏点了 `Reply All`。** 实操中候选人常只单回发起人而漏掉 `private@hugegraph.apache.org`。回信确认时请检查收件人，若漏了就手动补上 `Cc: private@hugegraph.apache.org`，确保接受记录在 `private@` 归档。
+2. **留意漏点 `Reply All`——A.2 分支直接在同一封回信里抄送 Chair。** 实操中候选人常只单回发起人而漏掉 `private@hugegraph.apache.org`。回信确认时请补上 `Cc: private@hugegraph.apache.org` 留档；如果是 **A.2 分支（已有 ICLA 无账号）**，**直接在同一封回信里同时抄送 PMC Chair 并附上 `acreq.cgi` 信息**，不用再单开第二封邮件。
 3. **毕业后 vs. 毕业前：`acreq.cgi` 为什么需要找 Chair？**
    - **新提交 ICLA（分支 B）**：Secretary 在记录 ICLA 时会自动顺手申请账号，无需再手动提 `acreq.cgi`。
    - **已有 ICLA 但无账号（分支 A.2）**：必须单独通过 `acreq.cgi` 申请账号。
@@ -315,7 +315,7 @@ continue to actively participate in Apache HugeGraph.
 
 xxx
 ```
-```text {tab="PMC 确认回复（若漏了 Reply All）" lineNos=false}
+```text {tab="PMC 确认回复（A.1 / B）" lineNos=false}
 To: <candidate-email>
 Cc: private@hugegraph.apache.org
 Subject: Re: Invitation to become HugeGraph committer: xxx
@@ -324,10 +324,38 @@ Hi xxx,
 
 Welcome aboard! We're really happy to have you join us as a HugeGraph committer.
 
-Got your ICLA details and confirmed "<apache-id>" is available. I've copied
-private@hugegraph.apache.org here for our records.
+I've copied private@hugegraph.apache.org here for our records. We'll follow up
+with the next steps once your Apache ID / ICLA is ready.
 
-We'll follow up with the next steps once the account is ready.
+Best,
+[Your Name]
+```
+```text {tab="PMC 回信 + 请 Chair 提 acreq（A.2）" lineNos=false}
+To: <candidate-email>
+Cc: private@hugegraph.apache.org, <chair-id>@apache.org
+Subject: Re: Invitation to become HugeGraph committer: xxx
+
+Hi xxx,
+
+Welcome aboard! We're really happy to have you join us as a HugeGraph committer.
+
+Got your ICLA details (<YYYY-MM-DD>) and confirmed "<apache-id>" is available—no
+need to submit a new ICLA. I've copied private@hugegraph.apache.org and our PMC
+Chair ([Chair Name]) here so we can handle this in one thread.
+
+@[Chair Name]: Since the ICLA is already on file, please help submit the new
+account request here (requires PMC Chair / ASF Member karma):
+https://whimsy.apache.org/officers/acreq.cgi
+
+- Public name: xxx
+- Email: <icla-email>
+- ICLA date: <YYYY-MM-DD>
+- Requested Apache ID: <apache-id>
+- Project: hugegraph
+- Vote thread: https://lists.apache.org/thread/<vote-thread-id>
+
+Once the account is created, I'll add you to the committers roster and follow up
+with the next steps.
 
 Best,
 [Your Name]
@@ -375,6 +403,9 @@ https://whimsy.apache.org/roster/committee/hugegraph
 点击 "Add" -> 输入 <apache-id> -> 添加为 Committer。
 ```
 ```text {tab="A.2：已有 ICLA 无账号（需 Chair / Member）" lineNos=false}
+通常已在步骤 4 的回信线程中一并抄送 PMC Chair 与 private@ 申请。
+如需单独补发提醒，可使用以下模板：
+
 To: <chair-id>@apache.org
 Cc: private@hugegraph.apache.org
 Subject: Request new ASF account for xxx (<apache-id>)

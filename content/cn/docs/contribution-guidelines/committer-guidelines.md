@@ -50,10 +50,10 @@ weight: 5
 
 1. **先私下确认意愿，并在 `[ANNOUNCE]` 前保密。** 发起 `[VOTE]` 前先私下确认意愿；正式公告发到 `dev@hugegraph.apache.org` 之前，PMC 与候选人均不得提前在社交平台/GitHub 公开。
 2. **留意漏点 `Reply All`——A.2 分支直接在同一封回信里抄送 Chair。** 实操中候选人常只单回发起人而漏掉 `private@hugegraph.apache.org`。回信确认时请补上 `Cc: private@hugegraph.apache.org` 留档；如果是 **A.2 分支（已有 ICLA 无账号）**，**直接在同一封回信里同时抄送 PMC Chair 并附上 `acreq.cgi` 信息**，不用再单开第二封邮件。
-3. **毕业后 vs. 毕业前：`acreq.cgi` 为什么需要找 Chair？**
-   - **新提交 ICLA（分支 B）**：Secretary 在记录 ICLA 时会自动顺手申请账号，无需再手动提 `acreq.cgi`。
-   - **已有 ICLA 但无账号（分支 A.2）**：必须单独通过 `acreq.cgi` 申请账号。
-   - 毕业前 podling 没有自己的 PMC Chair，只能找 ASF Member / IPMC Chair；**毕业后 HugeGraph 有了自己的 PMC Chair**（在 [Whimsy Committee Roster](https://whimsy.apache.org/roster/committee/hugegraph) 可查当前 Chair）。请 Chair（或 ASF Member）提交 `acreq.cgi` 后，**任意** HugeGraph PMC 成员即可在 Whimsy Roster 将其加入 committers。
+3. **账号由谁申请（`acreq.cgi` 与 Secretary）。**
+   - **新提交 ICLA（分支 B）**：ASF Secretary 在记录 ICLA 时会自动申请账号。
+   - **已有 ICLA 但无账号（分支 A.2）**：请 **PMC Chair**（在 [Whimsy Committee Roster](https://whimsy.apache.org/roster/committee/hugegraph) 查看）或 **ASF Member** 通过 `https://whimsy.apache.org/officers/acreq.cgi` 提交建号申请。
+   - 账号建好后，**任意** HugeGraph PMC 成员即可在 Whimsy Roster 将其加入 committers。
 4. **`INVITE` 必须保留 A 段（A.1 / A.2 / A.3）。** 参与过其他 ASF 项目的候选人可能已有 Apache ID 或已签过 ICLA，保留 A 段可避免重复签表或卡住。
 5. **ICLA 签名要求。** 接受：电子**手绘/图形签名**、**DocuSign**，或 **GPG 分离签名**（`gpg --armor --detach-sign icla.pdf` 生成 `icla.pdf.asc`；必须在同一封邮件中同时附上 `icla.pdf` **和** `icla.pdf.asc`，并将公钥上传至 `keyserver.ubuntu.com`）。**不接受：** 直接打字输入姓名（无论任何字体）、**打印后扫描**、邮寄、传真、压缩包或文件链接。须使用文档中所填的邮箱地址发送。
 6. **纯文本与可读人名。** 给 ASF 邮件列表发信尽量使用**纯文本**模式，正文使用可读人名（如 `Simon Jay`），避免直接用不易读的 ID。

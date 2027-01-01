@@ -50,10 +50,10 @@ weight: 5
 
 1. **Get consent first & stay confidential until `[ANNOUNCE]`.** Confirm privately before posting `[VOTE]`, and neither PMC members nor the candidate should announce publicly before the official `[ANNOUNCE]` on `dev@hugegraph.apache.org`.
 2. **Watch for missing `Reply All` — and handle Chair `acreq.cgi` in the same thread.** Candidates sometimes reply only to the sender instead of Reply All. In your acknowledgment reply, always ensure `private@hugegraph.apache.org` is CC'd so the acceptance is archived. If the candidate is **branch A.2 (ICLA on file, no Apache ID)**, also CC the **PMC Chair** in that exact same reply with the `acreq.cgi` details so you don't have to send a second separate email.
-3. **Post-graduation `acreq.cgi` vs. pre-graduation behavior.**
-   - On a **new ICLA submission**, the ASF Secretary records the ICLA and requests the account automatically.
-   - When an **ICLA is already on file with no Apache ID** (branch A.2), the account must be requested **separately** via `acreq.cgi`.
-   - Before graduation, podlings had no PMC Chair, so an ASF Member / IPMC Chair had to act. Post-graduation, **HugeGraph has its own PMC Chair** (find the current Chair on [Whimsy Committee Roster](https://whimsy.apache.org/roster/committee/hugegraph)). Ask the Chair (or an ASF Member) to submit `acreq.cgi`, then **any** HugeGraph PMC member can add the created ID in Whimsy Roster.
+3. **Who requests a new account (`acreq.cgi` vs. Secretary).**
+   - On a **new ICLA submission (branch B)**, the ASF Secretary records the ICLA and requests the account automatically.
+   - When an **ICLA is already on file with no Apache ID (branch A.2)**, ask the **PMC Chair** (see [Whimsy Committee Roster](https://whimsy.apache.org/roster/committee/hugegraph)) or an **ASF Member** to submit `https://whimsy.apache.org/officers/acreq.cgi`.
+   - Once the account exists, **any** HugeGraph PMC member can add the ID in Whimsy Roster.
 4. **Always include Section A (A.1 / A.2 / A.3) in `INVITE`.** Contributors to other ASF projects may already have an Apache ID or an ICLA on file. Including Section A avoids redundant ICLA filings and follow-up confusion.
 5. **ICLA signature rules.** Accepted: electronic hand-drawn/graphic signature, **DocuSign**, or **GPG detached signature** (`gpg --armor --detach-sign icla.pdf` → `icla.pdf.asc`; attach **both** `icla.pdf` and `icla.pdf.asc` in the same email and upload the public key to `keyserver.ubuntu.com`). **Not accepted:** typing your name in the signature field (regardless of font), **printing and scanning**, postal mail, fax, zip archives, or links to files. Send from the email address listed in the document.
 6. **Plain text & readable names.** Use **plain text** for ASF mailing lists so formatting renders cleanly on `lists.apache.org`, and use readable names (e.g., `Simon Jay`) instead of raw IDs (e.g., `simon321`).

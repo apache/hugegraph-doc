@@ -18,8 +18,7 @@ Bilingual Hugo site using OINK as a pinned Go module. English routes live under
 - Browser regression: `tests/e2e/package.json` and its Playwright configuration.
   Node dependencies are for tests, not the Hugo site build.
 - Native component selection, working syntax and site integration:
-  [scripts/oink-features.md](scripts/oink-features.md). Read the relevant section
-  before adding a custom renderer, script or stylesheet.
+  [scripts/oink-features.md](scripts/oink-features.md). **For every documentation PR**, check whether native OINK components make the change clearer before falling back to plain prose/code fences, and always read it before adding a custom renderer, script or stylesheet.
 - Image loading and album selection:
   [Gallery versus Expo](scripts/oink-features.md#image-loading-and-albums).
   Expo's previews, preloading and layout optimizations do not apply to Gallery.
@@ -41,6 +40,10 @@ upgrade or deployment workflow. Use `go.mod` / `go.sum` for the theme and
   stage migration (`versioning.py stage`); do not rewrite release branches or add a runtime controller.
 - Keep HugeGraph branding and behavior in site configuration, data, hooks and
   public OINK APIs. Do not edit the module cache or vendor a theme fork.
+- Keep documentation **high-entropy and scannable**:
+  - State only what readers need **now and going forward**—drop historical comparisons, "removed obsolete X" notes, and meta labels (e.g., "for humans and agents").
+  - Do not duplicate the same steps in both a diagram and a checklist table; keep Mermaid diagrams compact rather than tall vertical flowcharts.
+  - Break dense multi-clause list items into sub-bullets, use clickable Markdown links instead of bare unclickable repo/page paths, and present copyable email/message templates as envelope callouts (see [Email and message templates](scripts/oink-features.md#email-and-message-templates)).
 - Prefer native Markdown and public configuration: Cards for parallel choices,
   Steps for ordered actions, Tabs for equivalent examples, FileTree for annotated
   directories (`wrap=true` for complete comments), and `.wide` only for technical

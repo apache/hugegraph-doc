@@ -16,7 +16,7 @@ Preliminary assessment completed.
 
 ## Maturity model assessment
 
-The following table is filled according to the [Apache Maturity Model](https://community.apache.org/apache-way/apache-project-maturity-model.html). Mentors and community members are welcome to comment and modify it.
+The following table is filled according to the [Apache Maturity Model](https://community.apache.org/apache-way/apache-project-maturity-model.html). Community members are welcome to comment and modify it.
 
 ### CODE
 

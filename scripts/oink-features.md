@@ -15,6 +15,7 @@ belong in [oink-upgrade.md](oink-upgrade.md).
 | Annotated directories | `filetree` fence; `wrap=true` for complete comments | Use for actual directory layouts, keeping comments short |
 | Parameter definitions with direct search targets | Table + `{.fields}` | [Server configuration](../content/en/docs/config/config-option.md) |
 | Technical comparisons and catalogs | Table + `{.wide}`; optional `.expand` | [RocksDB configuration](../content/en/docs/config/config-backend-rocksdb.md) |
+| Copyable email or message templates | `> [!EXAMPLE]` callout + `{icon="fa-regular fa-envelope"}` + body-only `text {lineNos=false wrap=true}` | [Committer guide](../content/en/docs/contribution-guidelines/committer-guidelines.md) |
 | Architecture, dependencies or a decision flow | `mermaid` fence | [Server installation flow](../content/en/docs/quickstart/hugegraph/hugegraph-server.md) |
 | Text hierarchy | `markmap` fence | [Server module outline](../content/en/docs/quickstart/hugegraph/hugegraph-server.md) |
 | Quantitative comparison | `echarts` fence with its source table and test conditions | Benchmark content only when the chart clarifies a comparison |
@@ -91,6 +92,25 @@ See [upstream code](https://oink.pgsty.com/docs/components/code/) and
 When one page has several `tabs` shortcodes with the same `group`, the first in source order keeps the `<group>-<value>` ids and later ones get
 `-2`, `-3` and so on. The local `tabs` override reads this rank from `content/tabs-group-ranks.html`, so every output format and repeated render
 agrees; `tests/ui-ai/tabs-group-ranks.test.cjs` covers nesting, Print, Book Print and Markdown.
+
+### Email and message templates
+
+Keep header fields (`To`, `Cc`, `Subject`, attachments) separate from the copyable body so readers never accidentally paste headers into the message body. Put callout block attributes (such as `{icon="..."}`) on the line **immediately after** the closing `>` line—placing them inline on the title line renders literal braces.
+
+`````markdown
+> [!EXAMPLE] Invitation Email (`INVITE`)
+> - **To:** `<candidate-email>`
+> - **Cc:** `private@hugegraph.apache.org`
+> - **Subject:** `Invitation to become HugeGraph committer: xxx`
+>
+> ```text {lineNos=false wrap=true}
+> Hello xxx,
+> ...
+> ```
+{icon="fa-regular fa-envelope"}
+`````
+
+When a step has multiple template variants, wrap the callouts inside `{{< tabs >}}` / `{{< tab label="..." >}}` (adjacent `{tab="..."}` fences apply only to bare code blocks). For compact single-block headers without a card border, `text {title="To: ... | Subject: ..." lineNos=false wrap=true}` also works.
 
 ### FileTree and technical tables
 
@@ -210,7 +230,9 @@ metadata line retains its date and labels in Print, Markdown and RSS.
 Use Mermaid for relationships and flows, Markmap for text outlines, and ECharts
 for numerical comparisons. OINK gives existing Mermaid diagrams a shared
 reader with zoom/pan, Diagram and Source views and SVG export; authors keep the
-same fence syntax.
+same fence syntax. Keep Mermaid diagrams compact (avoid tall vertical
+`flowchart TD` chains that span an entire viewport), and prefer a checklist
+table when it already conveys the same linear steps without duplication.
 Keep required diagram resources local and let OINK load runtimes only on pages
 that use them. Enable another runtime only when real content needs it.
 

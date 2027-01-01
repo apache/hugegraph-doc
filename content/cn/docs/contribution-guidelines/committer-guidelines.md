@@ -63,7 +63,7 @@ weight: 5
    - **接受**：电子**手绘/图形签名**、**DocuSign**，或 **GPG 分离签名**（`gpg --armor --detach-sign icla.pdf` → 同一封邮件同时附上 `icla.pdf` 和 `icla.pdf.asc`，公钥上传至 `keyserver.ubuntu.com`）。
    - **不接受**：打字输入姓名（任何字体）、**打印后扫描**、邮寄、传真、压缩包或文件链接。
    - **发件邮箱**：须使用 ICLA 表单中填写的同一邮箱。
-6. **纯文本与可读人名。** 给 ASF 邮件列表发信尽量使用**纯文本**，正文使用可读人名（如 `Simon Jay`），避免直接用 ID。
+6. **纯文本与可读人名。** 给 ASF 邮件列表发信尽量使用**纯文本**，正文使用可读人名（如 `Simon Jay`），避免直接用 GitHub ID 或账号名。
 7. **`[ANNOUNCE]` 由 PMC 发布**（发至 `dev@hugegraph.apache.org`），再鼓励新 Committer 回复自我介绍。
 8. **同步更新文档与成员快照。** 流程变化或新增 Committer 后，及时同步本指南与官网 `data/community/roster.json`。
 

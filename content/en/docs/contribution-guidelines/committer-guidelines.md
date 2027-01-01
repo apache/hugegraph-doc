@@ -63,7 +63,7 @@ weight: 5
    - **Accepted:** electronic hand-drawn/graphic signature, **DocuSign**, or **GPG detached signature** (`gpg --armor --detach-sign icla.pdf` → attach **both** `icla.pdf` and `icla.pdf.asc`; upload public key to `keyserver.ubuntu.com`).
    - **Not accepted:** typing your name (any font), **printing and scanning**, postal mail, fax, zip archives, or links to files.
    - **Sender:** use the exact email address listed inside the ICLA.
-6. **Plain text & readable names.** Prefer **plain text** for ASF mailing lists and use readable names (e.g., `Simon Jay`) instead of raw IDs (e.g., `simon321`).
+6. **Plain text & readable names.** Prefer **plain text** for ASF mailing lists and use readable names (e.g., `Simon Jay`) instead of raw GitHub IDs or usernames (e.g., `simon321`).
 7. **Who sends `[ANNOUNCE]`.** The **PMC** posts `[ANNOUNCE] New Committer: xxx` to `dev@hugegraph.apache.org`; the new committer replies to introduce themselves.
 8. **Keep docs & roster current.** Sync `data/community/roster.json` after Whimsy updates, and update this guide when ASF procedures change.
 

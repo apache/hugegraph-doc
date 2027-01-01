@@ -217,7 +217,7 @@ LICENSE 是 Apache 2.0, 且对应的项目中包含了 NOTICE, 则还需要更�
 
 #### 5. 检查官网以及 github 等页面
 
-1. 确保官网至少满足 [apache website check](https://whimsy.apache.org/pods/project/hugegraph),
+1. 确保官网至少满足 [apache website check](https://whimsy.apache.org/site/project/hugegraph),
    以及没有死链等
 2. 更新**下载链接**存在，以及版本更新说明页面更新
 3. ...

@@ -228,7 +228,7 @@ LICENSE and add the third-party dependent LICENSE; if the third-party dependent 
 
 #### 5. Check the official website and GitHub and other pages
 
-1. Make sure that the official website at least meets [apache website check](https://whimsy.apache.org/pods/project/hugegraph),
+1. Make sure that the official website at least meets [apache website check](https://whimsy.apache.org/site/project/hugegraph),
    and no circular links, etc.
 2. Update **download link** and release notes updated
 3. ...

@@ -20,7 +20,7 @@ LLMS 索引： [llms.txt](/cn/llms.txt)
 
 ## 成熟度模型评估
 
-下表依据 [Apache 成熟度模型](https://community.apache.org/apache-way/apache-project-maturity-model.html)填写。欢迎导师和社区成员提出意见并进行修改。
+下表依据 [Apache 成熟度模型](https://community.apache.org/apache-way/apache-project-maturity-model.html)填写。欢迎社区成员提出意见并进行修改。
 
 ### 代码（CODE）
 

@@ -24,36 +24,21 @@ weight: 5
 > [!TIP]
 > **推荐直接合并讨论与投票到一个 `[VOTE]` 线程。** 现在无需强制先发 `[DISCUSS]` 再发 `[VOTE]`——直接在 `[VOTE]` 邮件中写清贡献汇总、链接和可选简介即可。仅在需要提前对齐或存在潜在分歧时，再按需单开 `[DISCUSS]`。
 
-```text {lineNos=false}
-前置条件：发起步骤 1 前，先私下确认候选人意愿。
-
-1. [VOTE]（讨论与投票合并，private@，≥ 72h，≥ 3 PMC +1）
-2. [RESULTS][VOTE]（private@ 新线程，宣布 PASSED & closed）
-3. INVITE（个人 @apache.org 邮箱 → 候选人，Cc: private@）
-4. ACCEPT（确认 Reply All 包含 private@；A.2 同步 Cc Chair）
-   ├─ A.1 已有 Apache ID     → 直接进入步骤 5
-   ├─ A.2 已有 ICLA 无 ID    → Chair / Member acreq.cgi → 步骤 5
-   └─ B.  无 ICLA            → 单独发 secretary@        → 步骤 5
-5. Whimsy Roster（任意 PMC 成员添加 <apache-id> 为 Committer）
-6. WELCOME（提醒在 boxer 绑定 GitHub + 2FA）
-7. [ANNOUNCE]（PMC → dev@hugegraph.apache.org）
-8. 同步官网成员快照（scripts/community_roster.py refresh）
-```
+**前置条件：** 发起步骤 1 前，先私下确认候选人愿意接受提名。
 
 ## 端到端速查表
 
-| 步骤 | 执行人 | 渠道 / 工具 | 操作内容 | 推进条件 / 权限 |
-| --- | --- | --- | --- | --- |
-| 0. 意愿确认 | 提名 PMC 成员 | 私聊 / 私信 | 确认候选人愿意接受提名 | 候选人私下同意 |
-| 1. `[VOTE]` | 提名 PMC 成员 | `To: private@hugegraph.apache.org`（`lists.apache.org` 或邮件客户端） | 合并讨论与投票，附贡献汇总与链接 | **≥ 72 小时**、**≥ 3 PMC `+1`**、无未解决 `-1` |
-| 2. `[RESULTS][VOTE]` | 提名 PMC 成员 | `To: private@hugegraph.apache.org`（`lists.apache.org` 或邮件客户端） | 可选：原 `[VOTE]` 线程提示即将关闭；再新发 `[RESULTS][VOTE]` | 宣布 `PASSED and closed` |
-| 3. `INVITE` | 提名 PMC 成员（或 Chair） | **个人 `@apache.org` 邮箱**（`To: <候选人>`，`Cc: private@`） | 按 ASF 最新模板发邀请（含 A.1 / A.2 / A.3 分支） | **不要**用 `lists.apache.org` 网页端（`To:` 锁死为 `private@`） |
-| 4. `ACCEPT` | 候选人 | 全部回复至 `private@hugegraph.apache.org` | 确认接受并说明现有 ICLA / Apache ID 状态 | 若漏了 `private@`，回信时补 `Cc: private@`（A.2 分支同时 `Cc:` **PMC Chair** 申请 `acreq.cgi`） |
-| 5. 建号与授权 | Chair / Member（`acreq`）+ PMC（`roster`） | `acreq.cgi`（仅 A.2）/ Whimsy Roster（授权） | 查重 ID；缺账号先申请；建好后加入 committers | `acreq.cgi` 仅限 **PMC Chair / ASF Member**；Roster 任意 PMC 成员可操作 |
-| 6. `WELCOME` | 提名 PMC 成员 | `To: private@hugegraph.apache.org, <id>@apache.org` | 发欢迎邮件，提醒在 `boxer` 绑定 GitHub（需 2FA） | 候选人完成 GitHub 绑定 |
-| 7. `[ANNOUNCE]` | **PMC**（提名成员或 Chair） | `To: dev@hugegraph.apache.org` | 正式公开宣布（鼓励候选人回复自我介绍） | 公告邮件发出 |
-| 8. 治理信息同步 | 维护者 / PMC 成员 | `apache/hugegraph-doc`（`scripts/community_roster.py`） | 核对 Whimsy / ASF 数据并刷新官网快照 | 官网成员列表保持最新 |
-{.wide .expand}
+| 步骤 | 执行人 | 渠道与操作 | 关键条件 / 权限 |
+| --- | --- | --- | --- |
+| 1. `[VOTE]` | PMC 成员 | `private@`（`lists.apache.org` 或邮件客户端）发起合并投票 | **≥ 72 小时**、**≥ 3 PMC `+1`**、无未解决 `-1` |
+| 2. `[RESULTS][VOTE]` | PMC 成员 | `private@`：可选关闭提醒后，新发 `[RESULTS][VOTE]` 线程 | 标注 `PASSED and closed` + 投票链接 |
+| 3. `INVITE` | PMC 成员 / Chair | **个人 `@apache.org` 邮箱**（`To: <候选人>`，`Cc: private@`） | 保留 A.1/A.2/A.3；**禁用** `lists.apache.org` 网页端 |
+| 4. `ACCEPT` | 候选人 | 全部回复至 `private@`（说明 ICLA / Apache ID 状态） | 若漏了 `private@`，回信补 `Cc`（A.2 同步 `Cc` Chair） |
+| 5. 建号与授权 | Chair/Member（`acreq`）+ PMC（`roster`） | `A.1` 有 ID → Roster；`A.2` 有 ICLA → `acreq.cgi`；`B` 无 ICLA → `secretary@` | `acreq.cgi` 仅 **Chair/Member**；Roster 任意 PMC |
+| 6. `WELCOME` | PMC 成员 | `To: private@, <id>@apache.org` | 提醒在 `boxer` 绑定 GitHub（需 2FA） |
+| 7. `[ANNOUNCE]` | **PMC** | `To: dev@hugegraph.apache.org` | 鼓励新 Committer 回复自我介绍 |
+| 8. 治理信息同步 | 维护者 / PMC | `apache/hugegraph-doc`：`github-map.json` + `community_roster.py refresh` | 毕业后无需手动改 SVN 文件 |
+{.expand}
 
 ## 核心注意事项（避坑清单）
 

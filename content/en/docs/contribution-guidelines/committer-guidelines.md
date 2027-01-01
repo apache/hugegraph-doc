@@ -24,36 +24,21 @@ weight: 5
 > [!TIP]
 > **Combined `[VOTE]` is now the recommended default.** You no longer need to send a separate `[DISCUSS]` thread before `[VOTE]`—include the contribution summary, links, and optional candidate intro directly in the `[VOTE]` email. A separate `[DISCUSS]` thread is optional when extra pre-alignment is useful.
 
-```text {lineNos=false}
-Prerequisite: confirm consent privately before starting Step 1.
-
-1. [VOTE] (combined discussion + vote, private@, ≥ 72h, ≥ 3 PMC +1)
-2. [RESULTS][VOTE] (new thread on private@, PASSED & closed)
-3. INVITE (personal @apache.org → candidate, Cc: private@)
-4. ACCEPT (ensure Reply All includes private@; A.2 also Cc Chair)
-   ├─ A.1 Has Apache ID        → skip to Step 5
-   ├─ A.2 ICLA on file, no ID  → Chair / Member acreq.cgi → Step 5
-   └─ B.  No ICLA              → email secretary@ only    → Step 5
-5. Whimsy Roster (any PMC member adds <apache-id> as Committer)
-6. WELCOME (remind GitHub link at boxer + 2FA)
-7. [ANNOUNCE] (PMC → dev@hugegraph.apache.org)
-8. Sync website roster (scripts/community_roster.py refresh)
-```
+**Prerequisite:** Confirm privately with the candidate that they are willing to accept before starting Step 1.
 
 ## End-to-End Quick Checklist
 
-| Step | Owner | Channel / Tool | Action | Gate / Permission |
-| --- | --- | --- | --- | --- |
-| 0. Consent | Nominating PMC member | Private message / email | Confirm candidate is willing to accept | Candidate agrees privately |
-| 1. `[VOTE]` | Nominating PMC member | `To: private@hugegraph.apache.org` (`lists.apache.org` UI or mail client) | Combined discussion + vote thread with contribution summary | **≥ 72 hours**, **≥ 3 PMC `+1`**, no unresolved `-1` |
-| 2. `[RESULTS][VOTE]` | Nominating PMC member | `To: private@hugegraph.apache.org` (`lists.apache.org` UI or mail client) | Optional closing reply on `[VOTE]`, then new `[RESULTS][VOTE]` thread | Vote marked `PASSED and closed` |
-| 3. `INVITE` | Nominating PMC member (or Chair) | **Personal `@apache.org` mail client** (`To: <candidate>`, `Cc: private@`) | Send latest ASF invite template (includes A.1 / A.2 / A.3 branches) | Do **not** use `lists.apache.org` web UI (`To:` locked to `private@`) |
-| 4. `ACCEPT` | Candidate | Reply All to `private@hugegraph.apache.org` | Confirm acceptance and ICLA / Apache ID status | If Reply All missed `private@`, reply once with `Cc: private@` (and **PMC Chair** for A.2 `acreq.cgi`) |
-| 5. Account & Whimsy | Chair / Member (`acreq`) + PMC (`roster`) | `acreq.cgi` (A.2 only) / Whimsy Roster (grant access) | Check ID availability; create account if missing; add to committers | `acreq.cgi` requires **PMC Chair / ASF Member**; Roster allows any PMC member |
-| 6. `WELCOME` | Nominating PMC member | `To: private@hugegraph.apache.org, <id>@apache.org` | Send welcome mail reminding GitHub link at `boxer` (2FA required) | Candidate links GitHub account |
-| 7. `[ANNOUNCE]` | **PMC** (nominating member or Chair) | `To: dev@hugegraph.apache.org` | Publish public announcement (candidate replies to introduce themselves) | Public announcement sent |
-| 8. Governance Sync | Maintainer / PMC member | `apache/hugegraph-doc` (`scripts/community_roster.py`) | Verify ASF committee/Whimsy data and refresh website roster snapshot | Website member list up to date |
-{.wide .expand}
+| Step | Owner | Channel & Action | Key Rule / Gate |
+| --- | --- | --- | --- |
+| 1. `[VOTE]` | PMC member | `private@` (`lists.apache.org` or mail client): combined discussion + vote | **≥ 72h**, **≥ 3 PMC `+1`**, no unresolved `-1` |
+| 2. `[RESULTS][VOTE]` | PMC member | `private@`: optional closing reply, then new `[RESULTS][VOTE]` thread | Mark `PASSED and closed` + vote link |
+| 3. `INVITE` | PMC member / Chair | **Personal `@apache.org` mail** (`To: <candidate>`, `Cc: private@`) | Include A.1/A.2/A.3; do **not** use `lists.apache.org` UI |
+| 4. `ACCEPT` | Candidate | Reply All to `private@` (report existing ICLA / Apache ID) | If `private@` dropped, CC it (and Chair for A.2) |
+| 5. Account & Roster | Chair/Member (`acreq`) + PMC (`roster`) | `A.1` has ID → Roster; `A.2` has ICLA → `acreq.cgi`; `B` no ICLA → `secretary@` | `acreq.cgi`: **Chair/Member only**; Roster: any PMC |
+| 6. `WELCOME` | PMC member | `To: private@, <id>@apache.org` | Remind GitHub link at `boxer` (2FA required) |
+| 7. `[ANNOUNCE]` | **PMC** | `To: dev@hugegraph.apache.org` | Candidate replies to introduce themselves |
+| 8. Governance Sync | Maintainer / PMC | `apache/hugegraph-doc`: `github-map.json` + `community_roster.py refresh` | No manual SVN edits needed for TLP committers |
+{.expand}
 
 ## Key Rules & Common Pitfalls
 

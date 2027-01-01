@@ -14,9 +14,10 @@ weight: 5
 3. Evaluation criteria for potential committers include:
    1. Ability to collaborate constructively with community members
    2. Mentorship capabilities
-   3. Community involvement
+   3. **Community involvement (important)**
    4. Level and consistency of contributions
    5. Technical skills and judgment
+4. Candidates should generally have been actively participating in the community for **more than 6 months**, or independently own at least one major module.
 
 # Nomination Process
 

@@ -17,10 +17,16 @@ description: "Graphspace（图空间）REST 接口：多租户与资源隔离的
 4. 生产环境必须启用 Server 认证与授权，并将新建图空间的 `auth` 设为 `true`。生产管理员密码必须替换公开默认值 `pa`（由 `auth.admin_pa` 配置）。
 5. 本页所有接口都只在 PD 模式下可用，单机模式下会返回 `400` 和 `GraphSpace management is not supported in standalone mode` 错误信息。
 
+**1.8.0 图空间访问规则**
+
+启用 Server 鉴权后，用户只能列出和查看自己有权读取元数据的图空间。
+
+- `DEFAULT` 和设置了 `auth=true` 的图空间受保护。系统管理员、该空间的管理员和成员，以及在整个空间拥有 `analyst` 或 `observer` 角色的用户可以读取其元数据。
+- 对于 `DEFAULT` 以外的图空间，如果 `auth=false`，所有已认证用户都可以读取其元数据。
+
 > [!WARNING]
-> **限制图空间列表和详情接口的访问**
->
-> `GET /graphspaces` 和 `GET /graphspaces/{graphspace}` 均未声明 `@RolesAllowed`；Server 未启用鉴权时这两个接口可匿名调用，启用鉴权后也没有方法级管理员角色限制。详情响应包含 `dp_username` 和 `dp_password`。生产环境必须将 `white_ip.status` 设为 `enable` 并通过 [IP 白名单 API](/cn/docs/clients/restful-api/other/) 启用、维护名单。网关必须按调用者身份或角色，仅允许管理员和可信运维调用方访问这两条路径；只限制来源 IP 范围仍会让同一网段的普通已认证业务账号读取 DP 凭据。Server 网络策略必须仅允许可信网关的出口地址访问 API 端口，阻断客户端绕过网关的直连路径。网关须记录这两条路径的调用身份、来源和结果；Server `audit-*.log` 用于鉴权授权记录，不能替代这两条路径的网关访问审计。业务账号须按最小权限授权。
+> 关闭 Server 鉴权后，任何能访问 Server 的客户端都可以列出所有图空间并读取详情，即使图空间设置了 `auth=true`。
+> 生产环境应启用 Server 鉴权，并通过[IP 白名单](/cn/docs/clients/restful-api/other/)限制访问来源。
 
 #### 2.0.1 创建一个图空间
 
@@ -49,8 +55,8 @@ POST http://localhost:8080/graphspaces
 | storage_namespace            | 否       | String  | ""        |                                                                 | 存储的 k8s 命名空间                                                                                  |
 | operator_image_path          | 否       | String  | ""        |                                                                 | 图计算 operator 的镜像地址：在创建图空间时，允许指定对应的图计算镜像并交由 K8S 进行统一管理          |
 | internal_algorithm_image_url | 否       | String  | ""        |                                                                 | 图计算的算法镜像地址：在创建图空间时，允许指定图计算的算法镜像并交由 K8S 进行统一管理                |
-| max_graph_number             | 是       | Int     |           | > 0                                                             | 图空间的图数目的上限                                                                                 |
-| max_role_number              | 否       | Int     | 0         |                                                                 | 图空间的角色数目的上限                                                                               |
+| max_graph_number             | 否       | Int     | 100       | > 0                                                             | 图空间的图数目的上限                                                                                 |
+| max_role_number              | 否       | Int     | 100       |                                                                 | 图空间的角色数目的上限                                                                               |
 | auth                         | 否       | Boolean | false     | true, false                                                     | 图空间是否支持权限认证                                                                               |
 | configs                      | 否       | Map     |           |                                                                 | 其他配置信息                                                                                         |
 {.td-table--wide}
@@ -87,11 +93,11 @@ POST http://localhost:8080/graphspaces
   "storage_limit": 1000000,
   "compute_cpu_limit": 0,
   "compute_memory_limit": 0,
-  "oltp_namespace": "hugegraph-server",
-  "olap_namespace": "hugegraph-server",
-  "storage_namespace": "hugegraph-server",
-  "operator_image_path": "127.0.0.1/hugegraph-registry/hugegraph-computer-operator:3.1.1",
-  "internal_algorithm_image_url": "127.0.0.1/hugegraph-registry/hugegraph-computer-algorithm:3.1.1",
+  "oltp_namespace": "",
+  "olap_namespace": "",
+  "storage_namespace": "",
+  "operator_image_path": "",
+  "internal_algorithm_image_url": "",
   "max_graph_number": 100,
   "max_role_number": 10,
   "cpu_used": 0,
@@ -103,12 +109,14 @@ POST http://localhost:8080/graphspaces
   "role_number_used": 0,
   "auth": true,
   "creator": "admin",
-  "create_time": "2024-05-01 12:00:00",
-  "update_time": "2024-05-01 12:00:00"
+  "create_time": "2024-05-01 12:00:00.000",
+  "update_time": "2024-05-01 12:00:00.000"
 }
 ```
 
-#### 2.0.2 列出系统所有图空间
+#### 2.0.2 列出可见的图空间
+
+下例中的账号只有权读取 `gs1` 的元数据，因此列表中只有 `gs1`。用系统管理员账号查询时，列表还会包含 `DEFAULT` 和所有其他图空间（如有）。
 
 ##### Method & Url
 
@@ -127,8 +135,7 @@ GET http://localhost:8080/graphspaces
 ```json
 {
   "graphSpaces": [
-    "gs1",
-    "DEFAULT"
+    "gs1"
   ]
 }
 ```
@@ -149,9 +156,8 @@ GET http://localhost:8080/graphspaces/gs1
 
 ##### Response Status
 
-```json
-200
-```
+- `200 OK`：返回图空间元数据。
+- `403 Forbidden`：已认证用户无权读取该图空间的元数据。该空间也不会出现在此用户的 `GET /graphspaces` 列表中。
 
 ##### Response Body
 
@@ -163,11 +169,6 @@ GET http://localhost:8080/graphspaces/gs1
   "cpu_limit": 1000,
   "memory_limit": 8192,
   "storage_limit": 1000000,
-  "oltp_namespace": "hugegraph-server",
-  "olap_namespace": "hugegraph-server",
-  "storage_namespace": "hugegraph-server",
-  "operator_image_path": "127.0.0.1/hugegraph-registry/hugegraph-computer-operator:3.1.1",
-  "internal_algorithm_image_url": "127.0.0.1/hugegraph-registry/hugegraph-computer-algorithm:3.1.1",
   "compute_cpu_limit": 0,
   "compute_memory_limit": 0,
   "max_graph_number": 100,
@@ -180,15 +181,13 @@ GET http://localhost:8080/graphspaces/gs1
   "graph_number_used": 0,
   "role_number_used": 0,
   "auth": true,
-  "creator": "admin",
-  "create_time": "2024-05-01 12:00:00",
-  "update_time": "2024-05-01 12:00:00",
-  "dp_username": "gs1_dp",
-  "dp_password": "a1b2c3d4e5f60718"
+  "create_time": "2024-05-01 12:00:00.000",
+  "update_time": "2024-05-01 12:00:00.000"
 }
 ```
 
-> 上述 `dp_username` 和 `dp_password` 是文档示例值。实际详情响应会返回对应图空间的 DP 凭据，应按敏感凭据保护。
+在 1.8.0 中，详情接口对所有调用者都省略 DP 凭据（`dp_username`、`dp_password`）、创建者、命名空间、镜像路径和自定义配置。
+系统管理员可通过 `GET /graphspaces/profile` 查看创建者、命名空间和镜像路径。
 
 #### 2.0.4 更新某个图空间
 
@@ -196,8 +195,9 @@ GET http://localhost:8080/graphspaces/gs1
 
 > [!NOTE]
 > **动态配额更新与资源约束**：
-> - **动态配额更新**：管理员可通过 `PUT /graphspaces/{name}` 并携带 `{"action":"update","update":{...}}` 动态调整配额（包括 `max_graph_number`、
->   `max_role_number`、`cpu_limit`、`memory_limit`、`storage_limit`）。更新前建议先通过 `GET /graphspaces/{name}` 读取当前配置，并保留未修改字段的原值。
+> - **更新配额前**，先用 `GET /graphspaces/{name}` 读取当前配额。即使只改一项，`PUT` 请求的 `update` 对象也必须包含 `name` 和全部五个配额字段
+>   （`max_graph_number`、`max_role_number`、`cpu_limit`、`memory_limit`、`storage_limit`）。
+>   未修改的配额填入原值。省略命名空间字段会保留原配置。
 > - **计算资源配额继承**：当 `compute_cpu_limit: 0` 或 `compute_memory_limit: 0`（或创建时缺省）时，表示持续继承主图空间的 `cpu_limit` 和 `memory_limit`。
 >   数值 0 代表继承，既非无限制也非分配 0 资源。
 > - **配额超限约束**：图数量达到 `max_graph_number` 时，新建图请求将被拒绝并返回 `reach graph limit`；存储占用超过 `storage_limit` 时，PD 会将该图空间内的图标记为
@@ -232,7 +232,7 @@ GET http://localhost:8080/graphspaces/gs1
 | operator_image_path          | 否       | String |        |                            | 图计算 operator 的镜像地址：在更新图空间时，允许指定对应的图计算镜像并交由 K8S 进行统一管理          |
 | internal_algorithm_image_url | 否       | String |        |                            | 图计算的算法镜像地址：在更新图空间时，允许指定图计算的算法镜像并交由 K8S 进行统一管理                |
 | max_graph_number             | 是       | Int    |        | > 0                        | 图空间的图数目的上限                                                                                 |
-| max_role_number              | 否       | Int    |        |                            | 图空间的角色数目的上限                                                                               |
+| max_role_number              | 是       | Int    |        | > 0                        | 图空间的角色数目的上限                                                                               |
 {.td-table--wide}
 
 ##### Method & Url
@@ -254,6 +254,7 @@ PUT http://localhost:8080/graphspaces/gs1
     "storage_limit": 2048,
     "oltp_namespace": "hugegraph-server",
     "olap_namespace": "hugegraph-server",
+    "storage_namespace": "hugegraph-server",
     "operator_image_path": "127.0.0.1/hugegraph-registry/hugegraph-computer-operator:3.1.1",
     "internal_algorithm_image_url": "127.0.0.1/hugegraph-registry/hugegraph-computer-algorithm:3.1.1",
     "max_graph_number": 1000,
@@ -269,6 +270,8 @@ PUT http://localhost:8080/graphspaces/gs1
 ```
 
 ##### Response Body
+
+更新响应中的 `create_time` 和 `update_time` 为 Unix 时间戳，单位为毫秒。
 
 ```json
 {
@@ -296,8 +299,8 @@ PUT http://localhost:8080/graphspaces/gs1
   "role_number_used": 0,
   "auth": true,
   "creator": "admin",
-  "create_time": "2024-05-01 12:00:00",
-  "update_time": "2024-05-01 12:30:00"
+  "create_time": 1714564800000,
+  "update_time": 1714566600000
 }
 ```
 
@@ -334,7 +337,7 @@ DELETE http://localhost:8080/graphspaces/gs1
 ##### Method & Url
 
 ```text
-GET http://localhost:8080/graphspaces/profile
+GET http://localhost:8080/graphspaces/profile?prefix=gs1
 ```
 
 ##### Response Status
@@ -345,7 +348,11 @@ GET http://localhost:8080/graphspaces/profile
 
 ##### Response Body
 
-每条记录包含与 `GET /graphspaces/{graphspace}` 相同的字段，并额外带上 `authed`、`default`、`create_time` 和 `update_time`。`authed` 表示当前用户是否可以进入该图空间：当图空间开启了鉴权，而当前用户既不是管理员、也不是该空间的管理员或成员时为 `false`。`default` 目前恒为 `false`，默认图空间功能尚未实现。
+启用 Server 鉴权后，只有系统管理员能调用 `GET /graphspaces/profile`。下例是管理员创建 `gs1` 后、更新前的查询结果。
+与单个图空间的详情相比，此接口还返回创建者、命名空间和镜像路径等管理信息。
+
+- `authed` 只针对当前调用者，不能用来判断其他用户能否读取元数据。
+- 即使是默认图空间，`default` 也为 `false`。要识别默认图空间，请检查 `name` 是否为 `DEFAULT`。
 
 ```json
 [
@@ -358,9 +365,11 @@ GET http://localhost:8080/graphspaces/profile
     "storage_limit": 1000000,
     "compute_cpu_limit": 0,
     "compute_memory_limit": 0,
-    "oltp_namespace": "hugegraph-server",
-    "olap_namespace": "hugegraph-server",
-    "storage_namespace": "hugegraph-server",
+    "oltp_namespace": "",
+    "olap_namespace": "",
+    "storage_namespace": "",
+    "operator_image_path": "",
+    "internal_algorithm_image_url": "",
     "max_graph_number": 100,
     "max_role_number": 10,
     "cpu_used": 0,
@@ -375,7 +384,7 @@ GET http://localhost:8080/graphspaces/profile
     "authed": true,
     "default": false,
     "create_time": "2024-05-01 12:00:00",
-    "update_time": "2024-05-01 12:30:00"
+    "update_time": "2024-05-01 12:00:00"
   }
 ]
 ```

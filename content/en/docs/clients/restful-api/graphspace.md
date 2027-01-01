@@ -17,10 +17,17 @@ HugeGraph implements multi-tenancy through graph spaces, which isolate compute/s
 4. Production requires Server authentication and authorization, and `auth=true` for new graph spaces. Replace the public default administrator password `pa` configured by `auth.admin_pa`.
 5. Every endpoint on this page requires PD mode. In standalone mode they answer `400` with the message `GraphSpace management is not supported in standalone mode`.
 
+**Graphspace access in 1.8.0**
+
+With Server authentication enabled, users can list and inspect only graphspaces whose metadata they can read.
+
+- Server protects `DEFAULT` and all graphspaces with `auth=true`. System administrators, managers and members of the graphspace,
+  and users with a space-wide `analyst` or `observer` role can read the protected graphspace’s metadata.
+- Any authenticated user can read the metadata of a non-default graphspace with `auth=false`.
+
 > [!WARNING]
-> **Restrict graph-space listing and detail endpoints**
->
-> `GET /graphspaces` and `GET /graphspaces/{graphspace}` have no `@RolesAllowed` annotation. They are anonymous when Server authentication is disabled and lack method-level administrator checks when it is enabled. Detail responses contain `dp_username` and `dp_password`. In production, set `white_ip.status=enable` and maintain the [IP allowlist](/docs/clients/restful-api/other/). A gateway must restrict both paths by caller identity or role to administrators and trusted operators; restricting only source IPs still lets ordinary authenticated accounts on that network read DP credentials. Server network policy must allow only trusted gateway egress addresses to the API port, blocking direct client bypass. Record caller identity, source, and outcome at the gateway. Server `audit-*.log` files record authentication and authorization but do not replace gateway access auditing for these paths. Grant business accounts minimum permissions.
+> With Server authentication disabled, any client that can reach the Server can list all graphspaces and read their details, even when `auth=true`.
+> In production, enable Server authentication and restrict access with the [IP allowlist](/docs/clients/restful-api/other/).
 
 #### 2.0.1 Create a graphspace
 
@@ -49,8 +56,8 @@ Note: CPU/memory and Kubernetes-related capabilities are not publicly available 
 | storage_namespace            | No       | String  | ""      |                                                                                | Kubernetes namespace for HugeGraph-Store                                          |
 | operator_image_path          | No       | String  | ""      |                                                                                | HugeGraph-Computer operator image registry                                        |
 | internal_algorithm_image_url | No       | String  | ""      |                                                                                | HugeGraph-Computer algorithm image registry                                       |
-| max_graph_number             | Yes      | Int     |         | > 0                                                                            | Maximum number of graphs that can be created inside the graphspace                |
-| max_role_number              | No       | Int     | 0       |                                                                                | Maximum number of roles that can be created inside the graphspace                 |
+| max_graph_number             | No       | Int     | 100     | > 0                                                                            | Maximum number of graphs that can be created inside the graphspace                |
+| max_role_number              | No       | Int     | 100     |                                                                                | Maximum number of roles that can be created inside the graphspace                 |
 | auth                         | No       | Boolean | false   | true / false                                                                   | Whether to enable authentication for the graphspace                               |
 | configs                      | No       | Map     |         |                                                                                | Additional configuration                                                          |
 {.td-table--wide}
@@ -87,11 +94,11 @@ Note: CPU/memory and Kubernetes-related capabilities are not publicly available 
   "storage_limit": 1000000,
   "compute_cpu_limit": 0,
   "compute_memory_limit": 0,
-  "oltp_namespace": "hugegraph-server",
-  "olap_namespace": "hugegraph-server",
-  "storage_namespace": "hugegraph-server",
-  "operator_image_path": "127.0.0.1/hugegraph-registry/hugegraph-computer-operator:3.1.1",
-  "internal_algorithm_image_url": "127.0.0.1/hugegraph-registry/hugegraph-computer-algorithm:3.1.1",
+  "oltp_namespace": "",
+  "olap_namespace": "",
+  "storage_namespace": "",
+  "operator_image_path": "",
+  "internal_algorithm_image_url": "",
   "max_graph_number": 100,
   "max_role_number": 10,
   "cpu_used": 0,
@@ -103,12 +110,15 @@ Note: CPU/memory and Kubernetes-related capabilities are not publicly available 
   "role_number_used": 0,
   "auth": true,
   "creator": "admin",
-  "create_time": "2024-05-01 12:00:00",
-  "update_time": "2024-05-01 12:00:00"
+  "create_time": "2024-05-01 12:00:00.000",
+  "update_time": "2024-05-01 12:00:00.000"
 }
 ```
 
-#### 2.0.2 List all graphspaces
+#### 2.0.2 List visible graphspaces
+
+The account in this example can read metadata only for `gs1`, so the list contains just `gs1`.
+A system administrator also sees `DEFAULT` and any other graphspaces.
 
 ##### Method & Url
 
@@ -127,8 +137,7 @@ GET http://localhost:8080/graphspaces
 ```json
 {
   "graphSpaces": [
-    "gs1",
-    "DEFAULT"
+    "gs1"
   ]
 }
 ```
@@ -149,9 +158,8 @@ GET http://localhost:8080/graphspaces/gs1
 
 ##### Response Status
 
-```json
-200
-```
+- `200 OK` returns the graphspace metadata.
+- `403 Forbidden` means the authenticated caller cannot read this graphspace's metadata. The caller's `GET /graphspaces` list also omits it.
 
 ##### Response Body
 
@@ -163,11 +171,6 @@ GET http://localhost:8080/graphspaces/gs1
   "cpu_limit": 1000,
   "memory_limit": 8192,
   "storage_limit": 1000000,
-  "oltp_namespace": "hugegraph-server",
-  "olap_namespace": "hugegraph-server",
-  "storage_namespace": "hugegraph-server",
-  "operator_image_path": "127.0.0.1/hugegraph-registry/hugegraph-computer-operator:3.1.1",
-  "internal_algorithm_image_url": "127.0.0.1/hugegraph-registry/hugegraph-computer-algorithm:3.1.1",
   "compute_cpu_limit": 0,
   "compute_memory_limit": 0,
   "max_graph_number": 100,
@@ -180,15 +183,13 @@ GET http://localhost:8080/graphspaces/gs1
   "graph_number_used": 0,
   "role_number_used": 0,
   "auth": true,
-  "creator": "admin",
-  "create_time": "2024-05-01 12:00:00",
-  "update_time": "2024-05-01 12:00:00",
-  "dp_username": "gs1_dp",
-  "dp_password": "a1b2c3d4e5f60718"
+  "create_time": "2024-05-01 12:00:00.000",
+  "update_time": "2024-05-01 12:00:00.000"
 }
 ```
 
-> The `dp_username` and `dp_password` values above are documentation examples. Real detail responses contain the graph space's DP credentials and must be protected as sensitive credentials.
+In 1.8.0, the detail endpoint omits DP credentials (`dp_username`, `dp_password`), creator, namespaces, image paths and custom configuration for all callers.
+System administrators can use `GET /graphspaces/profile` to see the creator, namespaces and image paths.
 
 #### 2.0.4 Update a graphspace
 
@@ -196,9 +197,9 @@ GET http://localhost:8080/graphspaces/gs1
 
 > [!NOTE]
 > **Dynamic Quota Update & Resource Enforcement**:
-> - **Updating Quotas**: Administrators can dynamically modify quotas using `PUT /graphspaces/{name}` with `{"action":"update","update":{...}}`
->   containing fields such as `max_graph_number`, `max_role_number`, `cpu_limit`, `memory_limit`, and `storage_limit`. Always query current
->   graphspace settings with `GET /graphspaces/{name}` first and preserve fields that are not being changed.
+> - **Before updating quotas**, read the current values with `GET /graphspaces/{name}`. Even if you change only one quota, the `update` object in the `PUT` request
+>   must include `name` and all five quota fields (`max_graph_number`, `max_role_number`, `cpu_limit`, `memory_limit` and `storage_limit`).
+>   Send the current values for unchanged quotas. Omit namespace fields to keep their current values.
 > - **Compute Limit Inheritance**: Setting `compute_cpu_limit: 0` or `compute_memory_limit: 0` (or omitting them on creation) means continuously
 >   inheriting `cpu_limit` and `memory_limit`. Zero represents inheritance, not unlimited or zero allocation.
 > - **Quota Enforcement**: Exceeding `max_graph_number` causes subsequent graph creations to fail with `reach graph limit`. Exceeding
@@ -228,9 +229,9 @@ GET http://localhost:8080/graphspaces/gs1
 | storage_limit                | Yes      | Int    | > 0                                                     | Maximum disk usage, in GB                                                                |
 | compute_cpu_limit            | No       | Int    | >= 0                                                    | Extra HugeGraph-Computer CPU cores; falls back to `cpu_limit` if unset or 0       |
 | compute_memory_limit         | No       | Int    | >= 0                                                    | Extra HugeGraph-Computer memory in GB; falls back to `memory_limit` if unset or 0 |
-| oltp_namespace               | Yes      | String |                                                         | Kubernetes namespace for OLTP HugeGraph-Server                                    |
-| olap_namespace               | Yes      | String | Resources are merged when identical to `oltp_namespace` | Kubernetes namespace for OLAP                                                     |
-| storage_namespace            | Yes      | String |                                                         | Kubernetes namespace for HugeGraph-Store                                          |
+| oltp_namespace               | No       | String |                                                         | Kubernetes namespace for OLTP HugeGraph-Server                                    |
+| olap_namespace               | No       | String | Resources are merged when identical to `oltp_namespace` | Kubernetes namespace for OLAP                                                     |
+| storage_namespace            | No       | String |                                                         | Kubernetes namespace for HugeGraph-Store                                          |
 | operator_image_path          | No       | String |                                                         | HugeGraph-Computer operator image registry                                        |
 | internal_algorithm_image_url | No       | String |                                                         | HugeGraph-Computer algorithm image registry                                       |
 | max_graph_number             | Yes      | Int    | > 0                                                     | Maximum number of graphs                                                          |
@@ -256,6 +257,7 @@ PUT http://localhost:8080/graphspaces/gs1
     "storage_limit": 2048,
     "oltp_namespace": "hugegraph-server",
     "olap_namespace": "hugegraph-server",
+    "storage_namespace": "hugegraph-server",
     "operator_image_path": "127.0.0.1/hugegraph-registry/hugegraph-computer-operator:3.1.1",
     "internal_algorithm_image_url": "127.0.0.1/hugegraph-registry/hugegraph-computer-algorithm:3.1.1",
     "max_graph_number": 1000,
@@ -271,6 +273,8 @@ PUT http://localhost:8080/graphspaces/gs1
 ```
 
 ##### Response Body
+
+The update response reports `create_time` and `update_time` in milliseconds since the Unix epoch.
 
 ```json
 {
@@ -298,8 +302,8 @@ PUT http://localhost:8080/graphspaces/gs1
   "role_number_used": 0,
   "auth": true,
   "creator": "admin",
-  "create_time": "2024-05-01 12:00:00",
-  "update_time": "2024-05-01 12:30:00"
+  "create_time": 1714564800000,
+  "update_time": 1714566600000
 }
 ```
 
@@ -336,7 +340,7 @@ DELETE http://localhost:8080/graphspaces/gs1
 ##### Method & Url
 
 ```text
-GET http://localhost:8080/graphspaces/profile
+GET http://localhost:8080/graphspaces/profile?prefix=gs1
 ```
 
 ##### Response Status
@@ -347,7 +351,12 @@ GET http://localhost:8080/graphspaces/profile
 
 ##### Response Body
 
-Each entry carries the same fields as `GET /graphspaces/{graphspace}` plus `authed`, `default`, `create_time` and `update_time`. `authed` says whether the current user may enter the graphspace: it is `false` when the graphspace has authentication on and the user is neither an administrator, nor a manager, nor a member of it. `default` is always `false` for now, the default-graphspace feature is not implemented yet.
+With Server authentication enabled, only system administrators can call `GET /graphspaces/profile`.
+In this example, an administrator queries `gs1` after creating it and before updating it.
+Unlike the detail endpoint, this endpoint also returns administrative fields such as the creator, namespaces and image paths.
+
+- `authed` applies only to the caller. It does not indicate whether another user can read the metadata.
+- `default` is always `false`, even for the default graphspace. Identify it by checking whether `name` is `DEFAULT`.
 
 ```json
 [
@@ -360,9 +369,11 @@ Each entry carries the same fields as `GET /graphspaces/{graphspace}` plus `auth
     "storage_limit": 1000000,
     "compute_cpu_limit": 0,
     "compute_memory_limit": 0,
-    "oltp_namespace": "hugegraph-server",
-    "olap_namespace": "hugegraph-server",
-    "storage_namespace": "hugegraph-server",
+    "oltp_namespace": "",
+    "olap_namespace": "",
+    "storage_namespace": "",
+    "operator_image_path": "",
+    "internal_algorithm_image_url": "",
     "max_graph_number": 100,
     "max_role_number": 10,
     "cpu_used": 0,
@@ -377,7 +388,7 @@ Each entry carries the same fields as `GET /graphspaces/{graphspace}` plus `auth
     "authed": true,
     "default": false,
     "create_time": "2024-05-01 12:00:00",
-    "update_time": "2024-05-01 12:30:00"
+    "update_time": "2024-05-01 12:00:00"
   }
 ]
 ```

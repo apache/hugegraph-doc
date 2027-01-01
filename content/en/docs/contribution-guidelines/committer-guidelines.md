@@ -22,7 +22,7 @@ weight: 5
 # Nomination Process
 
 > [!TIP]
-> **Combined `[VOTE]` is now the recommended default.** You no longer need to send a separate `[DISCUSS]` thread before `[VOTE]`—include the contribution summary, links, and optional candidate intro directly in the `[VOTE]` email. A separate `[DISCUSS]` thread is optional when extra pre-alignment is useful.
+> **To streamline the process and follow current community practice, discussion and voting are combined into a single `[VOTE]` thread.** You no longer need to send a separate `[DISCUSS]` thread before `[VOTE]`—include the contribution summary, links, and optional candidate intro directly in the `[VOTE]` email. A separate `[DISCUSS]` thread is optional when extra pre-alignment is useful.
 
 **Prerequisite:** Confirm privately with the candidate that they are willing to accept before starting Step 1.
 

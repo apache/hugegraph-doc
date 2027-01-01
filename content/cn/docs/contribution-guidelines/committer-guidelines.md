@@ -62,7 +62,7 @@ weight: 5
 
 ---
 
-## 步骤 1：发起提名与投票（`[VOTE]`）
+## 步骤 1：发起讨论、提名与投票（`[VOTE]`）
 
 任何 HugeGraph PMC 成员均可直接在 `private@hugegraph.apache.org` 发起合并讨论与投票的 `[VOTE]` 线程，附上贡献摘要、可验证链接及可选的候选人简介：
 

@@ -62,7 +62,7 @@ weight: 5
 
 ---
 
-## Step 1: Initiate Nomination & Vote (`[VOTE]`)
+## Step 1: Start Discussion, Nomination & Vote (`[VOTE]`)
 
 Any HugeGraph PMC member can initiate a committer nomination directly on `private@hugegraph.apache.org`. Include the candidate's contribution summary, verifiable links, and (optionally) a brief self-introduction.
 

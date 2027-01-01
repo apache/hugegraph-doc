@@ -5,7 +5,7 @@ weight: 5
 ---
 
 > [!IMPORTANT]
-> Apache HugeGraph 已于 2026 年 1 月从 Apache Incubator 毕业。邮件与文档中请统一使用 **PMC**、**Apache HugeGraph** 和 **Apache ID**（**不要**再使用 `PPMC`、`(incubating)`、`SVN ID` 或 `incubator.apache.org` 链接）。官方参考：[Adding Committers](https://community.apache.org/newcommitter.html) 与 [官方邮件模板](https://community.apache.org/templates/)。
+> Apache HugeGraph 已于 2026 年 1 月从 Apache Incubator 毕业。邮件与文档请统一使用 **PMC**、**Apache HugeGraph** 和 **Apache ID**。官方参考：[Adding Committers](https://community.apache.org/newcommitter.html) 与 [官方邮件模板](https://community.apache.org/templates/)。
 
 # 候选人要求
 

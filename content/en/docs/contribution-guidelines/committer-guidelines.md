@@ -5,7 +5,7 @@ weight: 5
 ---
 
 > [!IMPORTANT]
-> Apache HugeGraph graduated from the Apache Incubator in January 2026. Always use **PMC**, **Apache HugeGraph**, and **Apache ID** (never `PPMC`, `(incubating)`, `SVN ID`, or `incubator.apache.org` links). Official ASF references: [Adding Committers](https://community.apache.org/newcommitter.html) and [Email Templates](https://community.apache.org/templates/).
+> Apache HugeGraph graduated from the Apache Incubator in January 2026. Use **PMC**, **Apache HugeGraph**, and **Apache ID** in emails and docs. Official ASF references: [Adding Committers](https://community.apache.org/newcommitter.html) and [Email Templates](https://community.apache.org/templates/).
 
 # Candidate Requirements
 

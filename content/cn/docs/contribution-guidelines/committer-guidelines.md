@@ -298,7 +298,7 @@ weight: 5
 
 ## 步骤 4：候选人接受邀请（`ACCEPT`）与签署 ICLA
 
-候选人应使用**全部回复（Reply All）**私下回复（确保抄送 `private@hugegraph.apache.org`）。若候选人仅单回了发起人，请在回信确认时手动补上 `Cc: private@hugegraph.apache.org` 留档：
+候选人应使用 **全部回复**（Reply All）私下回复（确保抄送 `private@hugegraph.apache.org`）。若候选人仅单回了发起人，请在回信确认时手动补上 `Cc: private@hugegraph.apache.org` 留档：
 
 {{< tabs >}}
 {{< tab label="候选人接受回复" >}}

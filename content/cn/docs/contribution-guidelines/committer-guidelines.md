@@ -367,7 +367,7 @@ Thank you,
 xxx
 ```
 
-> ASF 官方提交说明：https://www.apache.org/licenses/contributor-agreements.html#submitting · 历史 FAQ：https://github.com/apache/hugegraph/issues/1732
+> ASF 官方提交说明：https://www.apache.org/licenses/contributor-agreements.html#submitting · 常见问题：https://github.com/apache/hugegraph/issues/1732
 
 备案完成后，ASF Secretary 会回复候选人并通知 `private@hugegraph.apache.org`（若填写了 `preferred Apache id`，会一并代为申请账号）。
 
@@ -442,7 +442,7 @@ https://whimsy.apache.org/roster/committee/hugegraph
 
 ## 步骤 6：发送欢迎邮件（`WELCOME`）
 
-基于 ASF [committer-welcome.txt](https://community.apache.org/templates/committer-welcome.txt)（已移除过时的 Incubator 与 SVN 段落）：
+基于 ASF [committer-welcome.txt](https://community.apache.org/templates/committer-welcome.txt)：
 
 ```text {lineNos=false}
 To: private@hugegraph.apache.org, <apache-id>@apache.org

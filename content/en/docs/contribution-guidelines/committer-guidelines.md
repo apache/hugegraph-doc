@@ -367,7 +367,7 @@ Thank you,
 xxx
 ```
 
-> Official submission rules: https://www.apache.org/licenses/contributor-agreements.html#submitting · Historical FAQ: https://github.com/apache/hugegraph/issues/1732
+> Official submission rules: https://www.apache.org/licenses/contributor-agreements.html#submitting · FAQ: https://github.com/apache/hugegraph/issues/1732
 
 When recorded, the ASF Secretary replies to the candidate and notifies `private@hugegraph.apache.org` (and requests the new account automatically when `preferred Apache id` was supplied).
 
@@ -442,7 +442,7 @@ Once the account exists, the new committer completes setup:
 
 ## Step 6: Send Welcome Email (`WELCOME`)
 
-Adapted from ASF [committer-welcome.txt](https://community.apache.org/templates/committer-welcome.txt) (obsolete Incubator/SVN lines removed):
+Adapted from ASF [committer-welcome.txt](https://community.apache.org/templates/committer-welcome.txt):
 
 ```text {lineNos=false}
 To: private@hugegraph.apache.org, <apache-id>@apache.org

@@ -24,18 +24,19 @@ weight: 5
 > **推荐直接合并讨论与投票到一个 `[VOTE]` 线程。** 现在无需强制先发 `[DISCUSS]` 再发 `[VOTE]`——直接在 `[VOTE]` 邮件中写清贡献汇总、链接和可选简介即可。仅在需要提前对齐或存在潜在分歧时，再按需单开 `[DISCUSS]`。
 
 ```text {lineNos=false}
-0. 私下确认候选人意愿
-   → 1. [VOTE]（讨论与投票合并，private@，≥ 72h，≥ 3 PMC +1）
-   → 2. [RESULTS][VOTE]（private@ 新线程，宣布 PASSED & closed）
-   → 3. INVITE（个人 @apache.org 邮箱 → 候选人，Cc: private@）
-   → 4. ACCEPT（确认 Reply All 包含 private@；A.2 同步 Cc Chair）
-        ├─ A.1 已有 Apache ID     → 直接进入步骤 5
-        ├─ A.2 已有 ICLA 无 ID    → Chair / Member acreq.cgi → 步骤 5
-        └─ B.  无 ICLA            → 单独发 secretary@        → 步骤 5
-   → 5. Whimsy Roster（任意 PMC 成员添加 <apache-id> 为 Committer）
-   → 6. WELCOME（提醒在 boxer 绑定 GitHub + 2FA）
-   → 7. [ANNOUNCE]（PMC → dev@hugegraph.apache.org）
-   → 8. 同步官网成员快照（scripts/community_roster.py refresh）
+前置条件：发起步骤 1 前，先私下确认候选人意愿。
+
+1. [VOTE]（讨论与投票合并，private@，≥ 72h，≥ 3 PMC +1）
+2. [RESULTS][VOTE]（private@ 新线程，宣布 PASSED & closed）
+3. INVITE（个人 @apache.org 邮箱 → 候选人，Cc: private@）
+4. ACCEPT（确认 Reply All 包含 private@；A.2 同步 Cc Chair）
+   ├─ A.1 已有 Apache ID     → 直接进入步骤 5
+   ├─ A.2 已有 ICLA 无 ID    → Chair / Member acreq.cgi → 步骤 5
+   └─ B.  无 ICLA            → 单独发 secretary@        → 步骤 5
+5. Whimsy Roster（任意 PMC 成员添加 <apache-id> 为 Committer）
+6. WELCOME（提醒在 boxer 绑定 GitHub + 2FA）
+7. [ANNOUNCE]（PMC → dev@hugegraph.apache.org）
+8. 同步官网成员快照（scripts/community_roster.py refresh）
 ```
 
 ## 端到端速查表（人 / Agent 通用）

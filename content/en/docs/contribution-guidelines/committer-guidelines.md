@@ -24,18 +24,19 @@ weight: 5
 > **Combined `[VOTE]` is now the recommended default.** You no longer need to send a separate `[DISCUSS]` thread before `[VOTE]`—include the contribution summary, links, and optional candidate intro directly in the `[VOTE]` email. A separate `[DISCUSS]` thread is optional when extra pre-alignment is useful.
 
 ```text {lineNos=false}
-0. Confirm consent privately
-   → 1. [VOTE] (combined discussion + vote, private@, ≥ 72h, ≥ 3 PMC +1)
-   → 2. [RESULTS][VOTE] (new thread on private@, PASSED & closed)
-   → 3. INVITE (personal @apache.org → candidate, Cc: private@)
-   → 4. ACCEPT (ensure Reply All includes private@; A.2 also Cc Chair)
-        ├─ A.1 Has Apache ID        → skip to Step 5
-        ├─ A.2 ICLA on file, no ID  → Chair / Member acreq.cgi → Step 5
-        └─ B.  No ICLA              → email secretary@ only    → Step 5
-   → 5. Whimsy Roster (any PMC member adds <apache-id> as Committer)
-   → 6. WELCOME (remind GitHub link at boxer + 2FA)
-   → 7. [ANNOUNCE] (PMC → dev@hugegraph.apache.org)
-   → 8. Sync website roster (scripts/community_roster.py refresh)
+Prerequisite: confirm consent privately before starting Step 1.
+
+1. [VOTE] (combined discussion + vote, private@, ≥ 72h, ≥ 3 PMC +1)
+2. [RESULTS][VOTE] (new thread on private@, PASSED & closed)
+3. INVITE (personal @apache.org → candidate, Cc: private@)
+4. ACCEPT (ensure Reply All includes private@; A.2 also Cc Chair)
+   ├─ A.1 Has Apache ID        → skip to Step 5
+   ├─ A.2 ICLA on file, no ID  → Chair / Member acreq.cgi → Step 5
+   └─ B.  No ICLA              → email secretary@ only    → Step 5
+5. Whimsy Roster (any PMC member adds <apache-id> as Committer)
+6. WELCOME (remind GitHub link at boxer + 2FA)
+7. [ANNOUNCE] (PMC → dev@hugegraph.apache.org)
+8. Sync website roster (scripts/community_roster.py refresh)
 ```
 
 ## End-to-End Quick Checklist

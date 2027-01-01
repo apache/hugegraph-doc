@@ -349,7 +349,7 @@ Best,
 ### 签署并提交新 ICLA（仅分支 B）
 
 1. 下载 [ICLA PDF](https://www.apache.org/licenses/icla.pdf)。
-1. 全英文填写：**Full name**（名在前、姓在后，或勾选复选框）、可选 **Public name**、完整英文 **Postal Address**、**Country**、**E-mail**、唯一 **preferred Apache id(s)**（在 https://people.apache.org/committer-index.html 查重）、**notify project**（填 `Apache HugeGraph`）与 **Date**（`YYYY-MM-DD`）。
+1. 全英文填写：**Full name**（名在前、姓在后，或勾选复选框）、**Public name**（填真实可读人名，不要填 ID 或昵称）、**Postal Address**（完整英文地址，精确到街道、楼栋、单元/门牌号）、**Country**、**E-mail**、唯一 **preferred Apache id(s)**（在 `https://people.apache.org/committer-index.html` 查重）、**notify project**（填 `Apache HugeGraph`）与 **Date**（`YYYY-MM-DD`）。
 1. 签名须为电子**手绘/图形签名**、**DocuSign**，或 **GPG 分离签名**（`gpg --armor --detach-sign icla.pdf` 生成 `icla.pdf.asc`，并将公钥上传至 `keyserver.ubuntu.com`，**不要**把公钥发给 Apache）。**不接受直接打字输入姓名（无论字体）、打印后扫描、邮寄、传真、压缩包或文件链接。**
 1. 须使用 **ICLA 中填写的邮箱地址**，**仅发送给 `secretary@apache.org`**（**严禁抄送 `private@`、`dev@` 或任何个人**）。附件放入 `icla.pdf`；如使用 GPG 签名，必须**在同一封邮件中同时附上 `icla.pdf` 和 `icla.pdf.asc`**。
 {.steps}
@@ -367,7 +367,7 @@ Thank you,
 xxx
 ```
 
-> ASF 官方提交说明：https://www.apache.org/licenses/contributor-agreements.html#submitting · 常见问题：https://github.com/apache/hugegraph/issues/1732
+> 完整提交规则见 [ASF 贡献者协议提交说明](https://www.apache.org/licenses/contributor-agreements.html#submitting)。
 
 备案完成后，ASF Secretary 会回复候选人并通知 `private@hugegraph.apache.org`（若填写了 `preferred Apache id`，会一并代为申请账号）。
 
@@ -537,4 +537,3 @@ python3 scripts/community_roster.py validate --warn-after-days 90
 5. https://www.apache.org/licenses/contributor-agreements.html#submitting
 6. https://www.apache.org/licenses/cla-faq.html#printer
 7. https://people.apache.org/committer-index.html
-8. https://github.com/apache/hugegraph/issues/1732（HugeGraph ICLA 常见问题）

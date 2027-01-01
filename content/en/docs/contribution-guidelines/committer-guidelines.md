@@ -349,7 +349,7 @@ After accepting, the candidate should subscribe to `dev@hugegraph.apache.org` (s
 ### Submitting a New ICLA (Branch B only)
 
 1. Download the [ICLA PDF](https://www.apache.org/licenses/icla.pdf).
-1. Fill in all fields in English: **Full name** (given then family name, or check box if reversed), optional **Public name**, complete **Postal Address**, **Country**, **E-mail**, unique **preferred Apache id(s)** (check https://people.apache.org/committer-index.html), **notify project** (`Apache HugeGraph`), and **Date** (`YYYY-MM-DD`).
+1. Fill in all fields in English: **Full name** (given then family name, or check box if reversed), **Public name** (use a real readable name—never a user ID or nickname), **Postal Address** (full street address including street, building, and unit/apartment number), **Country**, **E-mail**, unique **preferred Apache id(s)** (check `https://people.apache.org/committer-index.html`), **notify project** (`Apache HugeGraph`), and **Date** (`YYYY-MM-DD`).
 1. Sign electronically using a **hand-drawn/graphic signature**, **DocuSign**, or a **GPG detached signature** (`gpg --armor --detach-sign icla.pdf` → `icla.pdf.asc`, with the public key uploaded to `keyserver.ubuntu.com`—do **not** email your public key). **Typing your name (any font), printing and scanning, postal mail, fax, zip archives, and links to files are not accepted.**
 1. Email from the **exact email address listed in the ICLA**, solely to `secretary@apache.org` (**do NOT CC `private@`, `dev@`, or any individual**). Attach `icla.pdf`—and for the GPG option, attach **both** `icla.pdf` **and** `icla.pdf.asc` in the same email.
 {.steps}
@@ -367,7 +367,7 @@ Thank you,
 xxx
 ```
 
-> Official submission rules: https://www.apache.org/licenses/contributor-agreements.html#submitting · FAQ: https://github.com/apache/hugegraph/issues/1732
+> See the [ASF contributor agreement submission guide](https://www.apache.org/licenses/contributor-agreements.html#submitting) for complete rules.
 
 When recorded, the ASF Secretary replies to the candidate and notifies `private@hugegraph.apache.org` (and requests the new account automatically when `preferred Apache id` was supplied).
 
@@ -537,4 +537,3 @@ If ASF committee data does not update automatically after a Whimsy change, coord
 5. https://www.apache.org/licenses/contributor-agreements.html#submitting
 6. https://www.apache.org/licenses/cla-faq.html#printer
 7. https://people.apache.org/committer-index.html
-8. https://github.com/apache/hugegraph/issues/1732 (HugeGraph ICLA FAQ)

@@ -8,44 +8,36 @@ const workflow = fs.readFileSync(
   "utf8"
 );
 
-test("only publish receives write permission", () => {
-  const jobsStart = workflow.indexOf("\njobs:\n");
-  const jobsSource = jobsStart < 0 ? "" : workflow.slice(jobsStart + 7);
-  const jobs = [
-    ...jobsSource.matchAll(
-      /^  ([A-Za-z0-9_-]+):\s*\n((?:(?!^  [A-Za-z0-9_-]+:)[\s\S])*)/gm
-    )
-  ];
-  const permissions = jobs.flatMap(([, job, body]) => {
-    const inline = body.match(/^    permissions:\s*\{([^}]*)\}/m);
-    const block = body.match(
-      /^    permissions:\s*\n((?:^      [^\n]+\n?)+)/m
-    );
-    return [...(inline?.[1] ?? block?.[1] ?? "").matchAll(
-      /\b([A-Za-z0-9_-]+):\s*(read|write)\b/g
-    )].map(([, scope, level]) => ({ job, scope, level }));
-  });
-  assert.ok(jobs.length > 0);
-  assert.ok(permissions.length > 0);
-  assert.equal(
-    permissions.filter((permission) => permission.level === "write").length,
-    1
-  );
-  assert.deepEqual(
-    permissions.filter((permission) => permission.level === "write"),
-    [{ job: "publish", scope: "contents", level: "write" }]
-  );
-  assert.doesNotMatch(workflow, /write-all/);
-});
+const site = fs.readFileSync(path.resolve(__dirname, "../../.github/actions/build-site/action.yml"), "utf8");
+const browsers = fs.readFileSync(path.resolve(__dirname, "../../scripts/browser_contracts.sh"), "utf8");
 
-test("build consumers check out the immutable prepared source SHA", () => {
-  assert.match(workflow, /echo "source_sha=\$latest_sha"/);
-  const refs = [...workflow.matchAll(/^\s+ref: \$\{\{([^}]+)\}\}/gm)].map((match) => match[1]);
-  assert.equal(refs.length, 3);
-  assert.doesNotMatch(refs[0], /candidate_branch/);
-  assert.equal(refs.slice(1).filter((ref) => ref.includes("needs.prepare.outputs.source_sha")).length, 2);
-  assert.doesNotMatch(workflow, /test \"\$GITHUB_REF\" = \"refs\/heads\/\$candidate\"/);
-  assert.match(workflow, /test \"\$GITHUB_REF\" = \"refs\/heads\/master\"/);
+test("each event starts one build and at most one separate publisher", () => {
+  const jobs = workflow.split("\njobs:\n")[1];
+  assert.deepEqual([...jobs.matchAll(/^  (\w+):$/gm)].map(m => m[1]), ["build", "master", "publish"]);
+  const read = jobBody("build");
+  const master = jobBody("master");
+  const publish = jobBody("publish");
+  assert.match(read, /^    name: deploy$/m);
+  assert.match(read, /^    if: github.event_name == 'pull_request' \|\| \(github.event_name == 'workflow_dispatch' && github.ref == 'refs\/heads\/master'\)$/m);
+  assert.match(read, /permissions: \{ contents: read \}/);
+  assert.match(read, /ref: \$\{\{ github.event.pull_request.head.sha \|\| github.sha \}\}/);
+  assert.match(read, /uses: \.\/resolved\/build-site/);
+  assert.match(master, /^    if: github.event_name == 'push' && github.ref == 'refs\/heads\/master'$/m);
+  assert.match(master, /ref: \$\{\{ github.sha \}\}/);
+  assert.match(master, /uses: \.\/\.github\/actions\/build-site/);
+  assert.equal((workflow.match(/persist-credentials: false/g) ?? []).length, 2);
+  assert.match(publish, /needs: \[build, master\]\s+if: >-\s+!cancelled\(\) && github.ref == 'refs\/heads\/master'/);
+  for (const [event, job] of [["push", "master"], ["workflow_dispatch", "build"]]) {
+    assert.ok(publish.includes(`github.event_name == '${event}' && needs.${job}.result == 'success' && needs.${job}.outputs.artifact_id != ''`));
+    assert.match(jobBody(job), /artifact_id: \$\{\{ steps.site.outputs.artifact_id \}\}/);
+  }
+  for (const job of [master, publish]) {
+    assert.match(job, /permissions: \{ contents: write \}/);
+    assert.doesNotMatch(job, /candidate_branch|MANUAL_SHA/);
+  }
+  assert.doesNotMatch(read + site, /actions-gh-pages|contents: write|secrets\./);
+  assert.doesNotMatch(publish, /pull_request|actions\/checkout|build-site|npm |hugo /);
+  assert.doesNotMatch(workflow, /write-all/);
 });
 
 test("trusted workflow bounds the candidate module graph without pinning its version", () => {
@@ -54,21 +46,21 @@ test("trusted workflow bounds the candidate module graph without pinning its ver
   assert.match(step, /go list -m all \| wc -l.*-eq 2/);
   assert.match(step, /test -z .*\.Replace.*github\.com\/pgsty\/oink/);
   assert.doesNotMatch(step, /github\.com\/pgsty\/oink@v/);
-  // The reviewed baseline runs once per workflow: in prepare for trusted
-  // events, on the unprivileged build runner for manual candidates.
   assert.match(stepBody("Validate source and version tooling"), /python3 scripts\/update_oink\.py --check-baseline/);
-  assert.match(stepBody("Validate source and version tooling"), /if: github\.event_name != 'workflow_dispatch'/);
-  assert.match(stepBody("Validate manual candidate source and version tooling"), /python3 scripts\/update_oink\.py --check-baseline/);
-  assert.match(stepBody("Validate manual candidate source and version tooling"), /if: github\.event_name == 'workflow_dispatch'/);
-  assert.equal((workflow.match(/update_oink\.py --check-baseline/g) ?? []).length, 2);
+  assert.doesNotMatch(stepBody("Validate source and version tooling"), /\n        if:/);
+  assert.equal((site.match(/update_oink\.py --check-baseline/g) ?? []).length, 1);
 });
 
-test("dependency artifacts keep stable names across selective reruns", () => {
-  assert.match(workflow, /name: resolved-versions-\$\{\{ github\.run_id \}\}/);
-  assert.match(workflow, /name: hugegraph-site-\$\{\{ needs\.prepare\.outputs\.artifact_prefix \}\}-\$\{\{ github\.run_id \}\}/);
-  assert.doesNotMatch(workflow, /-versions-\$\{\{ matrix\.group\.id \}\}/);
-  assert.doesNotMatch(workflow, /name: (?:resolved-versions|hugegraph-site-[^\n]+)-\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}/);
-  assert.equal((workflow.match(/\n\s+overwrite: true/g) ?? []).length, 2);
+test("handoff uses the exact artifact from a successful blocking browser run", () => {
+  const upload = stepBody("Upload publishable site");
+  assert.match(upload, /if: github.event_name != 'pull_request' && steps.e2e.outcome == 'success'/);
+  assert.match(upload, /include-hidden-files: true/);
+  assert.match(upload, /overwrite: true/);
+  assert.match(site, /value: \$\{\{ steps.bundle.outputs.artifact-id \}\}/);
+  assert.match(stepBody("Download validated site"), /artifact-ids: \$\{\{ needs.master.outputs.artifact_id \|\| needs.build.outputs.artifact_id \}\}/);
+  assert.match(stepBody("Publish documentation"), /if: steps.route.outputs.direct == 'true'/);
+  assert.match(stepBody("Publish documentation"), /publish_branch: asf-site/);
+  assert.match(stepBody("Publish clean site"), /publish_dir: \$\{\{ runner.temp \}\}\/public-site/);
 });
 
 function jobBody(name) {
@@ -78,109 +70,104 @@ function jobBody(name) {
 }
 
 test("paired upgrade evidence is conditional, advisory and isolated from publication", () => {
-  const visual = jobBody("visual");
-  assert.match(visual, /continue-on-error: true/);
-  assert.match(visual, /permissions: \{ contents: read \}/);
-  assert.match(visual, /fetch-depth: 0/);
-  assert.match(visual, /if: github\.event_name == 'pull_request'/);
-  assert.match(visual, /--pr-base "\$PR_BASE_SHA" --plan/);
-  assert.equal((visual.match(/if: steps\.upgrade-evidence\.outputs\.changed == 'true'/g) ?? []).length, 3);
-  const paired = visual.split("      - name: Capture paired OINK evidence\n")[1].split("      - name:")[0];
-  assert.match(paired, /if: \$\{\{ !cancelled\(\) && steps\.upgrade-evidence\.outputs\.changed == 'true' \}\}/);
-  assert.match(visual, /capture_oink_evidence\.py.*--output "\$RUNNER_TEMP\/oink-evidence"/);
-  assert.match(visual, /oink-evidence\/before-browser/);
-  assert.match(visual, /oink-evidence\/after-browser/);
-  assert.doesNotMatch(visual, /test:ci|--accept-reviewed|before-source/);
-  assert.doesNotMatch(jobBody("publish"), /needs\.visual/);
+  const read = jobBody("build");
+  assert.match(read, /--pr-base "\$PR_BASE_SHA" --plan/);
+  assert.match(read, /capture_oink_evidence\.py.*--output "\$RUNNER_TEMP\/oink-evidence"/);
+  for (const name of ["Plan paired OINK evidence", "Capture paired OINK evidence",
+                       "Capture advisory visual states", "Upload advisory visual evidence"]) {
+    assert.match(stepBody(name), /continue-on-error: true/);
+  }
+  assert.match(read, /oink-evidence\/before-browser/);
+  assert.match(read, /oink-evidence\/after-browser/);
+  assert.doesNotMatch(jobBody("publish"), /capture_oink_evidence/);
+  assert.doesNotMatch(workflow, /playwright install|npx playwright/);
+  assert.equal((site.match(/run: npm ci/g) ?? []).length, 1);
 });
 
 test("all Hugo jobs share the pinned native Hugo compiler setup", () => {
   const action = fs.readFileSync(path.resolve(__dirname, "../../.github/actions/setup-site-tools/action.yml"), "utf8");
-  assert.doesNotMatch(workflow, /HUGO_VERSION:|go-version-file:/);
+  assert.doesNotMatch(workflow + site, /\bHUGO_VERSION:|go-version-file:/);
   assert.match(workflow, /scripts\/site_toolchain\.py --ref "\$SOURCE_SHA" --github-output/);
-  for (const job of ["prepare", "build"]) {
-    const body = jobBody(job);
-    const setupPath = job === "prepare" ? "./.github/actions/setup-site-tools" : "./resolved/setup-site-tools";
-    assert.equal(body.split(`uses: ${setupPath}\n`).length - 1, 1);
-    const source = job === "prepare" ? "steps.toolchain.outputs" : "needs.prepare.outputs";
-    assert.ok(body.includes("hugo-version: ${{ " + source + ".hugo_version }}"));
-    assert.ok(body.includes("go-version: ${{ " + source + ".go_version }}"));
-    if (job === "prepare") assert.doesNotMatch(body, /actions\/setup-node/);
+  assert.equal(site.split("uses: ./resolved/setup-site-tools\n").length - 1, 1);
+  for (const tool of ["go", "hugo"]) {
+    assert.ok(site.includes(tool + "-version: ${{ env.MANUAL_" + tool.toUpperCase() + "_VERSION || steps.tools.outputs." + tool + "_version }}"));
   }
   assert.match(action, /uses: peaceiris\/actions-hugo@[a-f0-9]{40}/);
   assert.match(action, /extended: false/);
   assert.doesNotMatch(action, /dart-sass|npm|setup-node/);
-  assert.doesNotMatch(workflow, /DART_SASS_VERSION|dart-sass-version|sass --version/);
+  assert.doesNotMatch(workflow + site, /DART_SASS_VERSION|dart-sass-version|sass --version/);
 });
 
-test("manual candidate sources receive the trusted tool action via prepared artifacts", () => {
-  const { spawnSync } = require("node:child_process");
+test("manual checkout keeps the trusted setup even if a candidate replaces it", () => {
+  const { execFileSync } = require("node:child_process");
   const os = require("node:os");
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "trusted-site-tools-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trusted-site-tools-"));
+  const git = (...args) => execFileSync("git", ["-c", "user.name=CI", "-c", "user.email=ci@example.org", ...args],
+    {cwd: dir, encoding: "utf8"}).trim();
   try {
-    const source = path.join(directory, ".github/actions/setup-site-tools");
-    fs.mkdirSync(source, {recursive: true});
-    const action = fs.readFileSync(path.resolve(__dirname, "../../.github/actions/setup-site-tools/action.yml"));
-    fs.writeFileSync(path.join(source, "action.yml"), action);
-    const helper = fs.readFileSync(path.resolve(__dirname, "../../scripts/hugo_build.py"));
-    fs.mkdirSync(path.join(directory, "scripts"));
-    fs.writeFileSync(path.join(directory, "scripts/hugo_build.py"), helper);
-    const result = spawnSync("bash", ["-e", "-c", stepScript("Package trusted compiler setup for candidate builds")], {
-      cwd: directory, env: {...process.env, BASH_ENV: ""}
-    });
-    assert.equal(result.status, 0, result.stderr.toString());
-    assert.deepEqual(fs.readFileSync(path.join(directory, "setup-site-tools/action.yml")), action);
-    assert.deepEqual(fs.readFileSync(path.join(directory, "setup-site-tools/hugo_build.py")), helper);
-    assert.match(stepBody("Upload resolved version manifest"), /path: \|[\s\S]*^            setup-site-tools\//m);
-    // Consumers download the trusted bundle after checking out the candidate;
-    // setup therefore works even when its source has no local action directory.
-    for (const job of ["build"]) {
-      const body = jobBody(job);
-      assert.ok(body.indexOf("path: resolved") < body.indexOf("uses: ./resolved/setup-site-tools"));
-      assert.doesNotMatch(body, /uses: \.\/\.github\/actions\/setup-site-tools/);
+    git("init", "-q", "-b", "master");
+    const files = [".github/actions/setup-site-tools/action.yml", "scripts/hugo_build.py", "scripts/browser_contracts.sh"];
+    for (const file of files) {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), {recursive: true});
+      fs.writeFileSync(path.join(dir, file), "trusted");
+    }
+    fs.mkdirSync(path.join(dir, ".github/actions/build-site"));
+    fs.writeFileSync(path.join(dir, ".github/actions/build-site/action.yml"), site);
+    git("add", ".");
+    git("commit", "-qm", "trusted");
+    git("switch", "-qc", "candidate");
+    git("rm", "-rq", ".github/actions/build-site");
+    for (const file of files) fs.writeFileSync(path.join(dir, file), "candidate");
+    git("commit", "-qam", "candidate");
+    const sha = git("rev-parse", "HEAD");
+    git("switch", "-q", "master");
+    const temp = path.join(dir, "temp");
+    fs.mkdirSync(temp);
+    fs.writeFileSync(path.join(temp, "resolved-versions.json"), sha);
+    execFileSync("bash", ["-e", "-c", stepScript("Prepare read-only workspace")],
+      {cwd: dir, env: {...process.env, BASH_ENV: "", GITHUB_EVENT_NAME: "workflow_dispatch", MANUAL_SHA: sha, RUNNER_TEMP: temp}, stdio: "pipe"});
+    assert.equal(git("rev-parse", "HEAD"), sha);
+    assert.equal(fs.readFileSync(path.join(dir, "resolved/build-site/action.yml"), "utf8"), site);
+    assert.equal(fs.readFileSync(path.join(dir, "resolved/resolved-versions.json"), "utf8"), sha);
+    for (const file of files) {
+      assert.equal(fs.readFileSync(path.join(dir, "resolved/setup-site-tools", path.basename(file)), "utf8"), "trusted");
     }
   } finally {
-    fs.rmSync(directory, {recursive: true, force: true});
+    fs.rmSync(dir, {recursive: true, force: true});
   }
 });
 
 test("AI fixtures retain strict warning checks from the trusted artifact", () => {
-  for (const name of ["Build manifest-derived AI fixture", "Build AI-disabled rollback fixture"]) {
-    const body = stepBody(name);
-    assert.match(body, /python3 resolved\/setup-site-tools\/hugo_build\.py hugo/);
-    assert.match(body, /--printPathWarnings --printI18nWarnings --logLevel info/);
-  }
+  assert.match(browsers, /python3 "\$tools\/hugo_build\.py" hugo/);
+  assert.match(browsers, /--printPathWarnings --printI18nWarnings --logLevel info/);
+  assert.match(browsers, /build_fixture enabled 4174/);
+  assert.match(browsers, /build_fixture disabled 4175/);
 });
 
 test("stage keys and the Hugo resource cache follow their own inputs", () => {
-  for (const job of ["prepare", "build"]) {
-    const body = jobBody(job);
-    assert.match(body, /scripts\/version_cache\.py plan/);
-    assert.doesNotMatch(body, /--webp-version/);
-    assert.match(body, /apt-get install --yes --no-install-recommends webp/);
-    // WebP validates site inputs. Version staging does not use the encoder.
-    assert.doesNotMatch(body, /--hugo-version|--go-version|--site-origin "\$SITE_ORIGIN" --historical-origin "\$HISTORICAL_ORIGIN" \\\n\s+--hugo/);
-    assert.doesNotMatch(body, /--sass-version/);
-  }
+  const body = site;
+  assert.match(body, /scripts\/version_cache\.py plan/);
+  assert.doesNotMatch(body, /--webp-version/);
+  assert.match(body, /apt-get install --yes --no-install-recommends webp/);
+  // WebP validates site inputs. Version staging does not use the encoder.
+  assert.doesNotMatch(body, /--hugo-version|--go-version|--site-origin "\$SITE_ORIGIN" --historical-origin "\$HISTORICAL_ORIGIN" \\\n\s+--hugo/);
+  assert.doesNotMatch(body, /--sass-version/);
   const resourceCache = stepBody("Cache Hugo resources");
-  assert.equal((resourceCache.match(/needs\.prepare\.outputs\.hugo_version/g) ?? []).length, 2);
+  assert.equal((resourceCache.match(/steps\.tools\.outputs\.hugo_version/g) ?? []).length, 2);
   assert.equal((resourceCache.match(/hashFiles\('resolved\/setup-site-tools\/action\.yml'\)/g) ?? []).length, 2);
   assert.doesNotMatch(resourceCache, /group/);
 });
 
 test("stage cache restores by prefix, saves only new complete keys and never serves manual candidates", () => {
-  const prepare = jobBody("prepare");
-  assert.doesNotMatch(prepare, /actions\/cache/);
-  assert.match(prepare, /echo "prefix=\$\(jq -r \.cachePrefix cache-plan\.json\)"/);
-  assert.match(prepare, /cache_key: \$\{\{ steps\.stage-plan\.outputs\.key \}\}/);
+
+  assert.match(site, /echo "prefix=\$\(jq -r \.cachePrefix cache-plan\.json\)"/);
   const restore = stepBody("Restore archived stage cache");
-  assert.match(restore, /restore-keys: \$\{\{ runner\.os \}\}-\$\{\{ needs\.prepare\.outputs\.cache_prefix \}\}/);
+  assert.match(restore, /restore-keys: \$\{\{ runner\.os \}\}-\$\{\{ steps\.stage-plan\.outputs\.prefix \}\}/);
   assert.match(restore, /if: github\.event_name != 'workflow_dispatch'/);
   const save = stepBody("Save validated stage cache");
   assert.match(save, /if: github\.event_name != 'workflow_dispatch' && steps\.stage-cache\.outputs\.cache-hit != 'true'/);
-  assert.match(save, /key: \$\{\{ runner\.os \}\}-\$\{\{ needs\.prepare\.outputs\.cache_key \}\}/);
-  const build = jobBody("build");
-  assert.ok(build.indexOf("- name: Build and validate all selected versions") < build.indexOf("- name: Save validated stage cache"));
+  assert.match(save, /key: \$\{\{ runner\.os \}\}-\$\{\{ steps\.stage-plan\.outputs\.key \}\}/);
+  assert.ok(site.indexOf("- name: Build and validate all selected versions") < site.indexOf("- name: Save validated stage cache"));
   assert.match(stepBody("Build and validate all selected versions"), /--expected-plan resolved\/cache-plan\.json/);
   assert.doesNotMatch(workflow, /history_hit|history-lookup|lookup-only|group_pattern/);
 });
@@ -192,78 +179,67 @@ test("manual candidates skip shared caches and plan their own stage keys", () =>
   for (const name of cacheSteps) {
     assert.match(stepBody(name), /\n        if: github\.event_name != 'workflow_dispatch'(?: && |\n)/, name);
   }
-  assert.equal((jobBody("build").match(/uses: actions\/cache(?:\/restore|\/save)?@/g) ?? []).length, cacheSteps.length);
-  assert.match(jobBody("build"), /^      HUGO_CACHEDIR: \/tmp\/hugo-resources$/m);
+  assert.equal((site.match(/uses: actions\/cache(?:\/restore|\/save)?@/g) ?? []).length, cacheSteps.length);
+  assert.match(workflow, /^  HUGO_CACHEDIR: \/tmp\/hugo-resources$/m);
   assert.match(stepBody("Cache Hugo resources"), /path: \$\{\{ env\.HUGO_CACHEDIR \}\}/);
   const build = stepBody("Build and validate all selected versions");
   assert.match(build, /EVENT_NAME: \$\{\{ github\.event_name \}\}/);
   assert.match(build, /if \[\[ "\$EVENT_NAME" != workflow_dispatch \]\]; then\n\s+expected=\(--expected-plan resolved\/cache-plan\.json\)/);
   // The single build always validates the combined site; only hugo.sh stages.
   assert.doesNotMatch(build, /--skip-validation|--stage-only/);
-  // Prepare stays authoritative for every value other than stage keys.
-  for (const output of ["source_sha", "python_version", "go_version", "hugo_version", "selection",
-    "site_origin", "historical_origin", "publish_branch", "artifact_prefix"]) {
-    assert.ok(workflow.includes(`needs.prepare.outputs.${output}`), output);
+  for (const output of ["go_version", "hugo_version", "selection",
+    "site_origin", "historical_origin", "artifact_prefix"]) {
+    assert.ok(site.includes(`env.MANUAL_${output.toUpperCase()}`), output);
   }
-  assert.match(jobBody("build"), /uses: \.\/resolved\/setup-site-tools/);
+  assert.match(stepBody("Prepare read-only workspace"), /git checkout --detach "\$MANUAL_SHA"/);
 });
 
-test("superseded runs can cancel reporting and the required gate", () => {
+test("superseded runs can cancel reporting and publication", () => {
   assert.match(workflow, /group:.*format\('pr-\{0\}', github.event.pull_request.number\)/);
   assert.match(workflow, /cancel-in-progress: true/);
   assert.doesNotMatch(workflow, /if: always\(\)/);
-  assert.match(jobBody("build"), /if: \$\{\{ !cancelled\(\) \}\}/);
+  assert.match(jobBody("publish"), /!cancelled\(\)/);
 });
 
-test("the build job runs blocking browser tests on its local site", () => {
-  const build = jobBody("build");
-  assert.doesNotMatch(workflow, /^  e2e:/m);
-  assert.doesNotMatch(workflow, /^  aggregate:/m);
-  assert.match(build, /SITE_ROOT: \$\{\{ runner.temp \}\}\/public-site/);
-  assert.match(build, /id: e2e/);
-  assert.match(build, /run: \|\n\s+npm run test:browsers\n\s+npm run test:ci/);
-  assert.match(build, /playwright install --with-deps chromium firefox webkit/);
-  assert.ok(build.indexOf("- name: Upload publishable site") < build.indexOf("id: e2e"));
-  assert.match(build, /^    name: deploy$/m);
-  assert.match(build, /^    needs: prepare$/m);
-  assert.doesNotMatch(workflow, /^  deploy:/m);
-  assert.match(jobBody("publish"), /needs: \[prepare, build\]/);
-  assert.match(jobBody("visual"), /needs: \[prepare, build\]/);
+test("required browsers run on the local site before any publish", () => {
+  assert.match(site, /SITE_ROOT: \$\{\{ runner.temp \}\}\/public-site/);
+  assert.match(site, /id: e2e/);
+  assert.match(site, /run: bash resolved\/setup-site-tools\/browser_contracts.sh test:ci/);
+  assert.match(browsers, /playwright install --with-deps chromium firefox webkit/);
+  assert.ok(site.indexOf("- name: Verify rendered download contracts") < site.indexOf("id: e2e"));
+  assert.doesNotMatch(site, /actions\/download-artifact|actions-gh-pages/);
 });
 
 test("browser gate fails early on compatibility errors and requires both suites", () => {
   const { spawnSync } = require("node:child_process");
-  const script = 'npm() { printf "%s\\n" "$*"; test "$2" != "$FAIL_SUITE"; }\n'
-    + stepScript("Run blocking browser contracts");
-  for (const failure of ["", "test:browsers", "test:ci"]) {
-    const result = spawnSync("bash", ["--noprofile", "--norc", "-p", "-e", "-c", script], {
-      encoding: "utf8", env: {...process.env, BASH_ENV: "", FAIL_SUITE: failure}
-    });
-    assert.equal(result.status === 0, failure === "", result.stderr);
-    assert.deepEqual(result.stdout.trim().split("\n"), failure === "test:browsers"
-      ? ["run test:browsers"] : ["run test:browsers", "run test:ci"]);
+  const script = 'npx() { :; }\npython3() { :; }\nnpm() { echo "$*"; test "$2" != "$FAIL_SUITE"; }\n' + browsers;
+  for (const suite of ["test:ci", "test:chromium"]) {
+    for (const failure of ["", "test:browsers", suite]) {
+      const result = spawnSync("bash", ["-c", script, "browser_contracts.sh", suite], {
+        cwd: path.resolve(__dirname, "../.."), encoding: "utf8",
+        env: {...process.env, BASH_ENV: "", RUNNER_TEMP: "/tmp", PRODUCTION_ORIGIN: "https://example.org/", FAIL_SUITE: failure}
+      });
+      assert.equal(result.status === 0, failure === "", result.stderr);
+      assert.deepEqual(result.stdout.trim().split("\n"), failure === "test:browsers"
+        ? ["run test:browsers"] : ["run test:browsers", `run ${suite}`]);
+    }
   }
 });
 
-test("required gate rejects failed, skipped and cancelled prerequisites", () => {
-  const { spawnSync } = require("node:child_process");
-  const build = jobBody("build");
-  assert.match(build, /if: \$\{\{ !cancelled\(\) \}\}/);
-  assert.match(build, /steps:\n      - name: Require all blocking predecessors to succeed/);
-  assert.ok(build.indexOf('test "$PREPARE_RESULT" = success') < build.indexOf("- uses: actions/checkout@"));
-  assert.match(build, /PREPARE_RESULT: \$\{\{ needs.prepare.result \}\}/);
-  const gate = stepScript("Require all blocking predecessors to succeed");
-  const run = env => spawnSync("bash", ["--noprofile", "--norc", "-p", "-e", "-c", gate], {env: {...process.env, BASH_ENV: "", ...env}}).status;
-  assert.equal(run({PREPARE_RESULT: "success"}), 0);
-  for (const result of ["failure", "skipped", "cancelled", ""]) {
-    assert.notEqual(run({PREPARE_RESULT: result}), 0, `PREPARE_RESULT=${result}`);
+test("manual preparation must finish before the candidate switch", () => {
+  for (const step of ["Resolve trusted event plan", "Resolve candidate toolchain as data", "Resolve immutable version manifest"]) {
+    assert.match(stepBody(step), /if: github.event_name == 'workflow_dispatch'/);
+    assert.doesNotMatch(stepBody(step), /continue-on-error/);
+    assert.ok(workflow.indexOf(step) < workflow.indexOf("Prepare read-only workspace"));
   }
+  assert.match(stepBody("Prepare read-only workspace"), /if \[\[ "\$GITHUB_EVENT_NAME" == workflow_dispatch/);
+  assert.match(stepBody("Prepare automatic build in place"), /if: github.event_name != 'workflow_dispatch'/);
 });
 
 test("all versions render in one native build and keep full validation", () => {
-  const build = jobBody("build");
+  const build = site;
   assert.doesNotMatch(workflow, /strategy:|matrix\.|fromJSON\(needs\.prepare\.outputs\.groups\)/);
-  assert.equal((workflow.match(/scripts\/build_versions\.py/g) ?? []).length, 1);
+  assert.equal((site.match(/scripts\/build_versions\.py/g) ?? []).length, 1);
   assert.match(build, /--workers 2/);
   assert.match(build, /--stages "\$RUNNER_TEMP\/stages"/);
   assert.doesNotMatch(workflow, /versioning\.py (?:aggregate|build|validate)\b/);
@@ -273,19 +249,14 @@ test("all versions render in one native build and keep full validation", () => {
 
 test("cache outages cannot block an already validated site", () => {
   assert.match(stepBody("Save validated stage cache"), /continue-on-error: true/);
-  assert.match(jobBody("build"), /id: stage-cache\n        continue-on-error: true/);
-  assert.equal((jobBody("build").match(/continue-on-error:/g) ?? []).length, 2);
-  assert.doesNotMatch(jobBody("prepare"), /continue-on-error:/);
+  assert.match(stepBody("Restore archived stage cache"), /continue-on-error: true/);
+  assert.equal((site.match(/continue-on-error:/g) ?? []).length, 2);
   assert.doesNotMatch(stepBody("Run blocking browser contracts"), /continue-on-error:/);
 });
 
-test("fingerprints use the same resolved Python patch on all version runners", () => {
-  assert.match(jobBody("prepare"), /python_version: \$\{\{ steps.python.outputs.python-version \}\}/);
-  assert.match(jobBody("build"), /python-version: \$\{\{ needs.prepare.outputs.python_version \}\}/);
-});
-
 function stepBody(name) {
-  return workflow.split(`      - name: ${name}\n`)[1].split(/\n      - (?:name:|uses:)/)[0];
+  const source = workflow + "\n" + site.replace(/^/gm, "  ");
+  return source.split(`      - name: ${name}\n`)[1].split(/\n      - (?:name:|uses:)/)[0];
 }
 
 function realPython(env = process.env) {
@@ -394,11 +365,12 @@ exit 97
     const manifest = JSON.parse(fs.readFileSync(path.join(trusted, "versions.json"), "utf8"));
     manifest.versions = manifest.versions.map((entry, index) => ({...entry, sha: String(index + 1).repeat(40)}));
     fs.writeFileSync(path.join(trusted, "resolved-versions.json"), JSON.stringify(manifest));
+    fs.mkdirSync(path.join(trusted, "resolved"));
     const prepared = run(trusted, "Compute archived stage fingerprints", {
       RUNNER_TEMP: path.join(directory, "prepare-temp"), GITHUB_OUTPUT: path.join(directory, "prepare-output")
     });
     assert.equal(prepared.status, 0, prepared.stderr);
-    const plan = JSON.parse(fs.readFileSync(path.join(trusted, "cache-plan.json"), "utf8"));
+    const plan = JSON.parse(fs.readFileSync(path.join(trusted, "resolved", "cache-plan.json"), "utf8"));
     assert.ok(plan.versions.filter(entry => entry.archived).length > 0);
 
     const build = (name, mutate) => {
@@ -406,7 +378,7 @@ exit 97
       mutate?.(root);
       fs.mkdirSync(path.join(root, "resolved"));
       for (const file of ["resolved-versions.json", "cache-plan.json"]) {
-        fs.copyFileSync(path.join(trusted, file), path.join(root, "resolved", file));
+        fs.copyFileSync(path.join(trusted, "resolved", file), path.join(root, "resolved", file));
       }
       return event => {
         const temp = fs.mkdtempSync(path.join(directory, `${name}-${event}-`));
@@ -515,20 +487,57 @@ test("manual candidate tools come from immutable data, never its executable help
   }
 });
 
-test("publication explicitly requires the blocking browser result", () => {
-  const { spawnSync } = require("node:child_process");
+test("deferred checks run only after publication, in the same workspace", () => {
+  const write = jobBody("master");
+  assert.match(stepBody("Run non-browser checks"), /browser_mode == 'skip' \|\| steps.changes.outputs.browser_mode == 'defer'[\s\S]+npm run test:unit/);
+  assert.match(stepBody("Run blocking browser contracts"), /browser_mode != 'skip' && steps.changes.outputs.browser_mode != 'defer'/);
+  assert.match(stepBody("Select browser checks"), /if: github.event_name != 'workflow_dispatch'/);
+  assert.match(site, /value: \$\{\{ steps.changes.outputs.browser_mode \|\| 'block' \}\}/);
+  assert.match(site, /value: \$\{\{ steps.e2e.outcome \}\}/);
+  assert.ok(write.indexOf("Build and check master") < write.indexOf("Publish documentation"));
+  assert.ok(write.indexOf("Publish documentation") < write.indexOf("Check the published documentation"));
+  assert.match(stepBody("Check the published documentation"), /if: steps.publication.outcome == 'success' && steps.site.outputs.browser_mode == 'defer'/);
+  assert.match(stepBody("Check the published documentation"), /SITE_ROOT: \$\{\{ runner.temp \}\}\/public-site/);
+  assert.doesNotMatch(stepBody("Check the published documentation"), /continue-on-error/);
+});
+
+test("publication requires current master, matching browser outcome and a fixed target", () => {
+  const {spawnSync} = require("node:child_process");
   const os = require("node:os");
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "publication-browser-gate-"));
-  assert.match(jobBody("build"), /e2e_result: \$\{\{ steps\.e2e\.outcome \}\}/);
-  assert.match(jobBody("publish"), /needs\.build\.outputs\.e2e_result == 'success'/);
+  const output = path.join(directory, "output");
+  function run(step, extra) {
+    fs.writeFileSync(output, "");
+    const command = 'git() { echo current; }\n' + stepScript(step);
+    const child = spawnSync("bash", ["--noprofile", "--norc", "-p", "-e", "-c", command], {
+      cwd: directory, env: {...process.env, BASH_ENV: "", RUNNER_TEMP: directory, GITHUB_OUTPUT: output,
+        GITHUB_SHA: "current", GITHUB_REF: "refs/heads/master", GITHUB_EVENT_NAME: "push", OPERATION: "", ...extra}
+    });
+    return child.status === 0 ? fs.readFileSync(output, "utf8").trim() : null;
+  }
   try {
     fs.mkdirSync(path.join(directory, "public-site/build-metadata"), {recursive: true});
     fs.writeFileSync(path.join(directory, "public-site/build-metadata/versions.json"), "{}");
-    for (const result of ["success", "failure", "skipped", "cancelled", ""]) {
-      const child = spawnSync("bash", ["--noprofile", "--norc", "-p", "-e", "-c", stepScript("Verify fixed publication target")], {
-        cwd: directory, env: {...process.env, BASH_ENV: "", E2E_RESULT: result, TARGET: "asf-staging-oink", PREFIX: "staging"}
-      });
-      assert.equal(child.status === 0, result === "success", result);
+    const route = extra => run("Verify master publication path", extra);
+    const target = extra => run("Verify fixed publication target", extra);
+    for (const mode of ["skip", "defer", "block", ""]) {
+      for (const result of ["success", "failure", "skipped", "cancelled", ""]) {
+        for (const id of ["", "123"]) {
+          const direct = ["skip", "defer"].includes(mode) && result === "skipped" && !id;
+          const handoff = mode === "block" && result === "success" && id;
+          assert.equal(route({BROWSER_MODE: mode, E2E_RESULT: result, ARTIFACT_ID: id}),
+            direct ? "direct=true" : handoff ? "" : null, JSON.stringify({mode, result, id}));
+        }
+      }
+    }
+    assert.equal(route({BROWSER_MODE: "skip", E2E_RESULT: "skipped", ARTIFACT_ID: "", GITHUB_SHA: "stale"}), null);
+    assert.equal(target({}), "branch=asf-site");
+    assert.equal(target({GITHUB_SHA: "stale"}), null);
+    assert.equal(target({GITHUB_EVENT_NAME: "pull_request"}), null);
+    for (const [operation, branch] of [["staging-next", "asf-staging-oink"], ["production-history-refresh", "asf-site"]]) {
+      const manual = {GITHUB_EVENT_NAME: "workflow_dispatch", OPERATION: operation, CONFIRMATION: "publish " + branch};
+      assert.equal(target(manual), "branch=" + branch);
+      assert.equal(target({...manual, CONFIRMATION: ""}), null);
     }
   } finally {
     fs.rmSync(directory, {recursive: true, force: true});

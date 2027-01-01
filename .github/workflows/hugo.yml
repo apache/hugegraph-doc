@@ -34,29 +34,20 @@ concurrency:
 env:
   HUGO_ENVIRONMENT: production
   GOTOOLCHAIN: local
+  HUGO_CACHEDIR: /tmp/hugo-resources
   PRODUCTION_ORIGIN: https://hugegraph.apache.org/
   STAGING_ORIGIN: https://hugegraph-oink.staged.apache.org/
 
 jobs:
-  prepare:
+  # PRs and manual candidates can never publish from this runner.
+  build:
+    name: deploy
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 80
     permissions: { contents: read }
-    env:
-      HUGO_CACHEDIR: /tmp/hugo-cache-${{ github.run_id }}-${{ github.run_attempt }}-prepare
     outputs:
-      selection: ${{ steps.plan.outputs.selection }}
-      site_origin: ${{ steps.plan.outputs.site_origin }}
-      historical_origin: ${{ steps.plan.outputs.historical_origin }}
-      artifact_prefix: ${{ steps.plan.outputs.artifact_prefix }}
-      publish_branch: ${{ steps.plan.outputs.publish_branch }}
-      latest_sha: ${{ steps.plan.outputs.latest_sha }}
-      source_sha: ${{ steps.plan.outputs.source_sha }}
-      python_version: ${{ steps.python.outputs.python-version }}
-      hugo_version: ${{ steps.toolchain.outputs.hugo_version }}
-      go_version: ${{ steps.toolchain.outputs.go_version }}
-      cache_key: ${{ steps.stage-plan.outputs.key }}
-      cache_prefix: ${{ steps.stage-plan.outputs.prefix }}
+      artifact_id: ${{ steps.site.outputs.artifact_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -64,14 +55,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        id: python
         with:
           python-version: "3.13"
       - name: Resolve trusted event plan
+        if: github.event_name == 'workflow_dispatch'
         id: plan
         env:
           EVENT_NAME: ${{ github.event_name }}
-          EVENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           OPERATION: ${{ inputs.operation }}
           SCOPE: ${{ inputs.scope }}
           CANDIDATE_BRANCH: ${{ inputs.candidate_branch }}
@@ -90,66 +80,51 @@ jobs:
           site_origin="$PRODUCTION_ORIGIN"
           historical_origin="$PRODUCTION_ORIGIN"
           artifact_prefix="production"
-          publish_branch=""
-          latest_sha="$EVENT_SHA"
+          test "$EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_REF" = refs/heads/master
+          candidate="$CANDIDATE_BRANCH"
+          test -n "$candidate"
+          [[ "$candidate" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]]
+          [[ "$candidate" != refs/* && "$candidate" != */ && "$candidate" != *//* ]]
+          [[ "$candidate" != *..* ]]
+          [[ ! "$candidate" =~ ^[0-9a-fA-F]{40}$ ]]
+          [[ "$candidate" != asf-site && "$candidate" != asf-staging-oink ]]
+          resolved="$(git ls-remote --heads origin "refs/heads/$candidate")"
+          test "$(wc -l <<<"$resolved" | tr -d ' ')" = 1
+          latest_sha="$(awk '{print $1}' <<<"$resolved")"
+          [[ "$latest_sha" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --no-tags origin "$latest_sha"
 
-          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
-            candidate="$CANDIDATE_BRANCH"
-            test -n "$candidate"
-            [[ "$candidate" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]]
-            [[ "$candidate" != refs/* && "$candidate" != */ && "$candidate" != *//* ]]
-            [[ "$candidate" != *..* ]]
-            [[ ! "$candidate" =~ ^[0-9a-fA-F]{40}$ ]]
-            [[ "$candidate" != asf-site && "$candidate" != asf-staging-oink ]]
-            resolved="$(git ls-remote --heads origin "refs/heads/$candidate")"
-            test "$(wc -l <<<"$resolved" | tr -d ' ')" = 1
-            latest_sha="$(awk '{print $1}' <<<"$resolved")"
-            [[ "$latest_sha" =~ ^[0-9a-f]{40}$ ]]
-            git fetch --no-tags origin "$latest_sha"
-
-            case "$OPERATION" in
-              staging-next)
-                # Dispatches must load this privileged workflow from master;
-                # the candidate is data resolved to an immutable commit below.
-                test "$GITHUB_REF" = "refs/heads/master"
-                test "$CONFIRMATION" = "publish asf-staging-oink"
-                site_origin="$STAGING_ORIGIN"
-                artifact_prefix="staging"
-                publish_branch="asf-staging-oink"
-                if [[ "$SCOPE" == latest ]]; then
-                  selection="$latest_selection"
-                else
-                  test "$SCOPE" = full
-                  historical_origin="$STAGING_ORIGIN"
-                fi
-                ;;
-              production-history-refresh)
-                test "$GITHUB_REF" = refs/heads/master
-                test "$CONFIRMATION" = "publish asf-site"
-                test "$candidate" = "$latest_ref"
+          case "$OPERATION" in
+            staging-next)
+              test "$CONFIRMATION" = "publish asf-staging-oink"
+              site_origin="$STAGING_ORIGIN"
+              artifact_prefix="staging"
+              if [[ "$SCOPE" == latest ]]; then
+                selection="$latest_selection"
+              else
                 test "$SCOPE" = full
-                publish_branch="asf-site"
-                ;;
-              *) exit 1 ;;
-            esac
-          elif [[ "$EVENT_NAME" == push ]]; then
-            test "$GITHUB_REF" = refs/heads/master
-            publish_branch="asf-site"
-          else
-            test "$EVENT_NAME" = pull_request
-          fi
+                historical_origin="$STAGING_ORIGIN"
+              fi
+              ;;
+            production-history-refresh)
+              test "$CONFIRMATION" = "publish asf-site"
+              test "$candidate" = "$latest_ref"
+              test "$SCOPE" = full
+              ;;
+            *) exit 1 ;;
+          esac
 
           {
             echo "selection=$selection"
             echo "site_origin=$site_origin"
             echo "historical_origin=$historical_origin"
             echo "artifact_prefix=$artifact_prefix"
-            echo "publish_branch=$publish_branch"
-            echo "latest_sha=$latest_sha"
             echo "source_sha=$latest_sha"
           } >> "$GITHUB_OUTPUT"
 
       - name: Resolve candidate toolchain as data
+        if: github.event_name == 'workflow_dispatch'
         id: toolchain
         env:
           SOURCE_SHA: ${{ steps.plan.outputs.source_sha }}
@@ -157,324 +132,69 @@ jobs:
           # This parser comes from the trusted workflow checkout. Candidate
           # input is limited to numeric version pins and its go.mod directive.
           python3 scripts/site_toolchain.py --ref "$SOURCE_SHA" --github-output >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
-        with:
-          go-version: ${{ steps.toolchain.outputs.go_version }}
-          cache: true
-      - name: Setup site tools
-        uses: ./.github/actions/setup-site-tools
-        with:
-          hugo-version: ${{ steps.toolchain.outputs.hugo_version }}
-      - name: Install WebP validators
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends webp
-          command -v cwebp
-          command -v dwebp
-      - name: Validate source and version tooling
-        if: github.event_name != 'workflow_dispatch'
-        run: |
-          python3 scripts/site_toolchain.py --check
-          bash dist/validate-links.sh
-          go mod download
-          # Run once per workflow; this job's Hugo cache is new, so module
-          # initialization is checked without a restored resource cache.
-          python3 scripts/update_oink.py --check-baseline
-          PYTHONDONTWRITEBYTECODE=1 \
-            python3 -m unittest discover -s scripts -p 'test_*.py' -v
       - name: Resolve immutable version manifest
+        if: github.event_name == 'workflow_dispatch'
         env:
-          LATEST_SHA: ${{ steps.plan.outputs.latest_sha }}
+          LATEST_SHA: ${{ steps.plan.outputs.source_sha }}
           SELECTION: ${{ steps.plan.outputs.selection }}
         run: |
           # Archived commits resolve from the versions.json repository; a
           # latest-only selection never contacts it.
           python3 scripts/versioning.py prepare \
             --latest-sha "$LATEST_SHA" --select "$SELECTION" \
-            --output resolved-versions.json
-      - name: Compute archived stage fingerprints
-        id: stage-plan
-        run: |
-          # Stage keys cover staging inputs only; tests and upgrade tooling
-          # can change without discarding cached archived sources.
-          python3 scripts/version_cache.py plan \
-            --resolved-manifest resolved-versions.json \
-            --cache-dir "$RUNNER_TEMP/stage-cache" --output cache-plan.json
-          echo "key=$(jq -r .cacheKey cache-plan.json)" >> "$GITHUB_OUTPUT"
-          echo "prefix=$(jq -r .cachePrefix cache-plan.json)" >> "$GITHUB_OUTPUT"
-      - name: Package trusted compiler setup for candidate builds
-        run: |
-          mkdir -p setup-site-tools
-          cp .github/actions/setup-site-tools/action.yml setup-site-tools/action.yml
-          cp scripts/hugo_build.py setup-site-tools/hugo_build.py
-      - name: Upload resolved version manifest
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          # Keep dependency artifact names stable across selective job reruns.
-          name: resolved-versions-${{ github.run_id }}
-          path: |
-            resolved-versions.json
-            cache-plan.json
-            setup-site-tools/
-          retention-days: 7
-          if-no-files-found: error
-          overwrite: true
-
-  # One runner stages archives, renders every version in one Hugo process,
-  # validates the result and runs the blocking browser contracts on it.
-  build:
-    # Preserve the required check name.
-    name: deploy
-    if: ${{ !cancelled() }}
-    needs: prepare
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions: { contents: read }
-    outputs:
-      e2e_result: ${{ steps.e2e.outcome }}
-    env:
-      HUGO_CACHEDIR: /tmp/hugo-resources
-    steps:
-      - name: Require all blocking predecessors to succeed
+            --output "$RUNNER_TEMP/resolved-versions.json"
+      - name: Prepare read-only workspace
         env:
-          PREPARE_RESULT: ${{ needs.prepare.result }}
+          MANUAL_SHA: ${{ steps.plan.outputs.source_sha }}
         run: |
-          test "$PREPARE_RESULT" = success
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ needs.prepare.outputs.source_sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
-          python-version: ${{ needs.prepare.outputs.python_version }}
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
-        with:
-          name: resolved-versions-${{ github.run_id }}
-          path: resolved
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
-        with:
-          go-version: ${{ needs.prepare.outputs.go_version }}
-          cache: true
-      - name: Setup site tools
-        uses: ./resolved/setup-site-tools
-        with:
-          hugo-version: ${{ needs.prepare.outputs.hugo_version }}
-      - name: Install WebP tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends webp
-      - name: Cache Hugo resources
-        # Manual candidates start from an empty /tmp/hugo-resources and never
-        # read or write the shared resource cache.
-        if: github.event_name != 'workflow_dispatch'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        with:
-          path: ${{ env.HUGO_CACHEDIR }}
-          key: ${{ runner.os }}-hugo-${{ needs.prepare.outputs.hugo_version }}-${{ hashFiles('resolved/setup-site-tools/action.yml') }}-${{ hashFiles('go.sum') }}
-          restore-keys: ${{ runner.os }}-hugo-${{ needs.prepare.outputs.hugo_version }}-${{ hashFiles('resolved/setup-site-tools/action.yml') }}-
-      - name: Validate manual candidate source and version tooling
-        if: github.event_name == 'workflow_dispatch'
-        run: |
-          # Candidate code runs only on this unprivileged, read-only runner.
-          python3 scripts/site_toolchain.py --check
-          bash dist/validate-links.sh
-          go mod download
-          python3 scripts/update_oink.py --check-baseline
-          PYTHONDONTWRITEBYTECODE=1 \
-            python3 -m unittest discover -s scripts -p 'test_*.py' -v
-      - name: Verify pinned OINK module
-        run: |
-          lscpu | sed -n '/^CPU(s):/p; /^Model name:/p'
-          test "$(go list -m -f '{{ .Path }}')" = "github.com/apache/hugegraph-doc"
-          test "$(go list -m all | wc -l)" -eq 2
-          test -z "$(go list -m -f '{{ with .Replace }}{{ .Path }}{{ end }}' github.com/pgsty/oink)"
-      - name: Restore archived stage cache
-        id: stage-cache
-        continue-on-error: true
-        # Manual candidates never read or write the shared stage cache.
-        if: github.event_name != 'workflow_dispatch'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        with:
-          path: ${{ runner.temp }}/stage-cache
-          key: ${{ runner.os }}-${{ needs.prepare.outputs.cache_key }}
-          # A compatible cache is only transport: each stage must match its
-          # exact input key and pass stage validation before it is used.
-          restore-keys: ${{ runner.os }}-${{ needs.prepare.outputs.cache_prefix }}
-      - name: Build and validate all selected versions
-        env:
-          OINK_PYTHON: python3
-          EVENT_NAME: ${{ github.event_name }}
-          PREFIX: ${{ needs.prepare.outputs.artifact_prefix }}
-          SITE_ORIGIN: ${{ needs.prepare.outputs.site_origin }}
-          HISTORICAL_ORIGIN: ${{ needs.prepare.outputs.historical_origin }}
-        run: |
-          # Pull requests and pushes must reproduce the stage keys prepared by
-          # the trusted planner, which also select the shared cache. A manual
-          # candidate may change stage inputs (go.mod, staging code, navigation)
-          # relative to master's planner, never uses that cache and therefore
-          # plans its own keys. Source SHA, toolchain, selection, manifest
-          # entries (versions.json entry changes require updating master or a
-          # staging bridge first), origins and publication target still come
-          # from prepare.
-          expected=()
-          if [[ "$EVENT_NAME" != workflow_dispatch ]]; then
-            expected=(--expected-plan resolved/cache-plan.json)
+          # Keep the composite action available through its post steps, even
+          # when the candidate predates it or ships different build tools.
+          bundle="$RUNNER_TEMP/site-tools"
+          mkdir "$bundle"
+          cp -R .github/actions/build-site "$bundle/"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            mkdir "$bundle/setup-site-tools"
+            cp .github/actions/setup-site-tools/action.yml scripts/hugo_build.py scripts/browser_contracts.sh "$bundle/setup-site-tools/"
+            mv "$RUNNER_TEMP/resolved-versions.json" "$bundle/"
+            git checkout --detach "$MANUAL_SHA"
+            test "$(git rev-parse HEAD)" = "$MANUAL_SHA"
           fi
-          python3 scripts/version_cache.py plan \
-            --resolved-manifest resolved/resolved-versions.json \
-            --cache-dir "$RUNNER_TEMP/stage-cache" --output "$RUNNER_TEMP/cache-plan.json" \
-            "${expected[@]}"
-          extra=()
-          if [[ "$PREFIX" == staging ]]; then
-            extra+=(--asf-profile oink --asf-whoami asf-staging-oink)
-          fi
-          python3 scripts/build_versions.py \
-            --resolved-manifest resolved/resolved-versions.json \
-            --plan "$RUNNER_TEMP/cache-plan.json" --cache-dir "$RUNNER_TEMP/stage-cache" \
-            --stages "$RUNNER_TEMP/stages" \
-            --site-origin "$SITE_ORIGIN" --historical-origin "$HISTORICAL_ORIGIN" \
-            --workers 2 --output "$RUNNER_TEMP/public-site" "${extra[@]}"
-      - name: Verify rendered download contracts
+          mkdir resolved
+          mv "$bundle"/* resolved/
+      - name: Build and check site
+        id: site
+        uses: ./resolved/build-site
         env:
-          DOWNLOAD_PUBLIC_DIR: ${{ runner.temp }}/public-site
-        run: python3 -m unittest scripts.test_download_data.DownloadDataTest.test_rendered_download_pages_have_verified_rows -v
-      - name: Save validated stage cache
-        # Only an exact hit skips saving; stages were recorded after their own
-        # validation and the combined site has passed every validator above.
-        if: github.event_name != 'workflow_dispatch' && steps.stage-cache.outputs.cache-hit != 'true'
+          MANUAL_GO_VERSION: ${{ steps.toolchain.outputs.go_version }}
+          MANUAL_HUGO_VERSION: ${{ steps.toolchain.outputs.hugo_version }}
+          MANUAL_SELECTION: ${{ steps.plan.outputs.selection }}
+          MANUAL_ARTIFACT_PREFIX: ${{ steps.plan.outputs.artifact_prefix }}
+          MANUAL_SITE_ORIGIN: ${{ steps.plan.outputs.site_origin }}
+          MANUAL_HISTORICAL_ORIGIN: ${{ steps.plan.outputs.historical_origin }}
+      - name: Capture advisory visual states
+        if: steps.site.outputs.browser_mode == 'block'
         continue-on-error: true
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        with:
-          path: ${{ runner.temp }}/stage-cache
-          key: ${{ runner.os }}-${{ needs.prepare.outputs.cache_key }}
-      - name: Upload publishable site
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: hugegraph-site-${{ needs.prepare.outputs.artifact_prefix }}-${{ github.run_id }}
-          path: ${{ runner.temp }}/public-site
-          include-hidden-files: true
-          retention-days: ${{ github.event_name == 'pull_request' && 1 || 7 }}
-          if-no-files-found: error
-          overwrite: true
-
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: tests/e2e/package-lock.json
-      - name: Install browser test workspace
-        working-directory: tests/e2e
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium firefox webkit
-      - name: Build manifest-derived AI fixture
-        run: |
-          python3 scripts/versioning.py config \
-            --select latest \
-            --site-origin http://127.0.0.1:4174/ \
-            --historical-origin "$PRODUCTION_ORIGIN" \
-            --output "${RUNNER_TEMP}/ai-version-config.json"
-          python3 resolved/setup-site-tools/hugo_build.py hugo \
-            --config "hugo.yaml,${RUNNER_TEMP}/ai-version-config.json,tests/e2e/ai-enabled.yaml" \
-            --destination "${RUNNER_TEMP}/ai-site" \
-            --cleanDestinationDir --gc --minify --environment production \
-            --printPathWarnings --printI18nWarnings --logLevel info
-      - name: Build AI-disabled rollback fixture
-        run: |
-          python3 scripts/versioning.py config \
-            --select latest \
-            --site-origin http://127.0.0.1:4175/ \
-            --historical-origin "$PRODUCTION_ORIGIN" \
-            --output "${RUNNER_TEMP}/ai-disabled-version-config.json"
-          python3 resolved/setup-site-tools/hugo_build.py hugo \
-            --config "hugo.yaml,${RUNNER_TEMP}/ai-disabled-version-config.json,tests/e2e/ai-disabled.yaml" \
-            --destination "${RUNNER_TEMP}/ai-disabled-site" \
-            --cleanDestinationDir --gc --minify --environment production \
-            --printPathWarnings --printI18nWarnings --logLevel info
-      - name: Run blocking browser contracts
-        id: e2e
         working-directory: tests/e2e
         env:
           SITE_ROOT: ${{ runner.temp }}/public-site
-          AI_SITE_ROOT: ${{ runner.temp }}/ai-site
-          AI_DISABLED_SITE_ROOT: ${{ runner.temp }}/ai-disabled-site
-          EXPECTED_VERSIONS: ${{ needs.prepare.outputs.selection }}
-        run: |
-          npm run test:browsers
-          npm run test:ci
-      - name: Upload E2E report
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: playwright-report-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            tests/e2e/playwright-report
-            tests/e2e/test-results
-            tests/e2e/playwright-compat-report
-            tests/e2e/test-results-compat
-          retention-days: 7
-          if-no-files-found: warn
-
-  visual:
-    needs: [prepare, build]
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    continue-on-error: true
-    permissions: { contents: read }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ needs.prepare.outputs.source_sha }}
-          fetch-depth: 0
-          persist-credentials: false
+        run: npm run test:visual
       - name: Plan paired OINK evidence
         id: upgrade-evidence
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && steps.site.outputs.browser_mode == 'block'
+        continue-on-error: true
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python3 scripts/capture_oink_evidence.py --pr-base "$PR_BASE_SHA" --plan >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        if: steps.upgrade-evidence.outputs.changed == 'true'
-        with:
-          python-version: "3.13"
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
-        if: steps.upgrade-evidence.outputs.changed == 'true'
-        with:
-          go-version: ${{ needs.prepare.outputs.go_version }}
-          cache: true
-      - name: Setup evidence compiler
-        if: steps.upgrade-evidence.outputs.changed == 'true'
-        uses: ./.github/actions/setup-site-tools
-        with:
-          hugo-version: ${{ needs.prepare.outputs.hugo_version }}
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: tests/e2e/package-lock.json
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
-        with:
-          name: hugegraph-site-${{ needs.prepare.outputs.artifact_prefix }}-${{ github.run_id }}
-          path: public-site
-      - name: Capture advisory visual states
-        working-directory: tests/e2e
-        env:
-          SITE_ROOT: ${{ github.workspace }}/public-site
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
-          npm run test:visual
       - name: Capture paired OINK evidence
         if: ${{ !cancelled() && steps.upgrade-evidence.outputs.changed == 'true' }}
+        continue-on-error: true
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends webp
           python3 scripts/capture_oink_evidence.py --pr-base "$PR_BASE_SHA" --output "$RUNNER_TEMP/oink-evidence"
       - name: Upload advisory visual evidence
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.site.outputs.browser_mode == 'block' }}
+        continue-on-error: true
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: visual-evidence-${{ github.run_id }}-${{ github.run_attempt }}
@@ -490,35 +210,139 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
+  # The existing token is job-scoped. This job can publish documentation
+  # directly, so it has write access even when site changes require a handoff.
+  master:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    permissions: { contents: write }
+    outputs:
+      artifact_id: ${{ steps.site.outputs.artifact_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.13"
+      - name: Build and check master
+        id: site
+        uses: ./.github/actions/build-site
+      - name: Verify master publication path
+        id: route
+        env:
+          BROWSER_MODE: ${{ steps.site.outputs.browser_mode }}
+          E2E_RESULT: ${{ steps.site.outputs.e2e_result }}
+          ARTIFACT_ID: ${{ steps.site.outputs.artifact_id }}
+        run: |
+          case "$BROWSER_MODE:$E2E_RESULT" in
+            skip:skipped|defer:skipped)
+              test -z "$ARTIFACT_ID"
+              test -s "$RUNNER_TEMP/public-site/build-metadata/versions.json"
+              test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
+              echo "direct=true" >> "$GITHUB_OUTPUT" ;;
+            block:success) test -n "$ARTIFACT_ID" ;;
+            *) exit 1 ;;
+          esac
+      - name: Publish documentation
+        if: steps.route.outputs.direct == 'true'
+        id: publication
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ${{ runner.temp }}/public-site
+          publish_branch: asf-site
+          keep_files: false
+          force_orphan: false
+          commit_message: Deploy asf-site from run ${{ github.run_id }} attempt ${{ github.run_attempt }}
+      - name: Record successful publication
+        if: steps.publication.outcome == 'success'
+        run: echo "Published to asf-site before any remaining checks." >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the published documentation
+        if: steps.publication.outcome == 'success' && steps.site.outputs.browser_mode == 'defer'
+        id: deferred
+        env:
+          SITE_ROOT: ${{ runner.temp }}/public-site
+          EXPECTED_VERSIONS: ${{ steps.site.outputs.selection }}
+        run: bash resolved/setup-site-tools/browser_contracts.sh test:chromium
+      - name: Upload post-publication E2E report
+        if: ${{ !cancelled() && (steps.deferred.outcome == 'success' || steps.deferred.outcome == 'failure') }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: playwright-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            tests/e2e/playwright-report
+            tests/e2e/test-results
+            tests/e2e/playwright-compat-report
+            tests/e2e/test-results-compat
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Capture advisory visual states
+        if: steps.site.outputs.browser_mode != 'skip'
+        continue-on-error: true
+        working-directory: tests/e2e
+        env:
+          SITE_ROOT: ${{ runner.temp }}/public-site
+        run: npm run test:visual
+      - name: Upload advisory visual evidence
+        if: ${{ !cancelled() && steps.site.outputs.browser_mode != 'skip' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: visual-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            tests/e2e/visual-results
+          retention-days: 7
+          if-no-files-found: warn
+
+  # Only one upstream job runs per event. A nonempty artifact ID is emitted
+  # only for a fully tested site. This runner never checks out source code.
   publish:
-    if: needs.prepare.outputs.publish_branch != '' && needs.build.result == 'success' && needs.build.outputs.e2e_result == 'success'
-    needs: [prepare, build]
+    needs: [build, master]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/master' &&
+      ((github.event_name == 'push' && needs.master.result == 'success' && needs.master.outputs.artifact_id != '') ||
+       (github.event_name == 'workflow_dispatch' && needs.build.result == 'success' && needs.build.outputs.artifact_id != ''))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: { contents: write }
     steps:
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - name: Download validated site
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
-          name: hugegraph-site-${{ needs.prepare.outputs.artifact_prefix }}-${{ github.run_id }}
-          path: public-site
+          artifact-ids: ${{ needs.master.outputs.artifact_id || needs.build.outputs.artifact_id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/public-site
       - name: Verify fixed publication target
+        id: target
         env:
-          TARGET: ${{ needs.prepare.outputs.publish_branch }}
-          PREFIX: ${{ needs.prepare.outputs.artifact_prefix }}
-          E2E_RESULT: ${{ needs.build.outputs.e2e_result }}
+          OPERATION: ${{ inputs.operation }}
+          CONFIRMATION: ${{ inputs.confirmation }}
         run: |
-          test "$E2E_RESULT" = success
-          case "$PREFIX:$TARGET" in
-            production:asf-site|staging:asf-staging-oink) ;;
+          test -s "$RUNNER_TEMP/public-site/build-metadata/versions.json"
+          case "$GITHUB_EVENT_NAME:$OPERATION" in
+            push:)
+              # A retry of the publisher must not roll back a newer master.
+              test "$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" refs/heads/master | cut -f1)" = "$GITHUB_SHA"
+              target=asf-site ;;
+            workflow_dispatch:staging-next)
+              test "$CONFIRMATION" = "publish asf-staging-oink"
+              target=asf-staging-oink ;;
+            workflow_dispatch:production-history-refresh)
+              test "$CONFIRMATION" = "publish asf-site"
+              target=asf-site ;;
             *) exit 1 ;;
           esac
-          test -f public-site/build-metadata/versions.json
+          echo "branch=$target" >> "$GITHUB_OUTPUT"
       - name: Publish clean site
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./public-site
-          publish_branch: ${{ needs.prepare.outputs.publish_branch }}
+          publish_dir: ${{ runner.temp }}/public-site
+          publish_branch: ${{ steps.target.outputs.branch }}
           keep_files: false
           force_orphan: false
-          commit_message: Deploy ${{ needs.prepare.outputs.artifact_prefix }} site from run ${{ github.run_id }} attempt ${{ github.run_attempt }}
+          commit_message: Deploy ${{ steps.target.outputs.branch }} from run ${{ github.run_id }} attempt ${{ github.run_attempt }}

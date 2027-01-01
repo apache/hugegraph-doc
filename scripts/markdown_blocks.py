@@ -16,7 +16,7 @@
 
 """Identify Markdown code lines consistently in archive migration and export checks."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 import re
 
 
@@ -44,7 +44,9 @@ def _item_width(body: str, paragraph: bool) -> int:
     return item.start("gap") + (gap if 1 <= gap <= 4 and not empty else 1)
 
 
-def markdown_lines(text: str) -> Iterator[tuple[str, bool]]:
+def markdown_lines(
+    text: str, *, on_unclosed: Callable[[int], None] | None = None
+) -> Iterator[tuple[str, bool]]:
     """Yield original lines paired with whether they belong to a code block."""
     # A continuation requires a list indent (columns) or a quote marker (None).
     containers: list[int | None] = []
@@ -52,7 +54,7 @@ def markdown_lines(text: str) -> Iterator[tuple[str, bool]]:
     paragraph = False
     empty_item = False
     term = False
-    for line in text.splitlines(keepends=True):
+    for number, line in enumerate(text.splitlines(keepends=True), 1):
         body = line.rstrip("\r\n").expandtabs(4)
         lazy = False
         for level, indent in enumerate(containers):
@@ -118,6 +120,7 @@ def markdown_lines(text: str) -> Iterator[tuple[str, bool]]:
         opening = _FENCE.match(body)
         if opening and not (opening["marker"][0] == "`" and "`" in opening["info"]):
             fence = opening["marker"]
+            fence_start = number
             paragraph = False
             term = False
             yield line, True
@@ -130,3 +133,6 @@ def markdown_lines(text: str) -> Iterator[tuple[str, bool]]:
             if body.strip(" "):
                 term = paragraph
             yield line, False
+    # Lists and block quotes may implicitly close a nested fence.
+    if on_unclosed and fence and not containers:
+        on_unclosed(fence_start)

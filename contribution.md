@@ -78,8 +78,7 @@ the generated local origin.
 
 The shared `scripts/hugo_build.py` gate streams complete diagnostics and fails builds on
 every Hugo warning, including retired Sass hooks, missing translations and duplicate target
-paths. Full output and Hugo failure status are preserved. The source, output
-and browser validators also remain blocking.
+paths. Full output and Hugo failure status are preserved. Source and rendered output validation remain mandatory for every build.
 
 A successful command proves that Hugo rendered the configured outputs. It does not replace browser checks for navigation, search, language switching, accessibility, mobile layout, print, or Content Security Policy behavior.
 
@@ -96,12 +95,12 @@ Archived stages are reused only when the stage key (release SHA and staging
 inputs) and stage digest match, and each restored stage is validated again.
 Missing or invalid cache entries restage automatically; manual dispatches never
 read or write the stage or Hugo resource caches. Pull requests and pushes must
-reproduce the stage keys computed by the trusted `prepare` job, while a manual
+reproduce the stage keys computed earlier on the same runner, while a manual
 candidate plans its own keys because its stage inputs may differ from `master`. The trusted workflow on `master`
 resolves the candidate branch to an immutable SHA and reads its numeric `toolchain.json`
 pins as data. Its Go directive must match. Candidate scripts and tests run only in
-jobs with read-only repository permissions; the publication job consumes static artifacts
-and receives no candidate executable code. Candidates must include the current toolchain
+the read-only job. The manual publisher downloads only static files and never
+checks out candidate code. Candidates must include the current toolchain
 manifest and use native CSS; old Sass-based site shells require their original workflow.
 The trusted workflow must already support a new toolchain before staging that candidate.
 An upgrade PR cannot change the `master` workflow used by its own pre-merge staging run;
@@ -113,14 +112,52 @@ Output validation checks pages on at most two processes, then runs the
 cross-version checks (search indexes, version switches, URL contract and the
 legacy redirect). All checks remain enabled. Stage timings are printed as
 `timing <stage>: <seconds>s`; nested timings are included in their parent
-duration and must not be added twice. The build and blocking browser tests share
-one runner and the same local site. That job carries the required `deploy` check
-name, avoiding a separate gate runner and its queue time. Its first step requires
-successful preparation, and all build and browser checks remain blocking.
-Publication also explicitly requires the browser step's success output, covering
-the full Chromium suite and focused Firefox/WebKit contracts. Visual captures remain advisory and publication
-alone receives write permission. For a test failure, rerun failed
-jobs after inspecting the cause; artifact names remain stable within the run.
+duration and must not be added twice. Each event uses at most two runners.
+
+- PRs run only the read-only `deploy` check.
+- A push to `master` runs one build. For documentation, the same runner publishes
+  the local site. For site code, the build uploads the site after the blocking
+  browser suite passes. A separate `publish` job downloads that artifact by ID.
+- Manual dispatches build the candidate in `deploy` and use the same separate
+  publisher. The publisher never checks out source or runs candidate scripts.
+
+Both the `master` and `publish` jobs have `contents: write`. The second runner
+lets maintainers retry publication without rebuilding. The master build retains
+write permission because it can publish documentation directly. Checkout does
+not persist credentials.
+
+For pull requests, `scripts/prose_only.py` checks changes since the merge base.
+For pushes to `master`, it compares the checkout to the source recorded in
+`asf-site:build-metadata/versions.json`, including any unpublished changes from
+cancelled runs. Archived source commits must still match. All paths require
+the validated site and Node checks to pass before publication.
+
+| Changes | Browser checks |
+| --- | --- |
+| Wording in existing English or Chinese Markdown under docs, blog, community or about | Skip browsers and visual captures when protected markup stays unchanged. |
+| Page additions, removals, headings, links, code blocks or component changes in those directories | Run once after a successful push publication. PRs build and validate without browsers. |
+| Site code, other mixed changes, unknown baselines or manual dispatches | Require browsers before publication. |
+
+The classifier compares component lines and bodies, so a release card elsewhere on
+the page does not disqualify a typo fix. A release note may include edits to
+`data/docs_nav.json` and updates to the literal page counts, removal counts and
+tree hashes in `DOCS_NAV_EXPECTED_STATS`. This combination uses post-publication
+checks. Any other change to the script requires browsers before publication.
+
+The same step checks added and modified Markdown for an increase in missing spaces
+after heading markers (`##` through `######`), mismatched column counts between
+pipe-delimited headers and separators, and unclosed top-level code fences.
+These errors stop the build and report the file and line. Existing counts are
+the baseline. Code examples are excluded from heading and table checks.
+
+Deferred browser checks run on the same runner after publishing to `asf-site`.
+The job summary records publication before those checks start. A failed suite
+marks the workflow red and leaves the site live. Inspect the Playwright report and fix or revert the source change on
+`master` as appropriate. Visual captures remain advisory. A newer push may
+cancel a superseded run, including unfinished post-publication checks. Rerunning a
+documentation job repeats the build and publication. For site code, rerun only
+the failed `publish` job while the artifact is available. For either push path,
+publication requires the original commit to still be the tip of `master`.
 
 ## SeaTunnel documentation versions
 

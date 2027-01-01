@@ -1,0 +1,198 @@
+name: Build and check site
+description: Stage, render, validate and run required checks in the calling job
+outputs:
+  browser_mode:
+    description: Whether browser tests block publication, run later or are skipped
+    value: ${{ steps.changes.outputs.browser_mode || 'block' }}
+  selection:
+    description: Versions in the site
+    value: ${{ env.MANUAL_SELECTION || steps.tools.outputs.selection }}
+  artifact_id:
+    description: Static site for the separate publisher, only after blocking browser checks
+    value: ${{ steps.bundle.outputs.artifact-id }}
+  e2e_result:
+    description: Outcome of the pre-publication browser step
+    value: ${{ steps.e2e.outcome }}
+runs:
+  using: composite
+  steps:
+    - name: Prepare automatic build in place
+      if: github.event_name != 'workflow_dispatch'
+      id: tools
+      shell: bash
+      run: |
+        python3 scripts/site_toolchain.py --github-output >> "$GITHUB_OUTPUT"
+        mkdir -p resolved/setup-site-tools
+        cp .github/actions/setup-site-tools/action.yml scripts/hugo_build.py scripts/browser_contracts.sh resolved/setup-site-tools/
+        selection="$(jq -er '[.versions[].id] | join(",")' versions.json)"
+        echo "selection=$selection" >> "$GITHUB_OUTPUT"
+        python3 scripts/versioning.py prepare --latest-sha "$(git rev-parse HEAD)" \
+          --select "$selection" --output resolved-versions.json
+    - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+      with:
+        go-version: ${{ env.MANUAL_GO_VERSION || steps.tools.outputs.go_version }}
+        cache: true
+    - name: Setup site tools
+      uses: ./resolved/setup-site-tools
+      with:
+        hugo-version: ${{ env.MANUAL_HUGO_VERSION || steps.tools.outputs.hugo_version }}
+    - name: Install WebP tools
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes --no-install-recommends webp
+    - name: Validate source and version tooling
+      env:
+        HUGO_CACHEDIR: ${{ runner.temp }}/hugo-check
+      shell: bash
+      run: |
+        python3 scripts/site_toolchain.py --check
+        bash dist/validate-links.sh
+        go mod download
+        # Run once per workflow; this job's Hugo cache is new, so module
+        # initialization is checked without a restored resource cache.
+        python3 scripts/update_oink.py --check-baseline
+        PYTHONDONTWRITEBYTECODE=1 \
+          python3 -m unittest discover -s scripts -p 'test_*.py' -v
+    - name: Compute archived stage fingerprints
+      if: github.event_name != 'workflow_dispatch'
+      id: stage-plan
+      shell: bash
+      run: |
+        # Stage keys cover staging inputs only; tests and upgrade tooling
+        # can change without discarding cached archived sources.
+        python3 scripts/version_cache.py plan \
+          --resolved-manifest resolved-versions.json \
+          --cache-dir "$RUNNER_TEMP/stage-cache" --output cache-plan.json
+        echo "key=$(jq -r .cacheKey cache-plan.json)" >> "$GITHUB_OUTPUT"
+        echo "prefix=$(jq -r .cachePrefix cache-plan.json)" >> "$GITHUB_OUTPUT"
+        mv resolved-versions.json cache-plan.json resolved/
+    - name: Select browser checks
+      id: changes
+      if: github.event_name != 'workflow_dispatch'
+      env:
+        PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      shell: bash
+      run: python3 scripts/prose_only.py >> "$GITHUB_OUTPUT"
+    - name: Cache Hugo resources
+      # Manual candidates start from an empty /tmp/hugo-resources and never
+      # read or write the shared resource cache.
+      if: github.event_name != 'workflow_dispatch'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ${{ env.HUGO_CACHEDIR }}
+        key: ${{ runner.os }}-hugo-${{ steps.tools.outputs.hugo_version }}-${{ hashFiles('resolved/setup-site-tools/action.yml') }}-${{ hashFiles('go.sum') }}
+        restore-keys: ${{ runner.os }}-hugo-${{ steps.tools.outputs.hugo_version }}-${{ hashFiles('resolved/setup-site-tools/action.yml') }}-
+    - name: Verify pinned OINK module
+      shell: bash
+      run: |
+        lscpu | sed -n '/^CPU(s):/p; /^Model name:/p'
+        test "$(go list -m -f '{{ .Path }}')" = "github.com/apache/hugegraph-doc"
+        test "$(go list -m all | wc -l)" -eq 2
+        test -z "$(go list -m -f '{{ with .Replace }}{{ .Path }}{{ end }}' github.com/pgsty/oink)"
+    - name: Restore archived stage cache
+      id: stage-cache
+      continue-on-error: true
+      # Manual candidates never read or write the shared stage cache.
+      if: github.event_name != 'workflow_dispatch'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ${{ runner.temp }}/stage-cache
+        key: ${{ runner.os }}-${{ steps.stage-plan.outputs.key }}
+        # A compatible cache is only transport: each stage must match its
+        # exact input key and pass stage validation before it is used.
+        restore-keys: ${{ runner.os }}-${{ steps.stage-plan.outputs.prefix }}
+    - name: Build and validate all selected versions
+      env:
+        OINK_PYTHON: python3
+        EVENT_NAME: ${{ github.event_name }}
+        PREFIX: ${{ env.MANUAL_ARTIFACT_PREFIX || 'production' }}
+        SITE_ORIGIN: ${{ env.MANUAL_SITE_ORIGIN || env.PRODUCTION_ORIGIN }}
+        HISTORICAL_ORIGIN: ${{ env.MANUAL_HISTORICAL_ORIGIN || env.PRODUCTION_ORIGIN }}
+      shell: bash
+      run: |
+        # Pull requests and pushes must reproduce the stage keys prepared by
+        # the local planner, which also select the shared cache. A manual
+        # candidate may change stage inputs (go.mod, staging code, navigation)
+        # relative to master's planner, never uses that cache and therefore
+        # plans its own keys. Source SHA, toolchain, selection, manifest
+        # entries (versions.json entry changes require updating master or a
+        # staging bridge first), origins and publication target still come
+        # from the trusted plan for manual dispatches.
+        expected=()
+        if [[ "$EVENT_NAME" != workflow_dispatch ]]; then
+          expected=(--expected-plan resolved/cache-plan.json)
+        fi
+        python3 scripts/version_cache.py plan \
+          --resolved-manifest resolved/resolved-versions.json \
+          --cache-dir "$RUNNER_TEMP/stage-cache" --output "$RUNNER_TEMP/cache-plan.json" \
+          "${expected[@]}"
+        extra=()
+        if [[ "$PREFIX" == staging ]]; then
+          extra+=(--asf-profile oink --asf-whoami asf-staging-oink)
+        fi
+        python3 scripts/build_versions.py \
+          --resolved-manifest resolved/resolved-versions.json \
+          --plan "$RUNNER_TEMP/cache-plan.json" --cache-dir "$RUNNER_TEMP/stage-cache" \
+          --stages "$RUNNER_TEMP/stages" \
+          --site-origin "$SITE_ORIGIN" --historical-origin "$HISTORICAL_ORIGIN" \
+          --workers 2 --output "$RUNNER_TEMP/public-site" "${extra[@]}"
+    - name: Verify rendered download contracts
+      env:
+        DOWNLOAD_PUBLIC_DIR: ${{ runner.temp }}/public-site
+      shell: bash
+      run: python3 -m unittest scripts.test_download_data.DownloadDataTest.test_rendered_download_pages_have_verified_rows -v
+    - name: Save validated stage cache
+      # Only an exact hit skips saving; stages were recorded after their own
+      # validation and the combined site has passed every validator above.
+      if: github.event_name != 'workflow_dispatch' && steps.stage-cache.outputs.cache-hit != 'true'
+      continue-on-error: true
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ${{ runner.temp }}/stage-cache
+        key: ${{ runner.os }}-${{ steps.stage-plan.outputs.key }}
+    - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      with:
+        node-version: "24"
+        cache: npm
+        cache-dependency-path: tests/e2e/package-lock.json
+    - name: Install test dependencies
+      working-directory: tests/e2e
+      shell: bash
+      run: npm ci
+    - name: Run non-browser checks
+      if: steps.changes.outputs.browser_mode == 'skip' || steps.changes.outputs.browser_mode == 'defer'
+      working-directory: tests/e2e
+      shell: bash
+      run: npm run test:unit
+    - name: Run blocking browser contracts
+      if: steps.changes.outputs.browser_mode != 'skip' && steps.changes.outputs.browser_mode != 'defer'
+      id: e2e
+      env:
+        SITE_ROOT: ${{ runner.temp }}/public-site
+        EXPECTED_VERSIONS: ${{ env.MANUAL_SELECTION || steps.tools.outputs.selection }}
+      shell: bash
+      run: bash resolved/setup-site-tools/browser_contracts.sh test:ci
+    - name: Upload E2E report
+      if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+      with:
+        name: playwright-report-${{ github.run_id }}-${{ github.run_attempt }}
+        path: |
+          tests/e2e/playwright-report
+          tests/e2e/test-results
+          tests/e2e/playwright-compat-report
+          tests/e2e/test-results-compat
+        retention-days: 7
+        if-no-files-found: warn
+    - name: Upload publishable site
+      id: bundle
+      if: github.event_name != 'pull_request' && steps.e2e.outcome == 'success'
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+      with:
+        name: hugegraph-site-${{ env.MANUAL_ARTIFACT_PREFIX || 'production' }}-${{ github.run_id }}
+        path: ${{ runner.temp }}/public-site
+        include-hidden-files: true
+        retention-days: 7
+        if-no-files-found: error
+        overwrite: true

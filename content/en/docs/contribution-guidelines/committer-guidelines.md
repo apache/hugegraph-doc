@@ -23,23 +23,19 @@ weight: 5
 > [!TIP]
 > **Combined `[VOTE]` is now the recommended default.** You no longer need to send a separate `[DISCUSS]` thread before `[VOTE]`—include the contribution summary, links, and optional candidate intro directly in the `[VOTE]` email. A separate `[DISCUSS]` thread is optional when extra pre-alignment is useful.
 
-```mermaid
-flowchart TD
-    S0["0. Confirm consent privately"] --> S1["1. Send combined [VOTE] to private@"]
-    S1 --> G1{"Open >= 72h, >= 3 PMC +1, no -1 veto?"}
-    G1 -->|Yes| S2["2. Post [RESULTS][VOTE] to private@"]
-    S2 --> S3["3. Send INVITE from personal @apache.org mail (To: candidate, Cc: private@)"]
-    S3 --> S4["4. Candidate replies to accept (check Reply All includes private@)"]
-    S4 --> B{"Existing ICLA / Apache ID?"}
-    B -->|"A.1 Has Apache ID"| S5A["Verify ID; PMC adds in Whimsy Roster"]
-    B -->|"A.2 Has ICLA, no ID"| S5B["PMC Chair / ASF Member submits acreq.cgi"]
-    B -->|"B. No ICLA"| S5C["Candidate sends signed ICLA to secretary@ only"]
-    S5B --> N["Wait for [NOTICE] Account created"]
-    S5C --> N
-    N --> S5A
-    S5A --> S6["6. Send WELCOME (link GitHub at boxer + 2FA)"]
-    S6 --> S7["7. PMC sends [ANNOUNCE] to dev@"]
-    S7 --> S8["8. Sync website roster snapshot"]
+```text {lineNos=false}
+0. Confirm consent privately
+   → 1. [VOTE] (combined discussion + vote, private@, ≥ 72h, ≥ 3 PMC +1)
+   → 2. [RESULTS][VOTE] (new thread on private@, PASSED & closed)
+   → 3. INVITE (personal @apache.org → candidate, Cc: private@)
+   → 4. ACCEPT (ensure Reply All includes private@; A.2 also Cc Chair)
+        ├─ A.1 Has Apache ID        → skip to Step 5
+        ├─ A.2 ICLA on file, no ID  → Chair / Member acreq.cgi → Step 5
+        └─ B.  No ICLA              → email secretary@ only    → Step 5
+   → 5. Whimsy Roster (any PMC member adds <apache-id> as Committer)
+   → 6. WELCOME (remind GitHub link at boxer + 2FA)
+   → 7. [ANNOUNCE] (PMC → dev@hugegraph.apache.org)
+   → 8. Sync website roster (scripts/community_roster.py refresh)
 ```
 
 ## End-to-End Quick Checklist
@@ -72,7 +68,7 @@ flowchart TD
    - When an **ICLA is already on file with no Apache ID** (branch A.2), the account must be requested **separately** via `acreq.cgi`.
    - Before graduation, podlings had no PMC Chair, so an ASF Member / IPMC Chair had to act. Post-graduation, **HugeGraph has its own PMC Chair** (find the current Chair on [Whimsy Committee Roster](https://whimsy.apache.org/roster/committee/hugegraph)). Ask the Chair (or an ASF Member) to submit `acreq.cgi`, then **any** HugeGraph PMC member can add the created ID in Whimsy Roster.
 4. **Always include Section A (A.1 / A.2 / A.3) in `INVITE`.** Contributors to other ASF projects may already have an Apache ID or an ICLA on file. Including Section A avoids redundant ICLA filings and follow-up confusion.
-5. **ICLA signature rules.** Accepted: hand-drawn/handwritten signature in PDF (or printed & scanned) or GPG detached signature (`gpg --armor --detach-sign icla.pdf` → `icla.pdf.asc`, with public key uploaded to a public keyserver). **Not accepted:** typed stylized fonts, DocuSign, postal mail, or fax.
+5. **ICLA signature rules.** Accepted: electronic hand-drawn/graphic signature, **DocuSign**, or **GPG detached signature** (`gpg --armor --detach-sign icla.pdf` → `icla.pdf.asc`; attach **both** `icla.pdf` and `icla.pdf.asc` in the same email and upload the public key to `keyserver.ubuntu.com`). **Not accepted:** typing your name in the signature field (regardless of font), **printing and scanning**, postal mail, fax, zip archives, or links to files. Send from the email address listed in the document.
 6. **Plain text & readable names.** Use **plain text** for ASF mailing lists so formatting renders cleanly on `lists.apache.org`, and use readable names (e.g., `Simon Jay`) instead of raw IDs (e.g., `simon321`).
 7. **The PMC sends `[ANNOUNCE]`, not the candidate.** After account setup and Whimsy roster updates, the PMC posts `[ANNOUNCE] New Committer: xxx` to `dev@hugegraph.apache.org`, and the new committer is encouraged to reply and introduce themselves.
 8. **Keep docs & roster current.** Sync `data/community/roster.json` after Whimsy updates, and update this guide when ASF procedures change.
@@ -367,8 +363,8 @@ After accepting, the candidate should subscribe to `dev@hugegraph.apache.org` (s
 
 1. Download the [ICLA PDF](https://www.apache.org/licenses/icla.pdf).
 1. Fill in all fields in English: **Full name** (given then family name, or check box if reversed), optional **Public name**, complete **Postal Address**, **Country**, **E-mail**, unique **preferred Apache id(s)** (check https://people.apache.org/committer-index.html), **notify project** (`Apache HugeGraph`), and **Date** (`YYYY-MM-DD`).
-1. Sign using a **handwritten/hand-drawn signature** in PDF (or print & scan), or a **GPG detached signature** (`gpg --armor --detach-sign icla.pdf` → `icla.pdf.asc`, public key uploaded to a keyserver). **Typed stylized fonts, DocuSign, postal mail, and fax are not accepted.**
-1. Email the signed file **solely to `secretary@apache.org`** (**do NOT CC `private@`, `dev@`, or any individual**).
+1. Sign electronically using a **hand-drawn/graphic signature**, **DocuSign**, or a **GPG detached signature** (`gpg --armor --detach-sign icla.pdf` → `icla.pdf.asc`, with the public key uploaded to `keyserver.ubuntu.com`—do **not** email your public key). **Typing your name (any font), printing and scanning, postal mail, fax, zip archives, and links to files are not accepted.**
+1. Email from the **exact email address listed in the ICLA**, solely to `secretary@apache.org` (**do NOT CC `private@`, `dev@`, or any individual**). Attach `icla.pdf`—and for the GPG option, attach **both** `icla.pdf` **and** `icla.pdf.asc` in the same email.
 {.steps}
 
 ```text {lineNos=false}
@@ -449,7 +445,7 @@ Click "Add" -> add <apache-id> as Committer.
 Once the account exists, the new committer completes setup:
 
 1. Set/reset password at https://id.apache.org/reset/enter (new accounts).
-1. Review/update personal profile at https://whimsy.apache.org/roster/committer/<apache-id>.
+1. Review/update personal profile at `https://whimsy.apache.org/roster/committer/<apache-id>`.
 1. Link GitHub account at https://gitbox.apache.org/boxer (**requires GitHub 2FA**).
 1. Confirm `<apache-id>` appears in the HugeGraph committers section of [Whimsy Committee Roster](https://whimsy.apache.org/roster/committee/hugegraph)—otherwise GitHub write access will not take effect.
 1. *(Optional)* Apply for a free JetBrains license at https://www.jetbrains.com/shop/eform/apache.

@@ -23,23 +23,19 @@ weight: 5
 > [!TIP]
 > **推荐直接合并讨论与投票到一个 `[VOTE]` 线程。** 现在无需强制先发 `[DISCUSS]` 再发 `[VOTE]`——直接在 `[VOTE]` 邮件中写清贡献汇总、链接和可选简介即可。仅在需要提前对齐或存在潜在分歧时，再按需单开 `[DISCUSS]`。
 
-```mermaid
-flowchart TD
-    S0["0. 私下确认候选人意愿"] --> S1["1. 发合并 [VOTE] 到 private@"]
-    S1 --> G1{"满 72h、>= 3 PMC +1、无 -1？"}
-    G1 -->|通过| S2["2. 发 [RESULTS][VOTE] 到 private@"]
-    S2 --> S3["3. 用个人 @apache.org 邮箱发 INVITE（To: 候选人，Cc: private@）"]
-    S3 --> S4["4. 候选人回复接受（检查是否 Reply All 抄送 private@）"]
-    S4 --> B{"已有 ICLA / Apache ID？"}
-    B -->|"A.1 已有 Apache ID"| S5A["PMC 成员直接在 Whimsy Roster 添加"]
-    B -->|"A.2 已有 ICLA 无账号"| S5B["PMC Chair / ASF Member 提交 acreq.cgi"]
-    B -->|"B. 无 ICLA"| S5C["候选人单独发签名 ICLA 给 secretary@"]
-    S5B --> N["等待 [NOTICE] Account created"]
-    S5C --> N
-    N --> S5A
-    S5A --> S6["6. 发 WELCOME（提醒到 boxer 绑定 GitHub + 2FA）"]
-    S6 --> S7["7. PMC 发 [ANNOUNCE] 到 dev@"]
-    S7 --> S8["8. 同步官网成员快照"]
+```text {lineNos=false}
+0. 私下确认候选人意愿
+   → 1. [VOTE]（讨论与投票合并，private@，≥ 72h，≥ 3 PMC +1）
+   → 2. [RESULTS][VOTE]（private@ 新线程，宣布 PASSED & closed）
+   → 3. INVITE（个人 @apache.org 邮箱 → 候选人，Cc: private@）
+   → 4. ACCEPT（确认 Reply All 包含 private@；A.2 同步 Cc Chair）
+        ├─ A.1 已有 Apache ID     → 直接进入步骤 5
+        ├─ A.2 已有 ICLA 无 ID    → Chair / Member acreq.cgi → 步骤 5
+        └─ B.  无 ICLA            → 单独发 secretary@        → 步骤 5
+   → 5. Whimsy Roster（任意 PMC 成员添加 <apache-id> 为 Committer）
+   → 6. WELCOME（提醒在 boxer 绑定 GitHub + 2FA）
+   → 7. [ANNOUNCE]（PMC → dev@hugegraph.apache.org）
+   → 8. 同步官网成员快照（scripts/community_roster.py refresh）
 ```
 
 ## 端到端速查表（人 / Agent 通用）
@@ -72,7 +68,7 @@ flowchart TD
    - **已有 ICLA 但无账号（分支 A.2）**：必须单独通过 `acreq.cgi` 申请账号。
    - 毕业前 podling 没有自己的 PMC Chair，只能找 ASF Member / IPMC Chair；**毕业后 HugeGraph 有了自己的 PMC Chair**（在 [Whimsy Committee Roster](https://whimsy.apache.org/roster/committee/hugegraph) 可查当前 Chair）。请 Chair（或 ASF Member）提交 `acreq.cgi` 后，**任意** HugeGraph PMC 成员即可在 Whimsy Roster 将其加入 committers。
 4. **`INVITE` 必须保留 A 段（A.1 / A.2 / A.3）。** 参与过其他 ASF 项目的候选人可能已有 Apache ID 或已签过 ICLA，保留 A 段可避免重复签表或卡住。
-5. **ICLA 签名要求。** 接受：**PDF 手写/手绘签名**（或打印扫描）及 **GPG 分离签名**（`gpg --armor --detach-sign icla.pdf` 生成 `.asc` 并上传公钥至公钥服务器）；**不接受**纯花体字打字、DocuSign、邮寄或传真。
+5. **ICLA 签名要求。** 接受：电子**手绘/图形签名**、**DocuSign**，或 **GPG 分离签名**（`gpg --armor --detach-sign icla.pdf` 生成 `icla.pdf.asc`；必须在同一封邮件中同时附上 `icla.pdf` **和** `icla.pdf.asc`，并将公钥上传至 `keyserver.ubuntu.com`）。**不接受：** 直接打字输入姓名（无论任何字体）、**打印后扫描**、邮寄、传真、压缩包或文件链接。须使用文档中所填的邮箱地址发送。
 6. **纯文本与可读人名。** 给 ASF 邮件列表发信尽量使用**纯文本**模式，正文使用可读人名（如 `Simon Jay`），避免直接用不易读的 ID。
 7. **`[ANNOUNCE]` 由 PMC 发布，而不是候选人本人。** 账号与 Whimsy 授权完成后，由 PMC 发 `[ANNOUNCE] New Committer: xxx` 至 `dev@hugegraph.apache.org`，再鼓励候选人回复自我介绍。
 8. **同步更新文档与成员快照。** 流程有变化或新增 Committer 后，及时同步本指南与官网 `data/community/roster.json`。
@@ -367,8 +363,8 @@ Best,
 
 1. 下载 [ICLA PDF](https://www.apache.org/licenses/icla.pdf)。
 1. 全英文填写：**Full name**（名在前、姓在后，或勾选复选框）、可选 **Public name**、完整英文 **Postal Address**、**Country**、**E-mail**、唯一 **preferred Apache id(s)**（在 https://people.apache.org/committer-index.html 查重）、**notify project**（填 `Apache HugeGraph`）与 **Date**（`YYYY-MM-DD`）。
-1. 签名须为 **PDF 手写/手绘签名**（或打印扫描），或 **GPG 分离签名**（`gpg --armor --detach-sign icla.pdf` 生成 `.asc` 并上传公钥至公钥服务器）。**不接受纯花体字打字、DocuSign、邮寄或传真。**
-1. 将签名后的文件**仅发送给 `secretary@apache.org`**（**严禁抄送 `private@`、`dev@` 或任何个人**）。
+1. 签名须为电子**手绘/图形签名**、**DocuSign**，或 **GPG 分离签名**（`gpg --armor --detach-sign icla.pdf` 生成 `icla.pdf.asc`，并将公钥上传至 `keyserver.ubuntu.com`，**不要**把公钥发给 Apache）。**不接受直接打字输入姓名（无论字体）、打印后扫描、邮寄、传真、压缩包或文件链接。**
+1. 须使用 **ICLA 中填写的邮箱地址**，**仅发送给 `secretary@apache.org`**（**严禁抄送 `private@`、`dev@` 或任何个人**）。附件放入 `icla.pdf`；如使用 GPG 签名，必须**在同一封邮件中同时附上 `icla.pdf` 和 `icla.pdf.asc`**。
 {.steps}
 
 ```text {lineNos=false}
@@ -449,7 +445,7 @@ https://whimsy.apache.org/roster/committee/hugegraph
 账号创建后，新 Committer 完成环境配置：
 
 1. 重置/设置密码：https://id.apache.org/reset/enter（新账号）。
-1. 更新个人信息：https://whimsy.apache.org/roster/committer/<apache-id>。
+1. 更新个人信息：`https://whimsy.apache.org/roster/committer/<apache-id>`。
 1. 绑定 GitHub 账号：https://gitbox.apache.org/boxer（**需先开启 GitHub 2FA**）。
 1. 确认 `<apache-id>` 已出现在 [Whimsy Committee Roster](https://whimsy.apache.org/roster/committee/hugegraph) 的 Committers 列表中，否则仓库写权限不会生效。
 1. *（可选）* 申请免费 JetBrains 授权：https://www.jetbrains.com/shop/eform/apache。

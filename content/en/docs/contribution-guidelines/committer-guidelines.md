@@ -189,13 +189,13 @@ Once **≥ 72 hours** have passed with **≥ 3 binding `+1` votes** and no unres
 >
 > The result is as follows:
 >
-> +1: <X> binding, <Y> non-binding
+> +1: <X> binding
 > - Name 1
 > - Name 2
 > - Name 3
 >
-> +0: <X> binding, <Y> non-binding
-> -1: <X> binding, <Y> non-binding
+> +0: <X>
+> -1: <X>
 >
 > Vote thread:
 > https://lists.apache.org/thread/<vote-thread-id>
@@ -209,7 +209,7 @@ Once **≥ 72 hours** have passed with **≥ 3 binding `+1` votes** and no unres
 {{< /tab >}}
 {{< /tabs >}}
 
-*(Use the canonical `https://lists.apache.org/thread/<id>` permalink. If there were `+0`, `-1`, or non-binding votes, list their counts clearly.)*
+*(Use the canonical `https://lists.apache.org/thread/<id>` permalink. If there were `+0` or `-1` votes, list their counts clearly.)*
 
 ---
 

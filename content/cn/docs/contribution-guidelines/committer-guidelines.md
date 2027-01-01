@@ -189,13 +189,13 @@ weight: 5
 >
 > The result is as follows:
 >
-> +1: <X> binding, <Y> non-binding
+> +1: <X> binding
 > - Name 1
 > - Name 2
 > - Name 3
 >
-> +0: <X> binding, <Y> non-binding
-> -1: <X> binding, <Y> non-binding
+> +0: <X>
+> -1: <X>
 >
 > Vote thread:
 > https://lists.apache.org/thread/<vote-thread-id>
@@ -209,7 +209,7 @@ weight: 5
 {{< /tab >}}
 {{< /tabs >}}
 
-*（请使用规范的 `https://lists.apache.org/thread/<id>` 链接。如有 `+0`、`-1` 或 non-binding 票，请明确列出。）*
+*（请使用规范的 `https://lists.apache.org/thread/<id>` 链接。如有 `+0` 或 `-1` 票，请明确列出。）*
 
 ---
 

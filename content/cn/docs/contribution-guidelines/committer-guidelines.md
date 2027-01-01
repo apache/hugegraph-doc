@@ -71,7 +71,7 @@ weight: 5
 
 ## 步骤 1：发起讨论、提名与投票（`[VOTE]`）
 
-任何 HugeGraph PMC 成员均可直接在 `private@hugegraph.apache.org` 发起合并讨论与投票的 `[VOTE]` 线程，附上贡献摘要、可验证链接及可选的候选人简介：
+任何 HugeGraph PMC 成员均可直接在 `private@hugegraph.apache.org` 发起合并讨论与投票的 `[VOTE]` 线程。发起方式可在 **`lists.apache.org`（Pony Mail）网页端** 或 **个人邮箱（如绑定 `@apache.org` 的 Gmail）** 之间按个人习惯选择；但请注意网页版存在额外限制（例如 `To:` 锁定为当前邮件组、仅支持纯文本且不支持附件）。邮件中请附上贡献摘要、可验证链接及可选的候选人简介：
 
 > [!EXAMPLE] 提名与投票邮件（`[VOTE]`）
 > - **To:** `private@hugegraph.apache.org`

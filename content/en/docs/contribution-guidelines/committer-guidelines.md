@@ -71,7 +71,7 @@ weight: 5
 
 ## Step 1: Start Discussion, Nomination & Vote (`[VOTE]`)
 
-Any HugeGraph PMC member can initiate a committer nomination directly on `private@hugegraph.apache.org`. Include the candidate's contribution summary, verifiable links, and (optionally) a brief self-introduction.
+Any HugeGraph PMC member can initiate a committer nomination directly on `private@hugegraph.apache.org`. You can send it via either the **`lists.apache.org` (Pony Mail) web UI** or a **personal email client** (e.g., Gmail configured with your `@apache.org` address)—choose whichever you prefer, but note that the web UI has extra restrictions (e.g., `To:` is locked to the mailing list, plain-text only, and no attachments). Include the candidate's contribution summary, verifiable links, and (optionally) a brief self-introduction.
 
 > [!EXAMPLE] Nomination & Vote Email (`[VOTE]`)
 > - **To:** `private@hugegraph.apache.org`

@@ -369,6 +369,12 @@ xxx
 
 > 完整提交规则见 [ASF 贡献者协议提交说明](https://www.apache.org/licenses/contributor-agreements.html#submitting)。
 
+> [!DETAILS]- FAQ：ICLA 常见被退回原因
+> - **`Postal Address` 不完整**：需写明街道、楼栋、单元/门牌号。
+> - **`Public name` 无效**：须为真实可读人名，不要填 ID 或昵称。
+> - **签名不符合要求**：打字输入姓名（任何字体）、打印后扫描，或使用 GPG 签名却漏附 `icla.pdf.asc`，都会被退回。
+> - **发件邮箱不一致**：必须使用 ICLA 表单中填写的同一邮箱发送。
+
 备案完成后，ASF Secretary 会回复候选人并通知 `private@hugegraph.apache.org`（若填写了 `preferred Apache id`，会一并代为申请账号）。
 
 ---

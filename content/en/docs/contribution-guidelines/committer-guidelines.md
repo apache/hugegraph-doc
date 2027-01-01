@@ -369,6 +369,12 @@ xxx
 
 > See the [ASF contributor agreement submission guide](https://www.apache.org/licenses/contributor-agreements.html#submitting) for complete rules.
 
+> [!DETAILS]- FAQ: Common ICLA rejection reasons
+> - **Incomplete `Postal Address`:** Must include street, building, and unit/apartment number.
+> - **Invalid `Public name`:** Must be a real readable name, not a user ID or nickname.
+> - **Invalid signature:** Typing your name in any font, printing/scanning, or omitting the matching `icla.pdf.asc` for GPG submissions will be rejected.
+> - **Mismatched sender address:** Send the email from the exact address listed inside the ICLA form.
+
 When recorded, the ASF Secretary replies to the candidate and notifies `private@hugegraph.apache.org` (and requests the new account automatically when `preferred Apache id` was supplied).
 
 ---

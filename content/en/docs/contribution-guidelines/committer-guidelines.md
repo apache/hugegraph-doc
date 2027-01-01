@@ -532,12 +532,9 @@ On behalf of the Apache HugeGraph PMC
 
 ## Step 8: Update Governance & Website Roster
 
-Since Apache HugeGraph graduated in January 2026, governance information is maintained in ASF committee/project data rather than Incubator clutch pages:
+Since Apache HugeGraph graduated in January 2026, adding a committer **no longer requires manual SVN edits** (such as Incubator clutch XML pages). Adding the ID in [Whimsy Committee Roster](https://whimsy.apache.org/roster/committee/hugegraph) updates LDAP and feeds [ASF Committee data for HugeGraph](https://projects.apache.org/committee.html?hugegraph) automatically.
 
-- [ASF Committee data for HugeGraph](https://projects.apache.org/committee.html?hugegraph)
-- [Whimsy Committee Roster page](https://whimsy.apache.org/roster/committee/hugegraph)
-
-To refresh the visitor-facing team list snapshot in `apache/hugegraph-doc` (see `scripts/community_roster.md`):
+To update the website community page (`/community/`) in `apache/hugegraph-doc` (see `scripts/community_roster.md`), optionally add the human-reviewed GitHub `login` and numeric `user_id` to `data/community/github-map.json`, then run:
 
 ```bash {lineNos=false}
 python3 scripts/community_roster.py refresh

@@ -532,12 +532,9 @@ On behalf of the Apache HugeGraph PMC
 
 ## 步骤 8：更新治理信息与官网成员快照
 
-Apache HugeGraph 已于 2026 年 1 月毕业，治理信息不再通过 Incubator clutch 页面维护，而是通过 ASF committee/project 数据维护：
+Apache HugeGraph 已于 2026 年 1 月毕业，新增 Committer **不再需要手动修改 SVN 文件**（如孵化器状态 XML 页）。在 [Whimsy Committee Roster](https://whimsy.apache.org/roster/committee/hugegraph) 添加后，LDAP 与 [HugeGraph 的 ASF Committee 页面](https://projects.apache.org/committee.html?hugegraph) 会自动同步。
 
-- [HugeGraph 的 ASF Committee 页面](https://projects.apache.org/committee.html?hugegraph)
-- [Whimsy Committee Roster 页面](https://whimsy.apache.org/roster/committee/hugegraph)
-
-刷新官网社区成员快照（参见 `scripts/community_roster.md`）：
+同步更新 `apache/hugegraph-doc` 官网社区页面（`/community/`，参见 `scripts/community_roster.md`）：如需展示 GitHub 链接与头像，可先在 `data/community/github-map.json` 中人工核对补充 `login` 与数字 `user_id`，再执行：
 
 ```bash {lineNos=false}
 python3 scripts/community_roster.py refresh

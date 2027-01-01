@@ -40,7 +40,7 @@ weight: 5
 8. 同步官网成员快照（scripts/community_roster.py refresh）
 ```
 
-## 端到端速查表（人 / Agent 通用）
+## 端到端速查表
 
 | 步骤 | 执行人 | 渠道 / 工具 | 操作内容 | 推进条件 / 权限 |
 | --- | --- | --- | --- | --- |
@@ -58,7 +58,7 @@ weight: 5
 ## 核心注意事项（避坑清单）
 
 > [!WARNING]
-> **人或 Agent 最容易踩的三个坑：**
+> **最容易踩的三个坑：**
 > 1. **在 `lists.apache.org` 网页端发 `INVITE`** — 网页端 `To:` 固定为 `private@hugegraph.apache.org`，候选人不在邮件组里根本收不到。`INVITE` 必须用个人 `@apache.org` 邮箱发（`To: <候选人邮箱>`，`Cc: private@hugegraph.apache.org`）。
 > 2. **抄送或转发 ICLA 邮件/PDF** — ICLA 含个人隐私信息（PII：法定姓名、住址、签名），只能**单独发给 `secretary@apache.org`**，严禁抄送 `private@`、`dev@` 或提交至 GitHub。
 > 3. **误以为普通 PMC 成员都能提 `acreq.cgi`** — `https://whimsy.apache.org/officers/acreq.cgi` 使用 `Basic realm="ASF Committers with extra karma"`，严格限定仅 **PMC Chair 或 ASF Member** 可访问提交。

@@ -58,7 +58,7 @@ Prerequisite: confirm consent privately before starting Step 1.
 ## Key Rules & Common Pitfalls
 
 > [!WARNING]
-> **Three mistakes that trip up humans and agents most often:**
+> **Three common mistakes to avoid:**
 > 1. **Sending `INVITE` via the `lists.apache.org` web UI** — its `To:` field is locked to `private@hugegraph.apache.org`, and the candidate is not subscribed to `private@`. Always send `INVITE` from a personal `@apache.org` mail client (`To: <candidate-email>`, `Cc: private@hugegraph.apache.org`).
 > 2. **CC'ing or forwarding ICLA emails/PDFs** — ICLAs contain PII (legal name, address, signature). They must be sent **solely** to `secretary@apache.org`, never to `private@`, `dev@`, or GitHub.
 > 3. **Assuming any PMC member can submit `acreq.cgi`** — `https://whimsy.apache.org/officers/acreq.cgi` enforces `Basic realm="ASF Committers with extra karma"` and is restricted to **PMC Chairs and ASF Members**.

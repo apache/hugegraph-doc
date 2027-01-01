@@ -37,7 +37,7 @@ weight: 5
 | 5. Account & Roster | Chair/Member (`acreq`) + PMC (`roster`) | `A.1` has ID → Roster; `A.2` has ICLA → `acreq.cgi`; `B` no ICLA → `secretary@` | `acreq.cgi`: **Chair/Member only**; Roster: any PMC |
 | 6. `WELCOME` | PMC member | `To: private@, <id>@apache.org` | Remind GitHub link at `boxer` (2FA required) |
 | 7. `[ANNOUNCE]` | **PMC** | `To: dev@hugegraph.apache.org` | Candidate replies to introduce themselves |
-| 8. Governance Sync | Maintainer / PMC | `apache/hugegraph-doc`: `github-map.json` + `community_roster.py refresh` | No manual SVN edits needed for TLP committers |
+| 8. Governance Sync | Maintainer / PMC | `apache/hugegraph-doc`: `github-map.json` + `community_roster.py refresh` | Whimsy syncs LDAP & ASF data automatically |
 {.expand}
 
 ## Key Rules & Common Pitfalls
@@ -517,7 +517,7 @@ On behalf of the Apache HugeGraph PMC
 
 ## Step 8: Update Governance & Website Roster
 
-Since Apache HugeGraph graduated in January 2026, adding a committer **no longer requires manual SVN edits** (such as Incubator clutch XML pages). Adding the ID in [Whimsy Committee Roster](https://whimsy.apache.org/roster/committee/hugegraph) updates LDAP and feeds [ASF Committee data for HugeGraph](https://projects.apache.org/committee.html?hugegraph) automatically.
+Adding the ID in [Whimsy Committee Roster](https://whimsy.apache.org/roster/committee/hugegraph) automatically syncs LDAP and [ASF Committee data for HugeGraph](https://projects.apache.org/committee.html?hugegraph).
 
 To update the website community page (`/community/`) in `apache/hugegraph-doc` (see `scripts/community_roster.md`), optionally add the human-reviewed GitHub `login` and numeric `user_id` to `data/community/github-map.json`, then run:
 

@@ -37,7 +37,7 @@ weight: 5
 | 5. 建号与授权 | Chair/Member（`acreq`）+ PMC（`roster`） | `A.1` 有 ID → Roster；`A.2` 有 ICLA → `acreq.cgi`；`B` 无 ICLA → `secretary@` | `acreq.cgi` 仅 **Chair/Member**；Roster 任意 PMC |
 | 6. `WELCOME` | PMC 成员 | `To: private@, <id>@apache.org` | 提醒在 `boxer` 绑定 GitHub（需 2FA） |
 | 7. `[ANNOUNCE]` | **PMC** | `To: dev@hugegraph.apache.org` | 鼓励新 Committer 回复自我介绍 |
-| 8. 治理信息同步 | 维护者 / PMC | `apache/hugegraph-doc`：`github-map.json` + `community_roster.py refresh` | 毕业后无需手动改 SVN 文件 |
+| 8. 治理信息同步 | 维护者 / PMC | `apache/hugegraph-doc`：`github-map.json` + `community_roster.py refresh` | Whimsy 自动同步 LDAP 与 ASF 数据 |
 {.expand}
 
 ## 核心注意事项（避坑清单）
@@ -517,7 +517,7 @@ On behalf of the Apache HugeGraph PMC
 
 ## 步骤 8：更新治理信息与官网成员快照
 
-Apache HugeGraph 已于 2026 年 1 月毕业，新增 Committer **不再需要手动修改 SVN 文件**（如孵化器状态 XML 页）。在 [Whimsy Committee Roster](https://whimsy.apache.org/roster/committee/hugegraph) 添加后，LDAP 与 [HugeGraph 的 ASF Committee 页面](https://projects.apache.org/committee.html?hugegraph) 会自动同步。
+在 [Whimsy Committee Roster](https://whimsy.apache.org/roster/committee/hugegraph) 添加后，LDAP 与 [HugeGraph 的 ASF Committee 页面](https://projects.apache.org/committee.html?hugegraph) 会自动同步。
 
 同步更新 `apache/hugegraph-doc` 官网社区页面（`/community/`，参见 `scripts/community_roster.md`）：如需展示 GitHub 链接与头像，可先在 `data/community/github-map.json` 中人工核对补充 `login` 与数字 `user_id`，再执行：
 

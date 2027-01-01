@@ -37,7 +37,7 @@ weight: 5
 | 5. Account & Roster | Chair/Member (`acreq`) + PMC (`roster`) | `A.1` has ID → Roster; `A.2` has ICLA → `acreq.cgi`; `B` no ICLA → `secretary@` | `acreq.cgi`: **Chair/Member only**; Roster: any PMC |
 | 6. `WELCOME` | PMC member | `To: private@, <id>@apache.org` | Remind GitHub link at `boxer` (2FA required) |
 | 7. `[ANNOUNCE]` | **PMC** | `To: dev@hugegraph.apache.org` | Candidate replies to introduce themselves |
-| 8. Governance Sync | Maintainer / PMC | `apache/hugegraph-doc`: `github-map.json` + `community_roster.py refresh` | Whimsy syncs LDAP & ASF data automatically |
+| 8. Governance Sync | Maintainer / PMC | [hugegraph-doc](https://github.com/apache/hugegraph-doc): `github-map.json` + `community_roster.py refresh` | Whimsy syncs LDAP & ASF data automatically |
 {.expand}
 
 ## Key Rules & Common Pitfalls
@@ -525,7 +525,7 @@ On behalf of the Apache HugeGraph PMC
 
 Adding the ID in [Whimsy Committee Roster](https://whimsy.apache.org/roster/committee/hugegraph) automatically syncs LDAP and [ASF Committee data for HugeGraph](https://projects.apache.org/committee.html?hugegraph).
 
-To update the website community page (`/community/`) in `apache/hugegraph-doc` (see `scripts/community_roster.md`), optionally add the human-reviewed GitHub `login` and numeric `user_id` to `data/community/github-map.json`, then run:
+To update the website community page ([`/community/`](https://hugegraph.apache.org/community/)) in [apache/hugegraph-doc](https://github.com/apache/hugegraph-doc) (see [scripts/community_roster.md](https://github.com/apache/hugegraph-doc/blob/master/scripts/community_roster.md)), optionally add the human-reviewed GitHub `login` and numeric `user_id` to [data/community/github-map.json](https://github.com/apache/hugegraph-doc/blob/master/data/community/github-map.json), then run:
 
 ```bash {lineNos=false}
 python3 scripts/community_roster.py refresh

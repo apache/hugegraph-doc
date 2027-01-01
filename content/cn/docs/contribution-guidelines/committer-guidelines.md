@@ -31,7 +31,7 @@ weight: 5
 | 步骤 | 执行人 | 渠道与操作 | 关键条件 / 权限 |
 | --- | --- | --- | --- |
 | 1. `[VOTE]` | PMC 成员 | `private@`（`lists.apache.org` 或邮件客户端）发起合并投票 | **≥ 72 小时**、**≥ 3 PMC `+1`**、无未解决 `-1` |
-| 2. `[RESULTS][VOTE]` | PMC 成员 | `private@`：可选关闭提醒后，新发 `[RESULTS][VOTE]` 线程 | 标注 `PASSED and closed` + 投票链接 |
+| 2. `[RESULT] [VOTE]` | PMC 成员 | `private@`：可选关闭提醒后，新发 `[RESULT] [VOTE]` 线程 | 标注 `PASSED and closed` + 投票链接 |
 | 3. `INVITE` | PMC 成员 / Chair | **个人 `@apache.org` 邮箱**（`To: <候选人>`，`Cc: private@`） | 保留 A.1/A.2/A.3；**禁用** `lists.apache.org` 网页端 |
 | 4. `ACCEPT` | 候选人 | 全部回复至 `private@`（说明 ICLA / Apache ID 状态） | 若漏了 `private@`，回信补 `Cc`（A.2 同步 `Cc` Chair） |
 | 5. 建号与授权 | Chair/Member（`acreq`）+ PMC（`roster`） | `A.1` 有 ID → Roster；`A.2` 有 ICLA → `acreq.cgi`；`B` 无 ICLA → `secretary@` | `acreq.cgi` 仅 **Chair/Member**；Roster 任意 PMC |
@@ -155,7 +155,7 @@ weight: 5
 
 ---
 
-## 步骤 2：关闭投票并公布结果（`[RESULTS][VOTE]`）
+## 步骤 2：关闭投票并公布结果（`[RESULT] [VOTE]`）
 
 满足 **≥ 72 小时**、**≥ 3 票 binding `+1`** 且无未解决 `-1` 后：
 
@@ -176,10 +176,10 @@ weight: 5
 > ```
 {icon="fa-regular fa-envelope"}
 {{< /tab >}}
-{{< tab label="[RESULTS][VOTE]（必需）" >}}
+{{< tab label="[RESULT] [VOTE]（必需）" >}}
 > [!EXAMPLE] 投票结果邮件（新开线程）
 > - **To:** `private@hugegraph.apache.org`
-> - **Subject:** `[RESULTS][VOTE] xxx as a HugeGraph Committer`
+> - **Subject:** `[RESULT] [VOTE] xxx as a HugeGraph Committer`
 >
 > ```text {lineNos=false wrap=true}
 > Hi all,
@@ -189,12 +189,13 @@ weight: 5
 >
 > The result is as follows:
 >
-> X PMC +1 Votes:
+> +1: <X> binding, <Y> non-binding
 > - Name 1
 > - Name 2
 > - Name 3
 >
-> No +0 or -1 votes.
+> +0: <X> binding, <Y> non-binding
+> -1: <X> binding, <Y> non-binding
 >
 > Vote thread:
 > https://lists.apache.org/thread/<vote-thread-id>

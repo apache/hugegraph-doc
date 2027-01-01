@@ -31,7 +31,7 @@ weight: 5
 | Step | Owner | Channel & Action | Key Rule / Gate |
 | --- | --- | --- | --- |
 | 1. `[VOTE]` | PMC member | `private@` (`lists.apache.org` or mail client): combined discussion + vote | **≥ 72h**, **≥ 3 PMC `+1`**, no unresolved `-1` |
-| 2. `[RESULTS][VOTE]` | PMC member | `private@`: optional closing reply, then new `[RESULTS][VOTE]` thread | Mark `PASSED and closed` + vote link |
+| 2. `[RESULT] [VOTE]` | PMC member | `private@`: optional closing reply, then new `[RESULT] [VOTE]` thread | Mark `PASSED and closed` + vote link |
 | 3. `INVITE` | PMC member / Chair | **Personal `@apache.org` mail** (`To: <candidate>`, `Cc: private@`) | Include A.1/A.2/A.3; do **not** use `lists.apache.org` UI |
 | 4. `ACCEPT` | Candidate | Reply All to `private@` (report existing ICLA / Apache ID) | If `private@` dropped, CC it (and Chair for A.2) |
 | 5. Account & Roster | Chair/Member (`acreq`) + PMC (`roster`) | `A.1` has ID → Roster; `A.2` has ICLA → `acreq.cgi`; `B` no ICLA → `secretary@` | `acreq.cgi`: **Chair/Member only**; Roster: any PMC |
@@ -155,7 +155,7 @@ Any HugeGraph PMC member can initiate a committer nomination directly on `privat
 
 ---
 
-## Step 2: Close Vote & Announce Results (`[RESULTS][VOTE]`)
+## Step 2: Close Vote & Announce Results (`[RESULT] [VOTE]`)
 
 Once **≥ 72 hours** have passed with **≥ 3 binding `+1` votes** and no unresolved `-1`:
 
@@ -176,10 +176,10 @@ Once **≥ 72 hours** have passed with **≥ 3 binding `+1` votes** and no unres
 > ```
 {icon="fa-regular fa-envelope"}
 {{< /tab >}}
-{{< tab label="[RESULTS][VOTE] (Required)" >}}
+{{< tab label="[RESULT] [VOTE] (Required)" >}}
 > [!EXAMPLE] Vote Results Email (start a new thread)
 > - **To:** `private@hugegraph.apache.org`
-> - **Subject:** `[RESULTS][VOTE] xxx as a HugeGraph Committer`
+> - **Subject:** `[RESULT] [VOTE] xxx as a HugeGraph Committer`
 >
 > ```text {lineNos=false wrap=true}
 > Hi all,
@@ -189,12 +189,13 @@ Once **≥ 72 hours** have passed with **≥ 3 binding `+1` votes** and no unres
 >
 > The result is as follows:
 >
-> X PMC +1 Votes:
+> +1: <X> binding, <Y> non-binding
 > - Name 1
 > - Name 2
 > - Name 3
 >
-> No +0 or -1 votes.
+> +0: <X> binding, <Y> non-binding
+> -1: <X> binding, <Y> non-binding
 >
 > Vote thread:
 > https://lists.apache.org/thread/<vote-thread-id>

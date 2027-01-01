@@ -37,9 +37,54 @@ while cluster adds one Master claim plus one per Worker (four additional claims 
 
 PD listens on REST 8620, gRPC 8686 and Raft 8610; Store on REST 8520, gRPC 8500 and Raft 8510; Server HTTP on 8080; Hubble HTTP on 8088.
 Client Services hide individual Pod addresses. NodePort is a separate allocated port on reachable nodes, not the application listener port.
-PD `/v1/ready` requires a Raft leader; `/v1/health` only confirms the listener. Store startup waits for a majority of ready PD peers.
-Server waits up to `server.storageWaitTimeoutSeconds` (default 300) before its application startup; adjust it for slow storage bootstrap.
 No local Helm rendering verifies live cluster reachability, volumes or JVM capacity.
+
+### Check readiness in 1.8.0 {#readiness}
+
+Check the deployed image versions first. For 1.8.0, check PD, Store and Server in that order.
+
+- **Store waits for PD.** A majority of PD peers must be ready before Store starts. If a Store Pod is stuck in initialization, run
+  `kubectl -n hugegraph logs hugegraph-store-0 -c wait-for-pd`.
+- **Server waits for Store.** The Server startup script waits until PD lists at least one Store as `Up` on `/v1/stores`.
+  The default timeout is 300 seconds (`server.storageWaitTimeoutSeconds`).
+  Even when PD reports `Up`, that Store can still return 503 on its default readiness endpoint, `/v1/ready`.
+
+| Component | Default readiness probe | Conditions for HTTP 200 |
+| --- | --- | --- |
+| PD | `GET /v1/ready` | The local Raft node is active and knows the leader. Followers can be ready. |
+| Store | `GET /v1/ready` | Startup, PD registration and local recovery are complete. Each assigned Raft group has an active local node and a known leader. |
+| Server | `GET /readiness` | At least one graph is loaded. With PD enabled, Server also checks cluster state and Store connectivity. |
+
+Server accepts `Cluster_OK` or `Cluster_Warn` from PD and requires a successful read-only gRPC call to at least one active Store.
+
+Check the HTTP status on the affected Pod. Replace the example targets with the Pod names from `kubectl -n hugegraph get pods`.
+
+```bash
+kubectl -n hugegraph exec hugegraph-pd-0 -c pd -- curl -sS -i http://localhost:8620/v1/ready
+kubectl -n hugegraph exec hugegraph-store-0 -c store -- curl -sS -i http://localhost:8520/v1/ready
+kubectl -n hugegraph exec hugegraph-server-xxxxx-yyyyy -c server -- curl -sS -i http://localhost:8080/readiness
+```
+
+**Interpreting readiness checks**
+
+- **503** means this check failed. By default, probes run every 10 seconds and require three consecutive failures, so the Pod may still show as Ready.
+  If failures persist, check the conditions in the table before restarting the Pod.
+- **500** can occur briefly on Server’s `/readiness` after the HTTP port opens during a cold start. If it persists after startup, check the Server logs.
+- **200** means the component passed this check. It does not prove that replicas have caught up or that every graph is accessible.
+  Follow the [rolling upgrade checks](#6-rolling-store-images-safely) even when all probes pass.
+
+For example, if the only Store goes offline, Server can return 200 on `/versions` and 503 on `/readiness`.
+During recovery, probe results can change at different times. Check each component separately.
+
+**Default paths for startup and liveness probes**
+
+- PD uses `/v1/health` with multiple replicas and `/v1/ready` with one replica.
+- Store uses `/v1/health`. Server uses `/versions`.
+
+**Older Store and Server images**
+
+If an older image lacks a readiness endpoint, change the readiness path only for the affected component.
+Use `store.readinessPath=/v1/health` for Store or `server.readinessPath=/versions` for Server. Both alternatives skip storage readiness checks.
 
 ### Preserve the metadata namespace {#metadata-namespace}
 

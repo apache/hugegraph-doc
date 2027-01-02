@@ -14,8 +14,8 @@ description: "通过统一的 HugeGraph Helm Chart（values-rag.yaml）一键部
 
 以下命令在 `apache/hugegraph` 仓库根目录执行。默认 RAG 资源 PVC 请求 `10Gi`（独立于 PD/Store 存储）。
 
-```bash {tab="分布式集群 + GraphRAG"}
-helm upgrade --install hugegraph ./helm/hugegraph \
+```bash {tab="首次安装 · 分布式 + GraphRAG"}
+helm install hugegraph ./helm/hugegraph \
   -n hugegraph --create-namespace \
   -f helm/hugegraph/values-cluster.yaml \
   -f helm/hugegraph/values-rag.yaml \
@@ -23,14 +23,21 @@ helm upgrade --install hugegraph ./helm/hugegraph \
 
 kubectl -n hugegraph port-forward svc/hugegraph-rag 8001:8001
 ```
-```bash {tab="单机部署 + GraphRAG"}
-helm upgrade --install hugegraph ./helm/hugegraph \
+```bash {tab="首次安装 · 单机 + GraphRAG"}
+helm install hugegraph ./helm/hugegraph \
   -n hugegraph --create-namespace \
   -f helm/hugegraph/values-single.yaml \
   -f helm/hugegraph/values-rag.yaml \
   --wait --timeout 15m
 
 kubectl -n hugegraph port-forward svc/hugegraph-rag 8001:8001
+```
+```bash {tab="已有 release 增量启用"}
+# 使用 --reuse-values 保留现有集群参数，避免被覆盖
+helm upgrade hugegraph ./helm/hugegraph \
+  -n hugegraph --reuse-values \
+  -f helm/hugegraph/values-rag.yaml \
+  --wait --timeout 15m
 ```
 
 打开 `http://127.0.0.1:8001/`。唯一必需的 RAG 开关是 `rag.enabled: true`（由 `values-rag.yaml` 提供），Chart 会自动推导同一 release 的 Server HTTP 地址、GraphSpace、管理员身份与密码 Secret；默认图名为 `hugegraph`（可通过 `rag.hugegraph.graphName` 覆盖）。
@@ -103,6 +110,7 @@ rag:
       key: password
 ```
 
+- **传输加密与凭据安全**：生产环境连接外部 Server 或对外暴露服务时，必须使用 **HTTPS / 有效 TLS 证书**保护认证凭据（切勿用明文 HTTP 跨非受信网络传输密码或 API Key）；自签 CA 需通过 Secret/ConfigMap 挂载并配置信任链。
 - **持久化**：默认继承 `persistence.enabled`，RAG 为单副本 `Recreate` 策略；禁用 RAG 或卸载 release 时 PVC 默认保留（含用户保存的凭据，请限制备份与卷访问权限）。
 - **非 root 与网络策略**：默认以 UID/GID/fsGroup `1000` 运行，剥离权限且不挂载 ServiceAccount Token。启用 `strict` 模式时，NetworkPolicy 默认仅放行 DNS 与同 release 的 Server，外部模型服务与入口流量需通过 `rag.networkPolicy.extraEgress` / `extraIngress` 配置。
 

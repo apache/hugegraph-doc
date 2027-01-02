@@ -5,7 +5,7 @@ weight: 3
 description: "基于 Flink 2.2.1 与 MySQL CDC 3.6.0-2.2（Java 17）的 HugeGraph CDC 同步指南、参数约束与故障边界。"
 ---
 
-HugeGraph Loader 的 Flink CDC 集成面向 **Flink 2.2.1** 与 **MySQL CDC 3.6.0-2.2**，要求提交端 JVM、JobManager 与 TaskManager 统一运行在 **Java 17** 之上。
+HugeGraph Loader 的 Flink CDC 集成（**以下依赖版本仅适用于 `master` 主线**）面向 **Flink 2.2.1** 与 **MySQL CDC 3.6.0-2.2**，要求提交端 JVM、JobManager 与 TaskManager 统一运行在 **Java 17** 之上。如使用已发布版本（如 `1.7.0`），请查阅对应发布分支文档与发行包说明。
 
 > [!WARNING]
 > **当前验证范围边界**：CI 已验证顶点 CDC 在真实 MySQL + Flink 下的快照、增删改、`NULL`、主键变更拒绝、TaskManager 重启、savepoint 回放与新库重建流程；**边 CDC、更多复杂映射及生产集群部署需单独完成运行验收**，且 Checkpoint flush 不提供跨图事务或精确一次（exactly-once）保证。

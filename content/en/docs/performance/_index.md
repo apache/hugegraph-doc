@@ -1,6 +1,6 @@
 ---
 title: "PERFORMANCE"
-linkTitle: "PERFORMANCE"
+linkTitle: "Historical Benchmarks"
 weight: 8
 ---
 

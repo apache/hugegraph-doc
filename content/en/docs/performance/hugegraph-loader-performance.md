@@ -4,12 +4,12 @@ linkTitle: "HugeGraph-Loader Performance"
 weight: 3
 ---
 
-> **Note:** 
-> 
-> The current performance metrics are based on an earlier version. The **latest version** has significant 
-> improvements in both performance and functionality. We encourage you to refer to the most recent release featuring 
-> **autonomous distributed storage** and **enhanced computational push down capabilities**. Alternatively, 
-> you may wait for the community to update the data with these enhancements.
+> [!WARNING]
+> **Historical benchmark data is severely outdated**
+>
+> These results come from an early historical version, with no recorded version, hardware, dataset size or test conditions.
+> Do not use them as a performance reference for current versions. The community plans to provide reproducible current benchmarks;
+> contributions are welcome. The figures below are retained only as historical records.
 
 ## Use Cases
 
@@ -29,3 +29,10 @@ graph data.
 ### Cassandra cluster performance
 
 - When label index is turned on by default, 63k edges/s.
+
+> [!WARNING]
+> **Historical benchmark data is severely outdated**
+>
+> The RocksDB and Cassandra results above are from early versions and lack version, hardware and dataset conditions.
+> Cassandra was removed in 1.7.0 and later. Do not use these results for current performance selection or capacity planning.
+> The community plans to update the benchmarks.

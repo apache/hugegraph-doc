@@ -5,7 +5,12 @@ draft: true
 weight: 3
 ---
 
-> Note: v0.4.4 is an old version, not recommended to use, please use the latest version, thank you for understanding.
+> [!WARNING]
+> **The benchmark data is long outdated; do not use it as a current performance reference**
+>
+> This page records benchmark results for an early historical version (v0.4.4). The test environment and implementation have evolved substantially.
+> These results **must not** be used to assess current performance.
+> The community will update results for newer releases as they become available and welcomes feedback and contributions.
 
 ### 1 Test environment
 
@@ -129,3 +134,9 @@ Continuously increase the concurrency level and test the upper limit of the pres
 - Edges:
   - At 4000 concurrent connections, the response time was 1ms. At 6000 concurrent connections, there were no abnormalities, with an average response time of 8ms. The main differences were in IO network recv and send as well as CPU usage.
   - At 8000 concurrent connections, there was a 0.01% error rate, with an average response time of 15ms. The turning point should be around 7000 concurrent connections, which matches the vertex results.
+
+> [!WARNING]
+> **The benchmark data is long outdated; do not use it as a current performance reference**
+>
+> The results above are based on v0.4.4 and **must not** be used to assess current HugeGraph performance.
+> The community will update results for newer releases as they become available.

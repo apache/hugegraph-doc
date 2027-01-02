@@ -5,7 +5,12 @@ draft: true
 weight: 4
 ---
 
-> Note: v0.2 is an old version, not recommended to use, please use the latest version, thank you for understanding.
+> [!WARNING]
+> **The benchmark data is long outdated; do not use it as a current performance reference**
+>
+> This page records benchmark results for an early historical version (v0.2). The test environment and implementation have evolved substantially.
+> These results **must not** be used to assess current performance.
+> The community will update results for newer releases as they become available and welcomes feedback and contributions.
 
 ### 1 Test environment
 
@@ -134,3 +139,9 @@ batch_insert_edges    | 10800   | 31849   | 34544  | 35132   | 435 | 35747 | 0.0
 
 - Vertex: The average response time is 8959ms, which is too long. Each request inserts 199 data, and the average processing rate is 103 requests per second. Therefore, the average number of data processed per second is about 2w (20,000) data.
 - Edge: The average response time is 31849ms, which is too long. Each request inserts 499 data, and the average processing rate is 28 requests per second. Therefore, the average number of data processed per second is about 13900 (13,900) data.
+
+> [!WARNING]
+> **The benchmark data is long outdated; do not use it as a current performance reference**
+>
+> The results above are based on v0.2 and **must not** be used to assess current HugeGraph performance.
+> The community will update results for newer releases as they become available.

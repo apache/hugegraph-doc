@@ -4,12 +4,14 @@ linkTitle: "v0.5.6 Stand-alone(RocksDB)"
 weight: 1
 ---
 
-> **Note:** 
-> 
-> The current performance metrics are based on an earlier version. The **latest version** has significant 
-> improvements in both performance and functionality. We encourage you to refer to the most recent release featuring 
-> **autonomous distributed storage** and **enhanced computational push down capabilities**. Alternatively, 
-> you may wait for the community to update the data with these enhancements.
+> [!WARNING]
+> **The benchmark data is long outdated; do not use it as a current performance reference**
+>
+> This page records benchmark results for an early historical version (v0.5.6, standalone RocksDB).
+> The test environment and implementation have evolved substantially.
+> These results **must not** be used to assess current performance.
+> Current releases provide **HStore distributed storage** and **enhanced computation pushdown**.
+> The community will update results for newer releases as they become available and welcomes feedback and contributions.
 
 ### 1 Test environment
 
@@ -153,3 +155,9 @@ Continuously increasing the concurrency level to test the upper limit of the ser
 ###### Conclusion：
 
 - Concurrency is 13,000, throughput is 12,225. The concurrency capacity for querying edges by ID is 13,000, with an average delay of 12ms.
+
+> [!WARNING]
+> **The benchmark data is long outdated; do not use it as a current performance reference**
+>
+> The results above are based on v0.5.6 / RocksDB and **must not** be used to assess current HugeGraph performance.
+> The community will update results for newer releases as they become available.

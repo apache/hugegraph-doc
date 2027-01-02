@@ -4,19 +4,20 @@ linkTitle: "Config HBase Backend"
 weight: 7
 ---
 
-### Overview
+## Overview
 
 The HBase backend stores graph data in Apache HBase tables. HugeGraph acts as an HBase client only: it connects through the HBase ZooKeeper quorum, creates one HBase namespace per graph, and creates that graph's schema, data and index tables inside it. Counting queries are answered by the HBase `AggregateImplementation` coprocessor, which HugeGraph attaches to every table it creates.
 
-> Note: the HBase backend is deprecated and is planned for removal in HugeGraph 2.0. New deployments should use `hstore` (distributed) or `rocksdb` (embedded, the default), and existing HBase deployments should plan a migration.
+> [!WARNING]
+> The HBase backend is deprecated and is planned for removal in HugeGraph 2.0. New deployments should use `hstore` (distributed) or `rocksdb` (embedded, the default), and existing HBase deployments should plan a migration.
 
 Since 1.7.0 the only backends shipped in the distribution are `hstore`, `rocksdb`, `hbase` and `memory`. The backend driver version reported by the HBase provider is `1.12`.
 
-### Supported HBase Versions
+## Supported HBase Versions
 
-The client jars are pinned to HBase `2.6.5` (`hbase-endpoint` plus `hbase-shaded-client`). HBase 2.x is required on the server side: when the detected HBase version is older than `2.0` the scan path rewrites an inclusive stop row into an exclusive one plus a trailing `0` byte, because inclusive stop rows do not work before that release. The CI job and the local Docker image both use HBase 2.6.5, so that is the version the backend is tested against.
+The client jars are pinned to HBase `2.6.5` (`hbase-endpoint` plus `hbase-shaded-client`). When the detected HBase version is older than `2.0` the scan path rewrites an inclusive stop row into an exclusive one plus a trailing `0` byte, because inclusive stop rows do not work before that release. The CI job and the local Docker image both use HBase 2.6.5, and the backend has only been tested against this version; other 2.x minor versions have not been separately verified.
 
-### Selecting the Backend
+## Selecting the Backend
 
 Edit `conf/graphs/hugegraph.properties` of the graph that should use HBase:
 
@@ -32,7 +33,8 @@ hbase.port=2181
 hbase.znode_parent=/hbase
 ```
 
-> Note: `serializer` must be set to `hbase`, not to `binary`. The HBase serializer is a `BinarySerializer` subclass that drops the id prefix from row keys and writes the pre-split partition prefix that the pre-split vertex and edge tables expect. With `serializer=binary` neither of these applies.
+> [!NOTE]
+> `serializer` must be set to `hbase`, not to `binary`. The HBase serializer is a `BinarySerializer` subclass that drops the id prefix from row keys and writes the pre-split partition prefix that the pre-split vertex and edge tables expect. With `serializer=binary` neither of these applies.
 
 Then initialize the store and start the server:
 
@@ -45,7 +47,7 @@ The default distribution is built with the backends `rocksdb, hbase, hstore`, so
 
 All options below live in the graph properties file (`conf/graphs/hugegraph.properties`), not in `rest-server.properties`. They are registered only when the `hbase` backend is part of the distribution.
 
-### Connection Options
+## Connection Options
 
 | Option              | Default     | Description                                                                                                                                                 |
 |---------------------|-------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -54,17 +56,17 @@ All options below live in the graph properties file (`conf/graphs/hugegraph.prop
 | hbase.znode_parent  | /hbase      | The znode parent path of HBase zookeeper. Must not be empty. Maps to `zookeeper.znode.parent`.                                                               |
 | hbase.zk_retry      | 3           | The recovery retry times of HBase zookeeper, in the range 0 to 1000. Maps to `zookeeper.recovery.retry`.                                                     |
 | hbase.threads_max   | 64          | The max threads num of hbase connections, in the range 1 to 1000. Maps to `hbase.hconnection.threads.max`, which HBase itself defaults to 256; the lower value is used to avoid running out of memory. |
-{.td-table--wide}
+{.fields}
 
-### Timeout Options
+## Timeout Options
 
 | Option                    | Default          | Description                                                                                                                                                    |
 |---------------------------|------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | hbase.truncate_timeout    | 30               | The timeout in seconds of waiting for store truncate. Must be positive. It applies per store, and a graph has three stores, so a truncate can take up to three times this value. |
 | hbase.aggregation_timeout | 43200 (12 hours) | The timeout in seconds of waiting for aggregation. Must be positive. Sets `hbase.rpc.timeout` on the aggregation client used by count queries.                  |
-{.td-table--wide}
+{.fields}
 
-### Kerberos and HBase Site Options
+## Kerberos and HBase Site Options
 
 | Option                   | Default                        | Description                                                                                             |
 |--------------------------|--------------------------------|---------------------------------------------------------------------------------------------------------|
@@ -73,7 +75,7 @@ All options below live in the graph properties file (`conf/graphs/hugegraph.prop
 | hbase.hbase_site         | /etc/hbase/conf/hbase-site.xml | The HBase's configuration file. It is added as a configuration resource on every connection, whether or not Kerberos is enabled. |
 | hbase.kerberos_principal | (empty)                        | The HBase's principal for kerberos authentication.                                                      |
 | hbase.kerberos_keytab    | (empty)                        | The HBase's key tab file for kerberos authentication.                                                   |
-{.td-table--wide}
+{.fields}
 
 When `hbase.kerberos_enable=true`, HugeGraph sets `hadoop.security.authentication` and `hbase.security.authentication` to `kerberos` on the connection, then logs in from the keytab with the configured principal before opening the connection. A Kerberos setup therefore needs all four of `hbase.krb5_conf`, `hbase.hbase_site`, `hbase.kerberos_principal` and `hbase.kerberos_keytab` to be valid:
 
@@ -87,22 +89,23 @@ hbase.kerberos_keytab=/etc/security/keytabs/hugegraph.keytab
 
 `hbase.hbase_site` is read even with Kerberos disabled, so a path that does not exist is simply an empty resource. Point it at the cluster's own `hbase-site.xml` when HBase settings beyond the options above are needed.
 
-### Pre-split Partition Options
+## Pre-split Partition Options
 
 | Option                  | Default | Description                                                                        |
 |-------------------------|---------|------------------------------------------------------------------------------------|
 | hbase.enable_partition  | true    | Is pre-split partitions enabled for HBase. Also decides whether the backend reports support for key-prefix and key-range scans. |
 | hbase.vertex_partitions | 10      | The number of partitions of the HBase vertex table. Must not be negative.          |
 | hbase.edge_partitions   | 30      | The number of partitions of the HBase edge table. Must not be negative.            |
-{.td-table--wide}
+{.fields}
 
 With pre-split enabled, the vertex table is created with `hbase.vertex_partitions` regions and each of the two edge tables with `hbase.edge_partitions` regions, and the serializer prefixes row keys with the partition the id hashes to.
 
-> Note: set the partition counts to match the actual data volume and the number of region servers before the store is initialized. They change the load speed considerably, and they are only applied at table creation time.
+> [!NOTE]
+> Set the partition counts to match the actual data volume and the number of region servers before the store is initialized. They change the load speed considerably, and they are only applied at table creation time.
 
 Turning `hbase.enable_partition` off restores plain, unprefixed row keys. In exchange the backend then reports support for key-prefix scans and key-range scans, which pre-split row keys cannot serve.
 
-### Namespace and Table Layout
+## Namespace and Table Layout
 
 Each graph maps to one HBase namespace named `<graphspace>/<store>`, lowercased, with `/` replaced by `_` because an HBase namespace name may only contain alphanumeric characters and the `_` character. With the defaults `graphspace=DEFAULT` and `store=hugegraph`, the namespace is `default_hugegraph`.
 
@@ -113,6 +116,7 @@ Inside that namespace a graph keeps three stores, the schema store `m`, the grap
 | schema (`m`) | `VL`, `EL`, `PK`, `IL`, `C`, `m_si`                                        |
 | graph (`g`)  | `g_v`, `g_oe`, `g_ie`, `g_si`, `g_vi`, `g_ei`, `g_ii`, `g_fi`, `g_li`, `g_di`, `g_ai`, `g_hi`, `g_ui` |
 | system (`s`) | `s_v`, `s_oe`, `s_ie`, `s_si`, `s_vi`, `s_ei`, `s_ii`, `s_fi`, `s_li`, `s_di`, `s_ai`, `s_hi`, `s_ui`, `M` |
+{.wide}
 
 `g_v` is the vertex table, `g_oe` and `g_ie` are the out-edge and in-edge tables, and the remaining `g_*` tables are the secondary, vertex-label, edge-label, range (int, float, long, double), search, shard and unique index tables. Every table has a single column family named `f`, and every table is created with the `org.apache.hadoop.hbase.coprocessor.AggregateImplementation` coprocessor attached. Only `g_v`, `g_oe` and `g_ie` are pre-split; the system store's copies of those tables are created with a single region.
 
@@ -120,22 +124,18 @@ The `M` table in the system store holds the backend version written by `init-sto
 
 `GET /metrics/backend` reports the HBase cluster state: `cluster_id`, `master_name`, `average_load`, `hbase_version`, `region_count`, `leaving_servers`, `nodes`, `region_servers`, and a `servers` map with heap, disk, request and per region details for each region server. `PUT /graphspaces/{graphspace}/graphs/{name}/compact` asks HBase to compact every table of the graph.
 
-### Local Testing with Docker
+## Local Testing with Docker
 
 `docker/hbase` in the server repository builds a standalone HBase 2.6.5 image (`hugegraph/hbase:2.6.5`, container name `hg-hbase-test`) for local development and tests. Run these from the repository root.
 
-Start HBase for a HugeGraph server running on the host:
-
-```bash
+```bash {tab="HugeGraph on the host"}
 docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml build --no-cache hbase
 HBASE_MASTER_HOSTNAME=localhost HBASE_REGIONSERVER_HOSTNAME=localhost \
 docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml up -d
 until docker exec hg-hbase-test nc -z localhost 2181 >/dev/null 2>&1; do sleep 2; done
 ```
 
-Start HBase for a HugeGraph server running in a container on the same Docker network:
-
-```bash
+```bash {tab="HugeGraph on the same Docker network"}
 HBASE_HOSTNAME=hbase docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml up -d
 ```
 
@@ -165,7 +165,7 @@ docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml down -v
 
 The image starts ZooKeeper, the master and the region server as separate daemons and waits for the master to report a live server before it starts tailing the logs, so the first startup can take a while. Give Docker at least 4 GB of memory. The compose health check has a 90 second start period for the same reason.
 
-### Limitations
+## Limitations
 
 The HBase backend does not support these features:
 

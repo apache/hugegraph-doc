@@ -6,7 +6,7 @@ search_keywords: [HugeGraph authentication, authorization, StandardAuthenticator
 search_boost: 1.7
 ---
 
-### Overview
+## Overview
 HugeGraph provides `StandardAuthenticator` for multi-user authentication and access control based on users, groups, operations, and resources.
 
 Initialization creates the `admin` superuser. Administrators create users, groups, and resources, then grant or revoke permissions.
@@ -22,17 +22,24 @@ This relationship grants a user read access to data for Beijing.
 user(name=xx) -belong-> group(name=xx) -access(read)-> target(graph=graph1, resource={label: person, city: Beijing})
 ```
 
-### Configure User Authentication
+## Configure User Authentication
 
 By default, HugeGraph does **not enable** user authentication, and it needs to be enabled by modifying the configuration file.
 
-> [!WARNING]
-> **Production requires authentication**
+> [!CAUTION]
+> **Deployers are the first line of responsibility for production and public-facing security**
 >
-> HugeGraph disables user authentication by default. In production, enable authentication and authorization, set a strong non-default administrator password,
-maintain the Server IP allowlist, and grant minimum permissions. Do not expose Gremlin, Cypher, or other query endpoints directly to the public network.
-Standard Server configuration writes authentication-proxy audit records to `audit-*.log`; retain these files and restrict read access. `auth.audit_log_rate`
-limits per-user output rather than serving as a dedicated audit-log on/off switch.
+> HugeGraph disables user authentication by default. For production or any publicly reachable deployment, combine security measures and follow
+> **Zero Trust / Least Privilege**:
+>
+> 1. **Enable authentication and least-privilege authorization**: Set a strong non-default administrator password and explicitly configure a strong random
+>    `auth.token_secret`. Grant only the resource permissions each account needs; restrict `GREMLIN EXECUTE` and administrative privileges.
+> 2. **Combine network and transport protections**: Enable and maintain the Server IP allowlist (`white_ip.status=enable`), use HTTPS/TLS, and isolate
+>    services with firewalls, security groups, or a VPC. Never expose Gremlin, Cypher, PD, Store, or other core ports directly to the public network.
+> 3. **Control script policies and auditing**: Keep the Groovy `policy` enabled, retain `audit-*.log` files, and strictly limit read access.
+>    `auth.audit_log_rate` limits per-user log output; it is not an audit logging on/off switch.
+>
+> See the [security guide](/docs/guides/security/) for the full defense-in-depth checklist and vulnerability reporting scope.
 
 Use `StandardAuthenticator` for built-in access control, or implement `HugeAuthenticator` to connect an existing identity system.
 
@@ -49,12 +56,6 @@ curl -u 'admin:<password>' \
 >
 > Basic Authentication only Base64-encodes `username:password`; it does not encrypt credentials. Use HTTPS for network transmission. See [HTTPS
 configuration](config-https).
-
-> [!WARNING]
-> **JWT risks in older versions**
->
-> HugeGraph-Server versions before 1.5.0 have JWT-related security risks in Auth mode. Upgrade affected versions or change the JWT `secretKey` according to that
-version's requirements.
 
 `auth.token_secret` is read from the authentication graph's configuration. The default graph is `hugegraph`, so its file is normally
 `conf/graphs/hugegraph.properties`; if `auth.graph_store` changes, use that graph's properties file.
@@ -81,7 +82,12 @@ Token lifetime is controlled by `auth.token_expire`, defaulting to 86400 seconds
 Both `auth.token_expire` and `auth.token_secret` belong to the authentication graph specified by `auth.graph_store`. Entries with the same names in
 `rest-server.properties` do not override that graph configuration.
 
-#### StandardAuthenticator Mode
+> [!NOTE]
+> **Logout revocation across nodes:** Revocation records are stored in the shared authentication store. Other Server nodes cache
+> negative revocation checks for at most `min(auth.cache_expire, 30)` seconds. Although `auth.cache_expire` defaults to 600 seconds,
+> the cross-node logout revocation window is at most 30 seconds.
+
+### StandardAuthenticator Mode
 `StandardAuthenticator` stores users and password hashes in the backend and checks access by role.
 After updating these three configurations, [initialize authentication and restart Server](#switching-authentication-mode).
 
@@ -119,12 +125,12 @@ gremlin.graph=org.apache.hugegraph.auth.HugeFactoryAuthProxy
 
 For authorization API usage, see the [Authentication API](/docs/clients/restful-api/auth/) documentation.
 
-### Custom User Authentication System
+## Custom User Authentication System
 
 Implement `org.apache.hugegraph.auth.HugeAuthenticator` and point both `authenticator` configurations to that implementation to connect an existing identity
 system.
 
-### Switching authentication mode
+## Switching authentication mode
 
 Use this sequence for a local persistent backend such as RocksDB, after applying the configuration above.
 HStore/PD deployments create the administrator through the PD startup path. Set `auth.admin_pa` for that deployment instead of using local interactive
@@ -158,7 +164,7 @@ initialization.
    If startup fails, check the logs and authentication graph configuration before retrying.
 {.steps}
 
-### Enable authentication with Docker
+## Enable authentication with Docker
 
 When deploying with Docker, the official image supports enabling authentication directly via environment variables. Choose one of the deployment paths below:
 
@@ -179,7 +185,7 @@ export PASSWORD
 Execute the command and enter a strong administrator password when prompted. Avoid committing plaintext passwords into shared Compose files.
 Persist the JWT secret in the authentication graph configuration as described [above](#configure-user-authentication). Use the same value across all nodes.
 
-#### Docker run {#1-use-docker-run}
+### Docker run {#1-use-docker-run}
 
 Create a new container and publish its REST port only on the local host.
 
@@ -194,7 +200,7 @@ unset PASSWORD
 The entrypoint configures authentication, initializes the backend on first startup, and starts Server.
 Continue with [checking authentication](#check-authentication).
 
-#### Docker Compose {#2-use-docker-compose}
+### Docker Compose {#2-use-docker-compose}
 
 Save the following as `compose.yaml`. Compose rejects missing required variables to avoid starting an unauthenticated service by accident.
 Start the service in the same terminal.
@@ -218,7 +224,7 @@ unset PASSWORD
 Set these variables again before recreating the container. Retain its data volumes and persist the configuration required by your deployment.
 Continue with [checking authentication](#check-authentication).
 
-#### Existing containers {#3-enter-the-container-to-enable-authentication-mode}
+### Existing containers {#3-enter-the-container-to-enable-authentication-mode}
 
 Use this path for an official Server container that ran without authentication and uses a local persistent backend.
 Back up its data first. Confirm that the configuration, backend data, and `conf-bak` are all in mounted persistent volumes.
@@ -264,7 +270,7 @@ HStore/PD and external authentication services use their own administrator initi
    Retain the `docker/init_complete` marker. Later changes to the `PASSWORD` environment variable do not change the stored administrator password.
 {.steps}
 
-#### Check authentication
+### Check authentication
 
 Once Server is running, execute the following requests from the host to verify. `-u admin` prompts interactively for the password:
 

@@ -55,18 +55,13 @@ Shared index and OLAP selection receive schema candidates and result sinks from 
 
 Start with the types your code imports. This ID construction call keeps the same string value while its imports move.
 
-**Before, using the 1.7.0 core API**
-
-```java
+```java {tab="Before (1.7.0 core API)"}
 import org.apache.hugegraph.backend.id.Id;
 import org.apache.hugegraph.backend.id.IdGenerator;
 
 Id vertexId = IdGenerator.of("vertex-1");
 ```
-
-**After, using the shared API**
-
-```java
+```java {tab="After (shared API)"}
 import org.apache.hugegraph.id.Id;
 import org.apache.hugegraph.id.IdGenerator;
 
@@ -89,6 +84,7 @@ The [plugin examples](/docs/guides/architectural/custom-plugin/) still describe 
 | Shared byte/encoding code in backend serializers | `org.apache.hugegraph.serializer.*` |
 | Core `HugeException` | `org.apache.hugegraph.exception.HugeException` |
 | `org.apache.hugegraph.SchemaGraph`/`SchemaDriver` | `org.apache.hugegraph.store.schema.*` |
+{.wide .expand}
 
 Only `Id`, `IdGenerator`, `EdgeId`, `IdUtil` and `SplicingIdGenerator` move from the ID package.
 `SnowflakeIdGenerator` remains in core under `org.apache.hugegraph.backend.id`; retain its existing import.
@@ -104,6 +100,7 @@ Client REST DTOs remain independent, including Toolchain's `org.apache.hugegraph
 | `HugeGraph.sameAs(HugeGraph)` | Override `sameAs(org.apache.hugegraph.HugeGraphSupplier)`. There is no old-signature overload. |
 | `GraphSerializer.writeIndex`/`readIndex` | Accept/return shared `org.apache.hugegraph.structure.Index`; update callers too. |
 | Custom `HugeElement` subclass | Expose shared `BaseElement` through `element()` and adapt properties through `wrapProperty`. |
+{.wide}
 
 Keep element adapters on the shared state; do not restore removed engine state fields or add a second adjacency collection.
 For Gremlin `classImports` and scripts, replace `org.apache.hugegraph.backend.id.IdGenerator` with `org.apache.hugegraph.id.IdGenerator`.
@@ -116,11 +113,16 @@ Common's JWT dependencies are optional; direct JWT consumers must declare their 
 
 ### Adapt downstream exceptions when matching artifacts are available
 
+> [!NOTE]
+> These downstream exception replacements depend on matching releases. Check the published Toolchain, Hubble and Computer artifacts
+> before use; the Toolchain source tree checked currently does not yet contain the replacement classes.
+
 | Previous downstream entry | Replacement |
 |---|---|
 | Hubble `org.apache.hugegraph.exception.HugeException` | `org.apache.hugegraph.exception.HubbleException` |
 | Java client `org.apache.hugegraph.exception.NotSupportException` | `org.apache.hugegraph.exception.ClientNotSupportException` |
 | Hubble's copy of `org.apache.hugegraph.license.MachineInfo` | Keep the import and use the common implementation. |
+{.wide}
 
 Update constructors and catch clauses along with imports. `HubbleException` keeps its `RuntimeException` parent and string constructor.
 `ClientNotSupportException` keeps its `ClientException` parent and message/cause and message/arguments constructors.
@@ -146,6 +148,7 @@ matching legacy rows remain readable, overwritten values cannot be recovered, an
 3. Align the metadata namespace using the settings below; preserve existing backend graph names.
 4. Rehearse in a validation environment. Start the packaged services, read historical data and exercise affected queries and writes.
 5. Pause writes for the coordinated deployment upgrade. Resume only after all Server and Store writers use matching artifacts and checks pass.
+{.steps}
 
 The consolidation does not automatically rewrite graph data, rebuild indexes or recover historical entries.
 Review the compatibility cases below during the rehearsal.
@@ -184,6 +187,7 @@ Preserve backend `graphspace/store/table` names such as `DEFAULT/hugegraph/g`; t
 | Schema endpoints | Matching redundant metadata and legacy endpoint-only maps remain readable; conflicting or malformed endpoints are rejected. |
 | Ordinary schema indexes | Server-created keys keep their key/name-TTL layout. |
 | Store SYSTEM-label indexes with positive expiry | Stable keys and the old 13-byte value envelope remain; the label reader recognizes that bounded envelope. |
+{.wide .expand}
 
 The core SYSTEM-label writer keeps its existing bytes. This migration adds no TTL suffix to those keys and does not change prefix deletion.
 Previously unsupported index-only element reconstruction remains unsupported.

@@ -6,7 +6,7 @@ search_keywords: [HugeGraph 配置, Server 配置, 配置指南]
 search_boost: 1.6
 ---
 
-### 1 概述
+## 1 概述
 
 默认配置位于发行包解压目录的 `conf/` 下。HBase、Kerberos 和 HTTPS 等外部文件可以由用户提供到其他路径，详见对应的后端、认证和 HTTPS 页面。
 
@@ -24,8 +24,9 @@ HugeGraphServer 内部集成了 GremlinServer 和 RestServer，而 gremlin-serve
 >
 > 本页的认证配置属于 HugeGraph Server。生产环境必须按 [Server 认证与授权配置](/cn/docs/config/config-authentication/)启用 Auth、配置 IP 白名单和最小权限，并保留、保护 Server `audit-*.log`。示例中注释掉的认证配置表示默认未启用。
 
-发行包把默认配置放在安装目录的 `conf/` 下；这些文件来自 Server 仓库的静态发行素材，构建时随包复制。未在配置文件中出现的选项采用代码定义的默认值；配置文件显式写入的值会覆盖该默认值。
-本页介绍当前 Server 主线源码的配置行为；使用发布包时，请以对应版本的配置文件和入口脚本为准。
+> [!NOTE]
+> 当前 Server 主线源码要求 **Java 17**（目前唯一受支持的 Java 版本）。发行包把默认配置放在安装目录的 `conf/` 下；这些文件来自 Server 仓库的静态发行素材，构建时随包复制。未在配置文件中出现的选项采用代码定义的默认值；配置文件显式写入的值会覆盖该默认值。
+> 本页介绍当前 Server 主线源码的配置行为；使用发布包时，请以对应版本的配置文件和入口脚本为准。
 
 | 文件 | 来源和用途 | 装载行为 |
 |------|------------|----------|
@@ -33,6 +34,7 @@ HugeGraphServer 内部集成了 GremlinServer 和 RestServer，而 gremlin-serve
 | `conf/rest-server.properties` | 按固定 Server 主线构建时随发行包提供；配置 REST Server、PD、认证等。 | 启动脚本和 Server 进程读取；对应主线构建的容器入口脚本也会在启动前更新其中受支持的选项。 |
 | `conf/graphs/hugegraph.properties` | 随发行包提供的默认图配置，使用 RocksDB。 | `init-store.sh` 和 Server 应用初始化都会扫描该目录；初始化阶段会尝试加载其中的图配置。`graph.load_from_local_config` 默认 `false`，控制管理器构造阶段预加载。图配置变化通过重启 Server 应用。 |
 | `conf/graphs/hstore.properties.template` | 随发行包提供的 HStore 模板；其他图配置由用户按需创建。 | HStore 镜像在构建时把模板改名为 `hugegraph.properties`；裸发行包用户可复制模板并修改。 |
+{.wide}
 
 完整的默认文件见Server 主线源码：[gremlin-server.yaml](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/src/assembly/static/conf/gremlin-server.yaml)、[rest-server.properties](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/src/assembly/static/conf/rest-server.properties)、[hugegraph.properties](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/src/assembly/static/conf/graphs/hugegraph.properties) 和 [hstore.properties.template](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/src/assembly/static/conf/graphs/hstore.properties.template)。
 
@@ -43,7 +45,7 @@ HugeGraphServer 内部集成了 GremlinServer 和 RestServer，而 gremlin-serve
 使用历史发布镜像时，请核对对应 tag 的入口脚本，不要假定它支持当前全部变量。
 完整映射见当前 [Docker entrypoint](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/docker/docker-entrypoint.sh)。
 
-### 2 gremlin-server.yaml
+## 2 gremlin-server.yaml
 
 只展示启动时常调整的选项；完整文件及序列化器、插件配置见上方源码链接。
 
@@ -69,7 +71,7 @@ ssl: { enabled: false }
 
 同时需要在 rest-server.properties 中增加对应的配置项 gremlinserver.url=http://host:port
 
-### 3 rest-server.properties
+## 3 rest-server.properties
 
 下面是可用的 `rest-server.properties` 示例。主线模板未写出 `graph.load_from_local_config`，源码默认值为 `false`。示例中设为 `true` 是可选的：它开启管理器构造阶段预加载；Server 应用初始化阶段仍会扫描并尝试加载本地图配置。
 
@@ -117,6 +119,7 @@ memory_monitor.period=2000
 - graphs：图配置文件所在目录，默认值是 `./conf/graphs`。`init-store.sh` 会扫描该目录；Server 应用初始化也会扫描并尝试加载其中的 properties 文件；
 - graph.load_from_local_config：默认 `false`，控制构造阶段预加载；不会禁止 Server 应用初始化阶段的本地加载，也不是安全隔离开关。图配置变化通过重启 Server 应用。
 
+> [!NOTE]
 > 自 HugeGraph 1.8.0 起，推荐使用规范的 snake_case 配置项：
 > `arthas.telnet_port`、`arthas.http_port`、`arthas.ip` 与 `arthas.disabled_commands`。
 > 旧版 camelCase 命名仍作为兼容回退；显式配置的 snake_case 值优先。
@@ -125,9 +128,10 @@ memory_monitor.period=2000
 > 详细在线诊断方法、权限要求及认证配置请参见
 > [Arthas 诊断代理](/cn/docs/clients/restful-api/other/#1116-启动-arthas-诊断代理)。
 
-> 配置项 gremlinserver.url 是 GremlinServer 为 RestServer 提供服务的 url，该配置项默认为 http://127.0.0.1:8182，如需修改，需要和 gremlin-server.yaml 中的 host 和 port 相匹配；该值可以像模板那样省略协议前缀，缺失时会自动补上 `http://`。
+> [!TIP]
+> 配置项 `gremlinserver.url` 是 GremlinServer 为 RestServer 提供服务的 url，默认为 `http://127.0.0.1:8182`，如需修改，需要和 `gremlin-server.yaml` 中的 `host` 和 `port` 相匹配；该值可以像模板那样省略协议前缀，缺失时会自动补上 `http://`。
 
-### 4 hugegraph.properties
+## 4 hugegraph.properties
 
 hugegraph.properties 是随发行包提供的默认图配置；每个额外的图都应在 `conf/graphs` 下提供自己的 properties 文件。这里展示选择默认 RocksDB 后端所需的关键配置，完整文件见上方源码链接。
 
@@ -142,96 +146,92 @@ store=hugegraph
 
 - gremlin.graph：GremlinServer 的启动入口，用户不要修改此项；开启鉴权时才改为 `org.apache.hugegraph.auth.HugeFactoryAuthProxy`；
 - vertex.cache_type / edge.cache_type：缓存实现，可选值为 `l1` 和 `l2`，默认 `l2`；
-- backend：使用的后端存储。1.7.0 支持 memory、rocksdb、hstore 和 hbase；
-- serializer：schema、vertex 和 edge 写入后端时使用的序列化器。RocksDB 使用 binary；
+- backend：使用的后端存储。自 1.7.0 起及当前主线仅支持 `memory`、`rocksdb`、`hstore` 和 `hbase`；
+- serializer：schema、vertex 和 edge 写入后端时使用的序列化器。随发行包提供的 RocksDB 图模板显式设为 `binary`（`CoreOptions` 代码默认值为 `text`，通过 API 创建图时另走默认路径）；当前 `SerializerFactory` 识别的内置序列化器为 `binary`、`binaryscatter` 和 `text`；
 - store：图在后端使用的存储名称；
 - task.schedule_period、task.retry、task.wait_timeout：异步任务的调度周期（秒）、重试次数和等待超时（秒）。调度器由后端决定，`hstore` 使用分布式调度器，其余后端使用本地调度器；旧的 `task.scheduler_type` 键已被忽略；
 - search.text_analyzer / search.text_analyzer_mode：全文索引使用的分词器及其模式。可选分词器为 `ansj`、`hanlp`、`smartcn`、`jieba`、`jcseg`、`mmseg4j` 和 `ikanalyzer`，每种分词器有各自的模式取值；
 - rocksdb.data_path：backend 为 rocksdb 时此项才有意义，rocksdb 的数据目录，默认为 `rocksdb-data/data`
 - rocksdb.wal_path：backend 为 rocksdb 时此项才有意义，rocksdb 的日志目录，默认为 `rocksdb-data/wal`
 
-### 5 多图配置
+## 5 多图配置
 
 一个 Server 可以加载多个图，每个图使用单独的 properties 文件。下面创建 RocksDB 图 `hugegraph_rocksdb` 和内存图 `hugegraph_memory`。
 
-**[可选]：修改 rest-server.properties**
+1. **（可选）确认 `rest-server.properties` 中的图目录**：默认配置为 `graphs=./conf/graphs`；需要其他目录时调整 `graphs`。下面将 `graph.load_from_local_config` 设为 `true`，作为管理器构造阶段预加载的可选设置；应用初始化仍会读取该目录中的本地图配置。
 
-通过修改 `rest-server.properties` 中的 `graphs` 配置项来设置图的配置文件目录。默认配置为 `graphs=./conf/graphs`；需要其他目录时调整 `graphs`。下面将 `graph.load_from_local_config` 设为 `true`，作为管理器构造阶段预加载的可选设置；应用初始化仍会读取该目录中的本地图配置：
+   ```properties
+   graphs=./conf/graphs
+   graph.load_from_local_config=true
+   ```
 
-```properties
-graphs=./conf/graphs
-graph.load_from_local_config=true
-```
+2. **创建两份图配置文件**：在 `conf/graphs` 路径下基于 `hugegraph.properties` 创建 `hugegraph_memory.properties` 和 `hugegraph_rocksdb.properties`，分别按下方示例修改。
 
-在 `conf/graphs` 路径下基于 `hugegraph.properties` 创建 `hugegraph_memory.properties` 和 `hugegraph_rocksdb.properties`。
+   ```properties {tab="hugegraph_memory.properties"}
+   backend=memory
+   serializer=text
+   store=hugegraph_memory
+   ```
+   ```properties {tab="hugegraph_rocksdb.properties"}
+   backend=rocksdb
+   serializer=binary
 
-`hugegraph_memory.properties` 修改如下：
+   store=hugegraph_rocksdb
+   ```
 
-```properties
-backend=memory
-serializer=text
-store=hugegraph_memory
-```
+3. **停止 Server**：
 
-`hugegraph_rocksdb.properties` 修改如下：
+   ```bash {class="td-code-command" lineNos=false}
+   ./bin/stop-hugegraph.sh
+   ```
 
-```properties
-backend=rocksdb
-serializer=binary
+4. **初始化新图存储**：执行 `init-store.sh` 为新增的图创建数据库。
 
-store=hugegraph_rocksdb
-```
+   ```bash
+   $ ./bin/init-store.sh
 
-**停止 Server，初始化执行 init-store.sh（为新的图创建数据库），重新启动 Server**
+   Initializing HugeGraph Store...
+   2023-06-11 14:16:14 [main] [INFO] o.a.h.u.ConfigUtil - Scanning option 'graphs' directory './conf/graphs'
+   2023-06-11 14:16:14 [main] [INFO] o.a.h.c.InitStore - Init graph with config file: ./conf/graphs/hugegraph_rocksdb.properties
+   ...
+   2023-06-11 14:16:15 [main] [INFO] o.a.h.StandardHugeGraph - Graph 'hugegraph_rocksdb' has been initialized
+   2023-06-11 14:16:15 [main] [INFO] o.a.h.c.InitStore - Init graph with config file: ./conf/graphs/hugegraph_memory.properties
+   ...
+   2023-06-11 14:16:16 [main] [INFO] o.a.h.StandardHugeGraph - Graph 'hugegraph_memory' has been initialized
+   2023-06-11 14:16:16 [main] [INFO] o.a.h.StandardHugeGraph - Close graph standardhugegraph[hugegraph_rocksdb]
+   ...
+   2023-06-11 14:16:16 [main] [INFO] o.a.h.HugeFactory - HugeFactory shutdown
+   2023-06-11 14:16:16 [hugegraph-shutdown] [INFO] o.a.h.HugeFactory - HugeGraph is shutting down
+   Initialization finished.
+   ```
 
-```bash
-$ ./bin/stop-hugegraph.sh
-```
+5. **重新启动 Server 并验证**：
 
-```bash
-$ ./bin/init-store.sh
+   ```bash
+   $ ./bin/start-hugegraph.sh
 
-Initializing HugeGraph Store...
-2023-06-11 14:16:14 [main] [INFO] o.a.h.u.ConfigUtil - Scanning option 'graphs' directory './conf/graphs'
-2023-06-11 14:16:14 [main] [INFO] o.a.h.c.InitStore - Init graph with config file: ./conf/graphs/hugegraph_rocksdb.properties
-...
-2023-06-11 14:16:15 [main] [INFO] o.a.h.StandardHugeGraph - Graph 'hugegraph_rocksdb' has been initialized
-2023-06-11 14:16:15 [main] [INFO] o.a.h.c.InitStore - Init graph with config file: ./conf/graphs/hugegraph_memory.properties
-...
-2023-06-11 14:16:16 [main] [INFO] o.a.h.StandardHugeGraph - Graph 'hugegraph_memory' has been initialized
-2023-06-11 14:16:16 [main] [INFO] o.a.h.StandardHugeGraph - Close graph standardhugegraph[hugegraph_rocksdb]
-...
-2023-06-11 14:16:16 [main] [INFO] o.a.h.HugeFactory - HugeFactory shutdown
-2023-06-11 14:16:16 [hugegraph-shutdown] [INFO] o.a.h.HugeFactory - HugeGraph is shutting down
-Initialization finished.
-```
+   Starting HugeGraphServer in daemon mode...
+   Connecting to HugeGraphServer (http://127.0.0.1:8080/graphs)...OK
+   Started [pid 21614]
+   ```
 
-```bash
-$ ./bin/start-hugegraph.sh
+   查看创建的图列表与单个图信息：
 
-Starting HugeGraphServer in daemon mode...
-Connecting to HugeGraphServer (http://127.0.0.1:8080/graphs)...OK
-Started [pid 21614]
-```
+   ```bash
+   curl http://127.0.0.1:8080/graphspaces/DEFAULT/graphs
 
-查看创建的图：
+   {"graphs":["hugegraph_rocksdb","hugegraph_memory"]}
+   ```
 
-```bash
-curl http://127.0.0.1:8080/graphspaces/DEFAULT/graphs
+   ```bash
+   curl http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph_memory
 
-{"graphs":["hugegraph_rocksdb","hugegraph_memory"]}
-```
+   {"name":"hugegraph_memory","backend":"memory"}
+   ```
 
-查看某个图的信息：
+   ```bash
+   curl http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph_rocksdb
 
-```bash
-curl http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph_memory
-
-{"name":"hugegraph_memory","backend":"memory"}
-```
-
-```bash
-curl http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph_rocksdb
-
-{"name":"hugegraph_rocksdb","backend":"rocksdb"}
-```
+   {"name":"hugegraph_rocksdb","backend":"rocksdb"}
+   ```
+{.steps}

@@ -11,7 +11,7 @@ search_boost: 1.5
 
 表格中的默认值指选项未在配置文件中显式设置时采用的源码默认值；发行包配置文件可能写入不同的值并覆盖它，实际运行值应以对应安装包的配置文件为准。
 
-### Gremlin Server 配置项
+## Gremlin Server 配置项
 
 对应配置文件`gremlin-server.yaml`
 
@@ -30,7 +30,7 @@ search_boost: 1.5
 | authentication            | 未配置                                                                                                        | 启用认证时配置认证器、处理器和 `rest-server.properties` 路径。                   |
 {.fields}
 
-### Rest Server & API 配置项
+## Rest Server & API 配置项
 
 对应配置文件`rest-server.properties`
 
@@ -81,33 +81,33 @@ search_boost: 1.5
 
 角色选举配置项 `server.role_election` 和 `server.role.*` 仅适用于 1.7.0 及更早版本。之后的版本不再读取这些配置项：若仍然设置，服务可以正常启动，并为每个配置项输出一条警告日志。
 
-### PD/Meta 配置项 (分布式模式)
+## PD/Meta 配置项 (分布式模式)
 
 对应配置文件`rest-server.properties`
 
 | config option        | default value         | description                                                     |
 |----------------------|-----------------------|-----------------------------------------------------------------|
-| usePD                | false                 | Whether use pd.                                                 |
-| pd.peers             | 127.0.0.1:8686        | The pd server peers, separated with commas.                     |
-| cluster              | hg-test               | The cluster name.                                               |
+| usePD                | false                 | 是否启用 PD。                                                   |
+| pd.peers             | 127.0.0.1:8686        | PD 服务地址列表，多个地址之间用英文逗号分隔。                   |
+| cluster              | hg-test               | 集群名称。                                                      |
 | pd.stores_wait_timeout | 300                 | 等待 PD 中达到 `pd.initial-store-count` 的 Store 处于活跃状态的秒数，之后才打开 hstore 图；范围为 `0..2147483647`，`0` 表示不等待。 |
-| metrics.data_to_pd   | true                  | Whether to report metrics data to pd.                           |
+| metrics.data_to_pd   | true                  | 是否向 PD 上报监控指标数据。                                    |
 | meta.endpoints       | http://127.0.0.1:2379 | meta 端点的 URL。当前代码中没有任何地方读取该配置项，设置后不会生效；meta 连接由 `pd.peers` 建立。 |
-| meta.use_ca          | false                 | Whether to use ca to meta server.                               |
-| meta.ca              |                       | The ca file of meta server.                                     |
-| meta.client_ca       |                       | The client ca file of meta server.                              |
-| meta.client_key      |                       | The client key file of meta server.                             |
+| meta.use_ca          | false                 | 连接 meta 服务时是否启用 CA 证书。                              |
+| meta.ca              |                       | meta 服务的 CA 证书文件路径。                                   |
+| meta.client_ca       |                       | 连接 meta 服务的客户端 CA 证书文件路径。                        |
+| meta.client_key      |                       | 连接 meta 服务的客户端私钥文件路径。                            |
 {.fields}
 
-HStore 后端还会从图配置文件 `{graph-name}.properties` 中读取以下两项，默认值 0 表示由 PD 决定：
+HStore 后端还会从图配置文件 `{graph-name}.properties` 中读取 `hstore.partition_count`（默认值 `0` 表示由 PD 决定）。`hstore.shard_count` 虽声明在配置空间中，但当前服务端不会读取它，实际生效的副本数由 PD 的 `application.yml`（`partition.default-shard-count`）决定：
 
-| config option           | default value | description                                                     |
-|-------------------------|---------------|-----------------------------------------------------------------|
-| hstore.partition_count  | 0             | Number of partitions, which PD controls partitions based on.    |
-| hstore.shard_count      | 0             | Number of copies, which PD controls partition copies based on.  |
+| 配置项                  | 默认值 | 说明                                                                                                 |
+|-------------------------|-------:|------------------------------------------------------------------------------------------------------|
+| hstore.partition_count  | 0      | 图的分区数量，设置为 `0` 时由 PD 决定（仅在 store 首次向 PD 注册时生效）。                          |
+| hstore.shard_count      | 0      | 当前服务端不读取该项；实际副本数请配置 PD 的 `partition.default-shard-count`。详见 [HStore 后端说明](/cn/docs/config/config-backend-hstore/)。 |
 {.td-table--wide}
 
-### 认证数据图配置项
+## 认证数据图配置项
 
 以下选项写在 `auth.graph_store` 指定图的 properties 文件中，默认文件为 `conf/graphs/hugegraph.properties`。`auth.authenticator`、`auth.graph_store`、`auth.admin_pa` 和 `auth.remote_url` 则配置在上方的 `rest-server.properties` 表中。
 
@@ -118,9 +118,12 @@ HStore 后端还会从图配置文件 `{graph-name}.properties` 中读取以下�
 | auth.cache_expire                      | 600                                              | 认证客户端和服务端缓存的过期时间，单位为秒，取非负整数。                                                                                                                                  |
 | auth.token_expire                      | 86400                                            | JWT token 的有效期，单位为秒，取非负整数。                                                                                                                                                            |
 | auth.token_secret                      | 32 个随机字节经 Base64 编码                         | 认证数据图的配置项；默认密钥不写回文件。若需跨重启或跨节点验证 token，应在每个节点的认证图配置中设置同一个强随机值。HS256 密钥按 UTF-8 字节计至少 32 字节。                                                                                                                                 |
-{.td-table--wide}
+{.fields}
 
-### 基本配置项
+> [!NOTE]
+> **登出撤销传播与缓存上限**：登出撤销记录写入共享认证存储；其他节点的“未撤销”检查结果缓存时长上限为 `min(auth.cache_expire, 30)` 秒。不要将其与默认 600 秒的 `auth.cache_expire` 混淆。
+
+## 基本配置项
 
 基本配置项及后端配置项对应配置文件：{graph-name}.properties，如`hugegraph.properties`
 
@@ -197,8 +200,8 @@ HStore 后端还会从图配置文件 `{graph-name}.properties` 中读取以下�
 | memory.alignment                      | 8                                            | The alignment used for round memory size.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 {.wide .expand}
 
-> [!DETAILS]- **Raft 配置项 (已废弃)**
-> 发行包中的图配置模板已将这些配置项标注为废弃。它们仅在 `raft.mode=true` 时生效，且 `raft.group_peers` 从 `rest-server.properties` 读取，而不是图配置文件。
+> [!DETAILS]- **Server 后端内嵌 Raft 配置项（已废弃）**
+> 以下为已废弃的 **Server 后端内嵌 Raft** 配置项（不同于 PD 与 Store 各自的 Raft 配置，PD/Store 请参阅对应快速上手文档）。发行包中的图配置模板已将其标注为废弃，仅在 `raft.mode=true` 时生效，且 `raft.group_peers` 从 `rest-server.properties` 读取，而不是图配置文件。
 >
 > | config option                     | default value        | description                                                                                                                                                                                                                                                                       |
 > |-----------------------------------|----------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -226,7 +229,7 @@ HStore 后端还会从图配置文件 `{graph-name}.properties` 中读取以下�
 > | raft.rpc_buf_high_water_mark      | 20971520             | The ChannelOutboundBuffer's high water mark of netty, only when buffer size exceed this size, the method ChannelOutboundBuffer.isWritable() will return false, it means that the downstream pressure is too great to process the request or network is very congestion, upstream needs to limit rate at this time. |
 > {.td-table--wide}
 
-### RocksDB 后端配置项
+## RocksDB 后端配置项
 
 | config option                                   | default value                                    | description                                                                                                                                                                                                                                                                                                                                                                                           |
 |-------------------------------------------------|--------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -351,48 +354,50 @@ HStore 后端还会从图配置文件 `{graph-name}.properties` 中读取以下�
 > 发行包内的 `bin/arthas.sh` 可直接免配置进行本地诊断。
 > 详细激活方式、权限要求及认证配置请参见 [Arthas 诊断代理](/cn/docs/clients/restful-api/other/#1116-启动-arthas-诊断代理)。
 
-> [!DETAILS]- **RPC Server 配置项**
-> 对应配置文件`rest-server.properties`
->
-> | config option               | default value                           | description                                                                                                                                                                                                   |
-> |-----------------------------|-----------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-> | rpc.server_host             |                                         | The hosts/ips bound by rpc server to provide services, empty value means not enabled.                                                                                                                         |
-> | rpc.server_port             | 8090                                    | The port bound by rpc server to provide services.                                                                                                                                                             |
-> | rpc.server_adaptive_port    | false                                   | Whether the bound port is adaptive, if it's enabled, when the port is in use, automatically +1 to detect the next available port. Note that this process is not atomic, so there may still be port conflicts. |
-> | rpc.server_timeout          | 30                                      | The timeout(in seconds) of rpc server execution.                                                                                                                                                              |
-> | rpc.remote_url              |                                         | The remote urls of rpc peers, it can be set to multiple addresses, which are concat by ',', empty value means not enabled.                                                                                    |
-> | rpc.client_connect_timeout  | 20                                      | The timeout(in seconds) of rpc client connect to rpc server.                                                                                                                                                  |
-> | rpc.client_reconnect_period | 10                                      | The period(in seconds) of rpc client reconnect to rpc server.                                                                                                                                                 |
-> | rpc.client_read_timeout     | 40                                      | The timeout(in seconds) of rpc client read from rpc server.                                                                                                                                                   |
-> | rpc.client_retries          | 3                                       | Failed retry number of rpc client calls to rpc server.                                                                                                                                                        |
-> | rpc.client_load_balancer    | consistentHash                          | The rpc client uses a load-balancing algorithm to access multiple rpc servers in one cluster. Default value is 'consistentHash', means forwarding by request parameters.                                      |
-> | rpc.protocol                | bolt                                    | Rpc communication protocol, client and server need to be specified the same value.                                                                                                                            |
-> | rpc.serialization           | hessian2                                | Rpc serialization type, client and server must set the same value. Note: If you choose 'protobuf', you need to add the relative IDL file. (Could refer PD/Store *.proto)                                       |
-> | rpc.config_order            | 999                                     | Sofa-RPC configuration file loading order, the larger the more later loading.                                                                                                                                 |
-> | rpc.logger_impl             | com.alipay.sofa.rpc.log.SLF4JLoggerImpl | Sofa-RPC log implementation class.                                                                                                                                                                            |
-> {.td-table--wide}
+## RPC Server 配置项
 
-> [!DETAILS]- **HBase 后端配置项**
-> | config option             | default value                  | description                                                              |
-> |---------------------------|--------------------------------|--------------------------------------------------------------------------|
-> | backend                   |                                | Must be set to `hbase`.                                                  |
-> | serializer                |                                | Must be set to `hbase`.                                                  |
-> | hbase.hosts               | localhost                      | The hostnames or ip addresses of HBase zookeeper, separated with commas. |
-> | hbase.port                | 2181                           | The port address of HBase zookeeper.                                     |
-> | hbase.threads_max         | 64                             | The max threads num of hbase connections.                                |
-> | hbase.znode_parent        | /hbase                         | The znode parent path of HBase zookeeper.                                |
-> | hbase.zk_retry            | 3                              | The recovery retry times of HBase zookeeper.                             |
-> | hbase.truncate_timeout    | 30                             | The timeout in seconds of waiting for store truncate.                    |
-> | hbase.aggregation_timeout | 43200                          | The timeout in seconds of waiting for aggregation.                       |
-> | hbase.kerberos_enable     | false                          | Is Kerberos authentication enabled for HBase.                            |
-> | hbase.kerberos_keytab     |                                | The HBase's key tab file for kerberos authentication.                    |
-> | hbase.kerberos_principal  |                                | The HBase's principal for kerberos authentication.                       |
-> | hbase.krb5_conf           | /etc/krb5.conf                 | Kerberos configuration file, including KDC IP, default realm, etc.       |
-> | hbase.hbase_site          | /etc/hbase/conf/hbase-site.xml | The HBase's configuration file                                           |
-> | hbase.enable_partition    | true                           | Is pre-split partitions enabled for HBase.                               |
-> | hbase.vertex_partitions   | 10                             | The number of partitions of the HBase vertex table.                      |
-> | hbase.edge_partitions     | 30                             | The number of partitions of the HBase edge table.                        |
-> {.td-table--wide}
+对应配置文件 `rest-server.properties`。
+
+| config option               | default value                           | description                                                                                                                                                                                                   |
+|-----------------------------|-----------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| rpc.server_host             |                                         | The hosts/ips bound by rpc server to provide services, empty value means not enabled.                                                                                                                         |
+| rpc.server_port             | 8090                                    | The port bound by rpc server to provide services.                                                                                                                                                             |
+| rpc.server_adaptive_port    | false                                   | Whether the bound port is adaptive, if it's enabled, when the port is in use, automatically +1 to detect the next available port. Note that this process is not atomic, so there may still be port conflicts. |
+| rpc.server_timeout          | 30                                      | The timeout(in seconds) of rpc server execution.                                                                                                                                                              |
+| rpc.remote_url              |                                         | The remote urls of rpc peers, it can be set to multiple addresses, which are concat by ',', empty value means not enabled.                                                                                    |
+| rpc.client_connect_timeout  | 20                                      | The timeout(in seconds) of rpc client connect to rpc server.                                                                                                                                                  |
+| rpc.client_reconnect_period | 10                                      | The period(in seconds) of rpc client reconnect to rpc server.                                                                                                                                                 |
+| rpc.client_read_timeout     | 40                                      | The timeout(in seconds) of rpc client read from rpc server.                                                                                                                                                   |
+| rpc.client_retries          | 3                                       | Failed retry number of rpc client calls to rpc server.                                                                                                                                                        |
+| rpc.client_load_balancer    | consistentHash                          | The rpc client uses a load-balancing algorithm to access multiple rpc servers in one cluster. Default value is 'consistentHash', means forwarding by request parameters.                                      |
+| rpc.protocol                | bolt                                    | Rpc communication protocol, client and server need to be specified the same value.                                                                                                                            |
+| rpc.serialization           | hessian2                                | Rpc serialization type, client and server must set the same value. Note: If you choose 'protobuf', you need to add the relative IDL file. (Could refer PD/Store *.proto)                                       |
+| rpc.config_order            | 999                                     | Sofa-RPC configuration file loading order, the larger the more later loading.                                                                                                                                 |
+| rpc.logger_impl             | com.alipay.sofa.rpc.log.SLF4JLoggerImpl | Sofa-RPC log implementation class.                                                                                                                                                                            |
+{.wide .expand}
+
+## HBase 后端配置项
+
+| config option             | default value                  | description                                                              |
+|---------------------------|--------------------------------|--------------------------------------------------------------------------|
+| backend                   |                                | Must be set to `hbase`.                                                  |
+| serializer                |                                | Must be set to `hbase`.                                                  |
+| hbase.hosts               | localhost                      | The hostnames or ip addresses of HBase zookeeper, separated with commas. |
+| hbase.port                | 2181                           | The port address of HBase zookeeper.                                     |
+| hbase.threads_max         | 64                             | The max threads num of hbase connections.                                |
+| hbase.znode_parent        | /hbase                         | The znode parent path of HBase zookeeper.                                |
+| hbase.zk_retry            | 3                              | The recovery retry times of HBase zookeeper.                             |
+| hbase.truncate_timeout    | 30                             | The timeout in seconds of waiting for store truncate.                    |
+| hbase.aggregation_timeout | 43200                          | The timeout in seconds of waiting for aggregation.                       |
+| hbase.kerberos_enable     | false                          | Is Kerberos authentication enabled for HBase.                            |
+| hbase.kerberos_keytab     |                                | The HBase's key tab file for kerberos authentication.                    |
+| hbase.kerberos_principal  |                                | The HBase's principal for kerberos authentication.                       |
+| hbase.krb5_conf           | /etc/krb5.conf                 | Kerberos configuration file, including KDC IP, default realm, etc.       |
+| hbase.hbase_site          | /etc/hbase/conf/hbase-site.xml | The HBase's configuration file                                           |
+| hbase.enable_partition    | true                           | Is pre-split partitions enabled for HBase.                               |
+| hbase.vertex_partitions   | 10                             | The number of partitions of the HBase vertex table.                      |
+| hbase.edge_partitions     | 30                             | The number of partitions of the HBase edge table.                        |
+{.wide .expand}
 
 
 ---

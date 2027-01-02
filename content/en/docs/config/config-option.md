@@ -11,7 +11,7 @@ search_boost: 1.5
 
 Defaults in these tables are source-code defaults used when an option is not explicitly set. Distribution files can specify different values and override them; use the configuration shipped with your installed release to determine effective settings.
 
-### Gremlin Server Config Options
+## Gremlin Server Config Options
 
 Corresponding configuration file `gremlin-server.yaml`
 
@@ -30,7 +30,7 @@ Corresponding configuration file `gremlin-server.yaml`
 | authentication            | Not configured                                                                                               | When enabling authentication, configure the authenticator, handler, and path to `rest-server.properties`. |
 {.fields}
 
-### Rest Server & API Config Options
+## Rest Server & API Config Options
 
 Corresponding configuration file `rest-server.properties`
 
@@ -81,7 +81,7 @@ Corresponding configuration file `rest-server.properties`
 
 The role election options `server.role_election` and `server.role.*` apply to version 1.7.0 and earlier only. Later versions no longer read them: a server that still sets them starts normally and logs a warning for each key.
 
-### PD/Meta Config Options (Distributed Mode)
+## PD/Meta Config Options (Distributed Mode)
 
 Corresponding configuration file `rest-server.properties`
 
@@ -99,16 +99,15 @@ Corresponding configuration file `rest-server.properties`
 | meta.client_key      |                       | The client key file of meta server.                             |
 {.fields}
 
-The HStore backend also reads two options from the graph configuration file `{graph-name}.properties`. Both default to
-0, which means the value is decided by PD:
+The graph configuration file `{graph-name}.properties` accepts these HStore options:
 
 | config option           | default value | description                                                     |
 |-------------------------|---------------|-----------------------------------------------------------------|
-| hstore.partition_count  | 0             | Number of partitions, which PD controls partitions based on.    |
-| hstore.shard_count      | 0             | Number of copies, which PD controls partition copies based on.  |
+| hstore.partition_count  | 0             | Number of graph partitions. Set to `0` to let PD determine the count.    |
+| hstore.shard_count      | 0             | Server does not read this option. PD controls replicas via `partition.default-shard-count` in `application.yml`. |
 {.td-table--wide}
 
-### Authentication Graph Config Options
+## Authentication Graph Config Options
 
 Write these options in the properties file for the graph specified by `auth.graph_store`, normally `conf/graphs/hugegraph.properties`. Configure `auth.authenticator`, `auth.graph_store`, `auth.admin_pa`, and `auth.remote_url` in the `rest-server.properties` table above.
 
@@ -119,9 +118,13 @@ Write these options in the properties file for the graph specified by `auth.grap
 | auth.cache_expire | 600 | Authentication client and Server cache expiration in seconds; a non-negative integer. |
 | auth.token_expire | 86400 | JWT lifetime in seconds; a non-negative integer. |
 | auth.token_secret | 32 random bytes encoded as Base64 | Authentication graph setting; the default is not written back to the file. Explicitly set the same strong random value on every node to validate tokens across restarts or nodes. HS256 requires at least 32 UTF-8 bytes. |
-{.td-table--wide}
+{.fields}
 
-### Basic Config Options
+> [!NOTE]
+> **Logout revocation propagation:** Revocations are written to the shared authentication store. Other nodes cache negative
+> revocation checks for at most `min(auth.cache_expire, 30)` seconds, regardless of the default 600-second `auth.cache_expire`.
+
+## Basic Config Options
 
 Basic Config Options and Backend Config Options correspond to configuration files:{graph-name}.properties, such as `hugegraph.properties`
 
@@ -198,7 +201,8 @@ Basic Config Options and Backend Config Options correspond to configuration file
 | memory.alignment                      | 8                                            | The alignment used for round memory size.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 {.wide .expand}
 
-> [!DETAILS]- **Raft Config Options (Deprecated)**
+> [!DETAILS]- **Server Backend Embedded Raft Config Options (Deprecated)**
+> These deprecated options apply to embedded Server backend Raft, not the separate PD and Store Raft configurations; see their quickstarts.
 > The shipped graph configuration templates mark these options as deprecated. They only take effect when
 > `raft.mode=true`, and `raft.group_peers` is read from `rest-server.properties` instead of the graph file.
 >
@@ -228,7 +232,7 @@ Basic Config Options and Backend Config Options correspond to configuration file
 > | raft.rpc_buf_high_water_mark      | 20971520             | The ChannelOutboundBuffer's high water mark of netty, only when buffer size exceed this size, the method ChannelOutboundBuffer.isWritable() will return false, it means that the downstream pressure is too great to process the request or network is very congestion, upstream needs to limit rate at this time. |
 > {.td-table--wide}
 
-### RocksDB Backend Config Options
+## RocksDB Backend Config Options
 
 | config option                                   | default value                                    | description                                                                                                                                                                                                                                                                                                                                                                                           |
 |-------------------------------------------------|--------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -353,48 +357,50 @@ Basic Config Options and Backend Config Options correspond to configuration file
 > The bundled `bin/arthas.sh` provides local diagnostics without changing configuration. For activation workflows, permissions, and authentication options,
 > see [Start the Arthas agent](/docs/clients/restful-api/other/#1116-start-the-arthas-agent).
 
-> [!DETAILS]- **RPC Server Config Options**
-> Corresponding configuration file `rest-server.properties`
->
-> | config option               | default value                           | description                                                                                                                                                                                                   |
-> |-----------------------------|-----------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-> | rpc.server_host             |                                         | The hosts/ips bound by rpc server to provide services, empty value means not enabled.                                                                                                                         |
-> | rpc.server_port             | 8090                                    | The port bound by rpc server to provide services.                                                                                                                                                             |
-> | rpc.server_adaptive_port    | false                                   | Whether the bound port is adaptive, if it's enabled, when the port is in use, automatically +1 to detect the next available port. Note that this process is not atomic, so there may still be port conflicts. |
-> | rpc.server_timeout          | 30                                      | The timeout(in seconds) of rpc server execution.                                                                                                                                                              |
-> | rpc.remote_url              |                                         | The remote urls of rpc peers, it can be set to multiple addresses, which are concat by ',', empty value means not enabled.                                                                                    |
-> | rpc.client_connect_timeout  | 20                                      | The timeout(in seconds) of rpc client connect to rpc server.                                                                                                                                                  |
-> | rpc.client_reconnect_period | 10                                      | The period(in seconds) of rpc client reconnect to rpc server.                                                                                                                                                 |
-> | rpc.client_read_timeout     | 40                                      | The timeout(in seconds) of rpc client read from rpc server.                                                                                                                                                   |
-> | rpc.client_retries          | 3                                       | Failed retry number of rpc client calls to rpc server.                                                                                                                                                        |
-> | rpc.client_load_balancer    | consistentHash                          | The rpc client uses a load-balancing algorithm to access multiple rpc servers in one cluster. Default value is 'consistentHash', means forwarding by request parameters.                                      |
-> | rpc.protocol                | bolt                                    | Rpc communication protocol, client and server need to be specified the same value.                                                                                                                            |
-> | rpc.serialization           | hessian2                                | Rpc serialization type, client and server must set the same value. Note: If you choose 'protobuf', you need to add the relative IDL file. (Could refer PD/Store *.proto)                                       |
-> | rpc.config_order            | 999                                     | Sofa-RPC configuration file loading order, the larger the more later loading.                                                                                                                                 |
-> | rpc.logger_impl             | com.alipay.sofa.rpc.log.SLF4JLoggerImpl | Sofa-RPC log implementation class.                                                                                                                                                                            |
-> {.td-table--wide}
+## RPC Server configuration options
 
-> [!DETAILS]- **HBase Backend Config Options**
-> | config option             | default value                  | description                                                              |
-> |---------------------------|--------------------------------|--------------------------------------------------------------------------|
-> | backend                   |                                | Must be set to `hbase`.                                                  |
-> | serializer                |                                | Must be set to `hbase`.                                                  |
-> | hbase.hosts               | localhost                      | The hostnames or ip addresses of HBase zookeeper, separated with commas. |
-> | hbase.port                | 2181                           | The port address of HBase zookeeper.                                     |
-> | hbase.threads_max         | 64                             | The max threads num of hbase connections.                                |
-> | hbase.znode_parent        | /hbase                         | The znode parent path of HBase zookeeper.                                |
-> | hbase.zk_retry            | 3                              | The recovery retry times of HBase zookeeper.                             |
-> | hbase.truncate_timeout    | 30                             | The timeout in seconds of waiting for store truncate.                    |
-> | hbase.aggregation_timeout | 43200                          | The timeout in seconds of waiting for aggregation.                       |
-> | hbase.kerberos_enable     | false                          | Is Kerberos authentication enabled for HBase.                            |
-> | hbase.kerberos_keytab     |                                | The HBase's key tab file for kerberos authentication.                    |
-> | hbase.kerberos_principal  |                                | The HBase's principal for kerberos authentication.                       |
-> | hbase.krb5_conf           | /etc/krb5.conf                 | Kerberos configuration file, including KDC IP, default realm, etc.       |
-> | hbase.hbase_site          | /etc/hbase/conf/hbase-site.xml | The HBase's configuration file                                           |
-> | hbase.enable_partition    | true                           | Is pre-split partitions enabled for HBase.                               |
-> | hbase.vertex_partitions   | 10                             | The number of partitions of the HBase vertex table.                      |
-> | hbase.edge_partitions     | 30                             | The number of partitions of the HBase edge table.                        |
-> {.td-table--wide}
+Corresponding configuration file `rest-server.properties`
+
+| config option               | default value                           | description                                                                                                                                                                                                   |
+|-----------------------------|-----------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| rpc.server_host             |                                         | The hosts/ips bound by rpc server to provide services, empty value means not enabled.                                                                                                                         |
+| rpc.server_port             | 8090                                    | The port bound by rpc server to provide services.                                                                                                                                                             |
+| rpc.server_adaptive_port    | false                                   | Whether the bound port is adaptive, if it's enabled, when the port is in use, automatically +1 to detect the next available port. Note that this process is not atomic, so there may still be port conflicts. |
+| rpc.server_timeout          | 30                                      | The timeout(in seconds) of rpc server execution.                                                                                                                                                              |
+| rpc.remote_url              |                                         | The remote urls of rpc peers, it can be set to multiple addresses, which are concat by ',', empty value means not enabled.                                                                                    |
+| rpc.client_connect_timeout  | 20                                      | The timeout(in seconds) of rpc client connect to rpc server.                                                                                                                                                  |
+| rpc.client_reconnect_period | 10                                      | The period(in seconds) of rpc client reconnect to rpc server.                                                                                                                                                 |
+| rpc.client_read_timeout     | 40                                      | The timeout(in seconds) of rpc client read from rpc server.                                                                                                                                                   |
+| rpc.client_retries          | 3                                       | Failed retry number of rpc client calls to rpc server.                                                                                                                                                        |
+| rpc.client_load_balancer    | consistentHash                          | The rpc client uses a load-balancing algorithm to access multiple rpc servers in one cluster. Default value is 'consistentHash', means forwarding by request parameters.                                      |
+| rpc.protocol                | bolt                                    | Rpc communication protocol, client and server need to be specified the same value.                                                                                                                            |
+| rpc.serialization           | hessian2                                | Rpc serialization type, client and server must set the same value. Note: If you choose 'protobuf', you need to add the relative IDL file. (Could refer PD/Store *.proto)                                       |
+| rpc.config_order            | 999                                     | Sofa-RPC configuration file loading order, the larger the more later loading.                                                                                                                                 |
+| rpc.logger_impl             | com.alipay.sofa.rpc.log.SLF4JLoggerImpl | Sofa-RPC log implementation class.                                                                                                                                                                            |
+{.wide .expand}
+
+## HBase backend configuration options
+
+| config option             | default value                  | description                                                              |
+|---------------------------|--------------------------------|--------------------------------------------------------------------------|
+| backend                   |                                | Must be set to `hbase`.                                                  |
+| serializer                |                                | Must be set to `hbase`.                                                  |
+| hbase.hosts               | localhost                      | The hostnames or ip addresses of HBase zookeeper, separated with commas. |
+| hbase.port                | 2181                           | The port address of HBase zookeeper.                                     |
+| hbase.threads_max         | 64                             | The max threads num of hbase connections.                                |
+| hbase.znode_parent        | /hbase                         | The znode parent path of HBase zookeeper.                                |
+| hbase.zk_retry            | 3                              | The recovery retry times of HBase zookeeper.                             |
+| hbase.truncate_timeout    | 30                             | The timeout in seconds of waiting for store truncate.                    |
+| hbase.aggregation_timeout | 43200                          | The timeout in seconds of waiting for aggregation.                       |
+| hbase.kerberos_enable     | false                          | Is Kerberos authentication enabled for HBase.                            |
+| hbase.kerberos_keytab     |                                | The HBase's key tab file for kerberos authentication.                    |
+| hbase.kerberos_principal  |                                | The HBase's principal for kerberos authentication.                       |
+| hbase.krb5_conf           | /etc/krb5.conf                 | Kerberos configuration file, including KDC IP, default realm, etc.       |
+| hbase.hbase_site          | /etc/hbase/conf/hbase-site.xml | The HBase's configuration file                                           |
+| hbase.enable_partition    | true                           | Is pre-split partitions enabled for HBase.                               |
+| hbase.vertex_partitions   | 10                             | The number of partitions of the HBase vertex table.                      |
+| hbase.edge_partitions     | 30                             | The number of partitions of the HBase edge table.                        |
+{.wide .expand}
 
 
 ---

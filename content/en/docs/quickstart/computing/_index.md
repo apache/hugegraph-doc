@@ -34,5 +34,10 @@ Job configuration can be submitted through the Kubernetes Operator or YARN. Work
 - [Vermeer Quick Start](./hugegraph-vermeer.md) — Memory-first high-performance graph computing engine for fast OLAP algorithms.
 - [Computer Quick Start](./hugegraph-computer.md) — Distributed Java BSP/Pregel computing framework for large-scale iterative graph analysis.
 - [Computer Configuration Reference](./hugegraph-computer-config.md) — Configuration properties for Computer jobs and Kubernetes CRD resources.
+- [OLAP Algorithms](/docs/quickstart/computing/olap-algorithms/) — Browse built-in algorithms and their output types.
+- [Vermeer Operations](/docs/quickstart/computing/vermeer-operations/) — Manage credentials, readiness, and scheduling.
+- [OLAP Upgrade](/docs/quickstart/computing/olap-upgrade/) — Upgrade Computer and Vermeer to 1.8.0.
+- [Vermeer REST API](/docs/clients/restful-api/vermeer/) — Explore Master routes and administration endpoints.
+- [Vermeer Python Client](/docs/quickstart/hugegraph-ai/vermeer-python-client/) — Submit Vermeer tasks from Python.
 - [Computer Source Code](https://github.com/apache/hugegraph-computer) — Source repository containing both Vermeer and Computer engines.
 {.cards}

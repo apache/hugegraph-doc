@@ -33,6 +33,10 @@ flowchart TB
 
 - [Vermeer 快速上手](./hugegraph-vermeer.md) — 基于 Go 的内存优先高性能图计算引擎，适用于通用 OLAP 算法秒级/分钟级快速执行。
 - [Computer 快速上手](./hugegraph-computer.md) — 基于 Java BSP/Pregel 模型的分布式图计算框架，支持大规模超步迭代分析。
+- [OLAP 算法目录](./olap-algorithms.md) — Vermeer 与 Computer 内置算法、参数约束与 1.8.0 回写类型总览。
+- [Vermeer 运维与安全](./vermeer-operations.md) — Token 鉴权、集群健康遥测、Worker 就绪判定与调度管理。
+- [Computer 与 Vermeer 升级指南](./olap-upgrade.md) — 1.7.0 → 1.8.0 运行时、版本对齐、接口路径与输出类型变更清单。
 - [Computer 配置参考](./hugegraph-computer-config.md) — Computer 任务配置项及 Kubernetes Operator CRD 参数参考。
-- [Computer 源码仓库](https://github.com/apache/hugegraph-computer) — 包含 Vermeer 与 Computer 两套计算引擎的官方代码仓库。
+- [Vermeer REST API 参考](/cn/docs/clients/restful-api/vermeer/) — 任务、图、Worker 与 `/admin` 运维接口路由表。
+- [Vermeer Python 客户端](/cn/docs/quickstart/hugegraph-ai/vermeer-python-client/) — 使用 Python SDK 调用 Vermeer 图计算服务。
 {.cards}

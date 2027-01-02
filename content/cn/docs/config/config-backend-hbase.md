@@ -91,16 +91,15 @@ hbase.kerberos_keytab=/etc/security/keytabs/hugegraph.keytab
 
 | 配置项                     | 默认值  | 说明                                                     |
 |-------------------------|------|--------------------------------------------------------|
-| hbase.enable_partition  | true | 是否为 HBase 启用预分区。它同时决定后端是否声明支持前缀扫描和范围扫描。                 |
-| hbase.vertex_partitions | 10   | HBase 顶点表的分区数，不允许为负数。                                  |
-| hbase.edge_partitions   | 30   | HBase 边表的分区数，不允许为负数。                                   |
+| hbase.enable_partition  | true | 是否使用分区前缀编码 rowkey。关闭时支持前缀扫描和范围扫描。 |
+| hbase.vertex_partitions | 10   | 顶点表的分区数。 |
+| hbase.edge_partitions   | 30   | 每张边表的分区数。 |
 {.td-table--wide}
 
-启用预分区后，顶点表按 `hbase.vertex_partitions` 个 region 创建，两张边表各按 `hbase.edge_partitions` 个 region 创建，序列化器会在 rowkey 前面加上 id 哈希得到的分区前缀。
+建表时，顶点表使用 `hbase.vertex_partitions` 指定的 region 数量，两张边表各使用 `hbase.edge_partitions` 指定的数量。
+新建表时请使用 `1` 到 `32767` 的分区数。HugeGraph 1.7.0 的分区数设为 `0` 时会建表失败。
 
-> 注意：请在初始化后端之前，按实际数据量和 region server 数量调整分区数。它对导入速度影响很大，并且只在建表时生效。
-
-关闭 `hbase.enable_partition` 会恢复不带前缀的原始 rowkey。作为交换，后端此时会声明支持前缀扫描和范围扫描，这两类扫描在预分区 rowkey 下无法工作。
+启用 `hbase.enable_partition` 后，序列化器根据 ID 和对应分区数为 rowkey 添加前缀。关闭此选项的图使用不带前缀的 rowkey，后端支持前缀扫描和范围扫描。已有图应沿用原来的前缀配置和参与前缀计算的分区数。切换前缀模式或改变前缀计算会导致部分顶点和边无法按原 ID 查到。需要调整时，先将数据迁移到使用新配置的表。
 
 ### Namespace 与表结构
 
@@ -129,15 +128,18 @@ Server 仓库中的 `docker/hbase` 会构建一个 HBase 2.6.5 单机镜像（`h
 ```bash
 docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml build --no-cache hbase
 HBASE_MASTER_HOSTNAME=localhost HBASE_REGIONSERVER_HOSTNAME=localhost \
-docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml up -d
-until docker exec hg-hbase-test nc -z localhost 2181 >/dev/null 2>&1; do sleep 2; done
+docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml up -d --wait --wait-timeout 900
 ```
 
 为运行在同一个 Docker 网络中的容器化 HugeGraph 启动 HBase：
 
 ```bash
-HBASE_HOSTNAME=hbase docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml up -d
+HBASE_HOSTNAME=hbase docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml up -d --wait --wait-timeout 900
 ```
+
+此命令最多等待 900 秒。如果 Server 源码已包含 Master 初始化检查，`--wait` 会检查 ZooKeeper
+和存活的 RegionServer，并通过只读命名空间查询确认 Master 已完成初始化。
+使用较早版本时，先在容器日志中确认 `HBase is ready. Master + RegionServer online.`，再启动 HugeGraph。
 
 对外公布的主机名很重要：容器启动时会把 `HBASE_MASTER_HOSTNAME` 和 `HBASE_REGIONSERVER_HOSTNAME` 写入自己的 `hbase-site.xml`，未设置时回退到 `HBASE_HOSTNAME`（默认 `hbase`）。如果客户端无法解析这个主机名，即使 ZooKeeper 可用，也会报 `UnknownHostException: hbase:16000`。
 
@@ -163,7 +165,7 @@ mvn test -pl hugegraph-server/hugegraph-test -am -P core-test,hbase
 docker compose -p hg-hbase -f docker/hbase/docker-compose.hbase.yml down -v
 ```
 
-该镜像会分别启动 ZooKeeper、master 和 region server 三个守护进程，并等到 master 上报有存活的 server 之后才开始 tail 日志，因此首次启动会比较慢。请给 Docker 分配至少 4 GB 内存。compose 的健康检查也因此设置了 90 秒的 start period。
+该镜像会分别启动 ZooKeeper、Master 和 RegionServer 三个守护进程。请给 Docker 分配至少 4 GB 内存。更新后的 Compose 文件为 HBase 留出 12 分钟的启动宽限时间。
 
 ### 限制
 

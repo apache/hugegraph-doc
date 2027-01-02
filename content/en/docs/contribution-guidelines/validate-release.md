@@ -4,7 +4,8 @@ linkTitle: "Validate Apache Release"
 weight: 3
 ---
 
-> Note: this doc will be updated continuously.
+> [!NOTE]
+> This doc will be updated continuously.
 > Use Java 17 to build and verify current HugeGraph release packages (the Maven build accepts only JDK 17), and use Java 11 for historical 1.7.0 releases.
 > Since version 1.5.0, components other than the client no longer support Java 8.
 >
@@ -22,6 +23,20 @@ Match the remaining files to the vote email. To catch a missing optional compone
 | AI | AI source | `--with-ai` |
 | Computer | Computer source | `--with-computer` |
 | Vermeer | Computer source including Vermeer, plus Linux amd64 and arm64 binaries | `--with-vermeer` |
+{.wide}
+
+`dist/validate-release.sh` also supports these common options, which must appear before `<version>`:
+
+| Option | Description |
+| --- | --- |
+| `--signed-core` | Check signed Server and Toolchain packages only (**partial validation**; excludes extra components) |
+| `--release-year YYYY` | Expected final year in `NOTICE` (defaults to the current UTC year) |
+| `--svn-path PATH` | Candidate directory under `dev/hugegraph` (defaults to the version) |
+| `--staging-repository URL` | Maven staging repository URL |
+| `--source-prevalidation` | Unsigned prevalidation from the same source; **not formal RC acceptance** |
+| `--sdk-repository PATH` | Maven repository path for the SDK built from the same source (prevalidation only) |
+| `--work-dir PATH` | Parent directory for the new validation directory |
+{.wide .expand}
 
 For manual RC runs, set `optional_components` to the extras in the vote. Select `vermeer` for Computer with Vermeer, or `ai+vermeer` to include AI.
 The default `auto` checks all supplied packages but cannot detect an optional component missing entirely.
@@ -67,7 +82,7 @@ To ensure the "correctness + completeness" of someone's published version, here 
 ** to participate as much as possible, and then explain which items you have **checked** in the
 subsequent **email reply**.(The following are the core items)
 
-#### 1. prepare
+### 1. prepare
 
 If there is no svn or gpg or wget environment locally, it is recommended to install it first 
 (windows recommend using WSL2 environment, or at least `git-bash`), also make sure to install java 
@@ -104,7 +119,7 @@ svn co https://dist.apache.org/repos/dist/dev/hugegraph/1.x.x/
 wget https://dist.apache.org/repos/dist/dev/hugegraph/1.x.x/apache-hugegraph-toolchain-1.x.x.tar.gz
 ```
 
-#### 2. check hash value
+### 2. check hash value
 
 First you need to check the file integrity of the `source + binary` package, Verify by `shasum` to
 ensure that it is consistent with the hash value published on apache/GitHub (Usually sha512), Here
@@ -115,7 +130,7 @@ execute the following command:
 for i in *.tar.gz; do echo $i; shasum -a 512 --check  $i.sha512; done
 ```
 
-#### 3. check gpg signature
+### 3. check gpg signature
 
 This is to ensure that the published package is uploaded by a **reliable** person.
 Assuming tom signs and uploads,
@@ -171,11 +186,11 @@ See the [GnuPG status format](https://github.com/gpg/gnupg/blob/master/doc/DETAI
 
 First confirm the overall integrity/consistency, and then confirm the specific content (**key**)
 
-#### 4. Check the archive contents
+### 4. Check the archive contents
 
 Check the source and binary archives separately. Review third-party attributions in both packages.
 
-##### A. source package
+#### A. source package
 
 After decompressing `*hugegraph*src.tar.gz`, Do the following checks:
 
@@ -201,32 +216,31 @@ mvn -s /path/to/staging-settings.xml -Dmaven.repo.local=/path/to/fresh-m2 \
 The manual Maven command must use settings pointing to the staging repository from the vote email and a fresh local repository.
 Do not preinstall local Server SDK artifacts to hide missing staged dependencies. The automated validator configures these settings for you.
 
-##### B. binary package
+#### B. binary package
 
 After decompressing `xxx-hugegraph.tar.gz`, perform the following checks:
 
 1. Check the archive and distribution names for the same post-graduation naming rules.
-2. Verify the root `LICENSE` and `NOTICE` against the bundled components and review their third-party license files.
-3. start server
+1. Verify the root `LICENSE` and `NOTICE` against the bundled components and review their third-party license files.
+1. Start and check the core services (see the [quick start](/docs/quickstart/)):
 
-```bash
-# hugegraph-server
-bin/start-hugegraph.sh
+   ```bash
+   # hugegraph-server
+   bin/start-hugegraph.sh
 
-# hugegraph-loader
-bin/hugegraph-loader.sh -g hugegraph -f example/file/struct.json -s example/file/schema.groovy
+   # hugegraph-loader
+   bin/hugegraph-loader.sh -g hugegraph -f example/file/struct.json -s example/file/schema.groovy
 
-# hugegraph-hubble
-bin/start-hubble.sh
+   # hugegraph-hubble
+   bin/start-hubble.sh
+   ```
+{.steps}
 
-more reference official website: https://hugegraph.apache.org/docs/quickstart
-```
+> [!NOTE]
+> If a binary package introduces a third-party dependency, add its license to `LICENSE`. If its license is Apache 2.0 and the project contains
+> a `NOTICE`, also update our `NOTICE` file.
 
-**Note:** If a third-party dependency is introduced in the binary package, you need to update the
-LICENSE and add the third-party dependent LICENSE; if the third-party dependent LICENSE is Apache
-2.0, and the corresponding project contains NOTICE, you also need to update Our NOTICE file
-
-#### 5. Check the official website and GitHub and other pages
+### 5. Check the official website and GitHub and other pages
 
 1. Make sure that the official website at least meets [apache website check](https://whimsy.apache.org/site/project/hugegraph),
    and no circular links, etc.
@@ -235,44 +249,53 @@ LICENSE and add the third-party dependent LICENSE; if the third-party dependent 
 
 ## Mail Template
 
-After the check & test, you should reply to the mail with the following content: (normal devs & PMC)
+After checking, reply to the vote email as a developer (`non-binding`) or PMC member (`binding`). The distinction matters when counting valid votes.
 
-```markdown
-[] +1 approve
+> [!EXAMPLE] General voting options
+>
+> ```text {lineNos=false wrap=true}
+> [] +1 approve
+>
+> [] +0 no opinion
+>
+> [] -1 disapprove with the reason
+> ```
+{icon="fa-regular fa-envelope"}
 
-[] +0 no opinion
+> [!EXAMPLE] Developer / Committer reply (`non-binding`)
+> - **To:** `dev@hugegraph.apache.org`
+>
+> ```text {lineNos=false wrap=true}
+> +1 (non-binding)
+> I checked:
+> 1. Download link/tag in mail are valid
+> 2. Checksum and GPG signatures are OK
+> 3. LICENSE & NOTICE exist
+> 4. Build successfully on XX OS version XXX
+> 5. No unexpected binary files
+> 6. Date is right in the NOTICE file
+> 7. Compile from source is fine under JavaX
+> 8. No unexpected empty files or directories found
+> 9. Test running xxx service OK
+> 10. ....
+> ```
+{icon="fa-regular fa-envelope"}
 
-[] -1 disapprove with the reason
-```
-
-```markdown
-+1 (non-binding)
-I checked:
-1. Download link/tag in mail are valid
-2. Checksum and GPG signatures are OK
-3. LICENSE & NOTICE exist
-4. Build successfully on XX OS & Version XX
-5. No unexpected binary files
-6. Date is right in the NOTICE file
-7. Compile from source is fine under JavaXX
-8. No unexpected empty files or directories found
-9. Test running XXX service OK
-10. ....
-```
-
-and the PMC members should reply with `binding`, it's important for summary the valid votes:
-
-```markdown
-+1 (binding)
-I checked:
-1. Download link/tag in mail are valid
-2. Checksum and GPG signatures are OK
-3. LICENSE & NOTICE exist
-4. Build successfully on XX OS & Version XX
-5. No unexpected binary files
-6. Date is right in the NOTICE file
-7. Compile from source is fine under JavaXX
-8. No unexpected empty files or directories found
-9. Test running XX process OK
-10. ....
-```
+> [!EXAMPLE] PMC member reply (`binding`)
+> - **To:** `dev@hugegraph.apache.org`
+>
+> ```text {lineNos=false wrap=true}
+> +1 (binding)
+> I checked:
+> 1. Download link/tag in mail are valid
+> 2. Checksum and GPG signatures are OK
+> 3. LICENSE & NOTICE exist
+> 4. Build successfully on XX OS Version XX
+> 5. No unexpected binary files
+> 6. Date is right in the NOTICE file
+> 7. Compile from source is fine under JavaXX
+> 8. No unexpected empty files or directories found
+> 9. Test running XXX service OK
+> 10. ....
+> ```
+{icon="fa-regular fa-envelope"}

@@ -7,6 +7,7 @@ aliases:
   - /docs/guides/toplingdb/
 ---
 
+> [!WARNING]
 > **开发版接口**：本文适用于开启可选 ToplingDB 运行时的开发构建版本。
 > 已有发行版和镜像标签不代表支持本文接口，采用前须完成运行时验证。
 
@@ -19,35 +20,36 @@ HugeGraph 默认使用标准 RocksDB。对持有本地存储的每个进程分�
 | 独立 RocksDB Server | 每个选用的 graph properties 文件中设置 `rocksdb.provider=topling` | `bin/start-hugegraph.sh` |
 | PD | `conf/application.yml` 的 `rocksdb` 下设置 `provider: topling` | `bin/start-hugegraph-pd.sh` |
 | Store | `conf/application-pd.yml` 的 `rocksdb` 下设置 `provider: topling` | `bin/start-hugegraph-store.sh` |
+{.wide}
 
 独立 Server 保持 `backend=rocksdb`；HStore Server 使用 `backend=hstore`，不需要本地 Topling 运行时。
 同一 Server 进程中的本地 RocksDB 图必须使用相同 provider。业务配置必须与启动脚本选择的运行时一致。
 
 ## 构建并准备标准发行包
 
-在源码仓库根目录，使用 Java 17 和 Maven 3.6.3 或更新版本构建普通发行包：
+准备环境需要 Java 17 JDK、Maven 3.6.3+、Linux x86_64、`sha256sum`、`unzip`、`od`、`ldd` 和 GNU `mv`，以及所选 JAR 的 native 依赖（包括其要求的 glibc 和 libaio）。
 
-```bash
-mvn clean package -Dmaven.test.skip=true -Dmaven.javadoc.skip=true
-```
+1. **在源码仓库根目录构建普通发行包**：
 
-从可信制品渠道取得 Topling Easy Migrate JNI JAR 及其 SHA-256。准备环境需要 Java 17 JDK、Linux x86_64、`sha256sum`、`unzip`、`od`、`ldd` 和 GNU `mv`。
-还须满足所选 JAR 的 native 依赖，包括其要求的 glibc 和 libaio。
+   ```bash
+   mvn clean package -Dmaven.test.skip=true -Dmaven.javadoc.skip=true
+   ```
 
-先停止组件，解压一份新的标准发行包，再从该组件目录执行：
+1. **停止组件、解压一份新的标准发行包，进入对应发行包根目录后准备组件本地 Topling 运行时**：从可信制品渠道取得 Topling Easy Migrate JNI JAR 及其 SHA-256，按实际部署需要为 Server、PD 和 Store 分别进入各自解压目录后执行：
 
-```bash
-export TOPLING_JNI_JAR=/absolute/path/to/rocksdbjni-topling.jar
-export TOPLING_JNI_SHA256='<trusted-64-character-sha256>'
-bash bin/prepare-topling.sh
-```
+   ```bash
+   export TOPLING_JNI_JAR=/absolute/path/to/rocksdbjni-topling.jar
+   export TOPLING_JNI_SHA256='<trusted-64-character-sha256>'
+   bash bin/prepare-topling.sh
+   ```
+{.steps}
 
-脚本校验复制后的 JAR 哈希、Topling Java 标识、唯一的 Linux x86_64 JNI 条目、ELF 架构及 native 依赖。
-安装前还会用所选 JNI 打开临时数据库，确认 EasyMigrate 配置实际改变了持久化的写缓冲区大小；类标识和哈希匹配但不支持该配置入口的构建会被拒绝。
-此探针不代表已有数据兼容性或所有生产配置均已验证。校验记录绑定已测试的 JAR 和 native 库，启动时拒绝缺失或失效的记录；从旧准备脚本升级时请重新准备一份新发行包。
-默认/标准模式启动时会拒绝继承的 RocksDB JNI 预载库，Topling 模式则拒绝与所选 JNI 竞争的预载库；其他预载库继续保留。
-它将 `topling/rocksdbjni.jar`、对应 native 库和可选网页资源放在 `lib` 之外。已有 `topling` 目录时会拒绝准备；更换运行时请使用另一份已停止的新发行包。
-按实际部署需要，为 Server、PD 和 Store 分别执行准备步骤。
+> [!DETAILS]- 校验探针与预载冲突说明
+> 脚本校验复制后的 JAR 哈希、Topling Java 标识、唯一的 Linux x86_64 JNI 条目、ELF 架构及 native 依赖。
+> 安装前还会用所选 JNI 打开临时数据库，确认 EasyMigrate 配置实际改变了持久化的写缓冲区大小；类标识和哈希匹配但不支持该配置入口的构建会被拒绝。
+> 此探针不代表已有数据兼容性或所有生产配置均已验证。校验记录绑定已测试的 JAR 和 native 库，启动时拒绝缺失或失效的记录；从旧准备脚本升级时请重新准备一份新发行包。
+> 默认/标准模式启动时会拒绝继承的 RocksDB JNI 预载库，Topling 模式则拒绝与所选 JNI 竞争的预载库；其他预载库继续保留。
+> 它将 `topling/rocksdbjni.jar`、对应 native 库和可选网页资源放在 `lib` 之外。已有 `topling` 目录时会拒绝准备；更换运行时请使用另一份已停止的新发行包。
 
 ## 将持久数据放在发行包之外
 
@@ -61,6 +63,7 @@ bash bin/prepare-topling.sh
 | PD | `conf/application.yml`：`pd.data-path` | `/srv/hugegraph/topling/pd` |
 | Store 数据 | `conf/application.yml`：`app.data-path` | `/srv/hugegraph/topling/store/data` |
 | Store Raft | `conf/application.yml`：`app.raft-path` | `/srv/hugegraph/topling/store/raft` |
+{.wide}
 
 独立 Server 的每个选用图配置都需修改，例如 `conf/graphs/hugegraph.properties`（若配置多个图，请将路径中的 `hugegraph` 替换为对应图名）：
 

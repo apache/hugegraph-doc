@@ -6,8 +6,9 @@ aliases:
   - /docs/guides/desgin-concept/
 ---
 
-### 1. Property Graph
+## 1. Property Graph
 
+> [!NOTE]
 > **Version note**: This page retains early design material. The property graph model and vertex ID strategies remain consistent with current master, but figures, partitioning conclusions, and transaction descriptions have the scope stated in each section. They are not current deployment or storage implementation guarantees.
 
 There are two common graph data representation models, namely the RDF (Resource Description Framework) model and the Property Graph (Property Graph) model. 
@@ -29,8 +30,9 @@ read all attributes first, modify some attributes, and then write to the storage
 requirements for modifying vertex attributes, but less for edge attributes. For example, calculations such as PageRank and Graph Cluster require frequent 
 modification of vertex attribute values.
 
-### 2. Graph Partition Scheme
+## 2. Graph Partition Scheme
 
+> [!NOTE]
 > **Version note**: The Edge Cut and Vertex Cut comparison is historical design background. Current PD and Store code does not define "HugeGraph uses Edge Cut" as an implementation contract. Do not use that conclusion to describe current partitioning or replication; see the [HStore quick start](/docs/quickstart/hugegraph/hugegraph-hstore/) for current distributed deployments.
 
 For distributed graph databases, there are two partition storage methods for graphs: Edge Cut and Vertex Cut, as shown in the following figure. When using the 
@@ -43,7 +45,7 @@ to different machines. This storage method may result in multiple storage of ver
 The EdgeCut partition scheme can support high-performance insert and update operations, while the VertexCut partition scheme is more suitable for static graph query 
 analysis, so EdgeCut is suitable for OLTP graph query, and VertexCut is more suitable for OLAP graph query. Early design material described HugeGraph as using Edge Cut. That historical conclusion is retained here and does not describe the current partitioning implementation.
 
-### 3. VertexId Strategy
+## 3. VertexId Strategy
 
 Vertex of HugeGraph supports four ID strategies. Different VertexLabels in the same graph database can use different Id strategies. Currently, the Id strategies 
 supported by HugeGraph are:
@@ -56,51 +58,42 @@ supported by HugeGraph are:
 The default Id policy is AUTOMATIC, if the user calls the primaryKeys() method and sets the correct PrimaryKeys, the PRIMARY_KEY policy is automatically enabled. 
 After enabling the PRIMARY_KEY strategy, HugeGraph can implement data deduplication based on PrimaryKeys.
 
- 1. AUTOMATIC ID Policy
- ```java
+```java {tab="AUTOMATIC"}
 schema.vertexLabel("person")
       .useAutomaticId()
       .properties("name", "age", "city")
       .create();
-graph.addVertex(T.label, "person","name", "marko", "age", 18, "city", "Beijing");
- ```
-
- 2. PRIMARY_KEY ID policy
- ```java
+graph.addVertex(T.label, "person", "name", "marko", "age", 18, "city", "Beijing");
+```
+```java {tab="PRIMARY_KEY"}
 schema.vertexLabel("person")
       .usePrimaryKeyId()
       .properties("name", "age", "city")
       .primaryKeys("name", "age")
       .create();
-graph.addVertex(T.label, "person","name", "marko", "age", 18, "city", "Beijing");
- ```
-
- 3. CUSTOMIZE_STRING ID Policy
- ```java
+graph.addVertex(T.label, "person", "name", "marko", "age", 18, "city", "Beijing");
+```
+```java {tab="CUSTOMIZE_STRING"}
 schema.vertexLabel("person")
       .useCustomizeStringId()
       .properties("name", "age", "city")
       .create();
-graph.addVertex(T.label, "person", T.id, "123456", "name", "marko","age", 18, "city", "Beijing");
- ```
-
- 4. CUSTOMIZE_NUMBER ID Policy
- ```java
+graph.addVertex(T.label, "person", T.id, "123456", "name", "marko", "age", 18, "city", "Beijing");
+```
+```java {tab="CUSTOMIZE_NUMBER"}
 schema.vertexLabel("person")
       .useCustomizeNumberId()
       .properties("name", "age", "city")
       .create();
-graph.addVertex(T.label, "person", T.id, 123456, "name", "marko","age", 18, "city", "Beijing");
- ```
-
- 5. CUSTOMIZE_UUID ID Policy
- ```java
+graph.addVertex(T.label, "person", T.id, 123456, "name", "marko", "age", 18, "city", "Beijing");
+```
+```java {tab="CUSTOMIZE_UUID"}
 schema.vertexLabel("person")
       .useCustomizeUuidId()
       .properties("name", "age", "city")
       .create();
-graph.addVertex(T.label, "person", T.id, UUID.randomUUID(), "name", "marko","age", 18, "city", "Beijing");
- ```
+graph.addVertex(T.label, "person", T.id, UUID.randomUUID(), "name", "marko", "age", 18, "city", "Beijing");
+```
 
 If users need Vertex deduplication, there are three options:
 
@@ -108,8 +101,9 @@ If users need Vertex deduplication, there are three options:
 2. Adopt AUTOMATIC strategy, read-and-modify, suitable for small data insertion, users can clearly know whether overwriting occurs
 3. Using the CUSTOMIZE_STRING or CUSTOMIZE_NUMBER strategy, the user guarantees the uniqueness
 
-### 4. EdgeId policy
+## 4. EdgeId policy
 
+> [!NOTE]
 > **Current implementation**: The four-part composition below is a historical simplification. Current `EdgeId` also distinguishes edge direction and parent/child edge labels. See `EdgeId` in the Server source; use the source for your version when relying on ID formats or persistent keys.
 
 
@@ -127,23 +121,24 @@ In addition, because HugeGraph's EdgeId adopts an automatic deduplication strate
 
 > The edges of HugeGraph only support directed edges, and undirected edges can be realized by creating two edges, Out and In.
 
-### 5. HugeGraph transaction overview
+## 5. HugeGraph transaction overview
 
+> [!NOTE]
 > **Version scope**: The isolation-level, thread-binding, and backend atomicity descriptions below are historical implementation notes. Transaction isolation and rollback boundaries depend on the backend implementation; do not treat these historical descriptions as cross-backend guarantees.
 
 
-##### TinkerPop transaction overview
+### TinkerPop transaction overview
 
-A TinkerPop transaction refers to a unit of work that performs operations on the database. A set of operations within a transaction either succeeds or all fail. For a detailed introduction, please refer to the official documentation of TinkerPop: http://tinkerpop.apache.org/docs/current/reference/#transactions
+A TinkerPop transaction refers to a unit of work that performs operations on the database. A set of operations within a transaction either succeeds or all fail. For a detailed introduction, please refer to the [TinkerPop transaction documentation](https://tinkerpop.apache.org/docs/current/reference/#transactions).
 
-##### TinkerPop transaction interfaces
+### TinkerPop transaction interfaces
 
 - open open transaction
 - commit commit transaction
 - rollback rollback transaction
 - close closes the transaction
 
-##### TinkerPop transaction specification
+### TinkerPop transaction specification
 
 - The transaction must be explicitly committed before it can take effect (the modification operation can only be seen by the query in this transaction if it is not committed)
 - A transaction must be opened before it can be committed or rolled back
@@ -155,7 +150,7 @@ A TinkerPop transaction refers to a unit of work that performs operations on the
 
 For more transaction specification use cases, see: [Transaction Test](https://github.com/apache/tinkerpop/blob/master/gremlin-test/src/main/java/org/apache/tinkerpop/gremlin/structure/TransactionTest.java)
 
-##### HugeGraph transaction implementation
+### HugeGraph transaction implementation
 
 - All operations in a transaction either succeed or fail
 - A transaction can only read what has been committed by another transaction (Read committed)
@@ -227,14 +222,14 @@ Example: One transaction cannot read another transaction's uncommitted content
     }
 ```
 
-##### Principle of transaction realization
+### Principle of transaction realization
 
 - The server internally realizes isolation by binding transactions to threads (ThreadLocal)
 - The uncommitted content of this transaction overwrites the old data in chronological order for this transaction to query the latest version of data
 - The bottom layer relies on the back-end database to ensure transaction atomicity (for example, the batch interface of RocksDB guarantees atomicity)
 
-###### Notice 
+### Notice
 
-> REST APIs do not expose a separate transaction lifecycle interface; write APIs invoke the relevant Server-side transaction commit logic.
-
-> TinkerPop API allows open transactions, which are automatically closed when the request is completed (Gremlin Server forces close)
+> [!NOTE]
+> - REST APIs do not expose a separate transaction lifecycle interface; write APIs invoke the relevant Server-side transaction commit logic.
+> - The TinkerPop API allows open transactions, which are automatically closed when the request is completed (Gremlin Server forces close).

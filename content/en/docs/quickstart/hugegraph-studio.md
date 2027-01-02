@@ -5,7 +5,9 @@ draft: true
 weight: 5
 ---
 
-> Note: Studio is no longer maintained. Use [Hubble](/docs/quickstart/toolchain/hugegraph-hubble/) instead.
+> [!WARNING]
+> **Deprecated / historical reference:** HugeGraph-Studio is no longer maintained or updated. Use
+> [HugeGraph-Hubble](/docs/quickstart/toolchain/hugegraph-hubble/) instead. This page is retained as a historical record.
 
 ### 1 HugeGraph-Studio Overview (Deprecated)
 

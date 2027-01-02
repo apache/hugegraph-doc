@@ -4,8 +4,9 @@ linkTitle: "验证 Apache 发版"
 weight: 3
 ---
 
-> Note: 这篇文档会持续更新。
-> 当前版本源码构建与发行包运行验证统一使用 Java 17（Maven 源码构建仅接受 JDK 17），历史版本 1.7.0 请使用 Java 11。从 1.5.0 版本开始 (除 client 外) 不再支持 Java 8。
+> [!NOTE]
+> 这篇文档会持续更新。
+> 当前版本源码构建与发行包运行验证统一使用 Java 17（Maven 源码构建仅接受 JDK 17），历史版本 1.7.0 请使用 Java 11。从 1.5.0 版本开始（除 client 外）不再支持 Java 8。
 >
 > Apache HugeGraph 已于 2026 年 1 月毕业。正式发版由 HugeGraph PMC 在 `dev@hugegraph.apache.org` 投票。
 
@@ -24,6 +25,20 @@ weight: 3
 | AI | AI 源码包 | `--with-ai` |
 | Computer | Computer 源码包 | `--with-computer` |
 | Vermeer | 含 Vermeer 的 Computer 源码包，以及 Linux amd64 和 arm64 两份二进制包 | `--with-vermeer` |
+{.wide}
+
+`dist/validate-release.sh` 还支持以下常用选项（同样需放在 `<version>` 之前）：
+
+| 参数 | 说明 |
+| --- | --- |
+| `--signed-core` | 仅检查已签名的 Server 与 Toolchain 包（**部分验证**，不含额外组件） |
+| `--release-year YYYY` | 预期的 `NOTICE` 结束年份（默认为当前 UTC 年份） |
+| `--svn-path PATH` | `dev/hugegraph` 下的候选目录路径（默认为版本号） |
+| `--staging-repository URL` | Maven 暂存仓库地址 |
+| `--source-prevalidation` | 同源码无签名预检，**不构成正式 RC 验收** |
+| `--sdk-repository PATH` | 同源码 SDK Maven 仓库路径（仅用于预验证） |
+| `--work-dir PATH` | 存放本次新建验证目录的父目录 |
+{.wide .expand}
 
 即使没有指定参数，脚本也会检查目录中已有的 AI 或 Computer 源码包。
 验证 SVN 或本地正式候选包时，发现任一架构的 Vermeer 包就会要求另一架构的包和配套 Computer 源码。AI 独立可选。
@@ -64,7 +79,7 @@ Workflow 的 `source-prevalidation` 模式使用明确的 Server/Toolchain commi
 确保某个人发布版本的"正确性 + 完整性", 这里需要**每个人**都尽量参与，然后后序**邮件回复**的时候说明自己
 **已检查**了哪些项。(下面是核心项)
 
-#### 1. 准备工作
+### 1. 准备工作
 
 如果本地没有 svn 或 gpg 或 wget 环境，建议先安装一下 (windows 推荐使用 WSL2 环境，
 或者至少是 `git-bash`), 同时确保安装 Java 17（编译 1.7.0 请使用 Java 11）和 Maven 软件 (≥ 3.6.3)。
@@ -98,7 +113,7 @@ svn co https://dist.apache.org/repos/dist/dev/hugegraph/1.x.x/
 wget https://dist.apache.org/repos/dist/dev/hugegraph/1.x.x/apache-hugegraph-toolchain-1.x.x.tar.gz
 ```
 
-#### 2. 检查 hash 值
+### 2. 检查 hash 值
 
 首先需要检查 `source + binary` 包的文件完整性，通过 `shasum` 进行校验，确保和发布到 apache/github 上的
 hash 值一致 (一般是 sha512)
@@ -108,7 +123,7 @@ hash 值一致 (一般是 sha512)
 for i in *.tar.gz; do echo $i; shasum -a 512 --check  $i.sha512; done
 ```
 
-#### 3. 检查 gpg 签名
+### 3. 检查 gpg 签名
 
 这个就是为了确保发布的包是由**可信赖**的人上传的，假设 tom 签名后上传，其他人应该下载 A 的**公钥**
 然后进行**签名确认**, 相关命令：
@@ -160,11 +175,11 @@ gpg --fingerprint -- "$release_signer_fingerprint"
 
 先确认了整体的"完整性 + 一致性", 然后接下来确认具体的内容 (**关键**)
 
-#### 4. 检查压缩包内容
+### 4. 检查压缩包内容
 
 分别检查源码包和二进制包，核对两类包的第三方许可与归属声明。
 
-##### A. 源码包
+#### A. 源码包
 
 解压 `*hugegraph*src.tar.gz`后，进行如下检查：
 
@@ -191,31 +206,30 @@ mvn -s /path/to/staging-settings.xml -Dmaven.repo.local=/path/to/fresh-m2 \
 手动 Maven 命令的 settings 必须指向投票邮件中的 staging repository，并使用全新的本地仓库。
 不要预装本地 Server SDK 来掩盖 staging 缺少依赖；自动化验证脚本会生成这些设置。
 
-##### B. 二进制包
+#### B. 二进制包
 
-解压 `xxx-hugegraph.tar.gz`后，进行如下检查：
+解压 `xxx-hugegraph.tar.gz` 后，进行如下检查：
 
 1. 按照与源码包相同的毕业后命名规则核对发行包和目录名。
-2. 对照实际打包的组件，核对根目录 `LICENSE`、`NOTICE` 和第三方许可文件。
-3. 服务启动
+1. 对照实际打包的组件，核对根目录 `LICENSE`、`NOTICE` 和第三方许可文件。
+1. 启动并检查核心服务（更多参考[官网快速上手](https://hugegraph.apache.org/cn/docs/quickstart)）：
 
-```bash
-# hugegraph-server
-bin/start-hugegraph.sh
+   ```bash
+   # hugegraph-server
+   bin/start-hugegraph.sh
 
-# hugegraph-loader
-bin/hugegraph-loader.sh -g hugegraph -f example/file/struct.json -s example/file/schema.groovy
+   # hugegraph-loader
+   bin/hugegraph-loader.sh -g hugegraph -f example/file/struct.json -s example/file/schema.groovy
 
-# hugegraph-hubble
-bin/start-hubble.sh
+   # hugegraph-hubble
+   bin/start-hubble.sh
+   ```
+{.steps}
 
-更多参考官网: https://hugegraph.apache.org/cn/docs/quickstart
-```
+> [!NOTE]
+> 如果二进制包里面引入了第三方依赖，则需要更新 `LICENSE` 加入第三方依赖的许可证；若第三方依赖许可证是 Apache 2.0 且对应项目中包含了 `NOTICE`，则还需要更新我们的 `NOTICE` 文件。
 
-**注:** 如果二进制包里面引入了第三方依赖, 则需要更新 LICENSE, 加入第三方依赖的 LICENSE; 若第三方依赖
-LICENSE 是 Apache 2.0, 且对应的项目中包含了 NOTICE, 则还需要更新我们的 NOTICE 文件
-
-#### 5. 检查官网以及 github 等页面
+### 5. 检查官网以及 github 等页面
 
 1. 确保官网至少满足 [apache website check](https://whimsy.apache.org/site/project/hugegraph),
    以及没有死链等
@@ -224,44 +238,53 @@ LICENSE 是 Apache 2.0, 且对应的项目中包含了 NOTICE, 则还需要更�
 
 ## 邮件模板
 
-检查完成后，你应该按不同角色回复邮件：(普通开发者 & PMC 成员)
+检查完成后，你应该按不同角色回复投票邮件（普通开发者回复 `non-binding`，PMC 成员必须回复 `binding`，这对统计有效投票很重要）。
 
-```markdown
-[] +1 approve
+> [!EXAMPLE] 通用投票选项格式
+>
+> ```text {lineNos=false wrap=true}
+> [] +1 approve
+>
+> [] +0 no opinion
+>
+> [] -1 disapprove with the reason
+> ```
+{icon="fa-regular fa-envelope"}
 
-[] +0 no opinion
+> [!EXAMPLE] 普通开发者 / Committer 回复模板（`non-binding`）
+> - **To:** `dev@hugegraph.apache.org`
+>
+> ```text {lineNos=false wrap=true}
+> +1 (non-binding)
+> I checked:
+> 1. Download link/tag in mail are valid
+> 2. Checksum and GPG signatures are OK
+> 3. LICENSE & NOTICE exist
+> 4. Build successfully on XX OS version XXX
+> 5. No unexpected binary files
+> 6. Date is right in the NOTICE file
+> 7. Compile from source is fine under JavaX
+> 8. No unexpected empty files or directories found
+> 9. Test running xxx service OK
+> 10. ....
+> ```
+{icon="fa-regular fa-envelope"}
 
-[] -1 disapprove with the reason
-```
-
-```markdown
-+1 (non-binding)
-I checked:
-1. Download link/tag in mail are valid
-2. Checksum and GPG signatures are OK
-3. LICENSE & NOTICE exist
-4. Build successfully on XX OS version XXX
-5. No unexpected binary files
-6. Date is right in the NOTICE file
-7. Compile from source is fine under JavaX
-8. No unexpected empty files or directories found
-9. Test running xxx service OK
-10. ....
-```
-
-特别注意 PMC 成员必须使用 `binding` 标记回复邮件，这对于统计有效投票很重要;
-
-```markdown
-+1 (binding)
-I checked:
-1. Download link/tag in mail are valid
-2. Checksum and GPG signatures are OK
-3. LICENSE & NOTICE exist
-4. Build successfully on XX OS Version XX
-5. No unexpected binary files
-6. Date is right in the NOTICE file
-7. Compile from source is fine under JavaXX
-8. No unexpected empty files or directories found
-9. Test running XXX service OK
-10. ....
-```
+> [!EXAMPLE] PMC 成员回复模板（`binding`）
+> - **To:** `dev@hugegraph.apache.org`
+>
+> ```text {lineNos=false wrap=true}
+> +1 (binding)
+> I checked:
+> 1. Download link/tag in mail are valid
+> 2. Checksum and GPG signatures are OK
+> 3. LICENSE & NOTICE exist
+> 4. Build successfully on XX OS Version XX
+> 5. No unexpected binary files
+> 6. Date is right in the NOTICE file
+> 7. Compile from source is fine under JavaXX
+> 8. No unexpected empty files or directories found
+> 9. Test running XXX service OK
+> 10. ....
+> ```
+{icon="fa-regular fa-envelope"}

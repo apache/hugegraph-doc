@@ -40,7 +40,7 @@ draft: true
   - [Custom Plugins](guides/architectural/custom-plugin)
   - [Design](guides/architectural/desgin-concept)
 - [Backup and Restore](guides/backup-restore)
-- [Docker Cluster](guides/hugegraph-docker-cluster)
+- [Docker Compose](guides/hugegraph-docker-cluster)
 - [Security](guides/security)
 - [Development & Testing](guides/dev-test/_index)
   - [Toolchain Local Testing](guides/dev-test/toolchain-local-test)

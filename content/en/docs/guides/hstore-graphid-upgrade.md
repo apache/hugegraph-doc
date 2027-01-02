@@ -72,7 +72,7 @@ bin/hugegraph-store-check.sh --check \
 
 | Result | Meaning | Next step |
 | --- | --- | --- |
-| Exit `0` (checked data > 0) | No reserved-prefix rows or invalid mappings in checked persisted databases and latest snapshots | Keep backups and continue the normal upgrade |
+| Exit `0` (checked data > 0) | No reserved-prefix rows or invalid mappings in checked persisted databases and latest snapshots; compare reported databases, snapshots and metadata against the original inventory | Proceed with the normal upgrade only after the inventory matches completely and backups are retained |
 | Exit `0` (databases and snapshots both `0`) | **Not a pass**: roots may be empty or wrong | Check `--data-path` and root order; rerun |
 | Exit `2` (`Legacy GraphID 0xFFFE`) | Reported database or column family contains incompatible legacy rows | Stop the upgrade and choose a recovery path below |
 | Exit `2` (`Incomplete GraphID upgrade`) | Offline staging left an `INCOMPLETE` marker | Preserve marker and source data; isolate output and rerun on a fresh copy |
@@ -103,6 +103,14 @@ Do not assume all `0xFFFE` rows belong to the one configured graph: multiple gra
 For business graphs verified as readable (using the `DEFAULT` graph space here), use HugeGraph Tools compatible with both source and target to restore into a
 **separate, new empty 1.8 cluster**. Do not reuse source PD or Store identities. Use fresh empty directories for each attempt and do not add `--clean`.
 
+> [!WARNING]
+> **Safety prerequisites for obtaining an export source**:
+> - Keep the original cluster stopped. Do not restart it or start a backup copy without checking first.
+> - Before starting any backup copy, prove Raft log replay is safe under the conditions in [HStore backend configuration](/docs/config/config-backend-hstore/).
+>   Stop immediately if a post-snapshot `MERGE` may already have reached disk or replay safety cannot be established; isolation cannot prevent duplicate additions.
+> - Only after confirming safety, restore a consistent backup to an **isolated host or container** with no access to the original paths, PD or Store. Keep writes
+>   stopped and compare counts, IDs and values against an independent baseline before exporting.
+
 1. **Export the source graph**:
 
    ```bash
@@ -120,6 +128,9 @@ For business graphs verified as readable (using the `DEFAULT` graph space here),
      --format json --compress false --thread-num 1
    ```
 
+   Even if the exit code is `0`, save and inspect the logs and `*_failed_shards`, `*_timeout_shards` and `*_limit_exceed_shards` first. Stop if any shard record
+   is nonempty or the logs contain `Failed to write shard` or `Failed to serialize shards`.
+
 2. **Verify the export and restore**: Check backup logs and readable files against independent vertex and edge count baselines, including types expected to have
    zero entries. Then switch the target graph mode and restore:
 
@@ -130,14 +141,44 @@ For business graphs verified as readable (using the `DEFAULT` graph space here),
      --directory "$BACKUP" --log "$RESTORE_LOG" --huge-types all --thread-num 1
    ```
 
-3. **Verify the restore and return to normal mode**: Confirm `restore` reports no failed tasks or files. Export the target and compare counts, IDs and property
-   values; switch back to `NONE` only after all checks and restart verification pass.
+3. **Migrate and verify authentication data separately, if needed**: `--huge-types all` covers only six types of graph schema and data (property keys,
+   vertex labels, edge labels, index labels, vertices and edges); it does **not** include authentication data. If authentication is enabled, use separate
+   `auth-backup` / `auth-restore` commands (see [HugeGraph Tools authentication backup and restore](/docs/quickstart/toolchain/hugegraph-tools/#37-authentication-data-backuprestore-type)):
+
+   ```bash
+   AUTH_BACKUP=/srv/upgrade/auth-backup-attempt-1
+
+   # Export authentication data from a trusted source
+   bin/hugegraph --url "$SOURCE_URL" auth-backup \
+     --types all --directory "$AUTH_BACKUP"
+
+   # Restore to the target; --init-password is required when --types includes user
+   bin/hugegraph --url "$TARGET_URL" auth-restore \
+     --types all --directory "$AUTH_BACKUP" \
+     --strategy stop --init-password "$INIT_PASSWORD"
+   ```
+
+   Verify that users, groups, target resources and permission bindings match the source.
+
+   > [!NOTE]
+   > **Export and authentication migration boundaries**: Graph variables, system KV, task state, OLAP state, operational configuration and non-`DEFAULT` graph
+   > spaces are outside both `--huge-types all` and `auth-backup`; inventory and restore them separately. Do not restore a shared historical system namespace as
+   > a business graph. For labels with TTL but no `ttl_start_time`, logical restore can reset the expiration clock; verify this before upgrading.
+
+4. **Export the target and complete comparison and restart checks**: Confirm `restore` reports no failed tasks, failed files or `occurs exception`. Export the
+   target, then compare against the source export and independent baseline: all four schema types' IDs, vertex and edge counts, IDs, endpoints, direction,
+   properties, index queries, and read/write results after a cold restart.
 
    ```bash
    bin/hugegraph --url "$TARGET_URL" --graph "$GRAPH" backup \
      --directory "$VERIFY_BACKUP" --log "$VERIFY_LOG" --huge-types all \
      --format json --compress false --thread-num 1
+   ```
 
+5. **Return to `NONE` mode after all checks pass**: Run this command separately **only after Step 4 passes completely**, including comparisons, application
+   queries and cold restart verification, to resume normal writes:
+
+   ```bash
    bin/hugegraph --url "$TARGET_URL" --graph "$GRAPH" graph-mode-set \
      --graph-mode NONE
    ```

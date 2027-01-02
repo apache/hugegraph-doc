@@ -44,6 +44,8 @@ helm upgrade hugegraph ./helm/hugegraph \
   -n hugegraph --reuse-values \
   -f helm/hugegraph/values-rag.yaml \
   --wait --timeout 15m
+
+kubectl -n hugegraph port-forward svc/hugegraph-rag 8001:8001
 ```
 
 Open `http://127.0.0.1:8001/`. The only required RAG switch is `rag.enabled: true`, supplied by `values-rag.yaml`. The Chart automatically derives the same

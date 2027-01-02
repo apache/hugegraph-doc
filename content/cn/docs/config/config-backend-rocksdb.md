@@ -4,7 +4,7 @@ linkTitle: "配置 RocksDB 后端"
 weight: 5
 ---
 
-### 概述
+## 概述
 
 RocksDB 是一个嵌入式的 LSM-tree 键值存储。使用 `rocksdb` 后端时，HugeGraph-Server 把全部图数据保存在
 服务进程内部的 RocksDB 实例中，不需要额外部署存储服务。发布包中的 `conf/graphs/hugegraph.properties`
@@ -14,12 +14,11 @@ RocksDB 是一个嵌入式的 LSM-tree 键值存储。使用 `rocksdb` 后端时
 数据写在单台服务器的本地磁盘上，不支持共享存储，因此多个服务无法基于同一个数据目录提供同一个图。
 分布式部署请使用 `hstore` 后端，配合 PD 与 Store。
 
-RocksDB 的 JNI 依赖在 `hugegraph-rocksdb/pom.xml` 中固定为 `8.10.2` 版本，因此磁盘格式与各配置项的
-语义都以 RocksDB 8.10 为准。
+标准 RocksDB 的 JNI 依赖在根 `pom.xml` 中固定为 `8.10.2` 版本，因此默认运行时下的磁盘格式与各配置项语义以 RocksDB 8.10 为准。此外，当前主线还支持在 `backend=rocksdb` 下通过 `rocksdb.provider` 选择已准备好的 **ToplingDB** 运行时（可选值 `rocksdb` 或 `topling`，默认 `rocksdb`）。
 
 该后端上报的驱动版本是 `1.11`，在初始化图时会写入 system store 的 meta 表中。
 
-### 选择后端
+## 选择后端
 
 在图配置文件（`conf/graphs/<graph>.properties`）中设置后端与序列化器：
 
@@ -37,9 +36,39 @@ store=hugegraph
 ```
 
 - `backend=rocksdb` 选择 RocksDB 存储实现。
+- `rocksdb.provider`（当前主线）：选择 RocksDB 兼容的运行时实现，可选值为 `rocksdb` 或 `topling`，默认为 `rocksdb`。ToplingDB 是 `backend=rocksdb` 的运行时 provider，不是独立的后端名称；启动脚本环境变量与图配置中的 provider 取值必须一致，否则会在打开数据库前失败。
 - `serializer=binary` 是发布包模板为该后端使用的序列化器。内置的序列化器为 `binary`、`binaryscatter`
   和 `text`。
 - `store` 是该图在后端中的库名，同时也是存储实现拿到的图名的一部分。
+
+> [!DETAILS]- 可选：为单机 Server 切换为 ToplingDB 运行时（Linux x86_64 + Java 17）
+> **ToplingDB 切换不会转换或读取既有 RocksDB 图数据**（新库从空库启动）。如需保留现有数据，请先拦截写入并在**源 Server 仍在运行期间**完成逻辑导出/备份，再停止 Server、保留原数据目录并参考上游 [storage-lifecycle.md](https://github.com/apache/hugegraph/blob/master/docs/storage-lifecycle.md#storage-provider-selection-and-toplingdb)。以下命令在已停止的 Server 发行包**根目录**下运行（示例使用相对于发行包根目录的 `bin/` 与 `conf/` 路径）；前置条件为 Linux x86_64 与 Java 17 JDK，并为本示例准备新的、空且服务账号可写的外部数据与 WAL 目录。ToplingDB 原生选项位于 `conf/toplingdb.yaml`。
+>
+> 1. **准备 ToplingDB 运行时**：提供 ToplingDB JNI JAR 及其可信 SHA-256 校验值并运行准备脚本。
+>
+>    ```bash
+>    export TOPLING_JNI_JAR=/absolute/path/to/rocksdbjni-topling.jar
+>    export TOPLING_JNI_SHA256='<trusted-64-character-sha256>'
+>    bash bin/prepare-topling.sh
+>    ```
+>
+> 2. **配置图文件**：在 `conf/graphs/hugegraph.properties` 及所有从配置目录加载的图文件中设置 `rocksdb.provider=topling`，**每张图必须使用彼此独立的数据目录与 WAL 目录**（切勿多张图共享同一对目录）。
+>
+>    ```properties
+>    backend=rocksdb
+>    rocksdb.provider=topling
+>    rocksdb.data_path=/srv/hugegraph/topling/server/graphs/<graph-name>/data
+>    rocksdb.wal_path=/srv/hugegraph/topling/server/graphs/<graph-name>/wal
+>    ```
+>
+> 3. **初始化并启动**：在同一 shell 中设置匹配的启动环境变量；仅新库首次启动需要执行 `init-store.sh`，后续启动保留 `TOPLINGDB_ROCKSDB_PROVIDER=topling`。
+>
+>    ```bash
+>    export TOPLINGDB_ROCKSDB_PROVIDER=topling
+>    bash bin/init-store.sh
+>    bash bin/start-hugegraph.sh
+>    ```
+> {.steps}
 
 首次启动前执行一次 `bin/init-store.sh` 创建各个 store，然后再启动服务。`bin/init-store.sh` 与
 `bin/hugegraph-server.sh` 都会加载 RocksDB 库，数据目录在执行这些脚本的机器上创建。
@@ -53,7 +82,7 @@ store=hugegraph
 该名字不在允许的后端列表中，因此 `backend=rocksdbsst` 会被拒绝并报 `backend is illegal: rocksdbsst`。
 如果要把 SST 文件导入普通的 `rocksdb` 图，请使用下面介绍的 `rocksdb.sst_path`。
 
-### 数据目录结构
+## 数据目录结构
 
 有两个目录需要关注：`rocksdb.data_path`（默认 `rocksdb-data/data`）和 `rocksdb.wal_path`
 （默认 `rocksdb-data/wal`）。相对路径基于服务的工作目录解析，也就是安装目录。
@@ -85,7 +114,7 @@ rocksdb-data/
 - 设置了 `rocksdb.data_disks` 时，其中列出的表会在指定路径下作为独立的 RocksDB 实例打开，而不再放在
   `rocksdb.data_path` 下。服务最多并发打开 8 个实例，打开最多等待 600 秒，会话关闭最多等待 30 秒。
 
-### 路径与日志配置项
+## 路径与日志配置项
 
 | config option        | default value       | description                                                                                                                                                                                                                                                                                                                                       |
 |----------------------|---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -93,10 +122,11 @@ rocksdb-data/
 | rocksdb.data_disks   | `[]`                | 为部分表指定独立磁盘，每个元素格式为 `STORE/TABLE: /path/disk`。允许的键为 [g/vertex, g/edge_out, g/edge_in, g/vertex_label_index, g/edge_label_index, g/range_int_index, g/range_float_index, g/range_long_index, g/range_double_index, g/secondary_index, g/search_index, g/shard_index, g/unique_index, g/olap]。磁盘路径不能与 `rocksdb.data_path` 相同。 |
 | rocksdb.wal_path     | `rocksdb-data/wal`  | RocksDB WAL 存储路径，不允许为空。                                                                                                                                                                                                                                                                                                                |
 | rocksdb.sst_path     | （空）              | 待导入 RocksDB 的 SST 文件所在路径，为空表示不导入。                                                                                                                                                                                                                                                                                              |
+| rocksdb.provider     | `rocksdb`           | 选择 RocksDB 兼容的运行时 provider（当前主线），可选值为 `rocksdb`、`topling`。仅适用于 `backend=rocksdb`，且须与启动环境变量一致。 |
 | rocksdb.log_level    | `INFO`              | RocksDB 的日志级别，可选值：DEBUG、INFO、WARN、ERROR、FATAL、HEADER。                                                                                                                                                                                                                                                                             |
-{.td-table--wide}
+{.wide .expand}
 
-### 压缩与合并配置项
+## 压缩与合并配置项
 
 | config option                  | default value                                          | description                                                                                                                            |
 |--------------------------------|--------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|
@@ -107,9 +137,9 @@ rocksdb-data/
 | rocksdb.compression_per_level  | `[none, none, snappy, snappy, snappy, snappy, snappy]` | 各层使用的压缩算法，可选值为 none/snappy/z/bzip2/lz4/lz4hc/xpress/zstd。列表必须为空，或者元素个数正好等于 `rocksdb.num_levels`。         |
 | rocksdb.bottommost_compression | `none`                                                 | 最底层使用的压缩算法，可选值为 none/snappy/z/bzip2/lz4/lz4hc/xpress/zstd。                                                               |
 | rocksdb.compression            | `snappy`                                               | 压缩数据块使用的压缩算法，可选值为 none/snappy/z/bzip2/lz4/lz4hc/xpress/zstd。                                                           |
-{.td-table--wide}
+{.wide .expand}
 
-### 数据库级配置项
+## 数据库级配置项
 
 | config option                          | default value        | description                                                                                                     |
 |----------------------------------------|----------------------|-----------------------------------------------------------------------------------------------------------------|
@@ -130,9 +160,9 @@ rocksdb-data/
 | rocksdb.compaction_readahead_size      | `0`                  | compaction 时批量读取的字节数。如果 RocksDB 跑在机械盘上，建议至少设为 2MB，0 表示关闭预取。                       |
 | rocksdb.row_cache_capacity             | `0`                  | 表级行缓存的全局容量，单位字节，0 表示关闭 row_cache。                                                            |
 | rocksdb.delete_obsolete_files_period   | `21600`（6 小时）    | 删除废弃文件的周期，单位秒，0 表示每次都做完整清理。该值传给 RocksDB 前会换算成微秒。                              |
-{.td-table--wide}
+{.wide .expand}
 
-### Memtable 配置项
+## Memtable 配置项
 
 | config option                               | default value        | description                                                                                                                     |
 |---------------------------------------------|----------------------|---------------------------------------------------------------------------------------------------------------------------------|
@@ -144,9 +174,9 @@ rocksdb-data/
 | rocksdb.memtable_whole_key_filtering        | `false`              | 在 memtable 中启用全键布隆过滤器，可以降低点查的 CPU 开销。只有 memtable_bloom_size_ratio > 0 时才生效。                          |
 | rocksdb.memtable_huge_page_size             | `0`                  | memtable 中布隆过滤器使用的 huge page TLB 的页大小，小于等于 0 时不从 huge page TLB 分配，改用 malloc。                            |
 | rocksdb.inplace_update_support              | `false`              | 当写入的键已存在于当前 memtable 且新值更小时，允许线程安全的原地更新。                                                             |
-{.td-table--wide}
+{.wide .expand}
 
-### 层级大小与写入限流配置项
+## 层级大小与写入限流配置项
 
 | config option                                | default value           | description                                                                                                                                                                                                        |
 |----------------------------------------------|-------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -160,9 +190,9 @@ rocksdb-data/
 | rocksdb.level0_stop_writes_trigger           | `36`                    | 触发停写的 level-0 文件数硬上限。                                                                                                                                                                                   |
 | rocksdb.soft_pending_compaction_bytes_limit  | `68719476736`（64 GB）  | 待 compaction 数据量的软上限，单位字节，最小 1 GB。                                                                                                                                                                |
 | rocksdb.hard_pending_compaction_bytes_limit  | `274877906944`（256 GB）| 待 compaction 数据量的硬上限，单位字节，最小 1 GB。                                                                                                                                                                |
-{.td-table--wide}
+{.wide .expand}
 
-### 文件 I/O 配置项
+## 文件 I/O 配置项
 
 | config option                                  | default value | description                                                                                          |
 |------------------------------------------------|---------------|------------------------------------------------------------------------------------------------------|
@@ -172,9 +202,9 @@ rocksdb-data/
 | rocksdb.use_direct_io_for_flush_and_compaction | `false`       | flush 和 compaction 时使用直接读写。                                                                 |
 | rocksdb.use_fsync                              | `false`       | 为 true 时每次持久化都会执行 fsync。                                                                 |
 | rocksdb.atomic_flush                           | `false`       | 为 true 时多个列族的 flush 结果会原子地提交到 MANIFEST。WAL 一直开启的情况下不必设置该项。             |
-{.wide .hg-config-keys}
+{.wide .expand .hg-config-keys}
 
-### SST 表格式与块缓存配置项
+## SST 表格式与块缓存配置项
 
 | config option                            | default value            | description                                                                                                                          |
 |------------------------------------------|--------------------------|--------------------------------------------------------------------------------------------------------------------------------------|
@@ -186,9 +216,9 @@ rocksdb-data/
 | rocksdb.block_size_deviation             | `10`                     | 用于结束一个块的空闲空间百分比，取值范围 0 到 100。                                                                                    |
 | rocksdb.block_restart_interval           | `16`                     | 块内增量编码的 restart 间隔。                                                                                                          |
 | rocksdb.block_cache_capacity             | `8388608`（8 MB）        | RocksDB 使用的块缓存大小，单位字节，0 表示不使用块缓存。每个列族都会创建一个该大小的独立缓存。                                          |
-{.td-table--wide}
+{.wide .expand}
 
-### 布隆过滤器配置项
+## 布隆过滤器配置项
 
 只有 `rocksdb.bloom_filter_bits_per_key` 大于等于 0 时，本组的配置项才会被读取。默认值 -1 表示不启用
 布隆过滤器，此时本表中其他配置项都不生效，包括索引和过滤块的缓存相关项。
@@ -204,9 +234,9 @@ rocksdb-data/
 | rocksdb.partition_filters_and_indexes           | `false`       | 启用布隆过滤器时，设为 true 表示每个 sst 文件使用分区的 full filter 和索引。该项与 block based filter 不兼容。开启后索引类型会被强制为 kTwoLevelIndexSearch，元数据块大小取 `rocksdb.block_size`。 |
 | rocksdb.pin_top_level_index_and_filter          | `true`        | 当 partition_filters_and_indexes 为 true 时，设为 true 表示把分区过滤块和索引块的顶层索引固定在块缓存中。                                          |
 | rocksdb.prefix_extractor_n_bytes                | `0`           | prefix-extractor 取键的前 N 个字节作为前缀，键长度小于 N 时使用完整键，0 表示不设置 prefix-extractor。                                             |
-{.td-table--wide}
+{.wide .expand}
 
-### 配置项的生效方式
+## 配置项的生效方式
 
 服务为每个 store 和每个列族构建一次 RocksDB 的选项对象，因此上面任何配置项的修改都在下次启动服务时
 生效。
@@ -222,7 +252,7 @@ rocksdb-data/
 - 所有列族都使用 `uint64add` merge 操作符，计数器表依赖它。
 - 数据库不存在时会自动创建，`avoid_unnecessary_blocking_io` 和 `write_dbid_to_manifest` 始终开启。
 
-### 内存说明
+## 内存说明
 
 RocksDB 的缓存和 write buffer 都是本地内存分配，不属于 `bin/hugegraph-server.sh` 中设置的 JVM 堆。
 `GET /metrics/backend` 接口会返回存储的使用量：内存数值是所有已打开列族的块缓存用量、固定在块缓存中的
@@ -237,13 +267,13 @@ RocksDB 的缓存和 write buffer 都是本地内存分配，不属于 `bin/huge
 
 `rocksdb.row_cache_capacity` 不同：它是每个 store 一个缓存，0 表示关闭。
 
-### 导入 SST 文件
+## 导入 SST 文件
 
 设置 `rocksdb.sst_path` 即开启导入。打开 store 时以及每次创建表时，服务会遍历
 `<sst_path>/<column family>/` 目录，收集其中所有非空的 `*.sst` 文件，导入到对应的列族。导入采用移动
 文件的方式而不是复制，因此源目录会被导入过程消耗掉。
 
-### raft 模式
+## raft 模式
 
 RocksDB 后端仍然可以运行在 raft 状态机之后：`raft.mode=true` 时，本地后端的存储实现会被 raft 实现包装。
 包装层会拒绝共享存储的后端，因此 `rocksdb` 可用而 `hbase` 不可用。raft 模式下 RocksDB 会话写入时关闭
@@ -259,7 +289,7 @@ WAL 且不做 sync，因为状态机可以通过快照加 raft 日志恢复，�
   同样的操作，但它拼接的 URL 中仍然没有 graphspace 段，在 1.7.0 的服务上需要调整路径才能使用。
 - 其余 `raft.*` 配置项见 [Server 配置选项](config-option)。
 
-### 后端能力
+## 后端能力
 
 该后端的特性开关决定了哪些操作可以下推给存储：
 
@@ -273,7 +303,7 @@ WAL 且不做 sync，因为状态机可以通过快照加 raft 日志恢复，�
 - 存储本身不会让数据过期，因此服务端在读取时过滤掉 TTL 已到期的元素。
 - 存储层不支持 `in`、`contains`、`contains_key` 条件，不支持聚合属性，也不支持原地更新顶点或边的属性。
 
-### riscv64 平台说明
+## riscv64 平台说明
 
 在 Linux riscv64 上，RocksDB 的 JNI 库需要 `libatomic.so.1`。`bin/util.sh` 会查找该库并在
 `bin/hugegraph-server.sh`、`bin/init-store.sh` 和 `bin/dump-store.sh` 启动 JVM 之前把它加入

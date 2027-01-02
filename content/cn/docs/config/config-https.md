@@ -4,21 +4,21 @@ linkTitle: "配置 HTTPS"
 weight: 4
 ---
 
-### 概述
+## 概述
 
 HugeGraphServer 默认使用的是 http 协议，可以配置成 https。
 
-> [!WARNING]
-> **HTTPS 不替代服务端鉴权与访问控制**
+> [!CAUTION]
+> **HTTPS 只是纵深防御的一层，部署方是系统安全第一责任人**
 >
-> HTTPS 保护传输链路，但不限制调用者权限。生产环境必须使用 HTTPS，并按 [Server 认证与授权配置](/cn/docs/config/config-authentication/)启用 Server Auth、IP 白名单和最小权限授权，同时保留、保护 Server `audit-*.log`。若由反向代理终结 TLS，还必须限制到 Server 后端端口的网络访问。
+> HTTPS 仅保护传输链路，不限制调用者身份与权限。请按**最小化信任原则**将 HTTPS 与 [Server 认证与授权](/cn/docs/config/config-authentication/)、IP 白名单、最小权限授权、防火墙/内网隔离及 `audit-*.log` 审计日志保护**组合使用**，严禁把未受控端口直接暴露到公网。若由反向代理终结 TLS，必须同时限制直连 Server 后端端口的网络访问。详见 [安全公告](/cn/docs/guides/security/)。
 
 > [!WARNING]
 > **生产环境使用专用服务端证书**
 >
-> 若启动时找不到 `conf/hugegraph-server.keystore`，脚本会下载共享的演示 keystore，其密码为公开值 `hugegraph`。生产环境必须使用专用证书和 keystore 密码，并限制私钥文件的读取权限。
+> 当 `restserver.url` 使用 `https` 且默认的 `conf/hugegraph-server.keystore` 不存在时（无论是否配置了自定义 `ssl.keystore_file`），启动脚本会下载共享的演示 keystore，其密码为公开值 `hugegraph`。生产环境必须使用专用证书和 keystore 密码，并限制私钥文件的读取权限。
 
-### 服务端配置
+## 服务端配置
 
 修改 conf/rest-server.properties 配置文件，将 restserver.url 的 schema 部分改为 https。
 
@@ -35,9 +35,9 @@ ssl.keystore_password=******
 不存在时，`bin/start-hugegraph.sh` 会在启动前从 hugegraph-doc 仓库的 `binary-1.5` 分支下载该文件，其密码为 `hugegraph`。
 这两项都是 `ssl.keystore_file` 和 `ssl.keystore_password` 的默认值，用户可以生成自己的 keystore 文件及密码，然后修改这两个配置项。
 
-### 客户端配置
+## 客户端配置
 
-#### 在 HugeGraph-Client 中使用 https
+### 在 HugeGraph-Client 中使用 https
 
 在构造 HugeClient 时传入 https 相关的配置，代码示例：
 
@@ -55,7 +55,7 @@ HugeClient hugeClient = builder.build();
 
 > 注意：HugeGraph-Client 在 1.9.0 版本以前是直接以 new 的方式创建，并且不支持 https 协议，在 1.9.0 版本以后改成以 builder 的方式创建，并支持配置 https 协议。
 
-#### 在 HugeGraph-Loader 中使用 https
+### 在 HugeGraph-Loader 中使用 https
 
 启动导入任务时，在命令行中添加如下选项：
 
@@ -70,7 +70,7 @@ HugeClient hugeClient = builder.build();
 
 hugegraph-loader 的 conf 目录下已经放了一个默认的客户端证书文件 hugegraph.truststore，其密码是 hugegraph。
 
-#### 在 HugeGraph-Tools 中使用 https
+### 在 HugeGraph-Tools 中使用 https
 
 执行命令时，在命令行中添加如下选项：
 
@@ -85,43 +85,34 @@ hugegraph-loader 的 conf 目录下已经放了一个默认的客户端证书文
 --target-trust-store-password {target-password}
 ```
 
+> [!NOTE]
+> 当传入自定义 `--trust-store-file`（或 `--target-trust-store-file`）时，Tools 要求同时提供对应的密码参数；若 `--url` 使用 HTTP 而非 HTTPS，传入 `--trust-store-file` / `--trust-store-password` 会被拒绝；若 `--target-url` 使用 HTTP 而非 HTTPS，传入 `--target-trust-store-file` / `--target-trust-store-password` 会被拒绝。
+
 hugegraph-tools 的 conf 目录下已经放了一个默认的客户端证书文件 hugegraph.truststore，其密码是 hugegraph。
 
-### 如何生成证书文件
+## 如何生成证书文件
 
 本部分给出生成证书的示例，如果默认的证书已经够用，或者已经知晓如何生成，可跳过。
 
-#### 服务端
+<span id="服务端"></span>
 
-1. ⽣成服务端私钥，并且导⼊到服务端 keystore ⽂件中，server.keystore 是给服务端⽤的，其中保存着⾃⼰的私钥
+1. **生成服务端私钥并导入 keystore**（`server.keystore` 供服务端使用，保存私钥）：
 
-```bash
-keytool -genkey -alias serverkey -keyalg RSA -keystore server.keystore
-```
+   ```bash
+   keytool -genkey -alias serverkey -keyalg RSA -keystore server.keystore
+   ```
 
-过程中根据需求填写描述信息，默认证书的描述信息如下：
+   过程中按需填写描述信息（默认证书使用 `hugegraph`、`BJ`、`CN`）。
 
-```text
-名字和姓⽒：hugegraph
-组织单位名称：hugegraph
-组织名称：hugegraph
-城市或区域名称：BJ
-州或省份名称：BJ
-国家代码：CN
-```
+1. **导出服务端证书**（`server.crt`）：
 
-2. 根据服务端私钥，导出服务端证书
+   ```bash
+   keytool -export -alias serverkey -keystore server.keystore -file server.crt
+   ```
 
-```bash
-keytool -export -alias serverkey -keystore server.keystore -file server.crt
-```
+1. <span id="客户端"></span>**导入客户端信任库**（`client.truststore` 供客户端使用，保存受信任的证书）：
 
-server.crt 就是服务端的证书
-
-#### 客户端
-
-```bash
-keytool -import -alias serverkey -file server.crt -keystore client.truststore
-```
-
-client.truststore 是给客户端⽤的，其中保存着受信任的证书
+   ```bash
+   keytool -import -alias serverkey -file server.crt -keystore client.truststore
+   ```
+{.steps}

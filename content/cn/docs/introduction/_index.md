@@ -22,17 +22,18 @@ HugeGraph 支持百亿以上的顶点和边的快速存储与查询，具备出�
 ## 生态系统全景
 
 ```text
-+----------------------------------------------------------------------+
-|              Apache HugeGraph - Full-Stack Graph System              |
-+------------------+--------------------+------------------------------+
-| Graph DB (OLTP)  | Graph Compute      | Graph AI                     |
-| HugeGraph        | Vermeer (Memory)   | HugeGraph-AI                 |
-| Server           | Computer (Dist.)   | GraphRAG / GNN / Py          |
-+------------------+--------------------+------------------------------+
-|                         HugeGraph Toolchain                          |
-| Hubble | Loader | Client (Java/Go/Python; Rust WIP) | Spark | Tools  |
-| SeaTunnel 3.0+: Source + Sink                                        |
-+----------------------------------------------------------------------+
+╭───────────────────────────────────────────────────────────────────────────╮
+│                 Apache HugeGraph  ·  Full-Stack Ecosystem                 │
+├───────────────────────┬────────────────────────┬──────────────────────────┤
+│  Graph DB (OLTP)      │  Graph Compute (OLAP)  │  Graph AI & Agents       │
+│  HugeGraph Server     │  Vermeer* (Memory/Go)  │  Ontogeny · GraphRAG     │
+│  PD · HStore · Rocks  │  Computer (Java BSP)   │  MCP · LLM SDK · ML      │
+│  Gremlin · Cypher     │  REST API · Telemetry  │  Python / Vermeer Client │
+├───────────────────────┴────────────────────────┴──────────────────────────┤
+│                            HugeGraph Toolchain                            │
+│  Hubble (UI / Text2GQL) · Loader (Resume / Replay) · Flink CDC (J17)      │
+│  Tools · Spark 3.5 Connector · SeaTunnel 3.0+ · Client (Java / Go / Py)   │
+╰───────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## HugeGraph Server（OLTP 图引擎）
@@ -43,7 +44,7 @@ HugeGraph Server 是图数据库的 OLTP 引擎和服务入口，负责属性图
 - **查询语言**：支持 Gremlin（TinkerPop 3）和 Cypher（OpenCypher）
 - **REST API**：提供 Schema、图数据、查询、任务和运维接口
 - **索引与查询**：支持精确查询、范围查询和复合条件查询
-- **存储后端**：支持 RocksDB（单机推荐）、HStore（分布式推荐）和 HBase（Cassandra、MySQL、PostgreSQL 等历史后端已在 1.7.0 禁用并在 1.8.0 彻底移除）
+- **存储后端**：支持 RocksDB（单机推荐）、HStore（分布式推荐）和 HBase（已弃用，计划在 HugeGraph 2.0 移除；Cassandra、MySQL、PostgreSQL 等历史后端已在 1.7.0 禁用并在 1.8.0 彻底移除）
 
 主要模块包括 `hugegraph-core`、存储后端模块和 `hugegraph-api`。Core 实现图模型、事务和查询逻辑，后端模块负责连接具体存储系统，API 模块负责 HTTP 接入。当前 REST 资源路径包含图空间与图名称，例如：
 
@@ -51,7 +52,7 @@ HugeGraph Server 是图数据库的 OLTP 引擎和服务入口，负责属性图
 /graphspaces/{graphspace}/graphs/{graph}
 ```
 
-单机部署通常使用 RocksDB。分布式部署使用 HStore，由 PD 管理集群元数据和分区调度，Store 保存图数据及其副本。HBase 可作为独立的后端存储。
+单机部署通常使用 RocksDB。分布式部署使用 HStore，由 PD 管理集群元数据和分区调度，Store 保存图数据及其副本。HBase（已弃用，计划在 2.0 移除）可作为独立的后端存储。
 
 - [Server 快速上手](/cn/docs/quickstart/hugegraph/hugegraph-server/)
 - [PD 快速上手](/cn/docs/quickstart/hugegraph/hugegraph-pd/)
@@ -70,6 +71,7 @@ HugeGraph Toolchain 提供客户端、数据导入、可视化管理、Spark 集
 | [Spark Connector](/cn/docs/quickstart/toolchain/hugegraph-spark-connector/) | 在 Spark 作业中批量读写 HugeGraph，适合大数据离线处理 |
 | [SeaTunnel Sink](/cn/docs/quickstart/toolchain/import/hugegraph-seatunnel-connector/) | 通过 SeaTunnel 3.0+ 将数据导入 HugeGraph；导出与迁移请查看 [Source 文档](/cn/docs/quickstart/toolchain/export-migration/hugegraph-seatunnel-source/) |
 | [Tools](/cn/docs/quickstart/toolchain/hugegraph-tools/) | 提供部署、图管理、备份恢复和 Gremlin 执行等命令行能力 |
+{.wide}
 
 ## 图计算引擎（OLAP）
 
@@ -85,33 +87,37 @@ HugeGraph-Computer 仓库提供两种互补的 OLAP 图计算引擎。通用图�
 
 ## HugeGraph-AI（Graph + AI）
 
-HugeGraph-AI 连接图技术与大语言模型、图机器学习框架。仓库使用 Python 3.10 或更高版本，并通过 `uv` 管理工作区，主要包含以下模块：
+HugeGraph-AI 连接图技术与大语言模型、图机器学习及 AI Agent。仓库要求 **Python >= 3.12**（支持 `3.12–3.14`），并通过 `uv` 管理工作区，主要包含以下模块：
 
-- **hugegraph-llm**：提供 GraphRAG、知识图谱构建、自然语言查询和 Text2Gremlin
-- **hugegraph-ml**：提供节点分类、图分类、图嵌入、链接预测和欺诈检测等模型
-- **hugegraph-python-client**：通过 Python 管理 Schema、图数据和 Gremlin 查询
-- **vermeer-python-client**：通过 Python 调用 Vermeer 图计算服务
+- **[Ontogeny](/cn/docs/quickstart/hugegraph-ai/ontogeny/)**：自演进操作型本体平台（声明式 YAML 建模、Cedar 策略治理与 RSI 闭环）
+- **[hugegraph-mcp](/cn/docs/quickstart/hugegraph-ai/hugegraph-mcp/)**：面向 AI 智能体的 Model Context Protocol 服务端
+- **[hugegraph-llm-sdk](/cn/docs/quickstart/hugegraph-ai/hugegraph-llm-sdk/)**：独立轻量级 Schema 设计与属性图抽取 SDK
+- **[hugegraph-llm](/cn/docs/quickstart/hugegraph-ai/hugegraph-llm/)**：提供 GraphRAG、知识图谱构建、自然语言查询和 Text2Gremlin
+- **[hugegraph-ml](/cn/docs/quickstart/hugegraph-ai/hugegraph-ml/)**：提供节点分类、图分类、图嵌入、链接预测和欺诈检测等模型
+- **[hugegraph-python-client](/cn/docs/clients/client/hugegraph-client-python/)**：通过 Python 管理 Schema、图数据和 Gremlin 查询
+- **[vermeer-python-client](/cn/docs/quickstart/hugegraph-ai/vermeer-python-client/)**：通过 Python 调用 Vermeer 图计算服务
 
-[HugeGraph-AI 快速上手](/cn/docs/quickstart/hugegraph-ai/quick_start/)
+[进入 HugeGraph-AI 模块总览](/cn/docs/quickstart/hugegraph-ai/)
 
 ## 部署模式
 
-| 模式 | 核心组件 | 适用场景 | 数据规模 |
+| 模式 | 核心组件 | 适用场景 | 参考规模 |
 |---|---|---|---|
-| **单机模式（OLTP）** | Server + RocksDB | 开发、测试、Graph AI 和中小规模生产环境 | ≤ 2 TB |
-| **分布式模式（OLTP）** | Server + PD + Store（HStore） | 生产环境、水平扩展和多副本部署 | ≤ 1 PB |
+| **单机模式（OLTP）** | Server + RocksDB | 开发、测试、Graph AI 和中小规模生产环境 | ≤ 2 TB（示意） |
+| **分布式模式（OLTP）** | Server + PD + Store（HStore） | 生产环境、水平扩展和多副本部署 | ≤ 1 PB（示意） |
+{.wide}
 
-图计算属于 OLAP 任务，容量和资源需求取决于所选引擎、图结构与算法，不沿用上表的 OLTP 存储容量口径。
+上表规模仅为一般参考量级，实际容量取决于硬件配置、图结构与工作负载。图计算属于 OLAP 任务，容量和资源需求取决于所选引擎、图结构与算法，不沿用上表的 OLTP 存储容量口径。
 
 ## 选择入口
 
-| 需求 | 文档 |
-|---|---|
-| 启动图数据库并执行查询 | [Server 快速上手](/cn/docs/quickstart/hugegraph/hugegraph-server/) |
-| 批量导入数据 | [Loader](/cn/docs/quickstart/toolchain/hugegraph-loader/)、[SeaTunnel](/cn/docs/quickstart/toolchain/import/hugegraph-seatunnel-connector/) |
-| 使用 Web 界面管理图 | [Hubble](/cn/docs/quickstart/toolchain/hugegraph-hubble/) |
-| 运行图算法 | [HugeGraph Computing](/cn/docs/quickstart/computing/hugegraph-vermeer/) |
-| 构建 GraphRAG 或图机器学习应用 | [HugeGraph-AI](/cn/docs/quickstart/hugegraph-ai/) |
+- [Server 快速上手](/cn/docs/quickstart/hugegraph/hugegraph-server/) — 启动图数据库并执行查询。
+- [Loader](/cn/docs/quickstart/toolchain/hugegraph-loader/) — 基于文件、JDBC、Kafka、HDFS 批量导入数据。
+- [SeaTunnel](/cn/docs/quickstart/toolchain/import/hugegraph-seatunnel-connector/) — 通过 SeaTunnel 3.0+ 导入或迁移图数据。
+- [Hubble](/cn/docs/quickstart/toolchain/hugegraph-hubble/) — 使用 Web 界面管理图与查询。
+- [HugeGraph Computing](/cn/docs/quickstart/computing/hugegraph-vermeer/) — 运行 Vermeer 或 Computer 图算法。
+- [HugeGraph-AI](/cn/docs/quickstart/hugegraph-ai/) — 构建 GraphRAG 或图机器学习应用。
+{.cards}
 
 ## 社区 {#community}
 

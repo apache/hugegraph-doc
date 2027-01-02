@@ -10,12 +10,13 @@ weight: 3
 
 ## 模块
 
+- [Ontogeny](./ontogeny.md)：自演进操作型本体平台（声明式 YAML 建模、五段式治理写路径、Agent 集成与 RSI 闭环）。
 - [hugegraph-llm-sdk](./hugegraph-llm-sdk.md)：提供 Schema 设计、结构校验与属性图抽取审阅的独立 Python SDK。
 - [hugegraph-mcp](./hugegraph-mcp.md)：通过 MCP 向 AI 客户端提供图查询、Schema 和受控写入工具。
-- [hugegraph-llm](https://github.com/apache/hugegraph-ai/tree/main/hugegraph-llm)：知识图谱构建、GraphRAG 和自然语言图查询。
-- [hugegraph-ml](https://github.com/apache/hugegraph-ai/tree/main/hugegraph-ml)：从 HugeGraph 读取图数据并运行图学习模型。
-- [hugegraph-python-client](https://github.com/apache/hugegraph-ai/tree/main/hugegraph-python-client)：管理 Schema、图数据和 Gremlin 查询的 Python SDK。
-- [vermeer-python-client](https://github.com/apache/hugegraph-ai/tree/main/vermeer-python-client)：调用 Vermeer 图计算服务的 Python SDK。
+- [hugegraph-llm](./hugegraph-llm.md)：知识图谱构建、GraphRAG 和自然语言图查询（Helm 部署见 [GraphRAG Helm 指南](/cn/docs/quickstart/hugegraph/hugegraph-helm-rag/)）。
+- [hugegraph-ml](./hugegraph-ml.md)：从 HugeGraph 读取图数据并运行图学习模型。
+- [hugegraph-python-client](/cn/docs/clients/client/hugegraph-client-python/)：管理 Schema、图数据和 Gremlin 查询的 Python SDK。
+- [vermeer-python-client](./vermeer-python-client.md)：调用 Vermeer 图计算服务的 Python SDK。
 
 仓库使用 `uv` workspace，其成员是 `hugegraph-llm-sdk`、`hugegraph-llm` 和 `hugegraph-python-client`。`hugegraph-ml` 和 `vermeer-python-client` 是可编辑的路径依赖，不在 workspace members 中。当前仓库版本为 `1.8.0`。客户端源码目录叫 `hugegraph-python-client`，但发行包名是 `hugegraph-python`。
 
@@ -23,25 +24,28 @@ weight: 3
 
 - HugeGraph-AI 根目录 workspace：Python >= 3.12（支持 Python 3.12–3.14）
 - HugeGraph-LLM 与 HugeGraph-LLM-SDK：Python >= 3.12（支持 Python 3.12–3.14）
-- HugeGraph-ML：Python 3.10 或更高版本
+- HugeGraph-ML：Python >= 3.12（详见 `hugegraph-ml/pyproject.toml`）
 - PyPI 上的 `hugegraph-python` 1.5.0：Python 3.9 或更高版本；当前仓库源码随 workspace 使用 Python >= 3.12
-- Vermeer Python 客户端：当前源码要求 Python 3.10 或更高版本；发行元数据仍声明 `>=3.9`，详见[客户端页](/cn/docs/quickstart/hugegraph-ai/vermeer-python-client/)
+- Vermeer Python 客户端：当前仓库源码与元数据均要求 **Python >= 3.12**，详见[客户端页](/cn/docs/quickstart/hugegraph-ai/vermeer-python-client/)
 - `uv` 0.7 或更高版本
 - HugeGraph Server 1.5.0 或更高版本；当前 workspace 的 Python 客户端会拒绝可探测到的更低版本
 
 ## 可选依赖组
 
-根项目为每个模块声明一个 extra，另有几个组合项：
+根项目声明以下可选依赖组（`hugegraph-ml` 需在模块目录单独安装，见下方说明）：
 
 | Extra | 安装内容 |
 |---|---|
 | `llm` | `hugegraph-llm` |
-| `ml` | `hugegraph-ml` |
+| `vectordb` | `hugegraph-llm[vectordb]` |
 | `python-client` | `hugegraph-python`（源码目录 `hugegraph-python-client`）|
 | `vermeer` | `vermeer-python-client` |
-| `dev` | pytest、pytest-cov、coverage、pylint、ruff、mypy、ty、pre-commit |
-| `nk-llm` | `hugegraph-llm`、`hugegraph-python-client`，以及编译镜像所需的 Nuitka |
-| `all` | 四个模块包 |
+| `dev` | pytest、pytest-cov、coverage、ruff、ty、pre-commit |
+| `nk-llm` | `hugegraph-llm`、`hugegraph-python`，以及编译镜像所需的 Nuitka |
+| `all` | `hugegraph-python`、`hugegraph-llm`、`vermeer-python-client` |
+
+> [!NOTE]
+> 根项目 `pyproject.toml` 已移除 `ml` extra，请在 `hugegraph-ml/` 目录下单独安装（见下方说明）。
 
 `hugegraph-llm` 自身还声明了 `vectordb` extra，用于安装 `pymilvus` 和 `qdrant-client`。
 
@@ -80,11 +84,14 @@ python -m hugegraph_llm.demo.rag_demo.app
 
 ## 安装 ML 依赖
 
+根项目 `pyproject.toml` 不再声明 `ml` extra，请在独立 **Python `>=3.12`** 虚拟环境中从 `hugegraph-ml/` 目录安装（详见 [HugeGraph-ML](./hugegraph-ml.md)）：
+
 ```bash
-cd hugegraph-ai
-uv sync --extra ml
+cd hugegraph-ai/hugegraph-ml
+uv venv --python 3.12 .venv
 source .venv/bin/activate
-cd hugegraph-ml/src
+uv pip install -e .
+cd src
 ```
 
 示例脚本位于 `hugegraph-ml/src/hugegraph_ml/examples/`。

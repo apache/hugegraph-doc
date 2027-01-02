@@ -29,22 +29,20 @@ The following 5 changes affect the most queries. Changes 1–3 cause immediate e
   - Label filter `g.V().has(T.label, __.is('person'))` throws:
     `HugeException: The label type must be number or string, but got 'class org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.DefaultGraphTraversal'`
   *(Note: Pure in-memory TinkerGraph silently returns an empty array `[]`, whereas HugeGraph 1.8 fails strictly).*
-* **Legacy Query**:
-  ```groovy
-  // Broken on HugeGraph 1.8: throws Invalid data type exception
-  g.V().has('age', __.is(gt(30)))
-  g.V().has(T.label, __.is('person'))
-  ```
-* **Recommended Rewrite**:
-  ```groovy
-  // For simple scalar/predicate checks, pass predicates directly
-  g.V().has('age', gt(30))
-  g.V().hasLabel('person')
-  g.V().hasId('v-1')
+```groovy {tab="Legacy (3.5.1 — fails)"}
+// Broken on HugeGraph 1.8: throws Invalid data type exception
+g.V().has('age', __.is(gt(30)))
+g.V().has(T.label, __.is('person'))
+```
+```groovy {tab="Recommended (3.8.1)"}
+// For simple scalar/predicate checks, pass predicates directly
+g.V().has('age', gt(30))
+g.V().hasLabel('person')
+g.V().hasId('v-1')
 
-  // If passing property values into child traversals for complex filtering, use filter()
-  g.V().filter(__.values('age').is(gt(30)))
-  ```
+// If passing property values into child traversals for complex filtering, use filter()
+g.V().filter(__.values('age').is(gt(30)))
+```
 
 ---
 
@@ -53,23 +51,21 @@ The following 5 changes affect the most queries. Changes 1–3 cause immediate e
 * **Impact**:
   - The `store('x')` step, previously used for lazy side-effect collection, has been completely removed (`MissingMethodException: No signature of method: ...store()`).
   - The `aggregate(Scope, 'x')` overload with an explicit `Scope` (both `local` and `global`) has also been removed.
-* **Legacy Query**:
-  ```groovy
-  // Broken: store step removed
-  g.V().store('x').by('age').cap('x')
+```groovy {tab="Legacy (3.5.1 — fails)"}
+// Broken: store step removed
+g.V().store('x').by('age').cap('x')
 
-  // Broken: aggregate(Scope, ...) overload removed
-  g.V().aggregate(local, 'x')
-  g.V().aggregate(global, 'x')
-  ```
-* **Recommended Rewrite**:
-  ```groovy
-  // 1. Eager global collection (formerly global aggregate): use aggregate('x') directly
-  g.V().aggregate('x').by('age').cap('x')
+// Broken: aggregate(Scope, ...) overload removed
+g.V().aggregate(local, 'x')
+g.V().aggregate(global, 'x')
+```
+```groovy {tab="Recommended (3.8.1)"}
+// 1. Eager global collection (formerly global aggregate): use aggregate('x') directly
+g.V().aggregate('x').by('age').cap('x')
 
-  // 2. Per-object / lazy collection (formerly store or local aggregate): wrap in local()
-  g.V().local(__.aggregate('x').by('age')).cap('x')
-  ```
+// 2. Per-object / lazy collection (formerly store or local aggregate): wrap in local()
+g.V().local(__.aggregate('x').by('age')).cap('x')
+```
 
 ---
 
@@ -184,7 +180,7 @@ to `gremlin-util` (`org.apache.tinkerpop.gremlin.util.ser.*`).
 | `GraphSONMessageSerializerV3d0` | `org.apache.tinkerpop.gremlin.util.ser.GraphSONMessageSerializerV3` | `ioRegistries: [org.apache.hugegraph.io.HugeGraphIoRegistry]` | Standard Typed GraphSON V3 |
 | *(New in 1.8)* | `org.apache.tinkerpop.gremlin.util.ser.GraphSONUntypedMessageSerializerV2` | `ioRegistries: [org.apache.hugegraph.io.HugeGraphIoRegistry]` | Untyped GraphSON V2 (`types=false`) |
 | *(New in 1.8)* | `org.apache.tinkerpop.gremlin.util.ser.GraphSONUntypedMessageSerializerV3` | `ioRegistries: [org.apache.hugegraph.io.HugeGraphIoRegistry]` | Untyped GraphSON V3 (`types=false`) |
-{.td-table--wide}
+{.wide .expand}
 
 ### 2. Can HugeGraph Client 1.5.0 Continue to Work?
 * **Verdict**: **Basic CRUD and schema operations continue to work; Gremlin queries and auth management require upgrading or custom aliases**.
@@ -198,33 +194,43 @@ to `gremlin-util` (`org.apache.tinkerpop.gremlin.util.ser.*`).
 
 ## Full Compatibility Reference
 
-### Appendix 1: Writes & Upsert (`mergeV` / `mergeE`)
-HugeGraph 1.8.0 (introduced upstream in TinkerPop 3.6.0) supports standard `mergeV()` and `mergeE()` steps for graph upserts:
-- **M01**: `onCreate` property maps strictly inherit the search match map. Conflicting keys cannot overwrite matched properties.
-- **M02**: `mergeE` no longer implicitly binds incoming/outgoing vertices from upstream traversers; specify `Direction.OUT` and `Direction.IN` in the map or use explicit options.
-- **M03**: Construction-time validation applies when a static `onCreate` map attempts to override keys defined in the search-criteria match map.
-- **M04**: Child traversers in `onMatch` receive the matched Element object rather than the original input Map. Preserve input map references prior to merge with `.as('input')` and reference with `select('input')`.
+<span id="appendix-1-writes--upsert-mergev--mergee"></span>
 
-### Appendix 2: Advanced Traversal Steps & Collections
-- **B07 (`local()` unpacks bulk)**: Traversers with bulk counters are expanded into individual items when entering `local()` child traversals. Use `groupCount()` for frequency analysis.
-- **B09 (`range(local)` collection unpacking)**: Slicing a single item from a list (e.g., `limit(local, 1)`) consistently returns a Collection wrapper (`[item]`). Append `.unfold()` if a scalar is needed.
-- **B11 (`sum()` return type)**: Summing integer streams without overflow may return `Integer` instead of `Long`. Clients should accept `Number`.
-- **B14 (`split()` step)**: HugeGraph 1.8 new step. An empty string separator splits the string into individual characters.
-- **B15 (`asString()` step)**: HugeGraph 1.8 new step. Throws `IllegalArgumentException` on null inputs.
+> [!DETAILS]- Appendix 1: Writes & Upsert (`mergeV` / `mergeE`)
+> HugeGraph 1.8.0 (introduced upstream in TinkerPop 3.6.0) supports standard `mergeV()` and `mergeE()` steps for graph upserts:
+> - **M01**: `onCreate` property maps strictly inherit the search match map. Conflicting keys cannot overwrite matched properties.
+> - **M02**: `mergeE` no longer implicitly binds incoming/outgoing vertices from upstream traversers; specify `Direction.OUT` and `Direction.IN` in the map or use explicit options.
+> - **M03**: Construction-time validation applies when a static `onCreate` map attempts to override keys defined in the search-criteria match map.
+> - **M04**: Child traversers in `onMatch` receive the matched Element object rather than the original input Map. Preserve input map references prior to merge with `.as('input')` and reference with `select('input')`.
 
-### Appendix 3: GLV Client Variations
-- **Python**: Avoids Python keyword conflicts by appending an underscore to step names (`filter_()`, `id_()`, `range_()`, `max_()`).
-- **JavaScript**: Set collections are returned as native ECMAScript `Set` instances (use `.size` and `.has()`). Deprecated `connectOnStartup` option removed; call `await connection.open()`.
-- **.NET**: `byte` values serialize strictly as signed bytes (`sbyte`).
-- **Go**: BigDecimal/BigInt aligned; always inspect errors on `Next()`.
+<span id="appendix-2-advanced-traversal-steps--collections"></span>
 
-### Appendix 4: Network Protocols & Serializer Guardrails
-- **C03 (OLTP element properties)**: Remote OLTP queries return elements with full properties by default rather than reference tokens only. Use `project()` or `valueMap()` to restrict payload sizes when necessary.
-- **C06 (GraphSON payload limits)**: Added guardrails for max number length (10,000), max string length (20,000,000), and max nesting depth (1,000).
+> [!DETAILS]- Appendix 2: Advanced Traversal Steps & Collections
+> - **B07 (`local()` unpacks bulk)**: Traversers with bulk counters are expanded into individual items when entering `local()` child traversals. Use `groupCount()` for frequency analysis.
+> - **B09 (`range(local)` collection unpacking)**: Slicing a single item from a list (e.g., `limit(local, 1)`) consistently returns a Collection wrapper (`[item]`). Append `.unfold()` if a scalar is needed.
+> - **B11 (`sum()` return type)**: Summing integer streams without overflow may return `Integer` instead of `Long`. Clients should accept `Number`.
+> - **B14 (`split()` step)**: HugeGraph 1.8 new step. An empty string separator splits the string into individual characters.
+> - **B15 (`asString()` step)**: HugeGraph 1.8 new step. Throws `IllegalArgumentException` on null inputs; use `choose()` to handle null explicitly.
 
-### Appendix 5: HugeGraph Feature Capabilities
-- **Meta-Properties Unchanged (Unsupported)**: HugeGraph has never supported TinkerPop meta-properties (properties on properties).
-  Calling `property()` with key-values on a vertex property throws `VertexProperty.Exceptions.metaPropertiesNotSupported()`
-  or `NotSupportException("nested property")`, which remains the unchanged behavior in 1.8.0.
-- **GraphComputer Boundaries**: `supportsComputer()` remains `false`. GraphComputer-dependent steps (e.g., `pageRank()`, `peerPressure()`) cannot run directly on the OLTP engine. Use HugeGraph algorithms REST API or Vermeer.
-- **Uniform List Features**: `supportsUniformListValues()` returns `false`; property lists remain supported via HugeGraph schema (`valueList()`).
+<span id="appendix-3-glv-client-variations"></span>
+
+> [!DETAILS]- Appendix 3: GLV Client Variations
+> - **Python**: Avoids Python keyword conflicts by appending an underscore to step names (`filter_()`, `id_()`, `range_()`, `max_()`). Prefer snake_case, such as `has_label`.
+> - **JavaScript**: Set collections are returned as native ECMAScript `Set` instances (use `.size` and `.has()`). Deprecated `connectOnStartup` option removed; call `await connection.open()`.
+> - **.NET**: `byte` values serialize strictly as signed bytes (`sbyte`).
+> - **Go**: BigDecimal/BigInt aligned; always inspect errors on `Next()`.
+
+<span id="appendix-4-network-protocols--serializer-guardrails"></span>
+
+> [!DETAILS]- Appendix 4: Network Protocols & Serializer Guardrails
+> - **C03 (OLTP element properties)**: Remote OLTP queries return elements with full properties by default rather than reference tokens only. Use `project()` or `valueMap()` to restrict payload sizes when necessary.
+> - **C06 (GraphSON payload limits)**: Added guardrails for max number length (10,000), max string length (20,000,000), and max nesting depth (1,000).
+
+<span id="appendix-5-hugegraph-feature-capabilities"></span>
+
+> [!DETAILS]- Appendix 5: HugeGraph Feature Capabilities
+> - **Meta-Properties Unchanged (Unsupported)**: HugeGraph has never supported TinkerPop meta-properties (properties on properties).
+>   Calling `property()` with key-values on a vertex property throws `VertexProperty.Exceptions.metaPropertiesNotSupported()`
+>   or `NotSupportException("nested property")`, which remains the unchanged behavior in 1.8.0.
+> - **GraphComputer Boundaries**: `supportsComputer()` remains `false`. GraphComputer-dependent steps (e.g., `pageRank()`, `peerPressure()`) cannot run directly on the OLTP engine. Use HugeGraph algorithms REST API or Vermeer.
+> - **Uniform List Features**: `supportsUniformListValues()` returns `false`; property lists remain supported via HugeGraph schema (`valueList()`).

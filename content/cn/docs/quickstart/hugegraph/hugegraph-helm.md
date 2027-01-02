@@ -13,9 +13,11 @@ search_keywords: [HugeGraph Helm, Kubernetes, K8s, NodePort, Hubble, 内网部�
 > 对应 HugeGraph 服务正式发布后，生产环境请选择稳定 Chart，并检查其中的镜像版本。
 > 镜像标签可能变化；需要固定镜像内容时，请配置各组件的 `image.digest`。
 
+![HugeGraph Helm Chart 支持单机、1+1+1 全栈体验与 3+3+3 分布式集群的部署拓扑总览](/images/docs/diagrams/helm-topology-overview.png)
+
 [Artifact Hub](https://artifacthub.io/packages/helm/hugegraph-helm/hugegraph-helm) 方便查找 Chart、查看版本和安装说明，实际安装包仍从 GHCR 或 Docker Hub 下载。
 参数和源码开发方式见 [chart README](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/README.md)，
-生命周期操作见 [运维参考](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md)。
+生命周期操作见 [运维参考](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md)；可选 GraphRAG 组件见 [使用 Helm 部署 GraphRAG](/cn/docs/quickstart/hugegraph/hugegraph-helm-rag/)；从 1.7 升级已有 HStore 数据前必读 [HStore GraphID 升级与恢复](/cn/docs/guides/hstore-graphid-upgrade/)。
 
 ![在 Artifact Hub 选择版本，从 GHCR 或 Docker Hub 下载 Chart，再使用 Helm 安装到 Kubernetes](/images/helm-oci-install-cn.png)
 
@@ -124,6 +126,7 @@ NodePort 省略或设为 `0` 时自动分配，固定端口由 Kubernetes 根据
 | **Hubble** | 开启 (`true`) | 图、图空间和任务的 Web 界面 | 单副本 Deployment | 跟随全局 `mode`（NodePort 或 ClusterIP） |
 | **SeaTunnel** | 关闭 (`false`) | 数据导入、导出和跨图迁移 | `standalone` / `cluster` | easy 为 NodePort，strict 为 ClusterIP；HTTP Basic 鉴权 |
 | **Vermeer** | 关闭 (`false`) | 内存图算法，可在 Hubble 中运行 | `standalone` / `cluster` | easy 为 NodePort，strict 为 ClusterIP；Token 鉴权，已接入 Hubble |
+{.wide}
 
 在 values 中将对应引擎的 `enabled` 设为 `true` 即可启用，管理密码与 Server 独立生成。
 `seatunnel.service.type` 和 `vermeer.service.type` 为 `null` 时继承模式默认值：easy 为 NodePort，strict 为 ClusterIP。
@@ -331,36 +334,37 @@ PD 成员、持久存储和共享凭据变更需要按生命周期说明协调�
 请将 `pd.image` 和 `store.image` 固定为基于此版本构建的镜像，而不要依赖 `latest`。非空的 `image.digest` 优先于 `image.tag`，且 `--reuse-values`
 会保留已有的 digest，因此按 digest 固定镜像的 Release 必须修改 digest，而不能只修改标签。
 
-如果 Release 已在设置了 `fsGroup` 的情况下运行过 root 镜像，请在首次滚动更新到 `10001` 镜像的同时执行一次递归属主变更。请在同一条命令中设置镜像，
-使递归变更作用于 `10001` 镜像，而不是已固定的 root 镜像。示例清空了保留下来的 digest，使标签生效；按 digest 固定镜像的 Release 应改为将 `pd.image.digest`
-和 `store.image.digest` 设为此版本镜像的 digest：
+1. 如果 Release 已在设置了 `fsGroup` 的情况下运行过 root 镜像，请在首次滚动更新到 `10001` 镜像的同时执行一次递归属主变更。请在同一条命令中设置镜像，
+   使递归变更作用于 `10001` 镜像，而不是已固定的 root 镜像。示例清空了保留下来的 digest，使标签生效；按 digest 固定镜像的 Release 应改为将 `pd.image.digest`
+   和 `store.image.digest` 设为此版本镜像的 digest：
 
-```bash
-helm upgrade hugegraph "$CHART" --devel -n hugegraph --reuse-values \
-  --set pd.image.tag=<this-version> \
-  --set store.image.tag=<this-version> \
-  --set-string pd.image.digest= \
-  --set-string store.image.digest= \
-  --set pd.podSecurityContext.fsGroupChangePolicy=Always \
-  --set store.podSecurityContext.fsGroupChangePolicy=Always \
-  --wait --timeout 15m
-```
+   ```bash
+   helm upgrade hugegraph "$CHART" --devel -n hugegraph --reuse-values \
+     --set pd.image.tag=<this-version> \
+     --set store.image.tag=<this-version> \
+     --set-string pd.image.digest= \
+     --set-string store.image.digest= \
+     --set pd.podSecurityContext.fsGroupChangePolicy=Always \
+     --set store.podSecurityContext.fsGroupChangePolicy=Always \
+     --wait --timeout 15m
+   ```
 
-改回原策略前，请确认每个 PD 和 Store Pod 运行的都是你设置的 `10001` 镜像，而不是旧的 root 镜像：
+1. 改回原策略前，请确认每个 PD 和 Store Pod 运行的都是你设置的 `10001` 镜像，而不是旧的 root 镜像：
 
-```bash
-kubectl get pods -n hugegraph \
-  -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.spec.containers[*].image}{"\n"}{end}'
-```
+   ```bash
+   kubectl get pods -n hugegraph \
+     -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.spec.containers[*].image}{"\n"}{end}'
+   ```
 
-`--reuse-values` 会保留 `Always`，而它会在每次 Pod 启动时遍历整个卷，因此请在这些 Pod 运行后改回原策略：
+1. `--reuse-values` 会保留 `Always`，而它会在每次 Pod 启动时遍历整个卷，因此请在这些 Pod 运行后改回原策略：
 
-```bash
-helm upgrade hugegraph "$CHART" --devel -n hugegraph --reuse-values \
-  --set pd.podSecurityContext.fsGroupChangePolicy=OnRootMismatch \
-  --set store.podSecurityContext.fsGroupChangePolicy=OnRootMismatch \
-  --wait --timeout 15m
-```
+   ```bash
+   helm upgrade hugegraph "$CHART" --devel -n hugegraph --reuse-values \
+     --set pd.podSecurityContext.fsGroupChangePolicy=OnRootMismatch \
+     --set store.podSecurityContext.fsGroupChangePolicy=OnRootMismatch \
+     --wait --timeout 15m
+   ```
+{.steps}
 
 CSI 驱动忽略 `fsGroup` 的卷（例如许多 NFS 驱动）和 `hostPath` 卷需要改为执行一次 `chown -R 10001:10001`。
 
@@ -376,7 +380,7 @@ CSI 驱动忽略 `fsGroup` 的卷（例如许多 NFS 驱动）和 `hostPath` 卷
 设置 `seatunnel.enabled=true` 后，Release 中会多出一个 SeaTunnel Zeta 引擎及其 Web 界面。
 默认的 `apache/seatunnel:3.0.0` 镜像已自带 HugeGraph Source 和 Sink 连接器，不需要自己构建镜像或安装插件。
 
-```text
+```filetree {wrap=true title="SeaTunnel 示例配置与迁移目录"}
 hugegraph-helm/
   examples/
     values-seatunnel-standalone.yaml # 单机预设（单个 Hybrid 节点，适合本地与轻量测试）
@@ -395,7 +399,7 @@ flowchart TB
     subgraph Release["同一个 Helm Release"]
         ST["SeaTunnel Zeta<br/>Hybrid 混合节点"] -->|读写| HG["HugeGraph<br/>Server + PD + Store"]
     end
-    U["管理人员"] -->|Web UI / REST (HTTP Basic)| ST
+    U["管理人员"] -->|"Web UI / REST (HTTP Basic)"| ST
 ```
 
 ### 6.1 选择单机或集群模式

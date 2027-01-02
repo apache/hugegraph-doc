@@ -10,35 +10,30 @@ weight: 6
 
 ## 环境要求
 
-- 当前源码实际要求 Python 3.10 或更高版本；虽然该模块打包元数据声明 `>=3.9`，代码中的类型标注使用了 Python 3.10 语法
+- **Python >= 3.12**（`vermeer-python-client/pyproject.toml` 声明的最低版本）
 - 一个可通过 HTTP 访问的 Vermeer master。默认 HTTP 端口为 `6688`；Docker 部署需发布 `6688:6688`，见 [Vermeer 快速上手](../computing/hugegraph-vermeer.md)。
 - `uv`（推荐）或 `pip`
 
-运行时依赖：`requests`、`urllib3`、`python-dateutil`、`decorator`、`rich` 和 `setuptools`。
+运行时依赖：`requests`、`urllib3` 和 `python-dateutil>=2.9,<3`。
 
 ## 安装
 
-打包元数据中的发行包名是 `vermeer-python-client`，其版本号独立于仓库版本号管理。该包尚未发布到 PyPI，请从源码安装。
+打包元数据中的发行包名是 `vermeer-python-client`，请从源码安装（是否已发布至公共软件包索引以 PyPI 实际页面为准）。
 
-在 HugeGraph-AI 仓库根目录，使用 `vermeer` extra 把它安装到共用的虚拟环境中：
-
-```bash
+```bash {tab="仓库根目录（uv extra）"}
 git clone https://github.com/apache/hugegraph-ai.git
 cd hugegraph-ai
 uv sync --extra vermeer
 source .venv/bin/activate
 ```
-
-`vermeer-python-client` 是以可编辑路径依赖的方式接入的，并不是 `uv` workspace member，因此在仓库根目录直接执行 `uv sync` 不会安装它，必须显式指定该 extra（或使用 `--all-extras`）。
-
-单独安装该模块：
-
-```bash
+```bash {tab="独立模块目录"}
 git clone https://github.com/apache/hugegraph-ai.git
 cd hugegraph-ai/vermeer-python-client
 uv sync
 source .venv/bin/activate
 ```
+
+`vermeer-python-client` 以可编辑路径依赖的方式接入根仓库，并不是 `uv` workspace member；在仓库根目录直接执行 `uv sync` 不会安装它，必须显式指定 `--extra vermeer`（或 `--all-extras`）。
 
 ## 连接 Vermeer master
 
@@ -63,6 +58,7 @@ client = PyVermeerClient(
 | `token` | `str` | 必填 | 原样作为 `Authorization` 请求头发送 |
 | `timeout` | `(float, float)` 或 `None` | `None` | 连接超时和读取超时，单位为秒 |
 | `log_level` | `str` | `"INFO"` | 应用到共享 `VermeerClient` 日志器的级别 |
+{.fields meta="type default"}
 
 如果 Python 客户端运行在宿主机，`ip` 填宿主机可访问的 master 地址；如果运行在容器中，则填容器网络内的 master 地址。客户端只连接 master 的 HTTP API，HugeGraph PD/Store 地址则必须能由执行加载任务的 Vermeer 节点访问。
 
@@ -161,7 +157,10 @@ if compute_response.errcode != 0:
 wait_task(compute_response.task.id, success_state="complete")
 ```
 
-加载任务以 `loaded` 表示成功，计算任务以 `complete` 表示成功；`error` 或 `canceled` 会中止示例。运行前设置 `VERMEER_PD_PEERS`，其值是 JSON 数组字符串，例如 `export VERMEER_PD_PEERS='["hugegraph-pd:8686"]'`；其中地址必须能由 Vermeer master 访问，PD 返回的 Store 地址也必须能由 worker 访问。只有 master 配置为 token 鉴权时才设置 `VERMEER_TOKEN`；不启用鉴权时空字符串可用。
+加载任务以 `loaded` 表示成功，计算任务以 `complete` 表示成功；`error` 或 `canceled` 会中止示例。运行前设置 `VERMEER_PD_PEERS`，其值是 JSON 数组字符串，例如 `export VERMEER_PD_PEERS='["hugegraph-pd:8686"]'`；其中地址必须能由 Vermeer master 访问，PD 返回的 Store 地址也必须能由 worker 访问。
+
+> [!WARNING]
+> **Token 鉴权下的权限要求**：当 Vermeer Master 启用 `auth=token` 时，无论 HugeGraph 凭据配置在何处，提交从 HugeGraph 读取数据的 `load` / `reload` 任务都必须使用**管理员 Token**（可通过 `vermeer-token` 生成，并在 `VERMEER_TOKEN` 中传入完整请求头值，如 `Bearer <admin-token>`）。`token=""` 仅在 Master 未开启鉴权时可用。
 
 示例的 `output.type=local` 会把结果写到执行任务的 worker 本地文件系统，文件名以 `result/pagerank` 为前缀。容器部署时需把 worker 的结果目录挂载出来才能从宿主机读取。`poll_timeout` 是客户端轮询截止时间；检查期限之间的请求仍受 HTTP 超时和 SDK 重试影响，因此实际结束时间可能越过该值。超时只停止客户端等待，不会取消服务端任务。
 

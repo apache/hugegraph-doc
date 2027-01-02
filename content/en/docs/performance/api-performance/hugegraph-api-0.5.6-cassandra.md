@@ -4,12 +4,14 @@ linkTitle: "v0.5.6 Cluster(Cassandra)"
 weight: 2
 ---
 
-> **Note:** 
-> 
-> The current performance metrics are based on an earlier version. The **latest version** has significant 
-> improvements in both performance and functionality. We encourage you to refer to the most recent release featuring 
-> **autonomous distributed storage** and **enhanced computational push down capabilities**. Alternatively, 
-> you may wait for the community to update the data with these enhancements.
+> [!WARNING]
+> **The benchmark data is long outdated; do not use it as a current performance reference**
+>
+> This page records benchmark results for an early historical version (v0.5.6, Cassandra backend, removed in 1.7.0+).
+> The test environment and implementation have evolved substantially.
+> These results **must not** be used to assess current performance.
+> Current releases provide **HStore distributed storage** and **enhanced computation pushdown**.
+> The community will update results for newer releases as they become available and welcomes feedback and contributions.
 
 ### 1 Test environment
 
@@ -149,3 +151,9 @@ Continuously increase the concurrency and test the upper limit of the pressure t
 ###### Conclusion:
 
 - For edge ID-based queries, the server's concurrent capacity is up to 12,000, with a throughput of 10,688 and an average latency of 63ms.
+
+> [!WARNING]
+> **The benchmark data is long outdated; do not use it as a current performance reference**
+>
+> The results above are based on v0.5.6 / Cassandra and **must not** be used to assess current HugeGraph performance.
+> The community will update results for newer releases as they become available.

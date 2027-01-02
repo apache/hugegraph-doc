@@ -6,7 +6,7 @@ search_keywords: [HugeGraph 认证, 权限配置, StandardAuthenticator]
 search_boost: 1.7
 ---
 
-### 概述
+## 概述
 
 HugeGraph 内置 `StandardAuthenticator`，支持多用户认证和基于“用户、用户组、操作、资源”的权限控制。
 
@@ -21,15 +21,20 @@ HugeGraph 内置 `StandardAuthenticator`，支持多用户认证和基于“用�
 user(name=xx) -belong-> group(name=xx) -access(read)-> target(graph=graph1, resource={label: person, city: Beijing})
 ```
 
-### 配置用户认证
+## 配置用户认证
 
 HugeGraph 目前默认**未启用**用户认证功能，需通过修改配置文件来启用该功能。
 
-> [!WARNING]
-> **生产环境必须启用鉴权**
+> [!CAUTION]
+> **部署方是生产与公网安全的“第一责任人”（必须启用鉴权与最小化信任）**
 >
-> HugeGraph 默认不启用用户认证。生产环境必须启用认证与授权、设置非默认强管理员密码、启用并维护 Server IP 白名单，并按最小权限为用户授权；不得将 Gremlin、Cypher 等查询接口直接暴露到公网。Server 标准配置会将鉴权代理记录写入
-`audit-*.log`，部署时必须保留并限制这些日志的读取权限。`auth.audit_log_rate` 只限制每用户的日志输出速率，不是审计日志的启停开关。
+> HugeGraph 默认**不启用**用户认证。面向生产环境或任何公网可达场景时，**部署方必须主动组合多种安全策略，遵循最小化信任原则**：
+>
+> 1. **开启认证与最小权限授权**：启用认证与授权、设置非默认强管理员密码、显式配置强随机 `auth.token_secret`，仅授予账号完成业务所需的最低资源权限（慎授 `GREMLIN EXECUTE` 与管理权限）。
+> 2. **叠加网络与传输层防护**：开启并持续维护 Server IP 白名单（`white_ip.status=enable`）、启用 HTTPS/TLS、配合防火墙/安全组/VPC 隔离；**严禁将 Gremlin、Cypher、PD、Store 等端口直接暴露到公网**。
+> 3. **保持脚本策略与审计受控**：保持 Groovy `policy` 开启，保留并严格限制 `audit-*.log` 读取权限（`auth.audit_log_rate` 只限制每用户的日志输出速率，不是审计日志的启停开关）。
+>
+> 完整纵深防御清单与漏洞报告范围见 [安全公告](/cn/docs/guides/security/)。
 
 `StandardAuthenticator` 支持多用户认证和细粒度权限控制。也可以实现 `HugeAuthenticator` 接口来接入已有的用户系统。
 
@@ -45,11 +50,6 @@ curl -u 'admin:<password>' \
 > **保护 Basic Authentication 凭据**
 >
 > Basic Authentication 只对 `用户名:密码` 做 Base64 编码，不会加密凭据。通过网络发送时必须使用 HTTPS；相关设置见 [HTTPS 配置](config-https)。
-
-> [!WARNING]
-> **旧版本 JWT 风险**
->
-> HugeGraph-Server 1.5.0 之前的版本在鉴权模式下存在 JWT 相关安全隐患。使用受影响版本时必须升级，或按该版本要求修改 JWT token 的 `secretKey`。
 
 `auth.token_secret` 由认证数据图的配置读取。默认认证图名为 `hugegraph`，因此配置文件通常是 `conf/graphs/hugegraph.properties`；如果修改了 `auth.graph_store`，应改为对应图的 properties 文件。
 核心配置默认会生成 32 个随机字节并以 Base64 编码，该默认值不会自行写回配置文件；重启后或多个 Server 节点之间无法依赖各自生成的默认值保持一致。若需要令已有 token 在重启后继续有效，或让多个节点验证同一 token，请为认证图显式配置同一个强随机密钥。
@@ -71,7 +71,10 @@ token 的有效期由 `auth.token_expire` 决定，默认为 86400 秒。
 
 `auth.token_expire` 和 `auth.token_secret` 都属于 `auth.graph_store` 指定的认证数据图配置；`rest-server.properties` 中的同名项不会覆盖认证图配置。
 
-#### StandardAuthenticator 模式
+> [!NOTE]
+> **登出撤销的跨节点传播**：登出后的 token 撤销记录保存在共享认证存储中。其他 Server 节点会缓存“未撤销”的校验结果，缓存时长上限为 `min(auth.cache_expire, 30)` 秒。尽管默认 `auth.cache_expire` 为 `600` 秒，登出撤销检查的跨节点缓存窗口最多为 **30 秒**。
+
+### StandardAuthenticator 模式
 `StandardAuthenticator` 在后端存储用户及密码哈希，并按用户角色控制访问。修改以下三处配置后，按[启动顺序](#基于鉴权模式启动)初始化并重启服务。
 
 在 `conf/gremlin-server.yaml` 中配置认证器及 REST 配置路径。
@@ -108,11 +111,11 @@ gremlin.graph=org.apache.hugegraph.auth.HugeFactoryAuthProxy
 
 权限 API 的调用方式见 [Authentication API](/cn/docs/clients/restful-api/auth/) 文档。
 
-### 自定义用户认证系统
+## 自定义用户认证系统
 
 实现 `org.apache.hugegraph.auth.HugeAuthenticator` 接口，再将两处 `authenticator` 配置指向该实现，即可接入已有用户系统。
 
-### 基于鉴权模式启动
+## 基于鉴权模式启动
 
 下面的顺序适用于本地持久化后端，例如 RocksDB。先完成上面的配置，再初始化认证数据。
 HStore/PD 部署的管理员由 PD 启动路径创建，须按该部署的配置设置 `auth.admin_pa`，不要照搬本地后端的交互式初始化流程。
@@ -144,7 +147,7 @@ HStore/PD 部署的管理员由 PD 启动路径创建，须按该部署的配置
    启动失败时先检查日志和认证图配置，不要通过清空数据来重试。
 {.steps}
 
-### 使用 Docker 时开启鉴权模式
+## 使用 Docker 时开启鉴权模式
 
 使用 Docker 部署时，官方镜像支持通过环境变量直接启用鉴权模式。请根据部署场景选择对应路径：
 
@@ -165,7 +168,7 @@ export PASSWORD
 提示输入管理员密码后执行启动命令。为保障凭据安全，请避免将密码以明文形式提交到共享 Compose 文件中。
 JWT 密钥仍按[上面的配置](#配置用户认证)持久保存到认证图配置；多节点必须使用同一个值。
 
-#### Docker run {#1-采用-docker-run}
+### Docker run {#1-采用-docker-run}
 
 创建一个新容器，并仅向本机开放 REST 端口。
 
@@ -179,7 +182,7 @@ unset PASSWORD
 
 入口脚本完成认证配置和首次初始化后启动 Server。接着阅读[检查认证结果](#检查认证结果)。
 
-#### Docker Compose {#2-采用-docker-compose}
+### Docker Compose {#2-采用-docker-compose}
 
 将下面的内容保存为 `compose.yaml`。必填变量缺失时，Compose 会报错，避免意外启动无认证服务。
 在同一终端中启动服务。
@@ -203,7 +206,7 @@ unset PASSWORD
 以后重新创建容器前，需要重新设置这些变量。保留已有数据卷，并按部署要求持久保存配置。
 接着阅读[检查认证结果](#检查认证结果)。
 
-#### 既有容器 {#3-进入容器后重新开启鉴权模式}
+### 既有容器 {#3-进入容器后重新开启鉴权模式}
 
 此路径适用于原先未开启认证、使用本地持久化后端的官方 Server 容器。
 先备份数据，并确认配置、后端数据及 `conf-bak` 均位于容器挂载的持久卷中。
@@ -249,7 +252,7 @@ HStore/PD 或外部认证服务使用各自的管理员初始化流程。
    不需要删除 `docker/init_complete` 标记。后续 `PASSWORD` 环境变量的变化不会修改已存储的管理员密码。
 {.steps}
 
-#### 检查认证结果
+### 检查认证结果
 
 等待 Server 启动后，在宿主机执行以下请求验证。`-u admin` 会交互式提示输入密码：
 

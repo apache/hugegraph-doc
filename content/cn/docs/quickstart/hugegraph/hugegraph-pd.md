@@ -6,11 +6,13 @@ search_keywords: [HugeGraph PD, 元数据管理, 集群调度]
 search_boost: 1.6
 ---
 
-### 1 HugeGraph-PD 概述
+## 1 HugeGraph-PD 概述
 
 HugeGraph-PD（Placement Driver）是 HugeGraph 分布式版本的元数据管理组件，负责管理图数据的分布和存储节点的协调。它在分布式 HugeGraph 中扮演着核心角色，维护集群状态并协调 HugeGraph-Store 存储节点。
 
 PD 将集群元数据保存在 `pd.data-path` 下的内嵌 RocksDB 中，并通过 Raft 在各 PD 节点之间复制，因此 3 节点或 5 节点的 PD 集群在少数节点宕机时仍可继续提供服务。在此基础上，PD 还负责注册和激活 Store 节点、分配与再平衡分区、跟踪 Store 心跳，并响应来自 Store 和 Server 的服务发现请求。
+
+![Server、Store 和管理端连接 PD Raft 集群及其元数据服务](/images/docs/diagrams/pd-architecture-overview.png)
 
 PD 监听三个端口：
 
@@ -20,15 +22,15 @@ PD 监听三个端口：
 | REST | `8620` | `server.port` | 管理接口、健康检查、监控指标 |
 | Raft | `8610` | `raft.address` | 仅其他 PD 节点 |
 
-### 2 依赖
+## 2 依赖
 
-#### 2.1 前置条件
+### 2.1 前置条件
 
 - 操作系统：Linux 或 macOS（Windows 尚未经过完整测试）
 - Java 版本：HugeGraph 1.8.0+ 使用 Java 17（Maven 源码构建仅接受 JDK 17；启动脚本拒绝低于 17 的运行时；1.7.0 是最后一个支持 Java 11 的版本）
 - Maven 版本：≥ 3.6.3（从源码编译时）
 
-### 3 部署
+## 3 部署
 
 HugeGraph-PD 组件主要支持以下部署与运行方式：
 
@@ -37,7 +39,7 @@ HugeGraph-PD 组件主要支持以下部署与运行方式：
 - [Docker 部署](#33-docker-部署) — 使用容器快速体验或搭建分布式集群。
 {.cards}
 
-#### 3.1 下载 tar 包
+### 3.1 下载 tar 包
 
 Apache 下载页目前提供 1.7.0 的完整二进制包，其中包含 PD、Store 和 Server；没有单独列出 PD 二进制包。下载前请在 [官方 Apache HugeGraph 下载页](https://hugegraph.apache.org/cn/docs/download/download/)核对版本、签名和 SHA512。1.7.0 是孵化期发布的历史版本，归档文件和解压目录仍带 `incubating`：
 
@@ -48,7 +50,7 @@ tar zxf apache-hugegraph-incubating-1.7.0.tar.gz
 cd apache-hugegraph-incubating-1.7.0/apache-hugegraph-pd-incubating-1.7.0
 ```
 
-#### 3.2 源码编译
+### 3.2 源码编译
 
 1. **克隆源代码仓库：**
 
@@ -72,9 +74,20 @@ cd apache-hugegraph-incubating-1.7.0/apache-hugegraph-pd-incubating-1.7.0
    ```
 {.steps}
 
-解压后的发布目录只包含三个子目录：`bin`（启停脚本）、`conf`（`application.yml`、`application.yml.template`、`log4j2.xml`、`verify-license.json`）和 `lib`（`hg-pd-service` jar 包）。
+解压后的发布目录只包含三个子目录：
 
-#### 3.3 Docker 部署
+```filetree {title="HugeGraph-PD 发行目录" wrap=true}
+apache-hugegraph-pd-*/
+  bin/ # 启停与辅助脚本
+  conf/ # 配置文件
+    application.yml # 运行时主配置
+    application.yml.template # 模板文件（启动脚本不读取）
+    log4j2.xml # 日志配置
+    verify-license.json # 随包校验文件
+  lib/ # hg-pd-service 及其依赖 jar 包
+```
+
+### 3.3 Docker 部署
 
 `HG_PD_*` 环境变量和 `/v1/ready` 是当前主线源码提供的功能；server 的 `1.7.0` 发布源码标签尚无这些 Docker 环境变量映射或 readiness API。本文下面的 Docker 示例仅适用于从当前主线源码构建并标记为 `local` 的镜像；使用 1.7.0 发布资产时，应以该版本随包配置和说明为准：
 
@@ -114,9 +127,9 @@ docker run -d \
 | `HG_PD_GRPC_PORT` | 否 | `8686` | `grpc.port` | gRPC 服务端口。 |
 | `HG_PD_REST_PORT` | 否 | `8620` | `server.port` | REST API 端口。 |
 | `HG_PD_DATA_PATH` | 否 | `/hugegraph-pd/pd_data` | `pd.data-path` | 元数据存储路径。 |
-| `HG_PD_INITIAL_STORE_COUNT` | 否 | `1` | `pd.initial-store-count` | 集群可用所需的最小 Store 数量。 |
+| `HG_PD_INITIAL_STORE_COUNT` | 否 | `1` | `pd.initial-store-count` | 尚无分片组时初始化所需的合格 Store 数量；运行期可用性与副本放置还取决于 `partition.default-shard-count` 和 `pd.min-store-count` 等配置。 |
 | `HG_PD_ACTUATOR_EXPOSURE` | 否 | `health,metrics,prometheus` | `management.endpoints.web.exposure.include` | 公开的 Actuator 端点白名单；不允许设置为 `*`。 |
-{.td-table--wide}
+{.wide .expand}
 
 当前主线 entrypoint 要求以上五个必填变量，生成 `SPRING_APPLICATION_JSON` 覆盖项后再启动 PD；其他配置继续从镜像内的 `conf/application.yml` 读取。`JAVA_OPTS` 会透传给 JVM。旧变量 `GRPC_HOST`、`RAFT_ADDRESS`、`RAFT_PEERS`、`PD_INITIAL_STORE_LIST` 仍可用，但会输出弃用警告。
 
@@ -124,11 +137,11 @@ PD 镜像的 Docker `HEALTHCHECK` 每 15 秒检查 `/v1/health`，它只表示 R
 
 当前主线 Compose 的完整启动和最小拓扑见 [Store 页面](./hugegraph-hstore.md#33-docker-部署)及 [docker/README.md](https://github.com/apache/hugegraph/blob/master/docker/README.md)。Compose 文件的服务配置来自主线源码；若启动包含 Hubble 的完整拓扑，先按 `docker/README.md` 生成未跟踪的 Hubble 配置文件。
 
-### 4 配置
+## 4 配置
 
 PD 启动脚本读取安装目录中的 `conf/application.yml`。请使用与安装包版本相同的源文件，不要把发布版和主线配置混用： [1.7.0 发布标签配置](https://github.com/apache/hugegraph/blob/1.7.0/hugegraph-pd/hg-pd-dist/src/assembly/static/conf/application.yml)；[当前主线配置](https://github.com/apache/hugegraph/blob/master/hugegraph-pd/hg-pd-dist/src/assembly/static/conf/application.yml)。主线 `application.yml` 将 `auth.secret-key` 留空，REST 受保护接口在未设置密钥时会拒绝请求；`application.yml.template` 不由 PD 启动脚本读取。
 
-#### 4.1 配置项参考
+### 4.1 配置项参考
 
 以下表格列出主线配置及代码默认值，Raft 超时设置可参阅 [PDConfig 实现](https://github.com/apache/hugegraph/blob/master/hugegraph-pd/hg-pd-core/src/main/java/org/apache/hugegraph/pd/config/PDConfig.java)。1.7.0 二进制包请使用对应标签的原始配置；主线源码构建包则以 [主线配置文件](https://github.com/apache/hugegraph/blob/master/hugegraph-pd/hg-pd-dist/src/assembly/static/conf/application.yml) 为准。下文会单独说明与 1.7.0 的差异。
 
@@ -169,7 +182,11 @@ PD 启动脚本读取安装目录中的 `conf/application.yml`。请使用与安
 | `pd.min-store-count` | 未设置 | `0` | 首次初始化时写入持久化配置的放置/排空数量下限；已有 PD 配置优先。`0` 表示不增加目标副本数之外的额外下限。 |
 | `pd.initial-store-list` | `127.0.0.1:8500` | 空 | 逗号分隔的 Store gRPC 地址（`ip:port`），列表中的 Store 注册后自动激活。条目也可以带分组 id，写作 `store_address/group_id`。 |
 | `pd.cluster_id` | 未设置 | `1` | 集群 id，用于区分不同的 PD 集群。 |
+| `pd.server-cluster` | `hg` | `hg` | 元数据命名空间，用于读取 Server 图空间存储配额配置。必须与 Server `rest-server.properties` 的 `cluster` 一致；Server 默认为 `hg-test`，使用默认值时须在此设为 `hg-test`。不同于数值型 `pd.cluster_id`，修改不会迁移已有元数据或更改 Server 配置。 |
 {.fields}
+
+> [!IMPORTANT]
+> **图空间存储配额需对齐集群名**：PD 默认 `pd.server-cluster: hg`，而 Server 默认 `cluster=hg-test`。若启用存储配额校验且 Server 使用默认值，务必在每个 PD 节点的 `conf/application.yml` 中配置 `pd.server-cluster: hg-test`。
 
 尚无分片组时，首次启动必须有足够的合格 `Up` Store，满足初始 Store 数量、目标副本数和持久化放置下限。
 初始 Store 数量与分片副本数需要分别配置，修改其中一项不会改变另一项。
@@ -228,7 +245,7 @@ PD 启动脚本读取安装目录中的 `conf/application.yml`。请使用与安
 | `job.uninterruptibleThreadPool.queue` | 无上限 | 该线程池的队列容量。 |
 {.fields}
 
-#### 4.2 单节点配置
+### 4.2 单节点配置
 
 在主线源码构建的发布目录中，以 `conf/application.yml` 为基础，只需按节点改写 gRPC/Raft 地址和数据路径，并设置 `auth.secret-key`。以下值仅适用于开发测试；单节点 PD 不提供多数派容错，`partition.default-shard-count: 1` 表示每个分区只有一个副本。
 
@@ -253,13 +270,11 @@ auth:
 
 可以用 `openssl rand -hex 24` 生成部署密钥；使用 Docker 时通过 `HG_PD_AUTH_SECRET_KEY` 传入。1.7.0 发布标签的认证行为不同，详见“REST API 认证”。
 
-#### 4.3 三节点集群配置
+### 4.3 三节点集群配置
 
 生产环境请部署 3 个或 5 个 PD 节点，节点数取奇数以保证 Raft 总能形成多数派。3 节点集群可容忍 1 个节点故障。`raft.peers-list` 必须列出全部节点，并且在所有节点上逐字节一致；`grpc.host` 和 `raft.address` 每个节点各不相同。
 
-节点 1（`192.168.1.10`）：
-
-```yaml
+```yaml {tab="节点 1 (192.168.1.10)"}
 grpc:
   host: 192.168.1.10
   port: 8686
@@ -276,53 +291,73 @@ partition:
   default-shard-count: 3
 ```
 
-节点 2（`192.168.1.11`）和节点 3（`192.168.1.12`）使用同一份配置，只把 `grpc.host` 和 `raft.address` 换成自己的地址：
-
-```yaml
-# 节点 2
+```yaml {tab="节点 2 (192.168.1.11)"}
 grpc:
   host: 192.168.1.11
+  port: 8686
+server:
+  port: 8620
 raft:
   address: 192.168.1.11:8610
   peers-list: 192.168.1.10:8610,192.168.1.11:8610,192.168.1.12:8610
+pd:
+  data-path: /data/pd
+  initial-store-count: 3
+  initial-store-list: 192.168.1.20:8500,192.168.1.21:8500,192.168.1.22:8500
+partition:
+  default-shard-count: 3
+```
 
-# 节点 3
+```yaml {tab="节点 3 (192.168.1.12)"}
 grpc:
   host: 192.168.1.12
+  port: 8686
+server:
+  port: 8620
 raft:
   address: 192.168.1.12:8610
   peers-list: 192.168.1.10:8610,192.168.1.11:8610,192.168.1.12:8610
+pd:
+  data-path: /data/pd
+  initial-store-count: 3
+  initial-store-list: 192.168.1.20:8500,192.168.1.21:8500,192.168.1.22:8500
+partition:
+  default-shard-count: 3
+```
+
+```yaml {tab="Docker 环境变量"}
+# 每个 PD 服务各自配置环境变量（不要合并到同一个映射中，避免重复 YAML key）
+# 所有 PD 节点共用同一个密钥，实际部署从私密环境变量注入
+x-pd-env: &pd-env
+  HG_PD_AUTH_SECRET_KEY: ${HG_PD_AUTH_SECRET_KEY:?set HG_PD_AUTH_SECRET_KEY}
+  HG_PD_RAFT_PEERS_LIST: pd0:8610,pd1:8610,pd2:8610
+  HG_PD_INITIAL_STORE_LIST: store0:8500,store1:8500,store2:8500
+  HG_PD_INITIAL_STORE_COUNT: 3
+  JAVA_OPTS: "-Dpartition.default-shard-count=3"
+
+services:
+  pd0:
+    environment:
+      <<: *pd-env
+      HG_PD_GRPC_HOST: pd0
+      HG_PD_RAFT_ADDRESS: pd0:8610
+  pd1:
+    environment:
+      <<: *pd-env
+      HG_PD_GRPC_HOST: pd1
+      HG_PD_RAFT_ADDRESS: pd1:8610
+  pd2:
+    environment:
+      <<: *pd-env
+      HG_PD_GRPC_HOST: pd2
+      HG_PD_RAFT_ADDRESS: pd2:8610
 ```
 
 若要在同一台机器上启动 3 个 PD 节点做测试，需为每个节点分别指定 `pd.data-path` 和各自的端口，例如 raft 端口 `8610/8611/8612`、gRPC 端口 `8686/8687/8688`、REST 端口 `8620/8621/8622`。
 
-在 Docker 桥接网络中，同样的配置来自环境变量，并使用容器主机名而非 IP 地址：
+## 5 启动与停止
 
-```yaml
-# 所有 PD 节点共用同一个密钥，实际部署从私密环境变量注入
-HG_PD_AUTH_SECRET_KEY: ${HG_PD_AUTH_SECRET_KEY:?set HG_PD_AUTH_SECRET_KEY}
-
-# pd0
-HG_PD_GRPC_HOST: pd0
-HG_PD_RAFT_ADDRESS: pd0:8610
-HG_PD_RAFT_PEERS_LIST: pd0:8610,pd1:8610,pd2:8610
-HG_PD_INITIAL_STORE_LIST: store0:8500,store1:8500,store2:8500
-HG_PD_INITIAL_STORE_COUNT: 3
-
-# pd1
-HG_PD_GRPC_HOST: pd1
-HG_PD_RAFT_ADDRESS: pd1:8610
-HG_PD_RAFT_PEERS_LIST: pd0:8610,pd1:8610,pd2:8610
-
-# pd2
-HG_PD_GRPC_HOST: pd2
-HG_PD_RAFT_ADDRESS: pd2:8610
-HG_PD_RAFT_PEERS_LIST: pd0:8610,pd1:8610,pd2:8610
-```
-
-### 5 启动与停止
-
-#### 5.1 启动 PD
+### 5.1 启动 PD
 
 在 PD 安装目录下执行：
 
@@ -345,6 +380,7 @@ HG_PD_RAFT_PEERS_LIST: pd0:8610,pd1:8610,pd2:8610
 | `-g` | 见下文版本限制 | 不设置 | 选择垃圾回收器；不支持的参数会中止启动。 |
 | `-j` | JVM 参数 | 空 | 额外的 JVM 参数，例如 `-j "-Xmx8g -Xms8g"`。 |
 | `-y` | `true`、`false` | `false` | 挂载 OpenTelemetry Java agent。首次使用时会把 agent 下载到 `plugins/` 并校验 MD5，trace 通过 gRPC 上报到 `http://127.0.0.1:4317`。 |
+{.wide}
 
 master 构建接受 `g1`、`G1`、`zgc` 和 `ZGC`。
 上文下载的 1.7.0 启动脚本仅接受显式指定 `zgc` 或 `ZGC`；`-g g1`、`-g G1` 和其他参数会中止启动。
@@ -365,7 +401,7 @@ YYYY-mm-dd xx:xx:xx [main] [INFO] o.a.h.p.b.HugePDServer - Started HugePDServer 
 
 进程号会写入 `bin/pid`。
 
-#### 5.2 停止 PD
+### 5.2 停止 PD
 
 在 PD 安装目录下执行：
 
@@ -375,44 +411,30 @@ YYYY-mm-dd xx:xx:xx [main] [INFO] o.a.h.p.b.HugePDServer - Started HugePDServer 
 
 脚本读取 `bin/pid`，向该进程发送终止信号，最多等待 30 秒直到进程退出，然后删除 pid 文件。如果 `bin/pid` 不存在，脚本会提示并正常退出。
 
-### 6 分布式集群的启动顺序
+## 6 分布式集群的启动顺序
 
 请按以下顺序启动各组件：
 
 1. **全部 PD 节点**。它们组成 Raft 组并选出 leader。对每个节点检查 `GET /v1/ready`；仅当 HTTP 状态为 `200` 且响应中的 `ready` 为 `true` 时，再启动 Store。`GET /v1/health` 只检查 REST 监听器是否存活。
 2. **全部 Store 节点**。每个 Store 通过 gRPC 向 PD 注册，PD 会自动激活 `pd.initial-store-list` 中列出的 Store。等到 `GET /v1/stores` 中每个 Store 的 `state` 都是 `Up` 再继续。
 3. **全部 Server 节点**。Server 读取 `pd.peers`，并依赖 PD 报告至少有一个存活的 Store 才能完成分区分配。
-
-```mermaid
-sequenceDiagram
-    participant 运维者
-    participant PD
-    participant Store
-    participant Server
-    运维者->>PD: GET /v1/ready（逐个检查 PD）
-    PD-->>运维者: 200 且 ready=true
-    运维者->>Store: 启动 Store
-    Store->>PD: gRPC 注册与心跳
-    运维者->>PD: GET /v1/stores（Basic 认证）
-    PD-->>运维者: 每个目标 Store 状态为 Up
-    运维者->>Server: 启动 Server
-    Server->>PD: gRPC 查询分区与服务发现
-    Server->>Store: gRPC 访问图数据
-```
+{.steps}
 
 主线 Compose 中 Store 的 `depends_on: condition: service_healthy` 只等待 PD `/v1/health` 存活检查，Server 同样只等待 Store REST 存活检查；Server entrypoint 还会轮询 PD `/v1/stores`，直到有 Store 报告 `Up` 才启动 HugeGraph。`docker compose up --wait` 因而不能替代 PD Raft 就绪与 Store 注册状态检查。
 
 停止时顺序相反：先停 Server，再停 Store，最后停 PD。
 
-### 7 验证
+## 7 验证
 
-#### 7.1 REST API 认证
+### 7.1 REST API 认证
 
-当前主线除 `/actuator/*`、`/v1/health`、`/v1/ready` 和 `/v1/prom/targets/*` 之外，所有 PD REST 路径都要求 HTTP Basic `Authorization`。用户名必须是内部服务名 `hg`、`store`、`hubble`、`vermeer` 之一，密码必须等于 `auth.secret-key`；无密钥或密码不匹配时会返回 HTTP `401`。用启动 PD 时的同一密钥检查 Store 列表：
+当前主线除 `/actuator/*`、`/v1/health`、`/v1/ready` 和 `/v1/prom/targets/*` 之外，所有 PD REST 路径都要求 HTTP Basic `Authorization`。用户名必须是内部服务名 `hg`、`store`、`hubble`、`vermeer` 之一，密码必须等于 `auth.secret-key`；无密钥或密码不匹配时会返回 HTTP `401`：
 
 ```json
 {"status": -1, "error": "Unauthorized"}
 ```
+
+用启动 PD 时的同一密钥检查 Store 列表：
 
 ```bash
 curl -u "store:${HG_PD_AUTH_SECRET_KEY:?请先设置 PD 部署密钥}" \
@@ -430,7 +452,7 @@ curl -u "store:${HG_PD_AUTH_SECRET_KEY:?请先设置 PD 部署密钥}" \
 >
 > Raft 端口应保持 `raft.ip-whitelist.enabled` 并只允许配置的 peer，PD REST 与 gRPC 端口也必须限制在受信网络内。PD 的 `/v1/health`、`/v1/ready` 和 Actuator 探针无需 Basic 认证，须由网络策略限制可达范围；主线默认日志配置生成的 `logs/audit-hugegraph-pd.log` 也须纳入日志保护。
 
-#### 7.2 健康检查
+### 7.2 健康检查
 
 `GET /v1/health` 不需要凭据，返回 `200` 且响应体为空，只表示 PD REST 监听器已启动：
 
@@ -450,7 +472,7 @@ curl http://localhost:8620/actuator/health
 curl -i http://localhost:8620/v1/ready
 ```
 
-#### 7.3 集群与成员状态
+### 7.3 集群与成员状态
 
 查看 PD 成员以及当前的 Raft leader：
 
@@ -463,7 +485,7 @@ curl -u "store:${HG_PD_AUTH_SECRET_KEY:?请先设置 PD 部署密钥}" \
 
 `GET /v1/cluster` 在成员列表之外还返回 Store 列表、图列表和集群整体状态；`GET /` 返回一份简要汇总（leader 地址、集群状态、成员数、Store 数、图数量、分区数）。
 
-#### 7.4 Store 状态
+### 7.4 Store 状态
 
 也可以通过 PD API 查看 Store 节点状态：
 
@@ -474,45 +496,47 @@ curl -u "store:${HG_PD_AUTH_SECRET_KEY:?请先设置 PD 部署密钥}" \
 
 如果响应中 `state` 为 `Up`，说明对应的 Store 节点运行正常。下面的示例只有一个 Store 节点。在一个健康的 3 节点部署中，`storeId` 列表应包含 3 个 ID，且 `stateCountMap.Up`、`numOfService` 和 `numOfNormalService` 都应为 `3`。
 
-```javascript
-{
-  "message": "OK",
-  "data": {
-    "stores": [
-      {
-        "storeId": 8319292642220586694,
-        "address": "127.0.0.1:8500",
-        "raftAddress": "127.0.0.1:8510",
-        "version": "",
-        "state": "Up",
-        "deployPath": "/Users/{your_user_name}/hugegraph/apache-hugegraph-incubating-1.7.0/apache-hugegraph-store-incubating-1.7.0/lib/hg-store-node-1.7.0.jar",
-        "dataPath": "./storage",
-        "startTimeStamp": 1754027127969,
-        "registedTimeStamp": 1754027127969,
-        "lastHeartBeat": 1754027909444,
-        "capacity": 494384795648,
-        "available": 346535829504,
-        "partitionCount": 0,
-        "graphSize": 0,
-        "keyCount": 0,
-        "leaderCount": 0,
-        "serviceName": "127.0.0.1:8500-store",
-        "serviceVersion": "",
-        "serviceCreatedTimeStamp": 1754027127000,
-        "partitions": []
-      }
-    ],
-    "stateCountMap": {
-      "Up": 1
-    },
-    "numOfService": 1,
-    "numOfNormalService": 1
-  },
-  "status": 0
-}
-```
+> [!DETAILS]- 展开单节点 Store 状态 JSON 响应示例
+>
+> ```json
+> {
+>   "message": "OK",
+>   "data": {
+>     "stores": [
+>       {
+>         "storeId": 8319292642220586694,
+>         "address": "127.0.0.1:8500",
+>         "raftAddress": "127.0.0.1:8510",
+>         "version": "",
+>         "state": "Up",
+>         "deployPath": "/Users/{your_user_name}/hugegraph/apache-hugegraph-incubating-1.7.0/apache-hugegraph-store-incubating-1.7.0/lib/hg-store-node-1.7.0.jar",
+>         "dataPath": "./storage",
+>         "startTimeStamp": 1754027127969,
+>         "registedTimeStamp": 1754027127969,
+>         "lastHeartBeat": 1754027909444,
+>         "capacity": 494384795648,
+>         "available": 346535829504,
+>         "partitionCount": 0,
+>         "graphSize": 0,
+>         "keyCount": 0,
+>         "leaderCount": 0,
+>         "serviceName": "127.0.0.1:8500-store",
+>         "serviceVersion": "",
+>         "serviceCreatedTimeStamp": 1754027127000,
+>         "partitions": []
+>       }
+>     ],
+>     "stateCountMap": {
+>       "Up": 1
+>     },
+>     "numOfService": 1,
+>     "numOfNormalService": 1
+>   },
+>   "status": 0
+> }
+> ```
 
-#### 7.5 其他 REST 接口
+### 7.5 其他 REST 接口
 
 下表中的路径均相对于 `http://<pd-host>:8620`，除注明外都需要 7.1 中的 Basic 认证头。
 
@@ -566,6 +590,7 @@ curl -u "store:${HG_PD_AUTH_SECRET_KEY:?请先设置 PD 部署密钥}" \
 | `GET /actuator/health` | Spring Boot 健康检查，无需认证 |
 | `GET /actuator/metrics` | Spring Boot 监控指标，无需认证 |
 | `GET /actuator/prometheus` | Prometheus 抓取端点，无需认证 |
+{.wide .expand}
 
 两个 `log` 接口接受形如 `{"startTime": "...", "endTime": "..."}` 的时间范围，`yyyy-MM-dd HH:mm:ss` 和 `yyyy-MM-dd` 都是可接受的格式。
 
@@ -583,7 +608,7 @@ PD 以 `hg` 前缀注册自己的指标，因此 `/actuator/prometheus` 除标�
 
 在 1.7.0 之后的版本中，PD 还会为每个已注册的 Store 导出 `hg_store_state{store="<id>",state="<state>"}`：Store 当前状态（`Unknown`、`Pending`、`Up`、`Offline`、`Exiting` 或 `Tombstone`）对应的序列为 `1`，其余为 `0`；以及 `hg_store_leader_count{store="<id>"}`，即 leader 位于该 Store 上的分片组数量。重建后的 Store 在 leader 迁回之前会报告 `0`。所有 PD 成员读取的是同一份复制的元数据，因此聚合这些序列前请先只选取一个实例。
 
-#### 7.6 Store 下线与排空生命周期
+### 7.6 Store 下线与排空生命周期
 
 通过 `Exiting` 排空 Store 时，源节点继续服务正在迁移的副本。迁移仍可能造成请求失败或超时；完成下述退出核验之前，应保持源节点运行。
 
@@ -593,8 +618,8 @@ PD 以 `hg` 前缀注册自己的指标，因此 `/actuator/prometheus` 除标�
    - 分区迁移：PD 自动调度后台迁移任务，将该节点上的所有分片副本逐步迁至其他健康的活跃 Store 上。
    - `Tombstone`：Store 永久下线退出。一旦标记为 `Tombstone`，管理接口不再允许将其恢复为活跃状态。
 
-2. **发起排空操作**：
-   通过管理接口将目标 Store 状态置为 `Exiting`：
+1. **发起排空操作**：通过管理接口将目标 Store 状态置为 `Exiting`：
+
    ```bash
    curl -X POST http://<pd-host>:8620/v1/store/{storeId} \
      -H "Authorization: Basic <credentials>" \
@@ -602,7 +627,7 @@ PD 以 `hg` 前缀注册自己的指标，因此 `/actuator/prometheus` 除标�
      -d '{"storeState": "Exiting"}'
    ```
 
-3. **容量约束与下线检查**：
+1. **容量约束与下线检查**：
    - **容量校验**：开始排空时，包含仍在服务的源节点在内必须具有当前投票多数派；排除源节点后的合格目标还必须满足目标副本数和持久化 Store 数量下限。
    - **失败后重试**：请求被拒绝后，应重新查询 Store 状态：前一次规划可能已持久化 `Exiting`。
      恢复合格容量后，重复同一个 `Exiting` 请求以继续处理剩余分片组，不要将源节点切回 `Up`。
@@ -610,5 +635,6 @@ PD 以 `hg` 前缀注册自己的指标，因此 `/actuator/prometheus` 除标�
    - **退出完成判定**：PD 会持续保持 `Exiting` 状态，直到 Store 最新心跳上报本地分区引擎数为 0 且 PD 元数据中无任何分片组引用该 Store ID。
    - **销毁前核验**：在删除 Store Pod 或持久化存储卷前，运维人员必须确认其余分片组已具备完整的 Raft 成员、全额副本以及最新的健康心跳。
    - **重新注册意图保留**：处于 `Exiting` 状态的 Store 重启重新注册时，即使其地址在 `pd.initial-store-list` 中，PD 仍会保留其 `Exiting` 排空意图。
+{.steps}
 
 状态更新请求成功不代表迁移已完成。重启恢复与 Learner 追赶检查见 [Store 恢复](/cn/docs/quickstart/hugegraph/hugegraph-hstore/#store-recovery)。

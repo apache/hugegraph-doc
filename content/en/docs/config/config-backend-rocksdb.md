@@ -4,7 +4,7 @@ linkTitle: "Config RocksDB Backend"
 weight: 5
 ---
 
-### Overview
+## Overview
 
 RocksDB is an embedded LSM-tree key-value store. With the `rocksdb` backend, HugeGraph-Server keeps all
 graph data in RocksDB instances that live inside the server process, so there is no separate storage
@@ -15,13 +15,14 @@ The `rocksdb` backend stores data on the local disks of one server: it does not 
 so a graph cannot be served by several servers over the same data directory. For a distributed
 deployment use the `hstore` backend with PD and Store.
 
-The RocksDB JNI library is pinned to version `8.10.2` by `hugegraph-rocksdb/pom.xml`, so the on-disk
-format and the option semantics are those of RocksDB 8.10.
+The standard RocksDB JNI dependency is pinned to `8.10.2` in the root `pom.xml`, so disk format and option semantics
+follow RocksDB 8.10 with the default runtime. Current master also supports a prepared **ToplingDB** runtime under
+`backend=rocksdb` through `rocksdb.provider` (`rocksdb` or `topling`, default `rocksdb`).
 
 The backend driver version reported by this store is `1.11`, and it is written into the meta table of
 the system store when the graph is initialized.
 
-### Selecting the backend
+## Selecting the backend
 
 Set the backend and the serializer in the graph properties file (`conf/graphs/<graph>.properties`):
 
@@ -39,10 +40,48 @@ store=hugegraph
 ```
 
 - `backend=rocksdb` selects the RocksDB store provider.
+- `rocksdb.provider` on current master selects the compatible runtime: `rocksdb` (default) or `topling`. ToplingDB is a runtime provider, not a separate
+  backend; the startup environment and graph configuration must match or opening the database fails.
 - `serializer=binary` is the serializer the shipped template uses for this backend. The built-in
   serializers are `binary`, `binaryscatter` and `text`.
 - `store` is the database namespace of the graph, and it is also part of the graph name that the
   provider passes down to the store.
+
+> [!DETAILS]- Optional: Switch a standalone Server to ToplingDB (Linux x86_64 and Java 17)
+> To retain existing graph data, fence writes and complete a [logical export](/docs/quickstart/toolchain/hugegraph-tools/#36-backuprestore-type)
+> **while the source Server is still running**. Then stop Server with writes still fenced. Preserve the old data and WAL directories.
+> Run these commands from the Server distribution root with a Java 17 JDK on Linux x86_64. Prepare new, empty external data and WAL directories
+> writable by the service account. Switching to ToplingDB starts an empty database without converting existing RocksDB graph data.
+> Native options are in `conf/toplingdb.yaml`; see the [storage lifecycle guide](https://github.com/apache/hugegraph/blob/master/docs/storage-lifecycle.md#storage-provider-selection-and-toplingdb)
+> for details, including PD and Store.
+>
+> 1. **Prepare the runtime** with a ToplingDB JNI JAR and its trusted SHA-256 checksum:
+>
+>    ```bash
+>    export TOPLING_JNI_JAR=/absolute/path/to/rocksdbjni-topling.jar
+>    export TOPLING_JNI_SHA256='<trusted-64-character-sha256>'
+>    bash bin/prepare-topling.sh
+>    ```
+>
+> 2. **Configure graph files**: set `rocksdb.provider=topling` in `conf/graphs/hugegraph.properties` and all graph files loaded from the configuration
+>    directory. Each graph must have its own data and WAL directories; never share the same pair across graphs:
+>
+>    ```properties
+>    backend=rocksdb
+>    rocksdb.provider=topling
+>    rocksdb.data_path=/srv/hugegraph/topling/server/graphs/<graph-name>/data
+>    rocksdb.wal_path=/srv/hugegraph/topling/server/graphs/<graph-name>/wal
+>    ```
+>
+> 3. **Initialize and start** in the same shell. Run `init-store.sh` only for the first start of a new database; retain the environment variable on subsequent
+>    starts.
+>
+>    ```bash
+>    export TOPLINGDB_ROCKSDB_PROVIDER=topling
+>    bash bin/init-store.sh
+>    bash bin/start-hugegraph.sh
+>    ```
+> {.steps}
 
 Run `bin/init-store.sh` once before the first start to create the stores, then start the server. Both
 `bin/init-store.sh` and `bin/hugegraph-server.sh` load the RocksDB library, so the data directories are
@@ -59,7 +98,7 @@ instead of a live database. That name is not in the list of allowed backends, so
 is rejected with `backend is illegal: rocksdbsst`. To load SST files into a normal `rocksdb` graph, use
 `rocksdb.sst_path` as described below.
 
-### Data directory layout
+## Data directory layout
 
 Two directories matter: `rocksdb.data_path` (default `rocksdb-data/data`) and `rocksdb.wal_path`
 (default `rocksdb-data/wal`). Relative paths resolve against the working directory of the server, which
@@ -97,7 +136,7 @@ Other points to keep in mind:
   the given paths instead of under `rocksdb.data_path`. The server opens up to 8 instances in parallel,
   waits at most 600 seconds for the open to finish and 30 seconds for sessions to close.
 
-### Path and log options
+## Path and log options
 
 | config option        | default value       | description                                                                                                                                                                                                                                                                                                                                       |
 |----------------------|---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -105,10 +144,11 @@ Other points to keep in mind:
 | rocksdb.data_disks   | `[]`                | The optimized disks for storing data of RocksDB. The format of each element: `STORE/TABLE: /path/disk`. Allowed keys are [g/vertex, g/edge_out, g/edge_in, g/vertex_label_index, g/edge_label_index, g/range_int_index, g/range_float_index, g/range_long_index, g/range_double_index, g/secondary_index, g/search_index, g/shard_index, g/unique_index, g/olap]. A disk path must differ from `rocksdb.data_path`. |
 | rocksdb.wal_path     | `rocksdb-data/wal`  | The path for storing WAL of RocksDB. Must not be empty.                                                                                                                                                                                                                                                                                           |
 | rocksdb.sst_path     | (empty)             | The path for ingesting SST file into RocksDB. Empty disables ingestion.                                                                                                                                                                                                                                                                           |
+| rocksdb.provider | `rocksdb` | Compatible runtime provider on current master: `rocksdb` or `topling`. Only for `backend=rocksdb`; must match the startup environment. |
 | rocksdb.log_level    | `INFO`              | The info log level of RocksDB. Allowed values: DEBUG, INFO, WARN, ERROR, FATAL, HEADER.                                                                                                                                                                                                                                                            |
-{.td-table--wide}
+{.wide .expand}
 
-### Compaction and compression options
+## Compaction and compression options
 
 | config option                  | default value                                                                             | description                                                                                                                                                    |
 |--------------------------------|-------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -119,9 +159,9 @@ Other points to keep in mind:
 | rocksdb.compression_per_level  | `[none, none, snappy, snappy, snappy, snappy, snappy]`                                    | The compression algorithms for different levels of RocksDB, allowed values are none/snappy/z/bzip2/lz4/lz4hc/xpress/zstd. The list must be empty or hold exactly `rocksdb.num_levels` elements. |
 | rocksdb.bottommost_compression | `none`                                                                                    | The compression algorithm for the bottommost level of RocksDB, allowed values are none/snappy/z/bzip2/lz4/lz4hc/xpress/zstd.                                    |
 | rocksdb.compression            | `snappy`                                                                                  | The compression algorithm for compressing blocks of RocksDB, allowed values are none/snappy/z/bzip2/lz4/lz4hc/xpress/zstd.                                      |
-{.td-table--wide}
+{.wide .expand}
 
-### Database level options
+## Database level options
 
 | config option                          | default value        | description                                                                                                                                                                             |
 |----------------------------------------|----------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -142,9 +182,9 @@ Other points to keep in mind:
 | rocksdb.compaction_readahead_size      | `0`                  | The number of bytes to perform bigger reads when doing compaction. If running RocksDB on spinning disks, you should set this to at least 2MB. 0 means the prefetching is disabled.        |
 | rocksdb.row_cache_capacity             | `0`                  | The capacity in bytes of global cache for table-level rows. 0 means the row_cache is disabled.                                                                                           |
 | rocksdb.delete_obsolete_files_period   | `21600` (6 hours)    | The periodicity in seconds when obsolete files get deleted, 0 means always do full purge. The value is converted to microseconds before it reaches RocksDB.                              |
-{.td-table--wide}
+{.wide .expand}
 
-### Memtable options
+## Memtable options
 
 | config option                               | default value        | description                                                                                                                                                                                                                 |
 |---------------------------------------------|----------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -156,9 +196,9 @@ Other points to keep in mind:
 | rocksdb.memtable_whole_key_filtering        | `false`              | Enable whole key bloom filter in memtable, it can potentially reduce CPU usage for point-look-ups. Note this will only take effect if memtable_bloom_size_ratio > 0.                                                          |
 | rocksdb.memtable_huge_page_size             | `0`                  | The page size for huge page TLB for bloom in memtable. If <= 0, not allocate from huge page TLB but from malloc.                                                                                                             |
 | rocksdb.inplace_update_support              | `false`              | Allows thread-safe inplace updates if a put key exists in current memtable and sizeof new value is smaller.                                                                                                                  |
-{.td-table--wide}
+{.wide .expand}
 
-### Level sizing and write stall options
+## Level sizing and write stall options
 
 | config option                               | default value             | description                                                                                                                                                                                                                                            |
 |---------------------------------------------|---------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -172,9 +212,9 @@ Other points to keep in mind:
 | rocksdb.level0_stop_writes_trigger          | `36`                      | Hard limit on number of level-0 files for stopping writes.                                                                                                                                                                                             |
 | rocksdb.soft_pending_compaction_bytes_limit | `68719476736` (64 GB)     | The soft limit to impose on pending compaction in bytes. Minimum 1 GB.                                                                                                                                                                                  |
 | rocksdb.hard_pending_compaction_bytes_limit | `274877906944` (256 GB)   | The hard limit to impose on pending compaction in bytes. Minimum 1 GB.                                                                                                                                                                                  |
-{.td-table--wide}
+{.wide .expand}
 
-### File I/O options
+## File I/O options
 
 | config option                                  | default value | description                                                                                                                                                     |
 |------------------------------------------------|---------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -184,9 +224,9 @@ Other points to keep in mind:
 | rocksdb.use_direct_io_for_flush_and_compaction | `false`       | Enable the OS to use direct read/writes in flush and compaction.                                                                                                 |
 | rocksdb.use_fsync                              | `false`       | If true, then every store to stable storage will issue a fsync.                                                                                                 |
 | rocksdb.atomic_flush                           | `false`       | If true, flushing multiple column families and committing their results atomically to MANIFEST. Note that it's not necessary to set atomic_flush=true if WAL is always enabled. |
-{.wide .hg-config-keys}
+{.wide .expand .hg-config-keys}
 
-### SST table format and block cache options
+## SST table format and block cache options
 
 | config option                            | default value          | description                                                                                                                                                                          |
 |------------------------------------------|------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -198,9 +238,9 @@ Other points to keep in mind:
 | rocksdb.block_size_deviation             | `10`                   | The percentage of free space used to close a block. Range: 0 to 100.                                                                                                                  |
 | rocksdb.block_restart_interval           | `16`                   | The block restart interval for delta encoding in blocks.                                                                                                                              |
 | rocksdb.block_cache_capacity             | `8388608` (8 MB)       | The amount of block cache in bytes that will be used by RocksDB, 0 means no block cache. A separate cache of this size is created for each column family.                              |
-{.td-table--wide}
+{.wide .expand}
 
-### Bloom filter options
+## Bloom filter options
 
 The options in this group are read only when `rocksdb.bloom_filter_bits_per_key` is 0 or greater. With
 the default value of -1 there is no bloom filter and none of the other options in this table take
@@ -217,9 +257,9 @@ effect, including the index and filter block caching ones.
 | rocksdb.partition_filters_and_indexes           | `false`       | If bloom filter is enabled, set this option true to use partitioned full filters and indexes for each sst file. This option is incompatible with block-based filters. Enabling it also forces the index type to kTwoLevelIndexSearch and sets the metadata block size to `rocksdb.block_size`. |
 | rocksdb.pin_top_level_index_and_filter          | `true`        | If partition_filters_and_indexes is set true, set this option true if we'd pin top-level index of partitioned filter and index blocks to the block cache.                                                          |
 | rocksdb.prefix_extractor_n_bytes                | `0`           | The prefix-extractor uses the first N bytes of a key as its prefix, it will use the full key when a key is shorter than the N. 0 means unset prefix-extractor.                                                       |
-{.td-table--wide}
+{.wide .expand}
 
-### How the options are applied
+## How the options are applied
 
 The server builds the RocksDB option objects once per store and per column family, so a change to any
 of the options above takes effect on the next server start.
@@ -238,7 +278,7 @@ of the options above takes effect on the next server start.
 - The database is created if it is missing, and `avoid_unnecessary_blocking_io` and
   `write_dbid_to_manifest` are always on.
 
-### Memory notes
+## Memory notes
 
 The caches and write buffers of RocksDB are native allocations, so they are not part of the JVM heap
 sizing in `bin/hugegraph-server.sh`. The `GET /metrics/backend` endpoint reports what the store uses:
@@ -257,14 +297,14 @@ Two option values multiply with the number of column families:
 
 `rocksdb.row_cache_capacity` is different: it is one cache per store, and 0 disables it.
 
-### Ingesting SST files
+## Ingesting SST files
 
 Setting `rocksdb.sst_path` turns on ingestion. When a store is opened, and again whenever tables are
 created, the server walks `<sst_path>/<column family>/`, collects every non-empty `*.sst` file below it
 and ingests those files into the matching column family. The files are moved rather than copied, so the
 source directory is consumed by the ingestion.
 
-### Raft mode
+## Raft mode
 
 The RocksDB backend can still run behind the raft state machine: with `raft.mode=true` the store
 provider of any local backend is wrapped by the raft provider. The wrapper rejects backends with shared
@@ -285,7 +325,7 @@ Notes for anyone using it:
 - The remaining `raft.*` options are listed in the
   [Server Complete Configuration Manual](config-option).
 
-### Backend capabilities
+## Backend capabilities
 
 The feature flags of this backend affect what the server can push down to the store:
 
@@ -301,7 +341,7 @@ The feature flags of this backend affect what the server can push down to the st
 - `in`, `contains` and `contains_key` conditions, aggregate properties and vertex or edge property
   updates in place are not supported at the store level.
 
-### Platform note for riscv64
+## Platform note for riscv64
 
 On Linux riscv64 the RocksDB JNI library needs `libatomic.so.1`. `bin/util.sh` looks for it and adds it
 to `LD_PRELOAD` before `bin/hugegraph-server.sh`, `bin/init-store.sh` and `bin/dump-store.sh` start the

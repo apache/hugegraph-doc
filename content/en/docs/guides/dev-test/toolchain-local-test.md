@@ -25,7 +25,7 @@ This guide helps developers run HugeGraph toolchain tests locally.
 ### 2.1 System Requirements
 
 - **Operating System**: Linux / macOS (Windows use WSL2)
-- **JDK**: >= 11, configure `JAVA_HOME`
+- **JDK**: **Java 17** (current Toolchain and Server builds support only JDK 17); configure `JAVA_HOME`
 - **Maven**: >= 3.6
 - **Python**: >= 3.11 (only required for Hubble tests)
 
@@ -54,39 +54,40 @@ cd hugegraph-toolchain
 
 #### Deployment Steps
 
-**1. Install HugeGraph Server**
+1. **Install HugeGraph Server**
 
-```bash
-# Set the Server baseline; use a full commit SHA for reproducible results
-export COMMIT_ID="master"
+   ```bash
+   # Set the Server baseline; use a full commit SHA for reproducible results
+   export COMMIT_ID="master"
 
-# Execute installation (script located in /assembly/travis/ directory)
-hugegraph-client/assembly/travis/install-hugegraph-from-source.sh $COMMIT_ID
-```
+   # Execute installation (script located in /assembly/travis/ directory)
+   hugegraph-client/assembly/travis/install-hugegraph-from-source.sh $COMMIT_ID
+   ```
 
-- The script starts HTTP and HTTPS instances on ports 8080 and 8443 and configures `admin`/`pa` authentication.
-- Ensure both ports are available before running it.
+   The script starts HTTP and HTTPS instances on ports 8080 and 8443 and configures `admin`/`pa` authentication. Ensure both ports are available before running it.
 
-**2. Install Optional Dependencies**
+1. **Install Optional Dependencies**
 
-```bash
-# Hadoop (only required for Loader HDFS tests)
-hugegraph-loader/assembly/travis/install-hadoop.sh
+   ```bash
+   # Hadoop (only required for Loader HDFS tests)
+   hugegraph-loader/assembly/travis/install-hadoop.sh
 
-# MySQL (only required for Loader JDBC tests)
-hugegraph-loader/assembly/travis/install-mysql.sh $DB_DATABASE $DB_PASS
-```
+   # MySQL (only required for Loader JDBC tests)
+   hugegraph-loader/assembly/travis/install-mysql.sh $DB_DATABASE $DB_PASS
+   ```
 
-**3. Health Check**
+1. **Health Check**
 
-```bash
-curl -u admin:pa http://localhost:8080/graphspaces/DEFAULT/graphs
-# Returns {"graphs":["hugegraph"]} indicates success
-```
+   ```bash
+   curl -u admin:pa http://localhost:8080/graphspaces/DEFAULT/graphs
+   # Returns {"graphs":["hugegraph"]} indicates success
+   ```
+{.steps}
 
 ### 3.2 Docker Deployment
 
-> **Note**: Docker images may have version lag, use script deployment if encountering compatibility issues
+> [!WARNING]
+> Docker images may have version lag; use script deployment if encountering compatibility issues.
 
 #### Quick Start
 
@@ -95,141 +96,137 @@ docker network create hugegraph-net
 docker run -itd --name=server -p 8080:8080 --network hugegraph-net hugegraph/hugegraph:latest
 ```
 
-#### docker-compose Configuration (Optional)
-
-Complete configuration example including Server, MySQL, Hadoop services (requires Docker Compose V2):
-
-```yaml
-version: '3.8'
-
-services:
-  hugegraph-server:
-    image: hugegraph/hugegraph:latest  # Can be replaced with a specific version, or build your own image
-    container_name: hugegraph-server
-    ports:
-      - "8080:8080"  # HugeGraph Server HTTP port
-    environment:
-      # Configure HugeGraph Server parameters as needed, e.g., backend storage
-      - HUGEGRAPH_SERVER_OPTIONS="-Dstore.backend=rocksdb"
-    volumes:
-      # If you need to persist data or mount configuration files, add volumes here
-      # - ./hugegraph-data:/opt/hugegraph/data
-    healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8080/graphspaces/DEFAULT/graphs || exit 1"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-    networks:
-      - hugegraph-net
-  
-  # If you need JDBC tests for hugegraph-loader, you can add the following service
-  #   mysql:
-  #     image: mysql:5.7
-  #     container_name: mysql-db
-  #     environment:
-  #       MYSQL_ROOT_PASSWORD: ${DB_PASS:-your_mysql_root_password} # Read from environment variable, or use default
-  #       MYSQL_DATABASE: ${DB_DATABASE:-hugegraph_test_db} # Read from environment variable, or use default
-  #     ports:
-  #       - "3306:3306"
-  #     volumes:
-  #       - ./mysql-data:/var/lib/mysql # Data persistence
-  #     healthcheck:
-  #       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DB_PASS:-your_mysql_root_password}"]
-  #       interval: 5s
-  #       timeout: 3s
-  #       retries: 5
-  #     networks:
-  #       - hugegraph-net
-
-  # If you need Hadoop/HDFS tests for hugegraph-loader, you can add the following services
-  #   namenode:
-  #     image: johannestang/hadoop-namenode:2.0.0-hadoop2.8.5-java8
-  #     container_name: namenode
-  #     ports:
-  #       - "0.0.0.0:9870:9870"
-  #       - "0.0.0.0:8020:8020"
-  #     environment:
-  #       - CLUSTER_NAME=test-cluster
-  #       - HDFS_NAMENODE_USER=root
-  #       - HADOOP_CONF_DIR=/hadoop/etc/hadoop
-  #     volumes:
-  #       - ./config/core-site.xml:/hadoop/etc/hadoop/core-site.xml
-  #       - ./config/hdfs-site.xml:/hadoop/etc/hadoop/hdfs-site.xml
-  #       - namenode_data:/hadoop/dfs/name
-  #     command: bash -c "if [ ! -d /hadoop/dfs/name/current ]; then hdfs namenode -format; fi && /entrypoint.sh"
-  #     healthcheck:
-  #       test: ["CMD", "hdfs", "dfsadmin", "-report"]
-  #       interval: 5s
-  #       timeout: 3s
-  #       retries: 5
-  #     networks:
-  #       - hugegraph-net
-
-  #   datanode:
-  #     image: johannestang/hadoop-datanode:2.0.0-hadoop2.8.5-java8
-  #     container_name: datanode
-  #     depends_on:
-  #       - namenode
-  #     environment:
-  #       - CLUSTER_NAME=test-cluster
-  #       - HDFS_DATANODE_USER=root
-  #       - HADOOP_CONF_DIR=/hadoop/etc/hadoop
-  #     volumes:
-  #       - ./config/core-site.xml:/hadoop/etc/hadoop/core-site.xml
-  #       - ./config/hdfs-site.xml:/hadoop/etc/hadoop/hdfs-site.xml
-  #       - datanode_data:/hadoop/dfs/data
-  #     healthcheck:
-  #       test: ["CMD", "hdfs", "dfsadmin", "-report"]
-  #       interval: 5s
-  #       timeout: 3s
-  #       retries: 5
-  #     networks:
-  #       - hugegraph-net
-
-networks:
-  hugegraph-net:
-    driver: bridge
-volumes:
-  namenode_data:
-  datanode_data:
-```
-
-#### Hadoop Configuration Mounts
-Create a `./config` folder in the same directory as `docker-compose.yml` to mount Hadoop configuration files. You can skip this step if HDFS testing is not required.
-
-📁 `./config/core-site.xml` content:
-
-```xml
-<configuration>
-    <property>
-        <name>fs.defaultFS</name>
-        <value>hdfs://namenode:8020</value>
-    </property>
-</configuration>
-```
-
-📁 `./config/hdfs-site.xml` content:
-
-```xml
-<configuration>
-    <property>
-        <name>dfs.namenode.name.dir</name>
-        <value>/hadoop/hdfs/name</value>
-    </property>
-    <property>
-        <name>dfs.datanode.data.dir</name>
-        <value>/hadoop/hdfs/data</value>
-    </property>
-    <property>
-        <name>dfs.permissions.superusergroup</name>
-        <value>hadoop</value>
-    </property>
-    <property>
-        <name>dfs.support.append</name>
-        <value>true</value>
-    </property>
-</configuration>
-```
+> [!DETAILS]- docker-compose configuration and Hadoop mounts (optional)
+> #### docker-compose Configuration (Optional)
+>
+> Complete configuration example including Server, MySQL, Hadoop services (requires Docker Compose V2):
+>
+> ```yaml
+> version: '3.8'
+>
+> services:
+>   hugegraph-server:
+>     image: hugegraph/hugegraph:latest  # Can be replaced with a specific version, or build your own image
+>     container_name: hugegraph-server
+>     ports:
+>       - "8080:8080"  # HugeGraph Server HTTP port
+>     environment:
+>       # Configure HugeGraph Server parameters as needed, e.g., backend storage
+>       - HUGEGRAPH_SERVER_OPTIONS="-Dstore.backend=rocksdb"
+>     volumes:
+>       # If you need to persist data or mount configuration files, add volumes here
+>       # - ./hugegraph-data:/opt/hugegraph/data
+>     healthcheck:
+>       test: ["CMD-SHELL", "curl -f http://localhost:8080/graphspaces/DEFAULT/graphs || exit 1"]
+>       interval: 5s
+>       timeout: 3s
+>       retries: 5
+>     networks:
+>       - hugegraph-net
+>
+>   # If you need JDBC tests for hugegraph-loader, you can add the following service
+>   #   mysql:
+>   #     image: mysql:5.7
+>   #     container_name: mysql-db
+>   #     environment:
+>   #       MYSQL_ROOT_PASSWORD: ${DB_PASS:-your_mysql_root_password} # Read from environment variable, or use default
+>   #       MYSQL_DATABASE: ${DB_DATABASE:-hugegraph_test_db} # Read from environment variable, or use default
+>   #     ports:
+>   #       - "3306:3306"
+>   #     volumes:
+>   #       - ./mysql-data:/var/lib/mysql # Data persistence
+>   #     healthcheck:
+>   #       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DB_PASS:-your_mysql_root_password}"]
+>   #       interval: 5s
+>   #       timeout: 3s
+>   #       retries: 5
+>   #     networks:
+>   #       - hugegraph-net
+>
+>   # If you need Hadoop/HDFS tests for hugegraph-loader, you can add the following services
+>   #   namenode:
+>   #     image: johannestang/hadoop-namenode:2.0.0-hadoop2.8.5-java8
+>   #     container_name: namenode
+>   #     ports:
+>   #       - "0.0.0.0:9870:9870"
+>   #       - "0.0.0.0:8020:8020"
+>   #     environment:
+>   #       - CLUSTER_NAME=test-cluster
+>   #       - HDFS_NAMENODE_USER=root
+>   #       - HADOOP_CONF_DIR=/hadoop/etc/hadoop
+>   #     volumes:
+>   #       - ./config/core-site.xml:/hadoop/etc/hadoop/core-site.xml
+>   #       - ./config/hdfs-site.xml:/hadoop/etc/hadoop/hdfs-site.xml
+>   #       - namenode_data:/hadoop/dfs/name
+>   #     command: bash -c "if [ ! -d /hadoop/dfs/name/current ]; then hdfs namenode -format; fi && /entrypoint.sh"
+>   #     healthcheck:
+>   #       test: ["CMD", "hdfs", "dfsadmin", "-report"]
+>   #       interval: 5s
+>   #       timeout: 3s
+>   #       retries: 5
+>   #     networks:
+>   #       - hugegraph-net
+>
+>   #   datanode:
+>   #     image: johannestang/hadoop-datanode:2.0.0-hadoop2.8.5-java8
+>   #     container_name: datanode
+>   #     depends_on:
+>   #       - namenode
+>   #     environment:
+>   #       - CLUSTER_NAME=test-cluster
+>   #       - HDFS_DATANODE_USER=root
+>   #       - HADOOP_CONF_DIR=/hadoop/etc/hadoop
+>   #     volumes:
+>   #       - ./config/core-site.xml:/hadoop/etc/hadoop/core-site.xml
+>   #       - ./config/hdfs-site.xml:/hadoop/etc/hadoop/hdfs-site.xml
+>   #       - datanode_data:/hadoop/dfs/data
+>   #     healthcheck:
+>   #       test: ["CMD", "hdfs", "dfsadmin", "-report"]
+>   #       interval: 5s
+>   #       timeout: 3s
+>   #       retries: 5
+>   #     networks:
+>   #       - hugegraph-net
+>
+> networks:
+>   hugegraph-net:
+>     driver: bridge
+> volumes:
+>   namenode_data:
+>   datanode_data:
+> ```
+>
+> #### Hadoop Configuration Mounts
+> Create a `./config` folder in the same directory as `docker-compose.yml` to mount Hadoop configuration files. You can skip this step if HDFS testing is not required.
+>
+> ```xml {tab="./config/core-site.xml"}
+> <configuration>
+>     <property>
+>         <name>fs.defaultFS</name>
+>         <value>hdfs://namenode:8020</value>
+>     </property>
+> </configuration>
+> ```
+> ```xml {tab="./config/hdfs-site.xml"}
+> <configuration>
+>     <property>
+>         <name>dfs.namenode.name.dir</name>
+>         <value>/hadoop/hdfs/name</value>
+>     </property>
+>     <property>
+>         <name>dfs.datanode.data.dir</name>
+>         <value>/hadoop/hdfs/data</value>
+>     </property>
+>     <property>
+>         <name>dfs.permissions.superusergroup</name>
+>         <value>hadoop</value>
+>     </property>
+>     <property>
+>         <name>dfs.support.append</name>
+>         <value>true</value>
+>     </property>
+> </configuration>
+> ```
 
 #### Docker Operations
 
@@ -338,26 +335,27 @@ mvn -e compile -Dmaven.javadoc.skip=true -ntp
 
 #### Dependent Services
 
-**1. Start Server** (refer to [Section 3](#3-deploy-test-environment))
+1. **Start Server** (refer to [Section 3](#3-deploy-test-environment))
 
-**2. Python Environment**
+1. **Python Environment**
 
-```bash
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-python -m pip install -r hubble-dist/assembly/travis/requirements.txt
-```
+   ```bash
+   python -m venv venv
+   source venv/bin/activate  # Windows: venv\Scripts\activate
+   python -m pip install -r hubble-dist/assembly/travis/requirements.txt
+   ```
 
-**3. Build and Verify**
+1. **Build and Verify**
 
-```bash
-mvn package -Dmaven.test.skip=true
-# Optional: Start and verify
-cd apache-hugegraph-hubble*/bin
-./start-hubble.sh -d && sleep 10
-curl http://localhost:8088/actuator/health
-./stop-hubble.sh
-```
+   ```bash
+   mvn package -Dmaven.test.skip=true
+   # Optional: Start and verify
+   cd apache-hugegraph-hubble*/bin
+   ./start-hubble.sh -d && sleep 10
+   curl http://localhost:8088/actuator/health
+   ./stop-hubble.sh
+   ```
+{.steps}
 
 #### Run Tests
 

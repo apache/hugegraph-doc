@@ -25,7 +25,7 @@ HugeGraph supports two mainstream graph query languages: **Gremlin** (imperative
   Core differences between Neo4j and HugeGraph in graph modeling, ID strategies, multiple labels, and query translation.
 - [Sample Graph Data](/docs/language/hugegraph-example/)
 
-  The classic TitanDB "Graph of the Gods" sample graph dataset (12 vertices) used across query examples.
+  Walk through a 12-vertex character graph to practice schema creation, ingestion, Gremlin 3.8, and OpenCypher queries.
 {.cards}
 
 ## Related Tools & Entry Points

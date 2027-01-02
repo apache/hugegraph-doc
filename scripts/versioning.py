@@ -86,38 +86,38 @@ DOCS_NAV_GROUP_IDS = ("start", "components", "develop", "operate", "reference")
 DOCS_NAV_EXPECTED_STATS = {
     "latest": {
         "groups": 5,
-        "pages": 101,
+        "pages": 120,
         "removed": 4,
         "scopedLinks": 0,
-        "treeSha256": "3a15ecfd3d038ed5560376392dac69136bb8a4bdab2cfd592dd231ee220337aa",
+        "treeSha256": "295a364ee44ce0e8750f4f86622660f46dccb8a61305880680be809c265a7e90",
     },
     "1.7": {
         "groups": 5,
         "pages": 85,
-        "removed": 14,
+        "removed": 22,
         "scopedLinks": 0,
-        "treeSha256": "c87538b82b0e3506eef59417411686ddc188e0f33d0e3a1cda687de8d6f88747",
+        "treeSha256": "5ffce33e07b7857891fa36a76529e366d6d17931dcdd3d40cfbf6d9a7b01ef48",
     },
     "1.5": {
         "groups": 5,
         "pages": 77,
-        "removed": 22,
+        "removed": 26,
         "scopedLinks": 0,
-        "treeSha256": "ac29ab8f0e7020496a3a1afe480687043d751e32c93ffb848e2210e3500cd483",
+        "treeSha256": "e2d3a41faa3a7d137a16624ebf64c84fc0e4add6775356be8c70c7e866d0f484",
     },
     "1.3": {
         "groups": 5,
         "pages": 68,
-        "removed": 31,
+        "removed": 32,
         "scopedLinks": 0,
-        "treeSha256": "e8c9b0a64dac6dd3e47827ec5072697eb7d3ed79659e0b5c4a9c5df8e1408d38",
+        "treeSha256": "4a06da476f09d8f3101c776f26310f34aef301ab6bede2281c8fb6bebccfa339",
     },
     "1.0": {
         "groups": 5,
         "pages": 59,
-        "removed": 28,
+        "removed": 31,
         "scopedLinks": 0,
-        "treeSha256": "bd45db511d9b6728e1523bd3c5ebd9d18912ee85aeabf79c77bcca7e511f977a",
+        "treeSha256": "ca2916c06cfcf575ed51fd75eb68fcdf0964ba88de63e1db85d5dd1861cb29bf",
     },
 }
 LEGACY_IA_ROUTE_MAP = {

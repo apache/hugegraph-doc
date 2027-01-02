@@ -25,7 +25,7 @@ aliases:
 ### 2.1 系统要求
 
 - **操作系统**：Linux / macOS（Windows 使用 WSL2）
-- **JDK**：>= 11，配置好 `JAVA_HOME`
+- **JDK**：**Java 17**（当前 Toolchain 与 Server 构建仅支持 JDK 17），配置好 `JAVA_HOME`
 - **Maven**：>= 3.6
 - **Python**：>= 3.11（仅 Hubble 测试需要）
 
@@ -54,39 +54,40 @@ cd hugegraph-toolchain
 
 #### 部署步骤
 
-**1. 安装 HugeGraph Server**
+1. **安装 HugeGraph Server**
 
-```bash
-# 设置 Server 基线；需要可复现结果时请使用完整 commit SHA
-export COMMIT_ID="master"
+   ```bash
+   # 设置 Server 基线；需要可复现结果时请使用完整 commit SHA
+   export COMMIT_ID="master"
 
-# 执行安装（脚本位于 /assembly/travis/ 目录）
-hugegraph-client/assembly/travis/install-hugegraph-from-source.sh $COMMIT_ID
-```
+   # 执行安装（脚本位于 /assembly/travis/ 目录）
+   hugegraph-client/assembly/travis/install-hugegraph-from-source.sh $COMMIT_ID
+   ```
 
-- 脚本会启动 HTTP 8080 和 HTTPS 8443 两个实例，并配置 `admin`/`pa` 认证。
-- 执行前确认两个端口未被占用。
+   脚本会启动 HTTP 8080 和 HTTPS 8443 两个实例，并配置 `admin`/`pa` 认证；执行前确认两个端口未被占用。
 
-**2. 安装可选依赖**
+1. **安装可选依赖**
 
-```bash
-# Hadoop (仅 Loader HDFS 测试需要)
-hugegraph-loader/assembly/travis/install-hadoop.sh
+   ```bash
+   # Hadoop (仅 Loader HDFS 测试需要)
+   hugegraph-loader/assembly/travis/install-hadoop.sh
 
-# MySQL (仅 Loader JDBC 测试需要)
-hugegraph-loader/assembly/travis/install-mysql.sh $DB_DATABASE $DB_PASS
-```
+   # MySQL (仅 Loader JDBC 测试需要)
+   hugegraph-loader/assembly/travis/install-mysql.sh $DB_DATABASE $DB_PASS
+   ```
 
-**3. 健康检查**
+1. **健康检查**
 
-```bash
-curl -u admin:pa http://localhost:8080/graphspaces/DEFAULT/graphs
-# 返回 {"graphs":["hugegraph"]} 表示成功
-```
+   ```bash
+   curl -u admin:pa http://localhost:8080/graphspaces/DEFAULT/graphs
+   # 返回 {"graphs":["hugegraph"]} 表示成功
+   ```
+{.steps}
 
 ### 3.2 Docker 部署
 
-> **注意**：Docker 镜像可能版本滞后，如遇兼容性问题请使用脚本部署
+> [!WARNING]
+> Docker 镜像可能版本滞后，如遇兼容性问题请使用脚本部署。
 
 #### 快速启动
 
@@ -95,141 +96,135 @@ docker network create hugegraph-net
 docker run -itd --name=server -p 8080:8080 --network hugegraph-net hugegraph/hugegraph:latest
 ```
 
-#### docker-compose 配置（可选）
-
-完整配置示例，包含 Server、MySQL、Hadoop 服务（需要 Docker Compose V2）：
-
-```yaml
-version: '3.8'
-
-services:
-  hugegraph-server:
-    image: hugegraph/hugegraph:latest  # 可以替换为特定版本，或构建自己的镜像
-    container_name: hugegraph-server
-    ports:
-      - "8080:8080"  # HugeGraph Server HTTP 端口
-    environment:
-      # 根据需要配置HugeGraph Server的参数，例如后端存储
-      - HUGEGRAPH_SERVER_OPTIONS="-Dstore.backend=rocksdb"
-    volumes:
-      # 如果需要持久化数据或挂载配置文件，可以在这里添加卷
-      # - ./hugegraph-data:/opt/hugegraph/data
-    healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8080/graphspaces/DEFAULT/graphs || exit 1"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
-    networks:
-      - hugegraph-net
-  
-  # 如果需要hugegraph-loader的JDBC测试，可以添加以下服务
-  #   mysql:
-  #     image: mysql:5.7
-  #     container_name: mysql-db
-  #     environment:
-  #       MYSQL_ROOT_PASSWORD: ${DB_PASS:-your_mysql_root_password} # 从环境变量读取，或使用默认值
-  #       MYSQL_DATABASE: ${DB_DATABASE:-hugegraph_test_db} # 从环境变量读取，或使用默认值
-  #     ports:
-  #       - "3306:3306"
-  #     volumes:
-  #       - ./mysql-data:/var/lib/mysql # 数据持久化
-  #     healthcheck:
-  #       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DB_PASS:-your_mysql_root_password}"]
-  #       interval: 5s
-  #       timeout: 3s
-  #       retries: 5
-  #     networks:
-  #       - hugegraph-net
-
-  # 如果需要hugegraph-loader的Hadoop/HDFS测试，可以添加以下服务
-  #   namenode:
-  #     image: johannestang/hadoop-namenode:2.0.0-hadoop2.8.5-java8
-  #     container_name: namenode
-  #     ports:
-  #       - "0.0.0.0:9870:9870"
-  #       - "0.0.0.0:8020:8020"
-  #     environment:
-  #       - CLUSTER_NAME=test-cluster
-  #       - HDFS_NAMENODE_USER=root
-  #       - HADOOP_CONF_DIR=/hadoop/etc/hadoop
-  #     volumes:
-  #       - ./config/core-site.xml:/hadoop/etc/hadoop/core-site.xml
-  #       - ./config/hdfs-site.xml:/hadoop/etc/hadoop/hdfs-site.xml
-  #       - namenode_data:/hadoop/dfs/name
-  #     command: bash -c "if [ ! -d /hadoop/dfs/name/current ]; then hdfs namenode -format; fi && /entrypoint.sh"
-  #     healthcheck:
-  #       test: ["CMD", "hdfs", "dfsadmin", "-report"]
-  #       interval: 5s
-  #       timeout: 3s
-  #       retries: 5
-  #     networks:
-  #       - hugegraph-net
-
-  #   datanode:
-  #     image: johannestang/hadoop-datanode:2.0.0-hadoop2.8.5-java8
-  #     container_name: datanode
-  #     depends_on:
-  #       - namenode
-  #     environment:
-  #       - CLUSTER_NAME=test-cluster
-  #       - HDFS_DATANODE_USER=root
-  #       - HADOOP_CONF_DIR=/hadoop/etc/hadoop
-  #     volumes:
-  #       - ./config/core-site.xml:/hadoop/etc/hadoop/core-site.xml
-  #       - ./config/hdfs-site.xml:/hadoop/etc/hadoop/hdfs-site.xml
-  #       - datanode_data:/hadoop/dfs/data
-  #     healthcheck:
-  #       test: ["CMD", "hdfs", "dfsadmin", "-report"]
-  #       interval: 5s
-  #       timeout: 3s
-  #       retries: 5
-  #     networks:
-  #       - hugegraph-net
-
-networks:
-  hugegraph-net:
-    driver: bridge
-volumes:
-  namenode_data:
-  datanode_data:
-```
-
-#### Hadoop 配置挂载
-在与 `docker-compose.yml` 相同的目录下创建 `./config` 文件夹用于挂载 Hadoop 配置文件。如果不需要 HDFS 测试，可以跳过此步骤。
-
-📁 ./config/core-site.xml 内容：
-
-```xml
-<configuration>
-    <property>
-        <name>fs.defaultFS</name>
-        <value>hdfs://namenode:8020</value>
-    </property>
-</configuration>
-```
-
-📁 ./config/hdfs-site.xml 内容：
-
-```xml
-<configuration>
-    <property>
-        <name>dfs.namenode.name.dir</name>
-        <value>/hadoop/hdfs/name</value>
-    </property>
-    <property>
-        <name>dfs.datanode.data.dir</name>
-        <value>/hadoop/hdfs/data</value>
-    </property>
-    <property>
-        <name>dfs.permissions.superusergroup</name>
-        <value>hadoop</value>
-    </property>
-    <property>
-        <name>dfs.support.append</name>
-        <value>true</value>
-    </property>
-</configuration>
-```
+> [!DETAILS]- docker-compose 完整配置与 Hadoop 挂载（可选）
+> 完整配置示例，包含 Server、MySQL、Hadoop 服务（需要 Docker Compose V2）：
+>
+> ```yaml
+> version: '3.8'
+>
+> services:
+>   hugegraph-server:
+>     image: hugegraph/hugegraph:latest  # 可以替换为特定版本，或构建自己的镜像
+>     container_name: hugegraph-server
+>     ports:
+>       - "8080:8080"  # HugeGraph Server HTTP 端口
+>     environment:
+>       # 根据需要配置HugeGraph Server的参数，例如后端存储
+>       - HUGEGRAPH_SERVER_OPTIONS="-Dstore.backend=rocksdb"
+>     volumes:
+>       # 如果需要持久化数据或挂载配置文件，可以在这里添加卷
+>       # - ./hugegraph-data:/opt/hugegraph/data
+>     healthcheck:
+>       test: ["CMD-SHELL", "curl -f http://localhost:8080/graphspaces/DEFAULT/graphs || exit 1"]
+>       interval: 5s
+>       timeout: 3s
+>       retries: 5
+>     networks:
+>       - hugegraph-net
+>
+>   # 如果需要hugegraph-loader的JDBC测试，可以添加以下服务
+>   #   mysql:
+>   #     image: mysql:5.7
+>   #     container_name: mysql-db
+>   #     environment:
+>   #       MYSQL_ROOT_PASSWORD: ${DB_PASS:-your_mysql_root_password} # 从环境变量读取，或使用默认值
+>   #       MYSQL_DATABASE: ${DB_DATABASE:-hugegraph_test_db} # 从环境变量读取，或使用默认值
+>   #     ports:
+>   #       - "3306:3306"
+>   #     volumes:
+>   #       - ./mysql-data:/var/lib/mysql # 数据持久化
+>   #     healthcheck:
+>   #       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DB_PASS:-your_mysql_root_password}"]
+>   #       interval: 5s
+>   #       timeout: 3s
+>   #       retries: 5
+>   #     networks:
+>   #       - hugegraph-net
+>
+>   # 如果需要hugegraph-loader的Hadoop/HDFS测试，可以添加以下服务
+>   #   namenode:
+>   #     image: johannestang/hadoop-namenode:2.0.0-hadoop2.8.5-java8
+>   #     container_name: namenode
+>   #     ports:
+>   #       - "0.0.0.0:9870:9870"
+>   #       - "0.0.0.0:8020:8020"
+>   #     environment:
+>   #       - CLUSTER_NAME=test-cluster
+>   #       - HDFS_NAMENODE_USER=root
+>   #       - HADOOP_CONF_DIR=/hadoop/etc/hadoop
+>   #     volumes:
+>   #       - ./config/core-site.xml:/hadoop/etc/hadoop/core-site.xml
+>   #       - ./config/hdfs-site.xml:/hadoop/etc/hadoop/hdfs-site.xml
+>   #       - namenode_data:/hadoop/dfs/name
+>   #     command: bash -c "if [ ! -d /hadoop/dfs/name/current ]; then hdfs namenode -format; fi && /entrypoint.sh"
+>   #     healthcheck:
+>   #       test: ["CMD", "hdfs", "dfsadmin", "-report"]
+>   #       interval: 5s
+>   #       timeout: 3s
+>   #       retries: 5
+>   #     networks:
+>   #       - hugegraph-net
+>
+>   #   datanode:
+>   #     image: johannestang/hadoop-datanode:2.0.0-hadoop2.8.5-java8
+>   #     container_name: datanode
+>   #     depends_on:
+>   #       - namenode
+>   #     environment:
+>   #       - CLUSTER_NAME=test-cluster
+>   #       - HDFS_DATANODE_USER=root
+>   #       - HADOOP_CONF_DIR=/hadoop/etc/hadoop
+>   #     volumes:
+>   #       - ./config/core-site.xml:/hadoop/etc/hadoop/core-site.xml
+>   #       - ./config/hdfs-site.xml:/hadoop/etc/hadoop/hdfs-site.xml
+>   #       - datanode_data:/hadoop/dfs/data
+>   #     healthcheck:
+>   #       test: ["CMD", "hdfs", "dfsadmin", "-report"]
+>   #       interval: 5s
+>   #       timeout: 3s
+>   #       retries: 5
+>   #     networks:
+>   #       - hugegraph-net
+>
+> networks:
+>   hugegraph-net:
+>     driver: bridge
+> volumes:
+>   namenode_data:
+>   datanode_data:
+> ```
+>
+> #### Hadoop 配置挂载
+> 在与 `docker-compose.yml` 相同的目录下创建 `./config` 文件夹用于挂载 Hadoop 配置文件。如果不需要 HDFS 测试，可以跳过此步骤。
+>
+> ```xml {tab="./config/core-site.xml"}
+> <configuration>
+>     <property>
+>         <name>fs.defaultFS</name>
+>         <value>hdfs://namenode:8020</value>
+>     </property>
+> </configuration>
+> ```
+> ```xml {tab="./config/hdfs-site.xml"}
+> <configuration>
+>     <property>
+>         <name>dfs.namenode.name.dir</name>
+>         <value>/hadoop/hdfs/name</value>
+>     </property>
+>     <property>
+>         <name>dfs.datanode.data.dir</name>
+>         <value>/hadoop/hdfs/data</value>
+>     </property>
+>     <property>
+>         <name>dfs.permissions.superusergroup</name>
+>         <value>hadoop</value>
+>     </property>
+>     <property>
+>         <name>dfs.support.append</name>
+>         <value>true</value>
+>     </property>
+> </configuration>
+> ```
 
 #### Docker 操作
 
@@ -337,26 +332,26 @@ mvn -e compile -Dmaven.javadoc.skip=true -ntp
 
 #### 依赖服务
 
-**1. 启动 Server**（参考 [第3节](#3-部署测试环境)）
+1. **启动 Server**（参考 [第3节](#3-部署测试环境)）。
+1. **准备 Python 环境**：
 
-**2. Python 环境**
+   ```bash
+   python -m venv venv
+   source venv/bin/activate  # Windows: venv\Scripts\activate
+   python -m pip install -r hubble-dist/assembly/travis/requirements.txt
+   ```
 
-```bash
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-python -m pip install -r hubble-dist/assembly/travis/requirements.txt
-```
+1. **构建并验证**：
 
-**3. 构建并验证**
-
-```bash
-mvn package -Dmaven.test.skip=true
-# 可选：启动验证
-cd apache-hugegraph-hubble*/bin
-./start-hubble.sh -d && sleep 10
-curl http://localhost:8088/actuator/health
-./stop-hubble.sh
-```
+   ```bash
+   mvn package -Dmaven.test.skip=true
+   # 可选：启动验证
+   cd apache-hugegraph-hubble*/bin
+   ./start-hubble.sh -d && sleep 10
+   curl http://localhost:8088/actuator/health
+   ./stop-hubble.sh
+   ```
+{.steps}
 
 #### 运行测试
 

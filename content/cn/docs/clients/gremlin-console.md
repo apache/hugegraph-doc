@@ -12,8 +12,9 @@ Gremlin-Console 是 TinkerPop 的交互式客户端，支持离线操作图，�
 
 > [!NOTE]
 > Gremlin-Console 适合快速体验、原型探索与排查调试，不推荐直接用于高并发或高吞吐的生产环境。生产环境建议使用相应语言的客户端（如 HugeGraph-Client）。
+> 当前 Server 主线基线为 **TinkerPop/Console 3.8.1**、**Groovy 4.0.25** 与 **Java 17**。
 
-### 1 单机离线调用模式
+## 1 单机离线调用模式
 
 Server 发行包内的 Console 已包含 HugeGraph-Core JAR 和插件，可以直接执行 Groovy 脚本操作图，无需启动 Server。
 
@@ -69,7 +70,7 @@ gremlin>
 
 更多的 Gremlin 语句请参考 [Tinkerpop 官网](http://tinkerpop.apache.org/docs/current/reference/)。
 
-### 2 Client/Server 请求模式
+## 2 Client/Server 请求模式
 
 Gremlin-Console 通过 WebSocket 连接 HugeGraph-Server。使用与 Server 同版本发行包中的 Console 和 `conf/remote.yaml`，
 保留文件中的序列化器配置，只修改地址，以及启用鉴权时需要的凭据。旧版配置可能引用已经不存在的序列化器类。

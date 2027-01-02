@@ -65,35 +65,45 @@ for (const language of ['en', 'cn']) {
             localStorage.setItem('td-color-theme', theme);
           }, { preset, theme });
           const prefix = language === 'cn' ? '/cn' : '';
-          for (const [route, count] of [['config/config-backend-rocksdb', 3], ['quickstart/hugegraph/hugegraph-helm', 14]]) {
+          for (const [route, trees] of [
+            ['config/config-backend-rocksdb', [{ count: 3, text: 'schema store' }]],
+            ['quickstart/hugegraph/hugegraph-helm', [
+              { count: 14, text: language === 'cn' ? '1 副本且关闭反亲和与 PDB' : '1 replica and no anti-affinity' },
+              { count: 7, text: 'values-seatunnel-standalone.yaml' },
+            ]],
+          ]) {
             await page.goto(`${prefix}/docs/${route}/`);
-            const tree = page.locator('.td-filetree');
-            await expect(tree).toHaveClass(/td-filetree--wrap/);
-            await tree.scrollIntoViewIfNeeded();
-            await expectCompleteComments(tree, count);
-            if (count === 3) {
-              for (const store of ['schema store', 'graph store', 'system store']) await expect(tree).toContainText(store);
-            } else {
-              await expect(tree).toContainText(language === 'cn' ? '1 副本且关闭反亲和与 PDB' : '1 replica and no anti-affinity');
-            }
-            if (width >= 576) {
-              const divider = tree.getByRole('separator');
-              await divider.focus();
-              for (const key of ['Home', 'End']) {
-                await divider.press(key);
-                await expectCompleteComments(tree, count);
-              }
-            }
-            const folder = tree.locator('details').first();
-            await folder.locator(':scope > summary').press('Enter');
-            await expect(tree.locator('.td-filetree__comment-text').first()).toBeHidden();
-            await folder.locator(':scope > summary').press('Enter');
-            await expectCompleteComments(tree, count);
-            expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-            if (width === 1440) {
-              await page.emulateMedia({ media: 'print' });
+            await expect(page.locator('.td-filetree')).toHaveCount(trees.length);
+            for (let index = 0; index < trees.length; index++) {
+              const { count, text } = trees[index];
+              const tree = page.locator('.td-filetree').nth(index);
+              await expect(tree).toHaveClass(/td-filetree--wrap/);
+              await tree.scrollIntoViewIfNeeded();
               await expectCompleteComments(tree, count);
-              await page.emulateMedia({ media: 'screen' });
+              if (count === 3) {
+                for (const store of ['schema store', 'graph store', 'system store']) await expect(tree).toContainText(store);
+              } else {
+                await expect(tree).toContainText(text);
+              }
+              if (width >= 576) {
+                const divider = tree.getByRole('separator');
+                await divider.focus();
+                for (const key of ['Home', 'End']) {
+                  await divider.press(key);
+                  await expectCompleteComments(tree, count);
+                }
+              }
+              const folder = tree.locator('details').first();
+              await folder.locator(':scope > summary').press('Enter');
+              await expect(tree.locator('.td-filetree__comment-text').first()).toBeHidden();
+              await folder.locator(':scope > summary').press('Enter');
+              await expectCompleteComments(tree, count);
+              expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+              if (width === 1440) {
+                await page.emulateMedia({ media: 'print' });
+                await expectCompleteComments(tree, count);
+                await page.emulateMedia({ media: 'screen' });
+              }
             }
           }
         });

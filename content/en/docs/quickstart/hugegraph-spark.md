@@ -5,7 +5,11 @@ draft: true
 weight: 100
 ---
 
-> HugeGraph-Spark is no longer maintained. Start with [Vermeer](/docs/quickstart/computing/hugegraph-vermeer/) for new graph computing tasks; use [HugeGraph-Computer](/docs/quickstart/computing/hugegraph-computer/) for Java BSP/Pregel. This page is retained as a historical reference.
+> [!WARNING]
+> **Deprecated / historical reference:** HugeGraph-Spark is no longer maintained. For new graph computing tasks, use
+> [Vermeer](/docs/quickstart/computing/hugegraph-vermeer/); for a Java BSP/Pregel engine, see
+> [HugeGraph-Computer](/docs/quickstart/computing/hugegraph-computer/). For Spark read and write operations, see the
+> [HugeGraph Spark Connector](/docs/quickstart/toolchain/hugegraph-spark-connector/). This page is retained as a historical record.
 
 ### 1 HugeGraph-Spark Overview (Deprecated)
 

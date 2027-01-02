@@ -1,12 +1,18 @@
 ---
-title: "HugeGraph Docker Cluster Guide"
-linkTitle: "Docker Cluster"
-weight: 6
+title: "HugeGraph Docker Compose Guide"
+linkTitle: "Docker Compose (Local Trial)"
+weight: 1
 ---
+
+> [!WARNING]
+> Before upgrading existing HStore 1.7 data, follow [HStore GraphID upgrade and recovery](/docs/guides/hstore-graphid-upgrade/).
+> A plain Compose `up -d` can reattach an old anonymous application volume; use `down` first or `up -d --renew-anon-volumes`.
+> Preserve data volumes and diagnostics as described below.
 
 ## Overview
 
-Docker Compose provides a quick way to run a complete HugeGraph distributed cluster (PD + Store + Server) on Linux or macOS.
+> [!NOTE]
+> **When to use**: Docker Compose is intended for local development, temporary trials, and lightweight multi-node evaluation. For production distributed clusters, use [Kubernetes / Helm deployment](/docs/quickstart/hugegraph/hugegraph-helm/).
 
 ## Prerequisites
 
@@ -85,15 +91,23 @@ docker build -f hugegraph-store/Dockerfile -t hugegraph/store:local .
 docker build -f hugegraph-server/Dockerfile-hstore -t hugegraph/server:local .
 ```
 
-From the repository root, enter `docker/`, load `.env`, and generate Hubble configuration for the minimal topology. A read-only bind mount cannot create a valid missing `hstore.local.properties`; generate it before startup:
+From the repository root, enter `docker/`, load `.env`, and generate Hubble configuration for the minimal topology. A read-only bind mount cannot create a valid missing `hstore.local.properties`; generate it before startup. Choose the local images built above or build `dev` images with the development override:
 
-```bash
+```bash {tab="Use local images"}
 cd "$(git rev-parse --show-toplevel)/docker"
 set -a; . ./.env; set +a
 ./set-hubble-pd-password.sh hstore
 HUGEGRAPH_VERSION=local HUGEGRAPH_PULL_POLICY=never \
   docker compose -f docker-compose-hstore.yml up -d --wait
 ```
+```bash {tab="Build from source (dev override)"}
+cd "$(git rev-parse --show-toplevel)/docker"
+set -a; . ./.env; set +a
+./set-hubble-pd-password.sh hstore
+docker compose -f docker-compose-hstore.yml -f docker-compose.dev.yml up -d --build --wait
+```
+
+The override builds images tagged `dev`; include both files in all subsequent lifecycle commands. If you already built `local` images above, start with the base Compose file and `HUGEGRAPH_VERSION=local`; keep the tag choices consistent.
 
 Verify:
 ```bash
@@ -105,17 +119,6 @@ curl -fsS http://localhost:8088/about        # Hubble
 curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?Load .env first}" \
   http://localhost:8620/v1/stores       # Check registered Stores with PD REST authentication
 ```
-
-To build this topology from local source instead of pulling images, add the development override and keep both files in all subsequent lifecycle commands:
-
-```bash
-cd "$(git rev-parse --show-toplevel)/docker"
-set -a; . ./.env; set +a
-./set-hubble-pd-password.sh hstore
-docker compose -f docker-compose-hstore.yml -f docker-compose.dev.yml up -d --build --wait
-```
-
-The override builds images tagged `dev`. If you already built `local` images above, start with the base Compose file and `HUGEGRAPH_VERSION=local`; keep the tag choices consistent.
 
 ## Three-Node Cluster Quick Start (Current Master Images)
 
@@ -136,9 +139,11 @@ Keep `--wait` and check the health of each service.
 HA Hubble bind-mounts `conf/hubble/hstore-ha.local.properties`; generate this before startup. It is separate from the minimal topology's `hstore.local.properties`, but both use the same `HG_PD_AUTH_SECRET_KEY` from `.env`.
 
 The default startup order is:
-1. PD nodes start first and must pass `/v1/health` checks.
-2. Store nodes start after all PD nodes are healthy.
-3. Server nodes start after all Store and PD nodes are healthy.
+
+1. PD nodes start first and must pass `/v1/health` checks
+1. Store nodes start after all PD nodes are healthy
+1. Server nodes start after all Store and PD nodes are healthy
+{.steps .td-steps-compact}
 
 Verify the cluster: PD `/v1/health` and `/v1/ready` probes require no authentication. Store registration and partition queries are protected PD REST management APIs: use Basic username `hg` and `HG_PD_AUTH_SECRET_KEY` from `.env`.
 
@@ -192,12 +197,14 @@ HG_SERVER_STARTUP_TIMEOUT_S=300 HUGEGRAPH_VERSION=local \
   docker compose -f docker-compose-3pd-3store-3server.yml up -d --wait
 ```
 
-Since HugeGraph 1.8.0, the Store image includes Ubuntu's `libjemalloc2` package.
-If `LD_PRELOAD` already contains `libjemalloc`, Store keeps that setting. Otherwise, the entrypoint preloads the packaged library if it is readable.
-No separate download or mount is needed to use the bundled library. A file mounted under `/hugegraph-store/bin` alone cannot override the preload.
-
-Older Store images without the package can still start with the default allocator if jemalloc is unavailable on the internal network.
-Update or rebuild the Store image to use the bundled library.
+> [!DETAILS]- Store image jemalloc preload (1.8.0+)
+>
+> Since HugeGraph 1.8.0, the Store image includes Ubuntu's `libjemalloc2` package.
+> If `LD_PRELOAD` already contains `libjemalloc`, Store keeps that setting. Otherwise, the entrypoint preloads the packaged library if it is readable.
+> No separate download or mount is needed to use the bundled library. A file mounted under `/hugegraph-store/bin` alone cannot override the preload.
+>
+> Older Store images without the package can still start with the default allocator if jemalloc is unavailable on the internal network.
+> Update or rebuild the Store image to use the bundled library.
 
 ## Environment Variable Reference
 
@@ -269,31 +276,33 @@ Unlike PD and Store, Server has no mandatory entrypoint variables: only set valu
 | `WAIT_PARTITION_TIMEOUT_S` | `120` | Partition polling timeout; also bounds the final diagnostic in builds with the fix described below |
 {.td-table--wide}
 
-Master builds that include authentication property fixes preserve spaces, backslashes and Unicode in explicit
-signing keys. Use the same key on every Server replica. When upgrading from an image that misread such a key, explicitly supply the intended
-`HG_SERVER_AUTH_TOKEN_SECRET` again; retaining the old configuration also retains its misread key. If the active key changes, sign in again to
-obtain new tokens. The 1.7.0 image limitation above still applies.
+> [!WARNING]
+> **Preserve and verify administrator access before upgrading from older images:** Older images could initialize a Unicode administrator password incorrectly under the C locale; upgrading or setting `PASSWORD` again does not repair an existing stored password. When no administrator identity is usable, preserve existing data and arrange account recovery before upgrading.
 
-Older images could initialize a Unicode administrator password incorrectly when the initializer inherited the C locale. Upgrading or setting
-`PASSWORD` again does not repair an existing account's stored password. A working administrator must change it through the
-[user API](/docs/clients/restful-api/auth/). This fix provides no automatic recovery when no administrator identity is usable; preserve the
-existing data and arrange account recovery before upgrading.
-
+> [!DETAILS]- Authentication keys, partition polling, and initialization
+>
+> **Authentication keys and Unicode passwords:** Master builds that include authentication property fixes preserve spaces, backslashes and Unicode in explicit
+> signing keys. Use the same key on every Server replica. When upgrading from an image that misread such a key, explicitly supply the intended
+> `HG_SERVER_AUTH_TOKEN_SECRET` again; retaining the old configuration also retains its misread key. If the active key changes, sign in again to
+> obtain new tokens. The 1.7.0 image limitation above still applies.
+>
+> A working administrator can change the password through the [user API](/docs/clients/restful-api/auth/).
+>
 > **Deprecated aliases**: `BACKEND` → `HG_SERVER_BACKEND`, `PD_PEERS` → `HG_SERVER_PD_PEERS`.
-
-`wait-storage.sh` waits up to 300 seconds for an `Up` Store. This duration is hardcoded and cannot be changed through environment variables.
-
-In master builds, HStore startup gives partition polling
-and the final `/v1/partitions` diagnostic separate `WAIT_PARTITION_TIMEOUT_S` budgets. Earlier builds bound polling only; the final diagnostic
-request has no timeout. With the default value, a stalled final response times out after 120 seconds; setting the value to `0` disables
-GNU timeout's limit.
-The entrypoint waits for `wait-partition.sh` before waiting for the Java launcher. If Java exits while partition polling is still waiting,
-that poll can consume its full timeout before the entrypoint observes the exit. If polling succeeds, the diagnostic step can then consume
-a second full timeout before observation finishes; signal-triggered shutdown remains interruptible.
-
-`HG_SERVER_INIT_STORE_ENABLED` and `HG_SERVER_DEPLOY_IN_K8S` accept only the case-insensitive boolean values recognized by `HugeConfig`: `y`, `t`, `yes`, `on`, `true`, `n`, `f`, `no`, `off`, `false`. Other values, including `0` and `1`, terminate the entrypoint.
-
-After successful initialization, the entrypoint writes `docker/init_complete`; later starts skip reinitialization but still invoke `bin/init-store.sh` to revalidate configuration each time initialization is disabled.
+>
+> **`wait-storage.sh` and `wait-partition.sh`:** `wait-storage.sh` waits up to 300 seconds for an `Up` Store. This duration is hardcoded and cannot be changed through environment variables.
+>
+> In master builds, HStore startup gives partition polling
+> and the final `/v1/partitions` diagnostic separate `WAIT_PARTITION_TIMEOUT_S` budgets. Earlier builds bound polling only; the final diagnostic
+> request has no timeout. With the default value, a stalled final response times out after 120 seconds; setting the value to `0` disables
+> GNU timeout's limit.
+> The entrypoint waits for `wait-partition.sh` before waiting for the Java launcher. If Java exits while partition polling is still waiting,
+> that poll can consume its full timeout before the entrypoint observes the exit. If polling succeeds, the diagnostic step can then consume
+> a second full timeout before observation finishes; signal-triggered shutdown remains interruptible.
+>
+> **Boolean values and `init_complete`:** `HG_SERVER_INIT_STORE_ENABLED` and `HG_SERVER_DEPLOY_IN_K8S` accept only the case-insensitive boolean values recognized by `HugeConfig`: `y`, `t`, `yes`, `on`, `true`, `n`, `f`, `no`, `off`, `false`. Other values, including `0` and `1`, terminate the entrypoint.
+>
+> After successful initialization, the entrypoint writes `docker/init_complete`; later starts skip reinitialization but still invoke `bin/init-store.sh` to revalidate configuration each time initialization is disabled.
 
 ### Compose Variables
 
@@ -302,7 +311,7 @@ Compose files, rather than entrypoints, read these variables:
 | Variable | Default | Purpose |
 |------|--------|------|
 | `HUGEGRAPH_VERSION` | `latest` | Server, PD, and Store image tag |
-| `HUGEGRAPH_PULL_POLICY` | `missing` | Image `pull_policy`; use `never` to retain locally built images |
+| `HUGEGRAPH_PULL_POLICY` | `missing` | Controls Server, PD, and Store `pull_policy` only in `docker-compose.yml` and `docker-compose-hstore.yml`; use `never` to retain local images. The HA file hardcodes `pull_policy: missing` for all three services and ignores this variable |
 | `HUBBLE_IMAGE` | `hugegraph/hubble:latest` | Hubble image, selected independently of `HUGEGRAPH_VERSION` |
 | `HUBBLE_PULL_POLICY` | `missing` | Hubble image `pull_policy` |
 | `HUBBLE_PUBLISH_HOST` | `127.0.0.1` | Host interface for publishing Hubble port `8088` |
@@ -347,7 +356,7 @@ Standalone publishes only `8080` and `8088`; minimal HStore publishes `8620` (PD
 5. **Unexpected retained data**: `docker compose down` keeps named volumes. To delete topology data too, use `docker compose down -v`.
 
 6. **`Permission denied` after upgrading to master-built images**: PD, Store and Server images built from current master run as the non-root user
-   `hugegraph`, UID/GID `10001`. Volumes written by older images, which ran as root, stay owned by root. Stop with `docker compose down` (not `down -v`),
+   `hugegraph` by default, with UID/GID `10001` as Dockerfile build-argument defaults that can be overridden at build time. Volumes written by older images, which ran as root, stay owned by root. Stop with `docker compose down` (not `down -v`),
    change the owner of each data volume once, then start again:
 
    ```bash
@@ -379,22 +388,22 @@ A restart or Compose recreate retains its volume, but `docker compose down` leav
 Prefer a named volume or bind mount. If removing an old anonymous volume, record its name with `docker inspect` before `down`,
 then remove that specific volume with `docker volume rm <name>`; a later `down -v` cannot identify the detached volume.
 
-**Give each Kubernetes Pod a log location.** Mount an `emptyDir` or PVC at `/hugegraph-server/logs`; the current Helm chart does not add one.
-Use a separate volume per Pod, or separate directories on a shared volume, because log file names are fixed.
-For shared directories, `subPathExpr: $(POD_NAME)` requires `POD_NAME` from the Downward API's `metadata.name`;
-the chart supplies neither setting. Sharing across nodes also requires a storage access mode that supports it, typically `ReadWriteMany`.
-A `ReadWriteOnce` claim permits read-write mounts from one node, so otherwise use one PVC per Pod.
-
-**Budget for dumps and restarts.** A dump can be as large as the JVM heap, and repeated failures leave multiple launch directories.
-Size storage for the dumps you retain; respect `ephemeral-storage` and `emptyDir.sizeLimit`, and avoid memory-backed `emptyDir`.
-Eviction removes `emptyDir` and its diagnostics. Allow enough liveness-probe and termination time for a dump to finish, or it may be truncated.
-
-To disable dumps for Server and child JVMs, set `JAVA_TOOL_OPTIONS=-XX:-HeapDumpOnOutOfMemoryError` inside the container environment:
-use `docker run -e`, Compose `environment:` or Kubernetes `env`. Exporting it only in the host shell is insufficient;
-the shipped Compose files do not forward it automatically. This preserves the image's default `JAVA_OPTS`.
-Setting the flag in `JAVA_OPTS` changes only Server and replaces its defaults, so retain the required container-memory options.
-
-> [!DETAILS]- Probe timing and cleanup
+> [!DETAILS]- Kubernetes log volumes, heap dumps, and probe cleanup
+>
+> **Give each Kubernetes Pod a log location.** Mount an `emptyDir` or PVC at `/hugegraph-server/logs`; the current Helm chart does not add one.
+> Use a separate volume per Pod, or separate directories on a shared volume, because log file names are fixed.
+> For shared directories, `subPathExpr: $(POD_NAME)` requires `POD_NAME` from the Downward API's `metadata.name`;
+> the chart supplies neither setting. Sharing across nodes also requires a storage access mode that supports it, typically `ReadWriteMany`.
+> A `ReadWriteOnce` claim permits read-write mounts from one node, so otherwise use one PVC per Pod.
+>
+> **Budget for dumps and restarts.** A dump can be as large as the JVM heap, and repeated failures leave multiple launch directories.
+> Size storage for the dumps you retain; respect `ephemeral-storage` and `emptyDir.sizeLimit`, and avoid memory-backed `emptyDir`.
+> Eviction removes `emptyDir` and its diagnostics. Allow enough liveness-probe and termination time for a dump to finish, or it may be truncated.
+>
+> To disable dumps for Server and child JVMs, set `JAVA_TOOL_OPTIONS=-XX:-HeapDumpOnOutOfMemoryError` inside the container environment:
+> use `docker run -e`, Compose `environment:` or Kubernetes `env`. Exporting it only in the host shell is insufficient;
+> the shipped Compose files do not forward it automatically. This preserves the image's default `JAVA_OPTS`.
+> Setting the flag in `JAVA_OPTS` changes only Server and replaces its defaults, so retain the required container-memory options.
 >
 > A failing liveness probe can restart a container after approximately
 > `(failureThreshold - 1) × periodSeconds + timeoutSeconds`, followed by up to `terminationGracePeriodSeconds` before termination.
@@ -403,6 +412,7 @@ Setting the flag in `JAVA_OPTS` changes only Server and replaces its defaults, s
 > The launcher does not delete `heapdump_*` directories: a child JVM may still use one after Server exits.
 > Remove an old directory only after all JVMs from that launch have exited; keep the newest one of a running Server.
 
+> [!NOTE]
 > **Version scope**: the paragraph above describes current master images. No 1.7.0 or older image sets
 > `STDOUT_MODE`, including the standalone `hugegraph/hugegraph:1.7.0` used above: `docker logs` shows only entrypoint output, and service logs stay in `logs/`
 > inside the container (`logs/hugegraph-server.log` for the Server).
@@ -455,6 +465,9 @@ All four master Docker images include `HEALTHCHECK`. `docker ps` displays health
 | `hugegraph/pd` | `GET /v1/health` | 8620 | Same as above |
 | `hugegraph/store` | `GET /v1/health` | 8520 | Same as above |
 
-Compose defines additional health checks, so `--wait` and `depends_on: condition: service_healthy` do not depend on image-level checks. Compose uses shorter startup periods (30–120 seconds depending on service and topology) and more retries.
+Compose defines additional health checks, so `--wait` and `depends_on: condition: service_healthy` do not depend on image-level checks.
+Compose uses more retries and different `start_period` values: `30s` for PD in minimal HStore; `60s` for standalone Server, minimal HStore
+Store and Server, and HA Server; and `120s` for HA PD and Store, longer than the images' `90s`.
 
-> **Note**: The cron-based `-m true` monitoring option in `start-hugegraph.sh` is for VM/bare-metal deployments. Docker images neither install nor use it; use built-in `HEALTHCHECK` and Docker restart policies.
+> [!NOTE]
+> The cron-based `-m true` monitoring option in `start-hugegraph.sh` is for VM/bare-metal deployments. Docker images neither install nor use it; use built-in `HEALTHCHECK` and Docker restart policies.

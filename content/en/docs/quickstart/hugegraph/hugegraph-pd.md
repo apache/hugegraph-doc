@@ -6,11 +6,13 @@ search_keywords: [HugeGraph PD, placement driver, cluster metadata]
 search_boost: 1.6
 ---
 
-### 1 HugeGraph-PD Overview
+## 1 HugeGraph-PD Overview
 
 HugeGraph-PD (Placement Driver) is the metadata management component of HugeGraph's distributed version, responsible for managing the distribution of graph data and coordinating storage nodes. It plays a central role in distributed HugeGraph, maintaining cluster status and coordinating HugeGraph-Store storage nodes.
 
 PD keeps cluster metadata in an embedded RocksDB store under `pd.data-path` and replicates it across PD nodes with Raft, so a 3-node or 5-node PD cluster keeps serving while a minority of nodes is down. On top of that it registers and activates Store nodes, allocates and rebalances partitions, tracks Store heartbeats, and answers service discovery queries from Store and Server.
+
+![Server, Store and admin connections to a PD Raft cluster and its metadata services](/images/docs/diagrams/pd-architecture-overview.png)
 
 PD listens on three ports:
 
@@ -20,16 +22,16 @@ PD listens on three ports:
 | REST | `8620` | `server.port` | Management, health checks, metrics |
 | Raft | `8610` | `raft.address` | The other PD nodes only |
 
-### 2 Prerequisites
+## 2 Prerequisites
 
-#### 2.1 Requirements
+### 2.1 Requirements
 
 - Operating System: Linux or macOS (Windows has not been fully tested)
 - Java version: Java 17 for HugeGraph 1.8.0+ (the Maven build accepts only JDK 17;
   the start script rejects older runtimes; 1.7.0 is the last release supporting Java 11)
 - Maven version: ≥ 3.6.3 (for building from source)
 
-### 3 Deployment
+## 3 Deployment
 
 Choose a deployment method for the HugeGraph-PD component:
 
@@ -38,7 +40,7 @@ Choose a deployment method for the HugeGraph-PD component:
 - [Docker deployment](#33-docker-deployment) — Run containerized PD for local trials or cluster testing.
 {.cards}
 
-#### 3.1 Download the tar package
+### 3.1 Download the tar package
 
 Apache downloads currently provide the complete 1.7.0 binary bundle containing PD, Store, and Server, without a separate PD binary. Verify version, signatures, and SHA512 on the [official download page](https://hugegraph.apache.org/docs/download/download/). This historical incubating release retains `incubating` in archive and extracted directory names:
 
@@ -49,7 +51,7 @@ tar zxf apache-hugegraph-incubating-1.7.0.tar.gz
 cd apache-hugegraph-incubating-1.7.0/apache-hugegraph-pd-incubating-1.7.0
 ```
 
-#### 3.2 Compile from source
+### 3.2 Compile from source
 
 1. **Clone the source code:**
 
@@ -73,9 +75,20 @@ cd apache-hugegraph-incubating-1.7.0/apache-hugegraph-pd-incubating-1.7.0
    ```
 {.steps}
 
-The unpacked distribution contains just three directories: `bin` (start and stop scripts), `conf` (`application.yml`, `application.yml.template`, `log4j2.xml`, `verify-license.json`) and `lib` (the `hg-pd-service` jar).
+The extracted distribution contains three subdirectories:
 
-#### 3.3 Docker Deployment
+```filetree {title="HugeGraph-PD distribution" wrap=true}
+apache-hugegraph-pd-*/
+  bin/ # Startup, shutdown, and helper scripts
+  conf/ # Configuration files
+    application.yml # Main runtime configuration
+    application.yml.template # Template (not read by the startup script)
+    log4j2.xml # Logging configuration
+    verify-license.json # Bundled verification file
+  lib/ # hg-pd-service and dependency JARs
+```
+
+### 3.3 Docker Deployment
 
 `HG_PD_*` mappings and `/v1/ready` are features of current master; the Server `1.7.0` source tag lacks these Docker mappings and readiness API. The following examples require images built from current master and tagged `local`. For release 1.7.0 assets, use bundled configuration and version-specific instructions:
 
@@ -115,9 +128,9 @@ docker run -d \
 | `HG_PD_GRPC_PORT` | No | `8686` | `grpc.port` | gRPC service port. |
 | `HG_PD_REST_PORT` | No | `8620` | `server.port` | REST API port. |
 | `HG_PD_DATA_PATH` | No | `/hugegraph-pd/pd_data` | `pd.data-path` | Metadata path. |
-| `HG_PD_INITIAL_STORE_COUNT` | No | `1` | `pd.initial-store-count` | Minimum Store count needed for cluster availability. |
+| `HG_PD_INITIAL_STORE_COUNT` | No | `1` | `pd.initial-store-count` | Number of eligible Stores required for initialization when no shard groups exist; runtime availability and replica placement also depend on `partition.default-shard-count` and `pd.min-store-count`. |
 | `HG_PD_ACTUATOR_EXPOSURE` | No | `health,metrics,prometheus` | `management.endpoints.web.exposure.include` | Public Actuator endpoint allowlist; `*` is forbidden. |
-{.td-table--wide}
+{.wide .expand}
 
 The master entrypoint requires all five mandatory variables, builds `SPRING_APPLICATION_JSON` overrides, then starts PD. Other settings come from image `conf/application.yml`; `JAVA_OPTS` is passed to the JVM. Deprecated `GRPC_HOST`, `RAFT_ADDRESS`, `RAFT_PEERS`, and `PD_INITIAL_STORE_LIST` remain supported with warnings.
 
@@ -126,11 +139,11 @@ Docker `HEALTHCHECK` polls `/v1/health` every 15 seconds, confirming only REST l
 See the [Store Docker section](./hugegraph-hstore.md#33-docker-deployment) and [docker/README.md](https://github.com/apache/hugegraph/blob/master/docker/README.md) for master Compose and the minimal topology. When starting the full topology with Hubble, first generate the untracked Hubble configuration described in that README.
 
 
-### 4 Configuration
+## 4 Configuration
 
 PD startup reads installation `conf/application.yml`. Match this file to the installed version: [1.7.0 configuration](https://github.com/apache/hugegraph/blob/1.7.0/hugegraph-pd/hg-pd-dist/src/assembly/static/conf/application.yml) or [master configuration](https://github.com/apache/hugegraph/blob/master/hugegraph-pd/hg-pd-dist/src/assembly/static/conf/application.yml). Master leaves `auth.secret-key` empty, causing protected REST calls to be rejected until configured. Startup does not read `application.yml.template`.
 
-#### 4.1 Configuration Reference
+### 4.1 Configuration Reference
 
 These tables list master configuration values and code defaults. See the [PDConfig implementation](https://github.com/apache/hugegraph/blob/master/hugegraph-pd/hg-pd-core/src/main/java/org/apache/hugegraph/pd/config/PDConfig.java) for Raft timeouts. Use the original tagged configuration with 1.7.0 binaries and [master configuration](https://github.com/apache/hugegraph/blob/master/hugegraph-pd/hg-pd-dist/src/assembly/static/conf/application.yml) with master builds. Differences from 1.7.0 are noted below.
 
@@ -173,7 +186,12 @@ install-snapshot timeout, and id allocation runs no ReadIndex wait.
 | `pd.min-store-count` | not set | `0` | First-bootstrap seed for the persisted placement/drain floor. Existing PD configuration takes precedence; `0` adds no floor beyond the desired replica count. |
 | `pd.initial-store-list` | `127.0.0.1:8500` | empty | Comma separated Store gRPC addresses (`ip:port`) that are activated automatically when they register. An entry may also carry a group id as `store_address/group_id`. |
 | `pd.cluster_id` | not set | `1` | Cluster id, used to keep separate PD clusters apart. |
+| `pd.server-cluster` | `hg` | `hg` | Metadata namespace used for Server graph-space storage quotas. Must match `cluster` in Server `rest-server.properties`; Server defaults to `hg-test`, so set this to `hg-test` when using that default. This differs from numeric `pd.cluster_id`; changing it does not migrate existing metadata or change Server configuration. |
 {.fields}
+
+> [!IMPORTANT]
+> **Align the cluster name for graph-space storage quotas:** PD defaults to `pd.server-cluster: hg`, while Server defaults to `cluster=hg-test`.
+> When validating storage quotas with the Server default, set `pd.server-cluster: hg-test` in every PD node's `conf/application.yml`.
 
 Before any shard group exists, bootstrap requires enough eligible `Up` Stores for the initial count, desired replica count and persisted placement
 floor. Set the initial Store count and shard replica count independently; changing one does not change the other.
@@ -233,7 +251,7 @@ initial partitions = store count * partition.store-max-shard-count / partition.d
 | `job.uninterruptibleThreadPool.queue` | unbounded | Queue capacity of that pool. |
 {.fields}
 
-#### 4.2 Single-node configuration
+### 4.2 Single-node configuration
 
 For master-built distributions, start with `conf/application.yml`, adjust per-node gRPC/Raft addresses and data paths, and set `auth.secret-key`. The following values are for development and testing. One PD node provides no majority fault tolerance; `partition.default-shard-count: 1` means one replica per partition.
 
@@ -258,13 +276,11 @@ auth:
 
 Generate a deployment secret with `openssl rand -hex 24`; Docker supplies it through `HG_PD_AUTH_SECRET_KEY`. See REST API authentication for the different 1.7.0 behavior.
 
-#### 4.3 Three-node cluster configuration
+### 4.3 Three-node cluster configuration
 
 For a production cluster run 3 or 5 PD nodes, an odd number so Raft always has a quorum. A 3-node cluster tolerates one node failure. `raft.peers-list` must list every node and must be byte-for-byte identical on all of them, while `grpc.host` and `raft.address` differ per node.
 
-Node 1 (`192.168.1.10`):
-
-```yaml
+```yaml {tab="Node 1 (192.168.1.10)"}
 grpc:
   host: 192.168.1.10
   port: 8686
@@ -281,53 +297,73 @@ partition:
   default-shard-count: 3
 ```
 
-Node 2 (`192.168.1.11`) and node 3 (`192.168.1.12`) use the same file with `grpc.host` and `raft.address` changed to their own address:
-
-```yaml
-# Node 2
+```yaml {tab="Node 2 (192.168.1.11)"}
 grpc:
   host: 192.168.1.11
+  port: 8686
+server:
+  port: 8620
 raft:
   address: 192.168.1.11:8610
   peers-list: 192.168.1.10:8610,192.168.1.11:8610,192.168.1.12:8610
+pd:
+  data-path: /data/pd
+  initial-store-count: 3
+  initial-store-list: 192.168.1.20:8500,192.168.1.21:8500,192.168.1.22:8500
+partition:
+  default-shard-count: 3
+```
 
-# Node 3
+```yaml {tab="Node 3 (192.168.1.12)"}
 grpc:
   host: 192.168.1.12
+  port: 8686
+server:
+  port: 8620
 raft:
   address: 192.168.1.12:8610
   peers-list: 192.168.1.10:8610,192.168.1.11:8610,192.168.1.12:8610
+pd:
+  data-path: /data/pd
+  initial-store-count: 3
+  initial-store-list: 192.168.1.20:8500,192.168.1.21:8500,192.168.1.22:8500
+partition:
+  default-shard-count: 3
+```
+
+```yaml {tab="Docker environment variables"}
+# Give each PD service its own environment mapping to avoid duplicate YAML keys
+# Share the same secret across PD nodes; inject it from private environment variables
+x-pd-env: &pd-env
+  HG_PD_AUTH_SECRET_KEY: ${HG_PD_AUTH_SECRET_KEY:?set HG_PD_AUTH_SECRET_KEY}
+  HG_PD_RAFT_PEERS_LIST: pd0:8610,pd1:8610,pd2:8610
+  HG_PD_INITIAL_STORE_LIST: store0:8500,store1:8500,store2:8500
+  HG_PD_INITIAL_STORE_COUNT: 3
+  JAVA_OPTS: "-Dpartition.default-shard-count=3"
+
+services:
+  pd0:
+    environment:
+      <<: *pd-env
+      HG_PD_GRPC_HOST: pd0
+      HG_PD_RAFT_ADDRESS: pd0:8610
+  pd1:
+    environment:
+      <<: *pd-env
+      HG_PD_GRPC_HOST: pd1
+      HG_PD_RAFT_ADDRESS: pd1:8610
+  pd2:
+    environment:
+      <<: *pd-env
+      HG_PD_GRPC_HOST: pd2
+      HG_PD_RAFT_ADDRESS: pd2:8610
 ```
 
 To put all three PD nodes on one machine for testing, give each node its own `pd.data-path` and its own ports, for example raft `8610/8611/8612`, gRPC `8686/8687/8688` and REST `8620/8621/8622`.
 
-In Docker bridge networking the same configuration comes from environment variables and uses container hostnames instead of IP addresses:
+## 5 Start and Stop
 
-```yaml
-# Share the same secret across PD nodes; inject it from private environment variables
-HG_PD_AUTH_SECRET_KEY: ${HG_PD_AUTH_SECRET_KEY:?set HG_PD_AUTH_SECRET_KEY}
-
-# pd0
-HG_PD_GRPC_HOST: pd0
-HG_PD_RAFT_ADDRESS: pd0:8610
-HG_PD_RAFT_PEERS_LIST: pd0:8610,pd1:8610,pd2:8610
-HG_PD_INITIAL_STORE_LIST: store0:8500,store1:8500,store2:8500
-HG_PD_INITIAL_STORE_COUNT: 3
-
-# pd1
-HG_PD_GRPC_HOST: pd1
-HG_PD_RAFT_ADDRESS: pd1:8610
-HG_PD_RAFT_PEERS_LIST: pd0:8610,pd1:8610,pd2:8610
-
-# pd2
-HG_PD_GRPC_HOST: pd2
-HG_PD_RAFT_ADDRESS: pd2:8610
-HG_PD_RAFT_PEERS_LIST: pd0:8610,pd1:8610,pd2:8610
-```
-
-### 5 Start and Stop
-
-#### 5.1 Start PD
+### 5.1 Start PD
 
 In the PD installation directory, execute:
 
@@ -352,6 +388,7 @@ Supported flags, with GC version limits noted below:
 | `-g` | See version limits below | not set | Select the garbage collector. Unsupported values abort startup. |
 | `-j` | JVM options | empty | Extra JVM options, for example `-j "-Xmx8g -Xms8g"`. |
 | `-y` | `true`, `false` | `false` | Attach the OpenTelemetry Java agent. The agent is downloaded into `plugins/` on first use, its MD5 is verified, and traces are exported over gRPC to `http://127.0.0.1:4317`. |
+{.wide}
 
 Master builds accept `g1`, `G1`, `zgc` and `ZGC`.
 The downloaded 1.7.0 launcher accepts only `zgc` or `ZGC` as explicit choices; `-g g1`, `-g G1` and other values abort startup.
@@ -372,7 +409,7 @@ YYYY-mm-dd xx:xx:xx [main] [INFO] o.a.h.p.b.HugePDServer - Started HugePDServer 
 
 The process id is written to `bin/pid`.
 
-#### 5.2 Stop PD
+### 5.2 Stop PD
 
 In the PD installation directory, execute:
 
@@ -382,44 +419,31 @@ In the PD installation directory, execute:
 
 The script reads `bin/pid`, sends the process a termination signal, waits up to 30 seconds for it to exit, and removes the pid file. If `bin/pid` is missing it reports that and exits successfully.
 
-### 6 Startup Order in a Distributed Cluster
+## 6 Startup Order in a Distributed Cluster
 
 Start the components in this order:
 
 1. **All PD nodes.** Form the Raft group and elect a leader. Check `GET /v1/ready` on each node; start Store only after HTTP `200` with `ready:true`. `/v1/health` checks REST listener liveness only.
-2. **All Store nodes.** Register with PD; wait for `/v1/stores` to show every target Store as `Up`.
-3. **All Server nodes.** Start after PD and Store are ready.
-
-```mermaid
-sequenceDiagram
-    participant Operator
-    participant PD
-    participant Store
-    participant Server
-    Operator->>PD: GET /v1/ready (check each PD)
-    PD-->>Operator: HTTP 200 and ready=true
-    Operator->>Store: Start Store
-    Store->>PD: gRPC registration and heartbeat
-    Operator->>PD: GET /v1/stores (Basic authentication)
-    PD-->>Operator: Every target Store is Up
-    Operator->>Server: Start Server
-    Server->>PD: gRPC partitions and discovery
-    Server->>Store: gRPC graph data access
-```
+2. **All Store nodes.** Register with PD over gRPC; PD automatically activates Stores listed in `pd.initial-store-list`.
+   Wait for `/v1/stores` to show every Store as `Up`.
+3. **All Server nodes.** Read `pd.peers`; partition allocation depends on PD reporting at least one live Store.
+{.steps}
 
 Master Compose waits on PD `/v1/health` through Store `depends_on: condition: service_healthy`, and on Store REST liveness before Server. Server also polls PD `/v1/stores` for an `Up` Store before starting. Therefore, `docker compose up --wait` does not replace PD Raft readiness and Store registration checks.
 
 PD is also the last component to stop: shut down Server, then Store, then PD.
 
-### 7 Verification
+## 7 Verification
 
-#### 7.1 REST API Authentication
+### 7.1 REST API Authentication
 
-Current master requires HTTP Basic `Authorization` for all PD REST paths except `/actuator/*`, `/v1/health`, `/v1/ready`, and `/v1/prom/targets/*`. Username must be `hg`, `store`, `hubble`, or `vermeer`, and password must equal `auth.secret-key`. A missing secret or wrong password returns HTTP `401`. Query Stores using the same secret configured at PD startup:
+Current master requires HTTP Basic `Authorization` for all PD REST paths except `/actuator/*`, `/v1/health`, `/v1/ready`, and `/v1/prom/targets/*`. Username must be `hg`, `store`, `hubble`, or `vermeer`, and password must equal `auth.secret-key`. A missing secret or wrong password returns HTTP `401`:
 
 ```json
 {"status": -1, "error": "Unauthorized"}
 ```
+
+Query Stores using the same secret configured at PD startup:
 
 ```bash
 curl -u "store:${HG_PD_AUTH_SECRET_KEY:?Set the PD deployment secret first}" \
@@ -433,7 +457,7 @@ curl -u "store:${HG_PD_AUTH_SECRET_KEY:?Set the PD deployment secret first}" \
 >
 > Enable [Server authentication and authorization](/docs/config/config-authentication/), an IP allowlist, and minimum graph API permissions; retain and protect Server `audit-*.log`. These controls do not protect PD. Master PD REST uses `auth.secret-key`, whereas 1.7.0 checks usernames only. Keep `raft.ip-whitelist.enabled` enabled for configured peers and restrict PD REST/gRPC to trusted networks. Unauthenticated `/v1/health`, `/v1/ready`, and Actuator probes require network restrictions too. Protect master PD audit logs at `logs/audit-hugegraph-pd.log`.
 
-#### 7.2 Health Checks
+### 7.2 Health Checks
 
 Unauthenticated `GET /v1/health` returns `200` with an empty body, confirming only PD REST listener startup:
 
@@ -454,7 +478,7 @@ curl -i http://localhost:8620/v1/ready
 ```
 
 
-#### 7.3 Cluster and member status
+### 7.3 Cluster and member status
 
 Check the PD members and which node is the Raft leader:
 
@@ -467,7 +491,7 @@ The response carries `pdList`, the elected `pdLeader`, `numOfService`, `numOfNor
 
 `GET /v1/cluster` returns the same member list together with the Store list, graph list and overall cluster state, and `GET /` returns a short summary (leader address, cluster state, member count, store count, graph count, partition count).
 
-#### 7.4 Store status
+### 7.4 Store status
 
 You can also verify Store node status through the PD API:
 
@@ -478,45 +502,47 @@ curl -u "store:${HG_PD_AUTH_SECRET_KEY:?Set the PD deployment secret first}" \
 
 If the response shows `state` as `Up`, the corresponding Store node is running normally. The example below shows a single Store node. In a healthy 3-node deployment, the `storeId` list should contain three IDs, and `stateCountMap.Up`, `numOfService`, and `numOfNormalService` should all be `3`.
 
-```javascript
-{
-  "message": "OK",
-  "data": {
-    "stores": [
-      {
-        "storeId": 8319292642220586694,
-        "address": "127.0.0.1:8500",
-        "raftAddress": "127.0.0.1:8510",
-        "version": "",
-        "state": "Up",
-        "deployPath": "/Users/{your_user_name}/hugegraph/apache-hugegraph-incubating-1.7.0/apache-hugegraph-store-incubating-1.7.0/lib/hg-store-node-1.7.0.jar",
-        "dataPath": "./storage",
-        "startTimeStamp": 1754027127969,
-        "registedTimeStamp": 1754027127969,
-        "lastHeartBeat": 1754027909444,
-        "capacity": 494384795648,
-        "available": 346535829504,
-        "partitionCount": 0,
-        "graphSize": 0,
-        "keyCount": 0,
-        "leaderCount": 0,
-        "serviceName": "127.0.0.1:8500-store",
-        "serviceVersion": "",
-        "serviceCreatedTimeStamp": 1754027127000,
-        "partitions": []
-      }
-    ],
-    "stateCountMap": {
-      "Up": 1
-    },
-    "numOfService": 1,
-    "numOfNormalService": 1
-  },
-  "status": 0
-}
-```
+> [!DETAILS]- Store status response
+>
+> ```json
+> {
+>   "message": "OK",
+>   "data": {
+>     "stores": [
+>       {
+>         "storeId": 8319292642220586694,
+>         "address": "127.0.0.1:8500",
+>         "raftAddress": "127.0.0.1:8510",
+>         "version": "",
+>         "state": "Up",
+>         "deployPath": "/Users/{your_user_name}/hugegraph/apache-hugegraph-incubating-1.7.0/apache-hugegraph-store-incubating-1.7.0/lib/hg-store-node-1.7.0.jar",
+>         "dataPath": "./storage",
+>         "startTimeStamp": 1754027127969,
+>         "registedTimeStamp": 1754027127969,
+>         "lastHeartBeat": 1754027909444,
+>         "capacity": 494384795648,
+>         "available": 346535829504,
+>         "partitionCount": 0,
+>         "graphSize": 0,
+>         "keyCount": 0,
+>         "leaderCount": 0,
+>         "serviceName": "127.0.0.1:8500-store",
+>         "serviceVersion": "",
+>         "serviceCreatedTimeStamp": 1754027127000,
+>         "partitions": []
+>       }
+>     ],
+>     "stateCountMap": {
+>       "Up": 1
+>     },
+>     "numOfService": 1,
+>     "numOfNormalService": 1
+>   },
+>   "status": 0
+> }
+> ```
 
-#### 7.5 Other REST endpoints
+### 7.5 Other REST endpoints
 
 All paths below are relative to `http://<pd-host>:8620` and need the Basic header from section 7.1 unless noted.
 
@@ -570,6 +596,7 @@ All paths below are relative to `http://<pd-host>:8620` and need the Basic heade
 | `GET /actuator/health` | Spring Boot health, no authentication required |
 | `GET /actuator/metrics` | Spring Boot metrics, no authentication required |
 | `GET /actuator/prometheus` | Prometheus scrape endpoint, no authentication required |
+{.wide .expand}
 
 The two `log` endpoints take a time range as `{"startTime": "...", "endTime": "..."}`; `yyyy-MM-dd HH:mm:ss` and `yyyy-MM-dd` are among the accepted formats.
 
@@ -588,7 +615,7 @@ It also exposes Raft membership gauges for monitoring and alerting on quorum los
 
 In versions after 1.7.0, PD also exports, for each registered store, `hg_store_state{store="<id>",state="<state>"}`, which is `1` for the store's current state (`Unknown`, `Pending`, `Up`, `Offline`, `Exiting` or `Tombstone`) and `0` for the others, and `hg_store_leader_count{store="<id>"}`, the number of shard groups whose leader is on that store. A rebuilt Store reports `0` leaders until leadership moves back to it. Every PD member reads the same replicated metadata, so select one instance before aggregating these series.
 
-#### 7.6 Store Decommissioning and Drain Lifecycle
+### 7.6 Store Decommissioning and Drain Lifecycle
 
 Retire a Store through `Exiting` while it keeps serving the replicas being migrated. Migration can still cause request errors or timeouts;
 keep the source running until the retirement checks below are complete.
@@ -600,8 +627,8 @@ keep the source running until the retirement checks below are complete.
    - Partition Migration: PD schedules background tasks to migrate all shard replicas off the draining store to other eligible active Stores.
    - `Tombstone`: The Store is permanently retired. Once marked `Tombstone`, management updates cannot return the Store to an active state.
 
-2. **Draining Invocation**:
-   Initiate store draining via:
+2. **Draining Invocation**: Initiate store draining via:
+
    ```bash
    curl -X POST http://<pd-host>:8620/v1/store/{storeId} \
      -H "Authorization: Basic <credentials>" \
@@ -621,6 +648,7 @@ keep the source running until the retirement checks below are complete.
      membership, complete replicas, and fresh heartbeats.
    - **Re-registration Intent Preservation**: Re-registering an `Exiting` Store (e.g. after process restart) preserves the `Exiting` intent even if
      its address is in `pd.initial-store-list`.
+{.steps}
 
 A successful state-update response does not prove migration is complete. For restart recovery and learner catch-up checks, see
 [Store recovery](/docs/quickstart/hugegraph/hugegraph-hstore/#store-recovery).

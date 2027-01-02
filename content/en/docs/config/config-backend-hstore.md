@@ -9,7 +9,7 @@ search_keywords:
   - hstore.partition_count
 ---
 
-### 1 Overview
+## 1 Overview
 
 `hstore` is the distributed storage backend of HugeGraph. When a graph uses it, HugeGraph-Server keeps no
 graph data on its own disk. Two other processes do that work:
@@ -37,8 +37,9 @@ backend type:
 | Auth manager          | `StandardAuthManagerV2`                                                 | `StandardAuthManager`         |
 | Backend version check | Reads the graph store                                                   | Reads the system store        |
 | `init-store.sh`       | Skips the graph, PD and Store already own the metadata                  | Creates the local store       |
+{.wide}
 
-### 2 Prerequisites
+## 2 Prerequisites
 
 `hstore` is not self contained. A PD cluster and at least one Store node must be running before Server opens
 an `hstore` graph, and they have to be started in this order:
@@ -58,13 +59,18 @@ Default ports the Server side needs to know about:
 
 `pd.peers` on the Server side points at the PD **gRPC** port, not the REST port.
 
+> [!NOTE]
+> **PD and Store Raft defaults:** Store defaults to `raft.snapshotInterval: 1800` seconds; PD defaults to
+> `raft.snapshotInterval: 300` seconds. PD also provides `raft.rpc-timeout: 10000` ms,
+> `raft.rpc-connect-timeout: 1000` ms and `raft.rpc-install-snapshot-timeout: 0` (which uses `raft.rpc-timeout`).
+
 For installing and configuring the other two processes, see
 [Install/Build HugeGraph-PD](/docs/quickstart/hugegraph/hugegraph-pd/) and
 [Install/Build HugeGraph-Store](/docs/quickstart/hugegraph/hugegraph-hstore/).
 
-### 3 Selecting the hstore backend
+## 3 Selecting the hstore backend
 
-#### 3.1 Graph configuration file
+### 3.1 Graph configuration file
 
 Set the backend in the graph properties file, for example `conf/graphs/hugegraph.properties`:
 
@@ -93,7 +99,7 @@ If the graph file does not contain `pd.peers`, Server copies the value from `res
 graph config while loading the graph, provided that `usePD` is true or the backend is `hstore`. Writing the
 key explicitly in the graph file is still the clearer option.
 
-#### 3.2 rest-server.properties
+### 3.2 rest-server.properties
 
 ```ini
 # use pd
@@ -109,7 +115,7 @@ It is a separate switch from the graph level `backend=hstore`: a graph can use `
 its default of `false`, and Server then never opens the PD backed metadata path. The distribution's own test
 startup script sets it whenever the backend is `hstore`.
 
-#### 3.3 The shipped template
+### 3.3 The shipped template
 
 The distribution ships a ready made graph file for this backend at
 `conf/graphs/hstore.properties.template`. It matches `hugegraph.properties` except that it sets
@@ -122,17 +128,17 @@ A locally built distribution has the `hstore` provider compiled in by default. T
 profile narrows the compiled backend list to `rocksdb`, and a distribution built that way rejects
 `backend=hstore` with `Not exists BackendStoreProvider: hstore` after the provider factory check.
 
-### 4 hstore config options
+## 4 hstore config options
 
 These are the only keys in the `hstore` config space. They belong in the graph properties file.
 
 | config option          | default value | description                                                   |
 |------------------------|---------------|---------------------------------------------------------------|
 | hstore.partition_count | 0             | Number of partitions, which PD controls partitions based on.   |
-| hstore.shard_count     | 0             | Number of copies, which PD controls partition copies based on. |
-{.td-table--wide}
+| hstore.shard_count     | 0             | Server does not read this option. PD controls replicas via `partition.default-shard-count` in `application.yml`. |
+{.fields}
 
-#### 4.1 hstore.partition_count
+### 4.1 hstore.partition_count
 
 Server sends this number to PD once per graph store, the first time the store is opened, together with the
 graph name. A negative value is rejected at that point with
@@ -149,18 +155,18 @@ How PD reads the number:
 The number is applied when the store is first registered with PD, so changing it later in the properties file
 does not repartition an existing graph.
 
-#### 4.2 hstore.shard_count
+### 4.2 hstore.shard_count
 
 `hstore.shard_count` is declared in the `hstore` config space and is accepted in the properties file, but no
 code on the Server side reads it in this release: `hstore.partition_count` is the only one of the two the
 adapter reads. The replica count in effect is the one PD is configured with,
 `partition.default-shard-count` in PD's `application.yml`.
 
-### 5 Other options that only apply in hstore mode
+## 5 Other options that only apply in hstore mode
 
 These keys live in the shared `rest-server.properties` and graph properties files, but only take effect, or
 only change behavior, when PD and the `hstore` backend are in use. The source column gives the file and line
-in the checked Server master commit `2f827d6` where the option is declared.
+in an earlier Server snapshot (`2f827d6`); line numbers may have changed on the current main branch.
 
 | config option                | file                   | default        | why it matters with hstore                                                                   | source                       |
 |------------------------------|------------------------|----------------|----------------------------------------------------------------------------------------------|------------------------------|
@@ -172,7 +178,12 @@ in the checked Server master commit `2f827d6` where the option is declared.
 | graph.load_from_local_config | rest-server.properties | false | Controls constructor preloading. Application initialization still scans and attempts to load local configurations, so `false` does not block local loading. Restart Server to apply graph configuration changes. | `ServerOptions.java:366-372` |
 | auth.graph_store             | rest-server.properties | hugegraph      | The graph that holds auth data, checked against the `hstore` backend when init-store is off   | `ServerOptions.java:602-609` |
 | graphspace                   | {graph}.properties     | DEFAULT        | First segment of the graph name PD sees                                                       | `CoreOptions.java:679-685`   |
-{.td-table--wide}
+{.wide .expand}
+
+> [!IMPORTANT]
+> **Align the PD metadata namespace (`hg` vs `hg-test`):** Store and graph `pd.cluster` default to `hg`, while Server
+> `rest-server.properties` defaults `cluster` to `hg-test`. With `usePD=true`, Server `cluster` determines the metadata namespace;
+> with `usePD=false`, the first HStore graph opened binds it using its `pd.cluster`. Match the effective Server value to Store `pd.cluster`.
 
 `init-store.sh` never initializes an `hstore` graph. On the enabled path it scans `conf/graphs` and skips
 every graph whose backend is `hstore`. If you turn the whole step off with `init_store.enabled=false`, it
@@ -180,7 +191,7 @@ validates instead that the admin account can still be created on the PD startup 
 the auth graph has to exist locally with backend `hstore`, and `auth.admin_pa` has to be set to an explicit
 non-empty value. Otherwise startup fails rather than handing out the public default password.
 
-### 6 How the Server finds the stores
+## 6 How the Server finds the stores
 
 The adapter builds its clients once per process, on the first `hstore` graph it opens:
 
@@ -205,7 +216,7 @@ the store client's node manager. That partitioner is the whole of the routing lo
 Because the store list comes from PD rather than from configuration, a store node is added or removed by
 starting or stopping it against the same PD cluster. No Server side config change is needed.
 
-### 7 Backend capabilities
+## 7 Backend capabilities
 
 `hstore` does not support every query form the local backends do. The differences visible to a user:
 
@@ -232,11 +243,12 @@ starting or stopping it against the same PD cluster. No Server side config chang
 | Number type                | no        |
 | Aggregate property         | no        |
 | TTL                        | no        |
+{.wide .expand}
 
 Sorting by input ids is off because multi node batch scans group the input keys by store and lose the global
 order. Vertex and edge property updates are off because the properties are stored in a single cell.
 
-### 8 Verification
+## 8 Verification
 
 Once the Server is up, the backend metrics endpoint reports the number of stores that PD currently considers
 active:
@@ -249,7 +261,7 @@ The `nodes` value in the response is the count of active stores PD returns. A `n
 Server reached PD but PD has no store in state `Up`, which usually means the Store nodes have not registered
 yet, or registered as `Pending` because they are not in PD's `pd.initial-store-list`.
 
-### 9 Legacy GraphID upgrade preflight
+## 9 Legacy GraphID upgrade preflight
 
 Some 1.7 Store batch PUT/MERGE writes used the reserved `0xFFFE` prefix when a graph had no GraphID mapping. Current 1.8 Store allocates a real ID (including
 during Raft replay) without moving old rows, so reads can miss legacy data. Downgrading the JAR cannot undo a persisted mapping. Only some 1.7 databases need
@@ -276,16 +288,16 @@ does not convert data or enable rolling upgrades. The converter stops after stag
 | Populated voter missing registration | Stop at missing-owner output; use `--pd` only when all historical and cold-PD placement rules below hold. |
 | Uncertain or ineligible source | Stop. Preserve originals for shared/unknown ownership, competing registrations, mixed rows, post-snapshot writes, partial upgrades, missing voters, or incomplete data. |
 
-#### Ownership, `usePD`, and pre-shutdown safety
+### Ownership, `usePD`, and pre-shutdown safety
 
 Control-plane PD always manages HStore cluster metadata, placement, and Raft voters. Server `usePD` (`rest-server.properties`, default `false`) controls
 whether Server loads metadata, graph configs, and its internal system graph from PD at startup. It does not disable PD or Store replication, and `usePD=true`
 does not imply competing registrations by itself. Changing the flag cannot prove ownership.
 The converter refuses a partition DB registered to both the system and a business graph.
 
-Before requesting snapshots, preserve writer and deletion history, including deleted graphs and system graphs such as `DEFAULT/~sys_graph/g`. A new
-snapshot can discard older log evidence. Confirm one historical owner and its full backend name (for example `DEFAULT/hugegraph/g`). If uncertain, stop.
-Fence clients, stop writers, disable automatic restarts, record the read baseline, paths and voters, then stop Server. With 1.7 PD and all voters healthy,
+Fence clients, stop writers, and disable automatic restarts. Before requesting snapshots, preserve writer and deletion history, including deleted graphs and
+system graphs such as `DEFAULT/~sys_graph/g`. A new snapshot can discard older log evidence. Confirm one historical owner and its full backend name
+(for example `DEFAULT/hugegraph/g`). If uncertain, stop. Record the read baseline, paths and voters, then stop Server. With 1.7 PD and all voters healthy,
 request snapshots on every voter. Where enabled, `curl -fsS http://127.0.0.1:8520/test/snapshot` is asynchronous. Wait for publication and compare the
 index, term and voters for each partition.
 Stop all Stores. Verify every Store JVM has exited, even if the shutdown script reported success. Then stop PD. Keep a matching immutable cold backup of
@@ -295,7 +307,7 @@ PD, Store volumes (data, WAL, Raft logs, snapshots), configs and binaries. Budge
 > If 1.8 has already opened the data, keep that state as evidence and stop. Do not boot an already-stopped 1.7 source or copy whose Raft tail is unverified—not
 > even to refresh snapshots or inspect pending deletions—because a post-snapshot `MERGE` may already be in the live DB and starting 1.7 can apply it again.
 
-#### Stock offline checker
+### Stock offline checker
 
 From the matching 1.8 Store package with Java 17, check every stopped Store using its original effective config and absolute data roots in their original order.
 Unlike the converter below, the checker accepts multiple comma-separated roots in one `--data-path` (`hgstore-metadata` is read under the first root); repeated
@@ -328,141 +340,147 @@ existing roots can return 0 DBs, 0 snapshots, exit 0).
 If exit 2 explicitly reports `Legacy GraphID 0xFFFE`, assess offline conversion below while stopped. Resolve any other errors first.
 Exit 0 alone cannot prove ownership, completeness or acceptance. Never combine prefixes.
 
-#### Offline conversion (`upgrade-graph-id.sh`)
+<span id="offline-conversion-upgrade-graph-idsh"></span>
 
-Run only on an unchanged, verified pre-upgrade 1.7 source with one proven owner, all voters present, matching completed snapshots, and no data entries past the
-snapshot. The converter requires Linux, Bash, Java 17, GNU coreutils, the Store OS account, ordinary RocksDB options, writable parent volumes on the same
-filesystem, and exactly one standard `storage` root per Store (`db`, `raft`, `hgstore-metadata`; no separate DB/Raft paths, multi-root Stores, symlinks, pending
-deletions, or Topling). A partition with legacy rows must have no mapped rows, GraphID mapping, allocator slot or cursor. For a different partition that
-already has an ID, confirm 1.7 allocated it before the first write.
+> [!DETAILS]- Offline conversion (`upgrade-graph-id.sh`)
+>
+> Run only on an unchanged, verified pre-upgrade 1.7 source with one proven owner, all voters present, matching completed snapshots, and no data entries past the
+> snapshot. The converter requires Linux, Bash, Java 17, GNU coreutils, the Store OS account, ordinary RocksDB options, writable parent volumes on the same
+> filesystem, and exactly one standard `storage` root per Store (`db`, `raft`, `hgstore-metadata`; no separate DB/Raft paths, multi-root Stores, symlinks, pending
+> deletions, or Topling). A partition with legacy rows must have no mapped rows, GraphID mapping, allocator slot or cursor. For a different partition that
+> already has an ID, confirm 1.7 allocated it before the first write.
+>
+> #### A. Co-mounted volumes
+>
+> Replace the example owner and paths with the verified graph name and all stopped Store roots.
+>
+> ```bash
+> set -eo pipefail
+> owner=DEFAULT/hugegraph/g
+> roots=(/mnt/a/storage /mnt/b/storage /mnt/c/storage)
+> pd=()
+> bin/upgrade-graph-id.sh --check "$owner" "${roots[@]}" "${pd[@]}"
+> ```
+>
+> Compare printed `placement` ranges and voters against PD inventory (`data` digests must agree across voters; `Staged` whole-DB digests include local metadata
+> and may differ). Do not stage if no legacy keys are found. If `--check` stops on `Missing owner for a nonempty partition`, keep all Stores stopped and rerun
+> `--check` with each unchecked root first (always passing all roots) to inspect remaining deletion records offline; never boot a Store to investigate.
+>
+> Only after a successful check with legacy keys and matching inventory, run the following in the same shell.
+>
+> ```bash
+> bin/upgrade-graph-id.sh --stage "$owner" "${roots[@]}" "${pd[@]}"
+> ```
+>
+> If the requested graph and partition are absent but other records exist, or extra registrations exist, stop. Check the graph and partition ID.
+> Do not remove records or use `--pd` to override conflicts.
+>
+> #### B. Separate hosts
+>
+> Choose any host with the same tool as coordinator. A Store host can serve both roles. No new service or AI agent is required.
+> Use a fresh private `/work/gid` directory and the same `owner` on all hosts. Each report or plan is limited to 64 MiB.
+>
+> 1. **On each Store host, create a report.** Set a unique `name` (a, b or c). Send each report unchanged to the coordinator.
+>
+>    ```bash
+>    owner=DEFAULT/hugegraph/g
+>    name=a
+>    bin/upgrade-graph-id.sh --report "$owner" /srv/hg/storage "/work/gid/$name.json"
+>    ```
+>
+> 2. **On the coordinator, create one plan.** Check all reports, ranges and voters. Set `pd` as described below if required. Send the exact plan to each host.
+>
+>    ```bash
+>    owner=DEFAULT/hugegraph/g
+>    pd=()
+>    bin/upgrade-graph-id.sh --plan "$owner" /work/gid/plan.json /work/gid/{a,b,c}.json "${pd[@]}"
+>    ```
+>
+> 3. **On each Store host, stage locally.** Reuse the variables from step 1. Send each receipt to the coordinator. Keep the original paths in place.
+>
+>    ```bash
+>    bin/upgrade-graph-id.sh --stage-local "$owner" /srv/hg/storage /work/gid/plan.json "/work/gid/$name.ready"
+>    ```
+>
+> 4. **On the coordinator, verify all receipts.** Require exactly one per Store. Stop the entire cutover on a missing, duplicate or mismatched receipt.
+>
+>    ```bash
+>    bin/upgrade-graph-id.sh --verify "$owner" /work/gid/plan.json /work/gid/{a,b,c}.ready
+>    ```
+> {.steps}
+>
+> #### Missing registrations on either route
+>
+> **If only some voters lack registration**, verify the sole historical owner independently. Every populated group needs a registered voter.
+> Each affected Store must have the same graph registered in another partition. All voters must agree on data, allocation, membership and snapshot boundary.
+>
+> Only then replace the empty array before the central check and stage or before planning on the coordinator.
+> Use private cold copies from every PD at the same shutdown, for example
+> `pd=(--pd /backup/a/pd_data/rocksdb /backup/b/pd_data/rocksdb /backup/c/pd_data/rocksdb)`. Never use live files.
+> After startup, confirm PD synchronization restored the registrations.
 
-##### A. Co-mounted volumes
+<span id="staged-check-cutover-rollback-and-acceptance"></span>
 
-Replace the example owner and paths with the verified graph name and all stopped Store roots.
+> [!DETAILS]- Staged check, cutover, rollback, and acceptance
+>
+> Require exit 0, `All roots staged` (or complete verified receipts), intact `db`/`raft`/`hgstore-metadata`, original roots untouched, and no `INCOMPLETE` marker
+> (absence of a marker alone is not proof). Run the stock checker on every staged root before cutover (hard-linked SSTs are not an independent backup):
+>
+> ```bash
+> root=/srv/hg/storage
+> bin/hugegraph-store-check.sh --check --config /srv/hg/conf --data-path "${root}.graphid-1.8"
+> ```
+>
+> On any failure, interruption, or suspected source change, quarantine every staged output outside Store discovery paths and restart from an unchanged, verified
+> source. For an authorized cutover, keep traffic fenced, verify paths, volume identities, and unused backup names (no symlinks), rename each original `storage`
+> to `storage.1.7` and each `${root}.graphid-1.8` to `storage`. Record renames and sync volumes.
+>
+> While all switched roots are still mounted together, run `bin/upgrade-graph-id.sh --check "$owner" "${roots[@]}" "${pd[@]}"` on the complete set.
+> Require exit 0 and `No legacy graph keys found. Nothing staged.` For separate hosts, retain the verified receipts. Never run a cluster check on one voter.
+>
+> Restore mounts. Before starting any service, run the stock checker on each installed root with its effective configuration. Require exit 0 and matching DB
+> and snapshot counts on both the staged and installed paths.
+>
+> ```bash
+> root=/srv/hg/storage
+> bin/hugegraph-store-check.sh --check --config /srv/hg/conf --data-path "$root"
+> ```
+>
+> Start matched 1.8 PDs, Stores, then Servers with original identities. Do not initialize a new graph. Before opening traffic, verify schema, vertex and edge
+> IDs, endpoints, properties, indexes, queries, PD sync and follower recovery against the baseline. On a rehearsal copy, test a first write, snapshots and cold
+> restart.
+>
+> If any rename or check fails, keep traffic fenced. Choose rollback by whether **any 1.8 process has started**.
+>
+> - **Before the first rename**, leave originals in place.
+> - **After some or all renames, before startup**, including a failed installed-root check, keep every service stopped. Reverse only this attempt's recorded
+>   moves. Where a staged root was activated, move it to a fresh quarantine path first. Restore the matching `storage.1.7` to `storage` on each affected
+>   volume. Leave untouched volumes alone. If any path or backup is uncertain, restore the complete matching cold backup.
+> - **After startup**, stop the new services and restore the complete matching cold backup, including PD, all Stores, configuration and binaries.
+>   Reconcile any post-cutover writes separately. Renaming directories alone cannot undo persisted changes.
+>
+> Verify the complete original inventory and baseline before reopening traffic.
 
-```bash
-set -eo pipefail
-owner=DEFAULT/hugegraph/g
-roots=(/mnt/a/storage /mnt/b/storage /mnt/c/storage)
-pd=()
-bin/upgrade-graph-id.sh --check "$owner" "${roots[@]}" "${pd[@]}"
-```
+<span id="last-resort-logical-migration"></span>
 
-Compare printed `placement` ranges and voters against PD inventory (`data` digests must agree across voters; `Staged` whole-DB digests include local metadata
-and may differ). Do not stage if no legacy keys are found. If `--check` stops on `Missing owner for a nonempty partition`, keep all Stores stopped and rerun
-`--check` with each unchecked root first (always passing all roots) to inspect remaining deletion records offline; never boot a Store to investigate.
-
-Only after a successful check with legacy keys and matching inventory, run the following in the same shell.
-
-```bash
-bin/upgrade-graph-id.sh --stage "$owner" "${roots[@]}" "${pd[@]}"
-```
-
-If the requested graph and partition are absent but other records exist, or extra registrations exist, stop. Check the graph and partition ID.
-Do not remove records or use `--pd` to override conflicts.
-
-##### B. Separate hosts
-
-Choose any host with the same tool as coordinator. A Store host can serve both roles. No new service or AI agent is required.
-Use a fresh private `/work/gid` directory and the same `owner` on all hosts. Each report or plan is limited to 64 MiB.
-
-1. **On each Store host, create a report.** Set a unique `name` (a, b or c). Send each report unchanged to the coordinator.
-
-   ```bash
-   owner=DEFAULT/hugegraph/g
-   name=a
-   bin/upgrade-graph-id.sh --report "$owner" /srv/hg/storage "/work/gid/$name.json"
-   ```
-
-2. **On the coordinator, create one plan.** Check all reports, ranges and voters. Set `pd` as described below if required. Send the exact plan to each host.
-
-   ```bash
-   owner=DEFAULT/hugegraph/g
-   pd=()
-   bin/upgrade-graph-id.sh --plan "$owner" /work/gid/plan.json /work/gid/{a,b,c}.json "${pd[@]}"
-   ```
-
-3. **On each Store host, stage locally.** Reuse the variables from step 1. Send each receipt to the coordinator. Keep the original paths in place.
-
-   ```bash
-   bin/upgrade-graph-id.sh --stage-local "$owner" /srv/hg/storage /work/gid/plan.json "/work/gid/$name.ready"
-   ```
-
-4. **On the coordinator, verify all receipts.** Require exactly one per Store. Stop the entire cutover on a missing, duplicate or mismatched receipt.
-
-   ```bash
-   bin/upgrade-graph-id.sh --verify "$owner" /work/gid/plan.json /work/gid/{a,b,c}.ready
-   ```
-{.steps}
-
-##### Missing registrations on either route
-
-**If only some voters lack registration**, verify the sole historical owner independently. Every populated group needs a registered voter.
-Each affected Store must have the same graph registered in another partition. All voters must agree on data, allocation, membership and snapshot boundary.
-
-Only then replace the empty array before the central check and stage or before planning on the coordinator.
-Use private cold copies from every PD at the same shutdown, for example
-`pd=(--pd /backup/a/pd_data/rocksdb /backup/b/pd_data/rocksdb /backup/c/pd_data/rocksdb)`. Never use live files.
-After startup, confirm PD synchronization restored the registrations.
-
-#### Staged check, cutover, rollback, and acceptance
-
-Require exit 0, `All roots staged` (or complete verified receipts), intact `db`/`raft`/`hgstore-metadata`, original roots untouched, and no `INCOMPLETE` marker
-(absence of a marker alone is not proof). Run the stock checker on every staged root before cutover (hard-linked SSTs are not an independent backup):
-
-```bash
-root=/srv/hg/storage
-bin/hugegraph-store-check.sh --check --config /srv/hg/conf --data-path "${root}.graphid-1.8"
-```
-
-On any failure, interruption, or suspected source change, quarantine every staged output outside Store discovery paths and restart from an unchanged, verified
-source. For an authorized cutover, keep traffic fenced, verify paths, volume identities, and unused backup names (no symlinks), rename each original `storage`
-to `storage.1.7` and each `${root}.graphid-1.8` to `storage`. Record renames and sync volumes.
-
-While all switched roots are still mounted together, run `bin/upgrade-graph-id.sh --check "$owner" "${roots[@]}" "${pd[@]}"` on the complete set.
-Require exit 0 and `No legacy graph keys found. Nothing staged.` For separate hosts, retain the verified receipts. Never run a cluster check on one voter.
-
-Restore mounts. Before starting any service, run the stock checker on each installed root with its effective configuration. Require exit 0 and matching DB
-and snapshot counts on both the staged and installed paths.
-
-```bash
-root=/srv/hg/storage
-bin/hugegraph-store-check.sh --check --config /srv/hg/conf --data-path "$root"
-```
-
-Start matched 1.8 PDs, Stores, then Servers with original identities. Do not initialize a new graph. Before opening traffic, verify schema, vertex and edge
-IDs, endpoints, properties, indexes, queries, PD sync and follower recovery against the baseline. On a rehearsal copy, test a first write, snapshots and cold
-restart.
-
-If any rename or check fails, keep traffic fenced. Choose rollback by whether **any 1.8 process has started**.
-
-- **Before the first rename**, leave originals in place.
-- **After some or all renames, before startup**, including a failed installed-root check, keep every service stopped. Reverse only this attempt's recorded
-  moves. Where a staged root was activated, move it to a fresh quarantine path first. Restore the matching `storage.1.7` to `storage` on each affected
-  volume. Leave untouched volumes alone. If any path or backup is uncertain, restore the complete matching cold backup.
-- **After startup**, stop the new services and restore the complete matching cold backup, including PD, all Stores, configuration and binaries.
-  Reconcile any post-cutover writes separately. Renaming directories alone cannot undo persisted changes.
-
-Verify the complete original inventory and baseline before reopening traffic.
-
-#### Last-resort logical migration
-
-Use this route only for a complete, readable 1.7 source with known ownership. Keep the originals stopped. **Before starting any backup copy**, prove replay
-is safe. Do not start a copy if a post-snapshot `MERGE` has already reached the DB or if replay safety is uncertain. Isolation cannot prevent double counting.
-
-Restore the matching backup to an isolated host or container with no access to original paths, PD or Store services. Pending deletions can target original
-paths. Keep writers stopped. Before export, compare fresh reads with independent baseline counts, IDs and values. Stop on any discrepancy.
-
-For `DEFAULT` graph space, use compatible HugeGraph-Tools and an empty 1.8 target with independent PD and storage. Each attempt needs a fresh export directory
-and separate empty `--log` directories for backup and restore. Omit `restore --clean`.
-
-1. **Export.** Save and inspect `backup` output before restore can clear shard logs. Even on exit 0, stop on `Failed to write shard`,
-   `Failed to serialize shards` or entries in `*_failed_shards`, `*_timeout_shards` or `*_limit_exceed_shards`.
-2. **Before setting `RESTORING`**, compare the files readable by the restore process with the complete export inventory. Verify vertex and edge counts against
-   independent expectations, including expected zero counts. Stop on any missing or extra file or count mismatch.
-3. **Restore and verify.** Set `RESTORING` to preserve schema IDs. Stop on failed files, failed tasks or `occurs exception`, even on exit 0.
-   Compare restored counts, IDs and data with the export and baseline. Repeat application queries after restart. Return to `NONE` only after acceptance.
-{.steps}
-
-Restore does not undo committed writes. On failure keep traffic off, preserve logs and backup, and use a new empty target for another attempt. A partial
-restore can leave `RESTORING` active. Handle authentication, system/OLAP state, other graph spaces and TTL `ttl_start_time` separately.
+> [!DETAILS]- Last-resort logical migration
+>
+> Use this route only for a complete, readable 1.7 source with known ownership. Keep the originals stopped. **Before starting any backup copy**, prove replay
+> is safe. Do not start a copy if a post-snapshot `MERGE` has already reached the DB or if replay safety is uncertain. Isolation cannot prevent double counting.
+>
+> Restore the matching backup to an isolated host or container with no access to original paths, PD or Store services. Pending deletions can target original
+> paths. Keep writers stopped. Before export, compare fresh reads with independent baseline counts, IDs and values. Stop on any discrepancy.
+>
+> For `DEFAULT` graph space, use compatible HugeGraph-Tools and an empty 1.8 target with independent PD and storage. Each attempt needs a fresh export directory
+> and separate empty `--log` directories for backup and restore. Omit `restore --clean`.
+>
+> 1. **Export.** Save and inspect `backup` output before restore can clear shard logs. Even on exit 0, stop on `Failed to write shard`,
+>    `Failed to serialize shards` or entries in `*_failed_shards`, `*_timeout_shards` or `*_limit_exceed_shards`.
+> 2. **Before setting `RESTORING`**, compare the files readable by the restore process with the complete export inventory. Verify vertex and edge counts against
+>    independent expectations, including expected zero counts. Stop on any missing or extra file or count mismatch.
+> 3. **Restore and verify.** Set `RESTORING` to preserve schema IDs. Stop on failed files, failed tasks or `occurs exception`, even on exit 0.
+>    Compare restored counts, IDs and data with the export and baseline. Repeat application queries after restart. Return to `NONE` only after acceptance.
+> {.steps}
+>
+> Restore does not undo committed writes. On failure keep traffic off, preserve logs and backup, and use a new empty target for another attempt. A partial
+> restore can leave `RESTORING` active. Handle authentication, system/OLAP state, other graph spaces and TTL `ttl_start_time` separately.

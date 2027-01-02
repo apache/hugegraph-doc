@@ -5,7 +5,8 @@ draft: true
 weight: 100
 ---
 
-> HugeGraph-Spark 已停止维护。新的图计算任务默认建议使用 [Vermeer](/cn/docs/quickstart/computing/hugegraph-vermeer/)；需要 Java BSP/Pregel 引擎时，请查看 [HugeGraph-Computer](/cn/docs/quickstart/computing/hugegraph-computer/)。本文仅保留为旧版本使用记录。
+> [!WARNING]
+> **已废弃 / 历史参考**：HugeGraph-Spark 已停止维护。新的图计算任务默认建议使用 [Vermeer](/cn/docs/quickstart/computing/hugegraph-vermeer/)；需要 Java BSP/Pregel 引擎时，请查看 [HugeGraph-Computer](/cn/docs/quickstart/computing/hugegraph-computer/)；Spark 读写连接器请见 [HugeGraph Spark Connector](/cn/docs/quickstart/toolchain/hugegraph-spark-connector/)。本文仅保留为旧版本使用记录。
 
 ### 1 HugeGraph-Spark 概述 (Deprecated)
 

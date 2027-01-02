@@ -9,13 +9,15 @@ weight: 5
 Backup exports a graph's schema, vertices, and edges as JSON data. Restore imports that data into a target graph.
 These [HugeGraph-Tools](/docs/quickstart/toolchain/hugegraph-tools) commands support migration, recovery after an upgrade, and graph merging.
 
-#### Backup
+![RESTORING keeps IDs on an empty graph. MERGING recalculates primary-key vertex IDs and related edge IDs.](/images/docs/diagrams/backup-restore-overview.png)
+
+### Backup
 
 Backup runs in any graph mode. Pausing source writes before exporting is recommended to keep schema, vertices, and edges consistent
 (paginated read APIs do not provide a global transactional snapshot).
 Note: `backup -t all` only exports schema and graph data, excluding deployment configurations and user permissions.
 
-#### Restore
+### Restore
 
 Before restoring data, switch the target graph to the appropriate mode.
 Normal read/write operations use `NONE` mode; note that `LOADING` mode cannot be used for `restore`.
@@ -48,7 +50,7 @@ With authentication enabled, add `--user <user> --password <password>` before th
 The account needs the relevant graph access and graph-mode management permissions.
 See the [Tools reference](/docs/quickstart/toolchain/hugegraph-tools) for connection and credential options.
 
-#### Backup
+### Backup
 
 Pause source writes, then export all schema, vertices, and edges.
 
@@ -60,7 +62,12 @@ bin/hugegraph --url "$SOURCE_URL" --graph "$SOURCE_GRAPH" \
 An explicit `-d` is the backup directory itself; the graph name is not appended. Use a separate directory for each backup to avoid mixing old files.
 Retain the complete directory, including compressed files. Restore reads the JSON backup formats supported by Tools.
 
-#### Restore
+> [!WARNING]
+> **Failures and exit codes:** Current mainline Tools waits for submitted background workers and propagates asynchronous failures;
+> uncaught exceptions produce a nonzero exit code. Partial export files or writes to the target may still remain. Preserve and inspect
+> shard reports and logs before using a backup. Validate 1.7 failure exit behavior and 1.7-to-1.8 compatibility against the actual releases.
+
+### Restore
 
 This sequence uses `RESTORING`. To merge, use `MERGING` after the compatibility checks above.
 Pause application writes to the target during maintenance.
@@ -110,43 +117,44 @@ bin/hugegraph --url "$SOURCE_URL" --graph "$SOURCE_GRAPH" gremlin-execute --scri
 bin/hugegraph --url "$TARGET_URL" --graph "$TARGET_GRAPH" gremlin-execute --script 'g.E().count()'
 ```
 
-Each pair of counts should match exactly. We also recommend using the [Schema API](/docs/clients/restful-api/schema/) to verify metadata definitions,
+Each pair of counts should match exactly for the full `RESTORING` example above with an empty target.
+Counts cannot be expected to match directly when `MERGING` into an existing graph. We also recommend using the [Schema API](/docs/clients/restful-api/schema/) to verify metadata definitions,
 and sampling vertex and edge properties and endpoints to ensure complete data integrity.
 
-#### Help
+### Help
 
 For additional options on compression, concurrency, and selective type backup, see the [Tools reference](/docs/quickstart/toolchain/hugegraph-tools).
 Before performing cross-major-version restores, verify backup file compatibility in a test environment first.
 
 ## API description for Backup/Restore usage and implementation
 
-#### Backup
+### Backup
 
 Backup exports data through the schema, vertex, and edge list GET APIs.
 
-#### Restore
+### Restore
 
 Restore imports data through the schema, vertex, and edge creation APIs. See the [mode table](#restore) for ID behavior.
 `RESTORING` accepts schema IDs; `MERGING` does not. Both accept retained `AUTOMATIC` vertex IDs.
 Normal `NONE` mode does not accept these ID settings required for restore.
 
-##### View the mode of a graph
+#### View the mode of a graph
 
 When authentication is enabled, graph read permission is required (`space_member` or the graph owner).
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/mode
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -156,17 +164,17 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/mode
 
 Valid graph modes are `NONE`, `RESTORING`, `MERGING`, and `LOADING`.
 
-##### Set the mode of a graph
+#### Set the mode of a graph
 
 When authentication is enabled, graph-space management permission (`space`) is required; administrators can satisfy it through permission inheritance.
 
-###### Method & Url
+##### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/mode
 ```
 
-###### Request Body
+##### Request Body
 
 ```text
 "RESTORING"
@@ -174,13 +182,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/mode
 
 Valid graph modes are `NONE`, `RESTORING`, `MERGING`, and `LOADING`.
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {

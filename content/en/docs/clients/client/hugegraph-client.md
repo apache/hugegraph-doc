@@ -7,18 +7,18 @@ aliases:
   - /docs/clients/hugegraph-client/
 ---
 
-### 1 Overview {#1-hugegraph-client}
+## 1 Overview {#1-hugegraph-client}
 
 [HugeGraph Java Client](https://github.com/apache/hugegraph-toolchain/tree/master/hugegraph-client) translates Java APIs into REST requests to HugeGraph Server. It supports managing schemas and graph data, executing Gremlin queries, and calling Traverser APIs. This guide covers quick-start setup and examples alongside complete core API reference documentation.
 
 For other languages, use the [Go Client](/docs/clients/client/hugegraph-client-go/) or the [Python Client](/docs/clients/client/hugegraph-client-python/).
 
-### 2 What You Need
+## 2 What You Need
 
 - JDK 17 for this walkthrough and for building Client `1.8.0` from Toolchain `master`
 - Maven 3.6.3+
 
-### 3 How To Use
+## 3 How To Use
 
 The basic steps to use HugeGraph-Client are as follows:
 
@@ -29,16 +29,16 @@ The basic steps to use HugeGraph-Client are as follows:
 
 See the complete example in the following section for the detail.
 
-### 4 Complete Example {#5-simple-example}
+## 4 Complete Example {#5-simple-example}
 
-#### 4.1 Build New Maven Project
+### 4.1 Build New Maven Project
 
 Using IDEA or Eclipse to create the project:
 
 - [Build by Eclipse](http://www.vogella.com/tutorials/EclipseMaven/article.html)
 - [Build by IntelliJ IDEA](https://vaadin.com/docs/-/part/framework/getting-started/getting-started-idea.html)
 
-#### 4.2 Add Hugegraph-Client Dependency In POM
+### 4.2 Add Hugegraph-Client Dependency In POM
 
 ```xml
 <dependencies>
@@ -74,7 +74,7 @@ mvn -Dmaven.repo.local="${candidate_dir:?Run the candidate SDK setup first}/m2" 
 Both version checks must report JDK 17. Also pass `-Dmaven.repo.local="$candidate_dir/m2"` to Maven commands in projects using Client from master.
 Client and Server versions need not be identical; check the required APIs and compatibility before upgrading.
 
-#### 4.3 Example
+### 4.3 Example
 
 Choose a single-record or batch example. Save the complete code as `src/main/java/SingleExample.java` or
 `src/main/java/BatchExample.java` in your Maven project. The copy button includes the folded lines.
@@ -82,7 +82,7 @@ Choose a single-record or batch example. Save the complete code as `src/main/jav
 {{< tabs group="java-client-example" default="single" label="Java client example" >}}
 {{< tab label="SingleExample" value="single" >}}
 
-##### 4.3.1 SingleExample
+#### 4.3.1 SingleExample
 
 ```java {collapse=30}
 import java.io.IOException;
@@ -239,7 +239,7 @@ public class SingleExample {
 {{< /tab >}}
 {{< tab label="BatchExample" value="batch" >}}
 
-##### 4.3.2 BatchExample
+#### 4.3.2 BatchExample
 
 ```java {collapse=30}
 import java.util.ArrayList;
@@ -385,7 +385,7 @@ public class BatchExample {
 {{< /tab >}}
 {{< /tabs >}}
 
-#### 4.4 Run The Example
+### 4.4 Run The Example
 
 1. [Start HugeGraph Server](/docs/quickstart/hugegraph/hugegraph-server) and prepare a test graph named `hugegraph` in graphspace `DEFAULT`.
 1. Set the Maven project's JDK to 17. In the selected example, replace the Server URL, graphspace, graph and credentials in `HugeClient.builder(...)`
@@ -400,7 +400,11 @@ The `gremlin(groovy)` written by the user in `HugeGraph-Studio` can refer to the
 
 This reference follows Toolchain `master` (Client `1.8.0`). Prepare the matching dependency using the quickstart above; newly added APIs such as capability detection are unavailable in older clients.
 
-### 5 HugeClient Builder & Operation Entries
+> [!NOTE]
+> For Gremlin path results, the client’s `ResultSet` registers `PathDeserializer.forGremlinResult()` to deserialize paths directly into
+> `org.apache.hugegraph.structure.graph.Path`.
+
+## 5 HugeClient Builder & Operation Entries
 
 HugeGraph-Client is the general entry for operating graph. Users must first create a HugeGraph-Client object and establish a connection (pseudo connection) with HugeGraph-Server before they can obtain the operation entry objects of schema, graph and gremlin.
 
@@ -420,32 +424,33 @@ If the above process of creating HugeClient fails, an exception will be thrown, 
 
 When operating through `gremlin` in `HugeGraph-Hubble`(or `HugeGraph-Studio`), `HugeClient` is not required and can be ignored.
 
-#### 5.1 Builder options {#11-builder-options}
+### 5.1 Builder options {#11-builder-options}
 
 The builder accepts the following options. Every timeout is expressed in seconds and converted to milliseconds internally.
 
-| interface                                                    | description                                                                             | default             |
-|--------------------------------------------------------------|-----------------------------------------------------------------------------------------|---------------------|
-| `configUrl(String url)`                                       | Server address, normally passed to `builder(...)` already                               | required            |
-| `configGraph(String graph)`                                   | Graph name, normally passed to `builder(...)` already                                   | required            |
-| `configGraphSpace(String graphSpace)`                         | GraphSpace name, a null or empty value falls back to `DEFAULT`                          | `DEFAULT`           |
-| `configUser(String username, String password)`                | Credentials for the server, a null value is stored as an empty string                   | empty, no auth      |
-| `configToken(String token)`                                   | Token used instead of username and password                                             | empty               |
-| `configTimeout(int seconds)`                                  | Request timeout; use a positive number of seconds                                       | 20                  |
-| `configConnectTimeout(Integer seconds)`                       | Connect timeout, left unset so that `configTimeout` applies                             | unset               |
-| `configReadTimeout(Integer seconds)`                          | Read timeout, left unset so that `configTimeout` applies                                | unset               |
-| `configPool(int maxConns, int maxConnsPerRoute)`              | Connection pool sizes, passing `0` for either one restores its default                  | 4 x CPUs, 2 x CPUs  |
-| `configIdleTime(int seconds)`                                 | Idle connection keep-alive, must be greater than 0                                      | 30                  |
-| `configSSL(String trustStoreFile, String trustStorePassword)` | Truststore used for HTTPS connections                                                   | empty               |
-| `configHttpBuilder(Consumer<OkHttpClient.Builder> consumer)`  | Callback that receives the underlying OkHttp builder for further customization          | none                |
-| `graphRequired(boolean graphRequired)`                        | Whether `build()` rejects an empty url or graph name                                    | true                |
+| interface | default | description |
+| -------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------- |
+| `configUrl(String url)` | required | Server address, normally passed to `builder(...)` already |
+| `configGraph(String graph)` | required | Graph name, normally passed to `builder(...)` already |
+| `configGraphSpace(String graphSpace)` | `DEFAULT` | GraphSpace name, a null or empty value falls back to `DEFAULT` |
+| `configUser(String username, String password)` | empty, no auth | Credentials for the server, a null value is stored as an empty string |
+| `configToken(String token)` | empty | Token used instead of username and password |
+| `configTimeout(int seconds)` | 20 | Request timeout; use a positive number of seconds |
+| `configConnectTimeout(Integer seconds)` | unset | Connect timeout, left unset so that `configTimeout` applies |
+| `configReadTimeout(Integer seconds)` | unset | Read timeout, left unset so that `configTimeout` applies |
+| `configPool(int maxConns, int maxConnsPerRoute)` | 4 x CPUs, 2 x CPUs | Connection pool sizes, passing `0` for either one restores its default |
+| `configIdleTime(int seconds)` | 30 | Idle connection keep-alive, must be greater than 0 |
+| `configSSL(String trustStoreFile, String trustStorePassword)` | empty | Truststore used for HTTPS connections |
+| `configHttpBuilder(Consumer<OkHttpClient.Builder> consumer)` | none | Callback that receives the underlying OkHttp builder for further customization |
+| `graphRequired(boolean graphRequired)` | true | Whether `build()` rejects an empty url or graph name |
+{.fields meta="default"}
 
 Current master has a unit-conversion defect in `configTimeout(0)`: it sets 20,000 seconds instead of the default 20 seconds.
 Omit the call to keep the default, or use `configTimeout(20)` explicitly; do not use `0` to reset it.
 
 On `build()`, the client reads the server API version and rejects anything outside the range `[0.38, 0.81)`.
 
-#### 5.2 Operation entries {#12-operation-entries}
+### 5.2 Operation entries {#12-operation-entries}
 
 Besides schema, graph and gremlin, HugeClient exposes the following entries. The graph-scoped ones are only available when a graph name was supplied; when the client is built with an empty graph name they return null until `assignGraph(graphSpace, graph)` is called.
 
@@ -468,9 +473,9 @@ Besides schema, graph and gremlin, HugeClient exposes the following entries. The
 
 The client also reports what the connected server supports, so callers can branch on a capability instead of on a version string: `supportsGraphSpace()`, `supportsCypher()`, `supportsGraphCreate()`, `supportsDefaultRole()` and `isServerAuthEnabled()`.
 
-### 6 Schema {#2-schema}
+## 6 Schema {#2-schema}
 
-#### 6.1 SchemaManager {#21-schemamanager}
+### 6.1 SchemaManager {#21-schemamanager}
 
 SchemaManager is used to manage four kinds of schema in HugeGraph, namely PropertyKey (property type), VertexLabel (vertex type), EdgeLabel (edge type) and IndexLabel (index label). A SchemaManager object can be created for schema information definition.
 
@@ -488,9 +493,9 @@ schema = graph.schema()
 
 The definition process of the 4 kinds of schema is described below.
 
-#### 6.2 PropertyKey {#22-propertykey}
+### 6.2 PropertyKey {#22-propertykey}
 
-##### 6.2.1 Interface and parameter introduction {#221-interface-and-parameter-introduction}
+#### 6.2.1 Interface and parameter introduction {#221-interface-and-parameter-introduction}
 
 PropertyKey is used to standardize the property constraints of vertices and edges, and properties of properties are not currently supported.
 
@@ -556,7 +561,7 @@ The constraint information that PropertyKey allows to define includes: name, dat
 |------------------------------------|------------------------------------------------|
 | userdata(String key, Object value) | The same key, the latter will cover the former |
 
-##### 6.2.2 Create PropertyKey {#222-create-propertykey}
+#### 6.2.2 Create PropertyKey {#222-create-propertykey}
 
 ```java
 schema.propertyKey("name").asText().valueSet().ifNotExist().create()
@@ -572,13 +577,13 @@ In the following examples, the syntax of `gremlin` and `java` is exactly the sam
 
 - ifNotExist(): Add a judgment mechanism for create, if the current PropertyKey already exists, it will not be created, otherwise the property will be created. If no ifNotExist() is added, an exception will be thrown if a property-key with the same name already exists. The same as below, and will not be repeated there.
 
-##### 6.2.3 Delete PropertyKey {#223-delete-propertykey}
+#### 6.2.3 Delete PropertyKey {#223-delete-propertykey}
 
 ```java
 schema.propertyKey("name").remove()
 ```
 
-##### 6.2.4 Query PropertyKey {#224-query-propertykey}
+#### 6.2.4 Query PropertyKey {#224-query-propertykey}
 
 ```java
 // Get PropertyKey
@@ -591,9 +596,9 @@ schema.getPropertyKey("name").name()
 schema.getPropertyKey("name").userdata()
 ```
 
-#### 6.3 VertexLabel {#23-vertexlabel}
+### 6.3 VertexLabel {#23-vertexlabel}
 
-##### 6.3.1 Interface and parameter introduction {#231-interface-and-parameter-introduction}
+#### 6.3.1 Interface and parameter introduction {#231-interface-and-parameter-introduction}
 
 VertexLabel is used to define the vertex type and describe the constraint information of the vertex.
 
@@ -663,7 +668,7 @@ Note: primaryKeys and nullableKeys cannot intersect, because a property cannot b
 |------------------------------------|------------------------------------------------|
 | userdata(String key, Object value) | The same key, the latter will cover the former |
 
-##### 6.3.2 Create VertexLabel {#232-create-vertexlabel}
+#### 6.3.2 Create VertexLabel {#232-create-vertexlabel}
 
 ```java
 // Use Automatic Id strategy
@@ -682,7 +687,7 @@ schema.vertexLabel("person").properties("name", "age").primaryKeys("name").ifNot
 schema.vertexLabel("person").usePrimaryKeyId().properties("name", "age").primaryKeys("name").ifNotExist().create();
 ```
 
-##### 6.3.3 Update VertexLabel {#233-update-vertexlabel}
+#### 6.3.3 Update VertexLabel {#233-update-vertexlabel}
 
 VertexLabel can append constraints, but only properties and nullableKeys, and the appended properties must also be added to the nullableKeys collection.
 
@@ -690,13 +695,13 @@ VertexLabel can append constraints, but only properties and nullableKeys, and th
 schema.vertexLabel("person").properties("price").nullableKeys("price").append();
 ```
 
-##### 6.3.4 Delete VertexLabel {#234-delete-vertexlabel}
+#### 6.3.4 Delete VertexLabel {#234-delete-vertexlabel}
 
 ```java
 schema.vertexLabel("person").remove();
 ```
 
-##### 6.3.5 Query VertexLabel {#235-query-vertexlabel}
+#### 6.3.5 Query VertexLabel {#235-query-vertexlabel}
 
 ```java
 // Get VertexLabel
@@ -713,9 +718,9 @@ schema.getVertexLabel("person").ttl()
 schema.getVertexLabel("person").ttlStartTime()
 ```
 
-#### 6.4 EdgeLabel {#24-edgelabel}
+### 6.4 EdgeLabel {#24-edgelabel}
 
-##### 6.4.1 Interface and parameter introduction {#241-interface-and-parameter-introduction}
+#### 6.4.1 Interface and parameter introduction {#241-interface-and-parameter-introduction}
 
 EdgeLabel is used to define the edge type and describe the constraint information of the edge.
 
@@ -778,26 +783,26 @@ Note: sortKeys and nullableKeys also cannot intersect.
 |------------------------------------|------------------------------------------------|
 | userdata(String key, Object value) | The same key, the latter will cover the former |
 
-##### 6.4.2 Create EdgeLabel {#242-create-edgelabel}
+#### 6.4.2 Create EdgeLabel {#242-create-edgelabel}
 
 ```java
 schema.edgeLabel("knows").link("person", "person").properties("date").ifNotExist().create();
 schema.edgeLabel("created").multiTimes().link("person", "software").properties("date").sortKeys("date").ifNotExist().create();
 ```
 
-##### 6.4.3 Update EdgeLabel {#243-update-edgelabel}
+#### 6.4.3 Update EdgeLabel {#243-update-edgelabel}
 
 ```java
 schema.edgeLabel("knows").properties("price").nullableKeys("price").append();
 ```
 
-##### 6.4.4 Delete EdgeLabel {#244-delete-edgelabel}
+#### 6.4.4 Delete EdgeLabel {#244-delete-edgelabel}
 
 ```java
 schema.edgeLabel("knows").remove();
 ```
 
-##### 6.4.5 Query EdgeLabel {#245-query-edgelabel}
+#### 6.4.5 Query EdgeLabel {#245-query-edgelabel}
 
 ```java
 // Get EdgeLabel
@@ -819,9 +824,9 @@ schema.getEdgeLabel("knows").edgeLabelType()
 schema.getEdgeLabel("knows").links()
 ```
 
-#### 6.5 IndexLabel {#25-indexlabel}
+### 6.5 IndexLabel {#25-indexlabel}
 
-##### 6.5.1 Interface and parameter introduction {#251-interface-and-parameter-introduction}
+#### 6.5.1 Interface and parameter introduction {#251-interface-and-parameter-introduction}
 
 IndexLabel is used to define the index type and describe the constraint information of the index, mainly for the convenience of query.
 
@@ -874,7 +879,7 @@ The constraint information that IndexLabel allows to define include: name, baseT
 | shard()     | Shard     | support prefix + range(numeric or date type) search |
 | unique()    | Unique    | support unique props value, not support search      |
 
-##### 6.5.2 Create IndexLabel {#252-create-indexlabel}
+#### 6.5.2 Create IndexLabel {#252-create-indexlabel}
 
 These examples assume a `person` vertex label with `name` and `age`, and a `created` edge label with `date`.
 First add the indexed properties below; `id` is a business property, separate from the internal vertex ID.
@@ -893,13 +898,13 @@ schema.indexLabel("personByCityAndAge").onV("person").by("city", "age").shard().
 schema.indexLabel("personById").onV("person").by("id").unique().ifNotExist().create();
 ```
 
-##### 6.5.3 Delete IndexLabel {#253-delete-indexlabel}
+#### 6.5.3 Delete IndexLabel {#253-delete-indexlabel}
 
 ```java
 schema.indexLabel("personByAge").remove()
 ```
 
-##### 6.5.4 Query IndexLabel {#254-query-indexlabel}
+#### 6.5.4 Query IndexLabel {#254-query-indexlabel}
 
 ```java
 // Get IndexLabel
@@ -913,9 +918,9 @@ schema.getIndexLabel("personByAge").indexType()
 schema.getIndexLabel("personByAge").name()
 ```
 
-### 7 Graph {#3-graph}
+## 7 Graph {#3-graph}
 
-#### 7.1 Vertex {#31-vertex}
+### 7.1 Vertex {#31-vertex}
 
 Vertices are the most basic elements of a graph, and there can be many vertices in a graph. Here is an example of adding vertices:
 
@@ -934,7 +939,7 @@ Vertex lop = graph.addVertex(T.LABEL, "software", "name", "lop", "lang", "java",
 - The remaining parameters are the settings of other properties of the vertex, but they are not required.
 - After calling the `addVertex` method, the vertices are inserted into the backend storage system immediately.
 
-#### 7.2 Edge {#32-edge}
+### 7.2 Edge {#32-edge}
 
 After added vertices, edges are also needed to form a complete graph. Here is an example of adding edges:
 
@@ -949,12 +954,12 @@ Edge knows1 = marko.addEdge("knows", vadas, "city", "Beijing");
 
 **Note: When frequency is multiple, the value of the property type corresponding to sortKeys must be set.**
 
-### 8 GraphSpace {#4-graphspace}
+## 8 GraphSpace {#4-graphspace}
 The client can manage multiple GraphSpaces in one physical deployment, and each GraphSpace can contain multiple graphs. When no GraphSpace is specified, it uses `DEFAULT`.
 
 GraphSpaces need a server of core version 1.7.0 or later. Against an older server the client falls back to a legacy profile, and `hugeClient.supportsGraphSpace()` returns false.
 
-#### 8.1 Create GraphSpace {#41-create-graphspace}
+### 8.1 Create GraphSpace {#41-create-graphspace}
 
 ```java
 GraphSpaceManager spaceManager = hugeClient.graphSpace();
@@ -970,7 +975,7 @@ graphSpace.setMaxRoleNumber(100);  // Maximum number of roles
 spaceManager.createGraphSpace(graphSpace);
 ```
 
-#### 8.2 GraphSpace Interface Summary {#42-graphspace-interface-summary}
+### 8.2 GraphSpace Interface Summary {#42-graphspace-interface-summary}
 
 | Category | Interface | Description |
 |----------|-----------|-------------|

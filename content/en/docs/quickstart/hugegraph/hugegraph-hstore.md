@@ -11,15 +11,26 @@ search_keywords:
 search_boost: 1.6
 ---
 
-### 1 HugeGraph-Store Overview
+## 1 HugeGraph-Store Overview
 
 HugeGraph-Store is the storage node component of HugeGraph's distributed version, responsible for actually storing and managing graph data. It works in conjunction with HugeGraph-PD to form HugeGraph's distributed storage engine, providing high availability and horizontal scalability.
 
 Each Store node keeps graph data in RocksDB and replicates it with Raft (JRaft): every partition is a separate Raft group, so a partition survives the loss of a minority of its replicas. Store nodes do not know about each other directly. They register with PD, receive their partition assignment from PD, and report state back over a heartbeat. HugeGraph-Server reaches Store over gRPC after looking up partition locations in PD.
 
-### 2 Prerequisites
+![Server locates partitions via PD and writes to Store, where Raft replicates RocksDB shards](/images/docs/diagrams/hstore-architecture-overview.png)
 
-#### 2.1 Requirements
+> [!WARNING]
+> **Before upgrading existing HStore data from 1.7**, fence traffic and writes and disable automatic restarts. Preserve the complete writer and
+> deletion history for all graphs, including deleted graphs and system graphs. Stop Server. While 1.7 PD and all voters are healthy, request snapshots
+> and verify completion on every voter. Stop all Stores, verify that every Store JVM has exited, then stop PD. Take a cold backup and run the
+> read-only `bin/hugegraph-store-check.sh --check` from the 1.8 distribution on each node. Historical rows with reserved `0xFFFE` may become invisible
+> under the new mapping. Shutdown alone does not guarantee persistence, snapshots can discard earlier log evidence, and restarting to refresh
+> snapshots can replay `MERGE` writes twice.
+> See [the offline GraphID check](#graphid-upgrade-check) and [HStore configuration and pre-shutdown steps](/docs/config/config-backend-hstore/).
+
+## 2 Prerequisites
+
+### 2.1 Requirements
 
 - Operating System: Linux or macOS (Windows has not been fully tested)
 - Java version: Java 17 for HugeGraph 1.8.0+ (the Maven build accepts only JDK 17;
@@ -27,7 +38,7 @@ Each Store node keeps graph data in RocksDB and replicates it with Raft (JRaft):
 - Maven version: ≥ 3.6.3 (for building from source)
 - Deploy HugeGraph-PD first for multi-node deployment
 
-### 3 Deployment
+## 3 Deployment
 
 Choose a deployment method for the HugeGraph-Store component:
 
@@ -36,7 +47,7 @@ Choose a deployment method for the HugeGraph-Store component:
 - [Docker deployment](#33-docker-deployment) — Run containerized Store nodes for cluster topologies.
 {.cards}
 
-#### 3.1 Download the tar package
+### 3.1 Download the tar package
 
 Apache downloads currently provide the complete 1.7.0 binary bundle containing PD, Store, and Server, without a separate Store binary. Verify version, signatures, and SHA512 on the [official download page](https://hugegraph.apache.org/docs/download/download/). This historical incubating release retains `incubating` in archive and directory names:
 
@@ -47,7 +58,7 @@ tar zxf apache-hugegraph-incubating-1.7.0.tar.gz
 cd apache-hugegraph-incubating-1.7.0/apache-hugegraph-store-incubating-1.7.0
 ```
 
-#### 3.2 Compile from source
+### 3.2 Compile from source
 
 1. **Clone the source code:**
 
@@ -72,9 +83,16 @@ cd apache-hugegraph-incubating-1.7.0/apache-hugegraph-store-incubating-1.7.0
    ```
 {.steps}
 
-The assembled directory contains only `bin/`, `conf/` and `lib/hg-store-node-{version}.jar`.
+The distribution has the following structure:
 
-#### 3.3 Docker Deployment
+```filetree {title="HugeGraph-Store distribution" wrap=true}
+apache-hugegraph-store-*/
+  bin/ # Startup, shutdown, diagnostics, and offline GraphID check scripts
+  conf/ # application.yml and application-pd.yml
+  lib/ # hg-store-node-{version}.jar and dependencies
+```
+
+### 3.3 Docker Deployment
 
 `HG_STORE_*` mappings are current master features, absent from Server tag `1.7.0`. These Docker examples require PD, Store, and HStore Server images built from the same current master source with matching local tags:
 
@@ -143,24 +161,24 @@ docker run -d \
 | `HG_STORE_REST_PORT` | No | `8520` | `server.port` | REST API port. |
 | `HG_STORE_DATA_PATH` | No | `/hugegraph-store/storage` | `app.data-path` | Data path. |
 | `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE` | No | None | `rocksdb.total_memory_size` | RocksDB memory budget: `auto` or a number of bytes. An empty value counts as unset; any other value makes the entrypoint exit with code 2. When unset, the value in `application-pd.yml` or auto-sizing applies. |
-{.td-table--wide}
+{.wide .expand}
 
 The master entrypoint writes these values into `SPRING_APPLICATION_JSON`, overriding image `conf/application.yml`. Other options still come from that file and `application-pd.yml`; Java runs in the foreground. Deprecated `PD_ADDRESS`, `GRPC_HOST`, and `RAFT_ADDRESS` remain supported with warnings.
 
 PD and Store Docker `HEALTHCHECK` use `/v1/health`, confirming only local REST responses. Compose `depends_on` uses the same startup gate; separately verify PD `/v1/ready` and `Up` Store state in `/v1/stores`. Store defaults to `STDOUT_MODE=true`; its Dockerfile declares only `EXPOSE 8520`, so publish gRPC `8500` and Raft `8510` separately if needed outside the Docker network.
 
-### 4 Configuration
+## 4 Configuration
 
 Store reads two files under `conf/`. Release 1.7.0 sources: [application.yml](https://github.com/apache/hugegraph/blob/1.7.0/hugegraph-store/hg-store-dist/src/assembly/static/conf/application.yml), [application-pd.yml](https://github.com/apache/hugegraph/blob/1.7.0/hugegraph-store/hg-store-dist/src/assembly/static/conf/application-pd.yml). Master sources: [application.yml](https://github.com/apache/hugegraph/blob/master/hugegraph-store/hg-store-dist/src/assembly/static/conf/application.yml), [application-pd.yml](https://github.com/apache/hugegraph/blob/master/hugegraph-store/hg-store-dist/src/assembly/static/conf/application-pd.yml). Master places RocksDB settings in the second file, included through `spring.profiles.include: pd`; startup selects `application.yml`.
 
 - `application.yml`: Main PD address, ports, Raft, and data path settings.
 - `application-pd.yml`: Included through `spring.profiles.include: pd`; RocksDB memory and Actuator exposure.
 
-#### 4.1 application.yml
+### 4.1 application.yml
 
 The following tables were checked against distribution values and Java defaults at Server master. Use tagged configuration for release 1.7.0 without replacing it with another version's files.
 
-#### 4.2 application-pd.yml
+### 4.2 application-pd.yml
 
 This file contains only `rocksdb` and Actuator exposure settings.
 
@@ -170,7 +188,7 @@ This file contains only `rocksdb` and Actuator exposure settings.
 > Enable [Server authentication and authorization](/docs/config/config-authentication/), an IP allowlist, and minimum graph API permissions; retain and protect Server `audit-*.log`. These settings do not protect Store: master exposes all Actuator endpoints without PD-style Basic authentication. Restrict Store REST, gRPC, and Raft to cluster nodes and trusted operations networks.
 
 
-#### 4.3 Configuration reference
+### 4.3 Configuration reference
 
 "Master distribution value" comes from the two master files above. "Code default" is the fallback when a key is absent; rely on code defaults for options omitted from the distribution files.
 
@@ -239,7 +257,7 @@ An explicit Store setting takes priority over `-Djraft.log_storage.segment.max.s
 | `rocksdb.write_buffer_ratio` | not set | `0.66` | Share of `total_memory_size` given to the write cache. The rest becomes the block cache. |
 {.fields}
 
-### RocksDB memory budget sizing rules {#rocksdb-memory-budget}
+#### RocksDB memory budget sizing rules {#rocksdb-memory-budget}
 
 > [!NOTE]
 > When `rocksdb.total_memory_size` is set to `auto` (or absent / `0`), the node sizes the off-heap RocksDB budget automatically:
@@ -261,7 +279,7 @@ Any other option defined in `org/apache/hugegraph/rocksdb/access/RocksDBOptions.
 | `thread.pool.scan.core` | `128` | Core threads serving scans. `0` means 4 times the CPU count. |
 | `thread.pool.scan.max` | `1000` | Maximum scan threads. |
 | `thread.pool.scan.queue` | `0` | Scan task queue capacity. |
-{.td-table--wide}
+{.wide .expand}
 
 **gRPC callback queue (1.8.0)**
 
@@ -283,7 +301,7 @@ resources; do not rely on `thread.pool.grpc.queue` for load control. Version 1.7
 | `query.push-down.fetch_timeout` | `300000` | Fetch timeout in milliseconds. |
 | `query.push-down.memory_limit_count` | `50000` | Row limit for in-memory operations such as sorting. |
 | `query.push-down.index_size_limit_count` | `50000` | Index sst file size limit in kB. |
-{.td-table--wide}
+{.wide}
 
 **Background jobs**
 
@@ -297,19 +315,20 @@ resources; do not rely on `thread.pool.grpc.queue` for load control. Version 1.7
 | `job.uninterruptibleThreadPool.queue` | `2147483647` | Queue capacity of the uninterruptible job pool. |
 | `job.cleaner.batch.size` | `10000` | Keys deleted per batch by the TTL cleaner. |
 | `job.start-time` | `0` | Hour of day (0 to 23) at which the daily TTL cleanup runs. Values outside that range fall back to 19. |
-{.td-table--wide}
+{.wide .expand}
 
-**Built-in PD mode**
-
-Only for single-node development and debugging, activated by `app.fake-pd: true`. The node then plays PD's role itself and ignores `pdserver.address`.
-
-| Key | Code default | Meaning |
-|-----|--------------|---------|
-| `fake-pd.store-list` | `''` | gRPC addresses of the Store nodes in the fake cluster. |
-| `fake-pd.peers-list` | `''` | Raft addresses of the same nodes. |
-| `fake-pd.partition-count` | `3` | Number of partitions. |
-| `fake-pd.shard-count` | `3` | Replicas per partition. |
-{.td-table--wide}
+> [!DETAILS]- Built-in PD mode (single-node development and debugging only)
+> Only for single-node development and debugging, activated by `app.fake-pd: true`. The node plays PD's role and ignores `pdserver.address`.
+> Do not use it in production.
+>
+> | Key | Code default | Meaning |
+> |-----|--------------|---------|
+> | `fake-pd.store-list` | `''` | gRPC addresses of the Store nodes in the fake cluster. |
+> | `fake-pd.peers-list` | `''` | Raft addresses of the same nodes. |
+> | `fake-pd.partition-count` | `3` | Number of partitions. |
+> | `fake-pd.shard-count` | `3` | Replicas per partition. |
+> {.wide}
+>
 
 **Diagnostics**
 
@@ -323,7 +342,7 @@ bin/arthas.sh
 For multiple processes on one host, specify `--pid <PID> --telnet-port 3659`. For command options, authentication, and security practices, see
 [Start the Arthas agent](/docs/clients/restful-api/other/#1116-start-the-arthas-agent).
 
-#### 4.4 Per-node changes
+### 4.4 Per-node changes
 
 For multi-node deployment, you need to modify the following configurations for each Store node:
 
@@ -334,9 +353,9 @@ For multi-node deployment, you need to modify the following configurations for e
 
 `pdserver.address` is the same on every node, it lists the whole PD cluster.
 
-### 5 Start and Stop
+## 5 Start and Stop
 
-#### 5.1 Start Store
+### 5.1 Start Store
 
 Ensure that the PD service is already started, then in the Store installation directory, execute:
 
@@ -383,7 +402,7 @@ After successful startup, you can see logs similar to the following in `logs/hug
 YYYY-mm-dd xx:xx:xx [main] [INFO] o.a.h.s.n.StoreNodeApplication - Started StoreNodeApplication in x.xxx seconds (JVM running for x.xxx)
 ```
 
-#### 5.2 Stop Store
+### 5.2 Stop Store
 
 In the Store installation directory, execute:
 
@@ -393,23 +412,28 @@ In the Store installation directory, execute:
 
 The script reads `bin/pid`, signals that process, and waits up to 30 seconds for it to exit before removing the pid file. If `bin/pid` is missing it exits without doing anything.
 
-#### 5.3 Restart Store
+### 5.3 Restart Store
 
 ```bash
 ./bin/restart-hugegraph-store.sh
 ```
 
-It sources the stop script and then the start script, and forwards the flags from section 5.1.
+It sources `stop-hugegraph-store.sh` and then `start-hugegraph-store.sh`, forwarding the flags from section 5.1.
 
-#### 5.4 Startup order
+> [!WARNING]
+> **No automatic start without a PID file:** If `bin/pid` is missing, the sourced stop script executes `exit 0`, terminating the restart
+> script before it starts Store. If the process is not running, execute `./bin/start-hugegraph-store.sh` directly.
+
+### 5.4 Startup order
 
 1. **All PD nodes first.** Each Store's `grpc.host:grpc.port` must appear in PD `pd.initial-store-list`, or the node remains `Pending` instead of `Up`, blocking partition allocation. On master, verify HTTP `200` with `ready:true` from every PD `/v1/ready` first; `/v1/health` is liveness only.
 2. **Store next.** Registration retries while PD is unreachable, logging `store heartbeat error: PD UNREACHABLE`.
 3. **Server last.** Every Store should report `Up`; partitions must be ready before opening or initializing graphs.
+{.steps}
 
 Master Compose uses `depends_on: condition: service_healthy` for local liveness, but PD and Store Docker checks only call `/v1/health`; they do not confirm Raft quorum or Store registration. Server waits for PD to report at least one `Up` Store. Operators should still check PD `/v1/ready` and `/v1/stores`.
 
-#### 5.5 Recovering a restarted Store {#store-recovery}
+### 5.5 Recovering a restarted Store {#store-recovery}
 
 Startup verifies persisted partitions and membership directly with PD before recovering their engines. An unavailable PD lookup, ambiguous result
 or invalid membership blocks Store startup while retaining local data. Restore PD access or correct the metadata before retrying; do not remove
@@ -422,11 +446,61 @@ During replica migration, a membership-change retry resumes existing learners an
 600 seconds before returning `TASK_CONTINUE`; this is not an overall migration deadline. Check actual voter/learner lists and replication progress,
 as well as fresh heartbeats, before the next node operation. See the [PD Store retirement procedure](/docs/quickstart/hugegraph/hugegraph-pd/).
 
-### 6 Multi-Node Deployment Example
+### 5.6 Offline GraphID check before upgrading from 1.7 {#graphid-upgrade-check}
+
+Some HugeGraph 1.7 batch `PUT`/`MERGE` paths wrote business keys with reserved `0xFFFE` when no GraphID mapping existed. Store 1.8 allocates real
+GraphIDs for these operations, including during Raft replay, making existing `0xFFFE` rows invisible under the new mapping. Once persisted,
+rolling back the Store JAR alone cannot undo it. A 1.7 database containing only valid allocated GraphIDs or a new empty database needs no conversion.
+
+Before starting 1.8 for the first time on **existing 1.7 HStore data**, complete these offline checks:
+
+1. **Keep complete matching backups.** Fence traffic and writes and disable automatic restarts. Preserve the complete writer and deletion history
+   for all graphs, including deleted graphs and system graphs. Snapshots can discard earlier log evidence. Stop Server and confirm it has exited.
+   While 1.7 PD and all voters are healthy, request snapshots and verify completion on every voter. Stop all Stores and confirm every Store JVM has
+   exited. Stop PD and confirm it has exited. Take a cold backup of PD, each Store's data directories **and** Raft logs/snapshots, Server configuration,
+   and original input.
+   See [HStore configuration and upgrade preparation](/docs/config/config-backend-hstore/) for the full pre-shutdown checks. **Do not** restart a
+   stopped source to refresh snapshots: replaying `MERGE` after a snapshot can apply writes twice.
+2. **Run the read-only check from the 1.8 Store distribution:** Use Java 17, the stopped Store's effective 1.7 configuration, and absolute data
+   roots in their **original order**. `hgstore-metadata` belongs in the first root and must not be moved between roots:
+
+   ```bash
+   bin/hugegraph-store-check.sh --check \
+     --config /srv/hugegraph-store-1.7/conf \
+     --data-path /srv/store-data-a,/srv/store-data-b
+   ```
+
+   The tool does not start Spring or read Docker entrypoint `SPRING_APPLICATION_JSON` or environment overrides. For example, pass Docker's
+   `HG_STORE_DATA_PATH` explicitly with `--data-path`, and point `--config` to local files containing the effective RocksDB settings. For Topling,
+   prepare and verify the runtime first, set `TOPLINGDB_ROCKSDB_PROVIDER=topling`, and retain `rocksdb.provider=topling`.
+3. **Check every Store's result:** Never run this command on a running Store. Compare reported metadata, database, and snapshot counts with the
+   original inventory.
+{.steps}
+
+| Result | Meaning | Next step |
+| --- | --- | --- |
+| Exit `0` (data checked > 0) | No reserved-prefix rows or invalid mappings found in checked persistent databases and latest snapshots | Retain backups and follow the normal upgrade process; this check alone is not full upgrade acceptance. |
+| Exit `0` (both databases and snapshots checked are `0`) | **Not a pass**: supplied roots may be empty or wrong | Verify `--data-path` and rerun. |
+| Exit `2` with `Legacy GraphID 0xFFFE` | Reported databases/column families contain incompatible historical rows | Do not start 1.8. Follow the upstream recovery path; offline staging may be evaluated for an unchanged, single-owner 1.7 source. Do not merge prefixes if mixed or history is unknown. |
+| Exit `2` with `Incomplete GraphID upgrade` | An `INCOMPLETE` marker from offline staging exists in a data root | Preserve the marker and original data, isolate all outputs, and rerun the offline upgrade on a fresh copy. |
+| Exit `2` with other mapping, lock, configuration or I/O errors, or any other nonzero exit | Clean persisted state was not confirmed | Resolve the error and rerun; do not treat it as a pass. |
+{.wide .expand}
+
+> [!DETAILS]- Lock files, incomplete directories, and recovery boundaries
+> - **Checkpoint missing `LOCK`:** The read-only check refuses a complete checkpoint database with `CURRENT` but no `LOCK` without writing to it.
+>   Confirm Store is stopped, disable automatic restart, and keep a complete backup before manually creating an empty `LOCK` and rerunning.
+> - **Incomplete RocksDB directory:** A directory lacks the normal `CURRENT` file. Check whether it is abandoned cleanup residue. If
+>   `hgstore-metadata` is incomplete, restore it from a complete matching backup; never move it away or fabricate `CURRENT`.
+> - **Snapshot and startup checks:** 1.8 performs the same GraphID scan at startup and checks received remote snapshots before installation.
+>   `should_not_load` only skips local installation; it does not prevent checkpoint propagation to other replicas.
+> - See the upstream [GraphID upgrade guide](https://github.com/apache/hugegraph/blob/master/docs/graphid-upgrade.md) for recovery, including
+>   conditions for same-cluster offline staging with `bin/upgrade-graph-id.sh` and HugeGraph Tools logical export/restore boundaries.
+
+## 6 Multi-Node Deployment Example
 
 Below is a configuration example for a three-node deployment:
 
-#### 6.1 Three-Node Configuration Reference
+### 6.1 Three-Node Configuration Reference
 
 - 3 PD nodes
   - raft ports: 8610, 8611, 8612
@@ -437,12 +511,11 @@ Below is a configuration example for a three-node deployment:
   - rpc ports: 8500, 8501, 8502
   - rest ports: 8520, 8521, 8522
 
-#### 6.2 Store Node Configuration
+### 6.2 Store Node Configuration
 
 For the three Store nodes, the main configuration differences are as follows:
 
-Node A:
-```yaml
+```yaml {tab="Node A"}
 grpc:
   port: 8500
 raft:
@@ -453,8 +526,7 @@ app:
   data-path: ./storage-a
 ```
 
-Node B:
-```yaml
+```yaml {tab="Node B"}
 grpc:
   port: 8501
 raft:
@@ -465,8 +537,7 @@ app:
   data-path: ./storage-b
 ```
 
-Node C:
-```yaml
+```yaml {tab="Node C"}
 grpc:
   port: 8502
 raft:
@@ -477,19 +548,19 @@ app:
   data-path: ./storage-c
 ```
 
-All nodes should point to the same PD cluster:
-```yaml
+All Store nodes should point to the same PD cluster, and each PD node should list all three Store gRPC addresses:
+
+```yaml {tab="Store (application.yml)"}
 pdserver:
   address: 127.0.0.1:8686,127.0.0.1:8687,127.0.0.1:8688
 ```
 
-And every PD node should list all three Store gRPC addresses:
-```yaml
+```yaml {tab="PD (application.yml)"}
 pd:
   initial-store-list: 127.0.0.1:8500,127.0.0.1:8501,127.0.0.1:8502
 ```
 
-#### 6.3 Docker Distributed Cluster Configuration
+### 6.3 Docker Distributed Cluster Configuration
 
 The distributed Store cluster definition is included in `docker/docker-compose-3pd-3store-3server.yml`. Each Store node gets its own hostname and environment variables:
 
@@ -525,7 +596,7 @@ To view runtime logs for a running Store container use `docker logs <container-n
 
 See [docker/README.md](https://github.com/apache/hugegraph/blob/master/docker/README.md) for the full setup guide.
 
-### 7 Verify Store Service
+## 7 Verify Store Service
 
 Confirm that the Store service is running properly:
 
@@ -541,7 +612,7 @@ Actuator `{"status":"UP"}` confirms local Store application health, without prov
 curl -fsS http://localhost:8520/v1/health && echo OK
 ```
 
-#### 7.1 Store REST endpoints
+### 7.1 Store REST endpoints
 
 The Store node exposes these read-only endpoints on `server.port`:
 
@@ -560,6 +631,7 @@ The Store node exposes these read-only endpoints on `server.port`:
 | GET | `/metrics/system` | Host CPU and memory metrics |
 | GET | `/metrics/drive` | Disk metrics for the data paths |
 | GET | `/metrics/raft` | JRaft node metrics, needs `raft.metrics: true` |
+{.wide .expand}
 
 `GET /-/lifecycle` reports the process lifecycle status as JSON, such as `{"status":0,"text":"STARTED"}`. The `text` field has four possible values:
 - `STARTING`: Spring application context or gRPC service is still initializing;
@@ -581,7 +653,7 @@ The node also serves maintenance endpoints that change state or run heavy work: 
 `GET /v1/partition/dump/{id}`, `GET /v1/partition/clean/{id}`, `POST /v1/compat?id=<partition>`, `POST /raft/options`, and the `/fix/*` and `/test/*` groups.
 Use them only for troubleshooting, and keep the REST port off untrusted networks.
 
-#### 7.2 Check registration from PD
+### 7.2 Check registration from PD
 
 You can also check Store node status through the PD API:
 
@@ -596,45 +668,47 @@ If Store is configured successfully, the response should include status informat
 
 The example below shows a single Store node. If all three nodes are configured correctly and running, the `storeId` list should contain three IDs, and `stateCountMap.Up`, `numOfService`, and `numOfNormalService` should all be `3`.
 
-```javascript
-{
-  "message": "OK",
-  "data": {
-    "stores": [
-      {
-        "storeId": 8319292642220586694,
-        "address": "127.0.0.1:8500",
-        "raftAddress": "127.0.0.1:8510",
-        "version": "",
-        "state": "Up",
-        "deployPath": "/Users/{your_user_name}/hugegraph/hugegraph-store/apache-hugegraph-store-{version}/lib/hg-store-node-{version}.jar",
-        "dataPath": "./storage",
-        "startTimeStamp": 1754027127969,
-        "registedTimeStamp": 1754027127969,
-        "lastHeartBeat": 1754027909444,
-        "capacity": 494384795648,
-        "available": 346535829504,
-        "partitionCount": 0,
-        "graphSize": 0,
-        "keyCount": 0,
-        "leaderCount": 0,
-        "serviceName": "127.0.0.1:8500-store",
-        "serviceVersion": "",
-        "serviceCreatedTimeStamp": 1754027127000,
-        "partitions": []
-      }
-    ],
-    "stateCountMap": {
-      "Up": 1
-    },
-    "numOfService": 1,
-    "numOfNormalService": 1
-  },
-  "status": 0
-}
-```
+> [!DETAILS]- Store registration response
+>
+> ```json
+> {
+>   "message": "OK",
+>   "data": {
+>     "stores": [
+>       {
+>         "storeId": 8319292642220586694,
+>         "address": "127.0.0.1:8500",
+>         "raftAddress": "127.0.0.1:8510",
+>         "version": "",
+>         "state": "Up",
+>         "deployPath": "/Users/{your_user_name}/hugegraph/hugegraph-store/apache-hugegraph-store-{version}/lib/hg-store-node-{version}.jar",
+>         "dataPath": "./storage",
+>         "startTimeStamp": 1754027127969,
+>         "registedTimeStamp": 1754027127969,
+>         "lastHeartBeat": 1754027909444,
+>         "capacity": 494384795648,
+>         "available": 346535829504,
+>         "partitionCount": 0,
+>         "graphSize": 0,
+>         "keyCount": 0,
+>         "leaderCount": 0,
+>         "serviceName": "127.0.0.1:8500-store",
+>         "serviceVersion": "",
+>         "serviceCreatedTimeStamp": 1754027127000,
+>         "partitions": []
+>       }
+>     ],
+>     "stateCountMap": {
+>       "Up": 1
+>     },
+>     "numOfService": 1,
+>     "numOfNormalService": 1
+>   },
+>   "status": 0
+> }
+> ```
 
-#### 7.3 Minimal Graph Read/Write Verification
+### 7.3 Minimal Graph Read/Write Verification
 
 After Store appears as `Up` in PD, start an HStore-backed Server connected to the same PD cluster. See the [Server Quick Start](./hugegraph-server.md). Once `GET /versions` responds and the default `hugegraph` graph is loaded, create a property key, vertex label, and vertex, then read it:
 

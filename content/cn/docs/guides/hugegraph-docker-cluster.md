@@ -1,12 +1,16 @@
 ---
-title: "HugeGraph Docker 集群部署指南"
-linkTitle: "Docker 集群"
-weight: 6
+title: "HugeGraph Docker Compose 部署指南"
+linkTitle: "Docker Compose 本地试用"
+weight: 1
 ---
 
 ## 概述
 
-HugeGraph 通过 Docker-Compose 可快速运行完整的分布式集群版（PD + Store + Server）。该方式适用于 Linux 和 Mac。
+> [!WARNING]
+> **从 1.7 升级已有 HStore 数据前必读**：执行升级前务必先完成 [HStore GraphID 升级与恢复](/cn/docs/guides/hstore-graphid-upgrade/) 检查并做好冷备份。另外 `docker compose down` 后匿名卷不会自动重新挂载，改用显式卷前请先备份并迁移既有数据。
+
+> [!NOTE]
+> **适用范围**：Docker Compose 适合本地开发、临时体验与轻量多节点评估；生产环境分布式集群推荐直接使用 [Kubernetes / Helm 部署](/cn/docs/quickstart/hugegraph/hugegraph-helm/)。
 
 ## 前置条件
 
@@ -87,15 +91,23 @@ docker build -f hugegraph-store/Dockerfile -t hugegraph/store:local .
 docker build -f hugegraph-server/Dockerfile-hstore -t hugegraph/server:local .
 ```
 
-从仓库根目录执行以下命令进入 `docker/`，载入 `.env` 并生成最小拓扑所需的 Hubble 配置。缺少 `hstore.local.properties` 时，Compose 不会为只读 bind mount 自动创建有效配置；先生成文件再启动：
+从仓库根目录执行以下命令进入 `docker/`，载入 `.env` 并生成最小拓扑所需的 Hubble 配置。缺少 `hstore.local.properties` 时，Compose 不会为只读 bind mount 自动创建有效配置；先生成文件再启动。若要使用上文已构建的 `local` 镜像，或通过开发覆盖文件从源码构建 `dev` 镜像，请选择对应标签页：
 
-```bash
+```bash {tab="使用 local 镜像"}
 cd "$(git rev-parse --show-toplevel)/docker"
 set -a; . ./.env; set +a
 ./set-hubble-pd-password.sh hstore
 HUGEGRAPH_VERSION=local HUGEGRAPH_PULL_POLICY=never \
   docker compose -f docker-compose-hstore.yml up -d --wait
 ```
+```bash {tab="源码构建（dev 覆盖层）"}
+cd "$(git rev-parse --show-toplevel)/docker"
+set -a; . ./.env; set +a
+./set-hubble-pd-password.sh hstore
+docker compose -f docker-compose-hstore.yml -f docker-compose.dev.yml up -d --build --wait
+```
+
+覆盖文件为本地构建生成 `dev` 标签的镜像，后续所有生命周期命令也须同时带上这两个文件；如果已按上文构建 `local` 标签镜像，则使用基础 Compose 文件和 `HUGEGRAPH_VERSION=local` 启动，不要同时混用两个版本标签。
 
 验证：
 ```bash
@@ -107,17 +119,6 @@ curl -fsS http://localhost:8088/about        # Hubble
 curl -fsS -u "hg:${HG_PD_AUTH_SECRET_KEY:?请先载入 .env}" \
   http://localhost:8620/v1/stores       # PD REST 认证后查看 Store 注册状态
 ```
-
-若要从本地源码构建该拓扑而不是拉取镜像，可加上开发覆盖文件，并在后续所有生命周期命令中同时带上这两个文件：
-
-```bash
-cd "$(git rev-parse --show-toplevel)/docker"
-set -a; . ./.env; set +a
-./set-hubble-pd-password.sh hstore
-docker compose -f docker-compose-hstore.yml -f docker-compose.dev.yml up -d --build --wait
-```
-
-覆盖文件为本地构建生成 `dev` 标签的镜像；如果已经按上文构建 `local` 标签镜像，则使用基础 Compose 文件和 `HUGEGRAPH_VERSION=local` 启动，不要同时混用两个版本标签。
 
 ## 3 节点集群快速启动（当前主线镜像）
 
@@ -138,9 +139,11 @@ HUGEGRAPH_VERSION=local \
 HA Hubble bind-mount `conf/hubble/hstore-ha.local.properties`；必须在启动前生成。该文件与最小 HStore 使用的 `hstore.local.properties` 分开生成，但两者从同一 `.env` 读取同一个 `HG_PD_AUTH_SECRET_KEY`。
 
 默认内置的启动顺序：
-1. PD (节点)最先启动，且必须通过 `/v1/health` 健康检查
-2. Store (节点)在所有 PD 健康后再启动
-3. Server (节点)在所有 Store + PD 健康后最后启动
+
+1. PD 节点最先启动，且必须通过 `/v1/health` 健康检查
+1. Store 节点在所有 PD 健康后再启动
+1. Server 节点在所有 Store 和 PD 健康后最后启动
+{.steps .td-steps-compact}
 
 验证集群正常：PD 的 `/v1/health` 和 `/v1/ready` 是无需认证的探针；查询 Store 注册和分区数据属于受保护的 PD REST 管理接口，需用用户名 `hg` 和 `.env` 中的 `HG_PD_AUTH_SECRET_KEY` 进行 Basic 认证。
 
@@ -194,12 +197,14 @@ HG_SERVER_STARTUP_TIMEOUT_S=300 HUGEGRAPH_VERSION=local \
   docker compose -f docker-compose-3pd-3store-3server.yml up -d --wait
 ```
 
-自 HugeGraph 1.8.0 起，Store 镜像自带 Ubuntu 的 `libjemalloc2` 软件包。
-如果 `LD_PRELOAD` 已包含 `libjemalloc`，Store 会沿用该设置。否则，入口脚本会在镜像自带的库可读时预加载它。
-使用自带的库无需另外下载或挂载。仅将文件挂载到 `/hugegraph-store/bin` 无法覆盖预加载的库。
-
-未包含该软件包的旧版 Store 镜像在内部网络中无法获取 jemalloc 时，仍可使用默认内存分配器启动。
-如需使用镜像自带的库，请更新或重新构建 Store 镜像。
+> [!DETAILS]- Store 镜像 jemalloc 预加载说明（1.8.0+）
+>
+> 自 HugeGraph 1.8.0 起，Store 镜像自带 Ubuntu 的 `libjemalloc2` 软件包。
+> 如果 `LD_PRELOAD` 已包含 `libjemalloc`，Store 会沿用该设置。否则，入口脚本会在镜像自带的库可读时预加载它。
+> 使用自带的库无需另外下载或挂载。仅将文件挂载到 `/hugegraph-store/bin` 无法覆盖预加载的库。
+>
+> 未包含该软件包的旧版 Store 镜像在内部网络中无法获取 jemalloc 时，仍可使用默认内存分配器启动。
+> 如需使用镜像自带的库，请更新或重新构建 Store 镜像。
 
 ## 环境变量参考
 
@@ -270,26 +275,27 @@ RocksDB 缓存使用堆外内存。未设置 `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE
 | `WAIT_PARTITION_TIMEOUT_S` | `120` | 分区轮询超时；包含下文修复的构建还会限制最终诊断 |
 {.td-table--wide}
 
-包含鉴权属性修复的 master 镜像会保留显式签名密钥中的空格、反斜杠和 Unicode，各 Server 副本应使用同一密钥。
-如果旧镜像曾错误读取这类密钥，升级时应重新显式提供原本想使用的 `HG_SERVER_AUTH_TOKEN_SECRET`；仅复用旧配置仍会保留错误读取后的密钥。
-若实际生效的密钥改变，须重新登录获取 token。上文所述 1.7.0 镜像限制仍适用。
+> [!WARNING]
+> **从旧镜像升级时保留并核查管理员账号**：旧镜像在初始化程序继承 C locale 时，可能错误初始化 Unicode 管理员密码；升级或再次设置 `PASSWORD` 不会修复已有账号存储。若已无可用管理员身份，请先保留现有数据并安排账号恢复，再执行升级。
 
-旧镜像在初始化程序继承 C locale 时，可能错误初始化 Unicode 管理员密码。升级或再次设置 `PASSWORD` 不会修复已有账号存储的密码，
-须由仍可登录的管理员通过[用户 API](/cn/docs/clients/restful-api/auth/)修改。若已无可用管理员身份，本修复不提供自动恢复；应保留现有数据，安排账号恢复后再升级。
-
-> **已弃用的别名**：`BACKEND` → `HG_SERVER_BACKEND`、`PD_PEERS` → `HG_SERVER_PD_PEERS`
-
-`wait-storage.sh` 最多等待 300 秒直到出现状态为 `Up` 的 Store。该时长写死在脚本中，无法通过环境变量调整。
-
-在当前 master Server 构建中，HStore 启动时，分区轮询和最终
-`/v1/partitions` 诊断分别使用独立的 `WAIT_PARTITION_TIMEOUT_S` 预算。旧构建仅限制轮询时间，最终诊断请求没有超时。
-使用默认配置时，最终响应停滞会在 120 秒后超时；设为 `0` 会禁用 GNU timeout 的时限。
-入口脚本在等待 Java 进程前会先等待 `wait-partition.sh`。若 Java 进程在分区轮询阶段提前退出，轮询仍可能消耗完整超时预算后入口脚本才感知到退出；
-若轮询成功，后续的最终诊断也可能再次消耗完整的超时预算。信号触发的关闭仍可正常中断检查。
-
-`HG_SERVER_INIT_STORE_ENABLED` 和 `HG_SERVER_DEPLOY_IN_K8S` 只接受 `HugeConfig` 能识别的写法（忽略大小写）：`y`、`t`、`yes`、`on`、`true`、`n`、`f`、`no`、`off`、`false`。其他取值（包括 `0` 和 `1`）都会让入口脚本终止。
-
-入口脚本在初始化成功后写入 `docker/init_complete`，后续启动会跳过重新初始化，但仍会再执行一次 `bin/init-store.sh`，以便关闭状态下每次启动都重新校验配置。
+> [!DETAILS]- 认证密钥、分区轮询与初始化细节
+>
+> **鉴权密钥与 Unicode 密码：** 包含鉴权属性修复的 master 镜像会保留显式签名密钥中的空格、反斜杠和 Unicode，各 Server 副本应使用同一密钥。
+> 如果旧镜像曾错误读取这类密钥，升级时应重新显式提供原本想使用的 `HG_SERVER_AUTH_TOKEN_SECRET`；仅复用旧配置仍会保留错误读取后的密钥。
+> 若实际生效的密钥改变，须重新登录获取 token。上文所述 1.7.0 镜像限制仍适用。
+>
+> 若已能登录管理员，可通过[用户 API](/cn/docs/clients/restful-api/auth/)修改密码。
+>
+> **已弃用的别名：** `BACKEND` → `HG_SERVER_BACKEND`、`PD_PEERS` → `HG_SERVER_PD_PEERS`。
+>
+> **`wait-storage.sh` 与 `wait-partition.sh`：** `wait-storage.sh` 最多等待 300 秒直到出现状态为 `Up` 的 Store，该时长写死在脚本中，无法通过环境变量调整。
+> 在当前 master Server 构建中，HStore 启动时，分区轮询和最终 `/v1/partitions` 诊断分别使用独立的 `WAIT_PARTITION_TIMEOUT_S` 预算（旧构建仅限制轮询时间，最终诊断请求没有超时）。
+> 使用默认配置时，最终响应停滞会在 120 秒后超时；设为 `0` 会禁用 GNU timeout 的时限。
+> 入口脚本在等待 Java 进程前会先等待 `wait-partition.sh`：若 Java 进程在分区轮询阶段提前退出，轮询仍可能消耗完整超时预算后入口脚本才感知到退出；
+> 若轮询成功，后续的最终诊断也可能再次消耗完整的超时预算。信号触发的关闭仍可正常中断检查。
+>
+> **布尔取值与 `init_complete`：** `HG_SERVER_INIT_STORE_ENABLED` 和 `HG_SERVER_DEPLOY_IN_K8S` 只接受 `HugeConfig` 能识别的写法（忽略大小写）：`y`、`t`、`yes`、`on`、`true`、`n`、`f`、`no`、`off`、`false`。其他取值（包括 `0` 和 `1`）都会让入口脚本终止。
+> 入口脚本在初始化成功后写入 `docker/init_complete`，后续启动会跳过重新初始化，但仍会再执行一次 `bin/init-store.sh`，以便关闭状态下每次启动都重新校验配置。
 
 ### Compose 变量
 
@@ -298,7 +304,7 @@ RocksDB 缓存使用堆外内存。未设置 `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE
 | 变量 | 默认值 | 用途 |
 |------|--------|------|
 | `HUGEGRAPH_VERSION` | `latest` | Server、PD 和 Store 的镜像 tag |
-| `HUGEGRAPH_PULL_POLICY` | `missing` | 上述镜像的 `pull_policy`，使用 `never` 可保留本地构建的镜像 |
+| `HUGEGRAPH_PULL_POLICY` | `missing` | 仅在 `docker-compose.yml` 和 `docker-compose-hstore.yml` 中控制 Server、PD 和 Store 的 `pull_policy`（使用 `never` 可保留本地构建的镜像）；HA 文件 `docker-compose-3pd-3store-3server.yml` 对三类服务硬编码为 `pull_policy: missing`，不受此变量控制 |
 | `HUBBLE_IMAGE` | `hugegraph/hubble:latest` | Hubble 镜像，与 `HUGEGRAPH_VERSION` 独立选择 |
 | `HUBBLE_PULL_POLICY` | `missing` | Hubble 镜像的 `pull_policy` |
 | `HUBBLE_PUBLISH_HOST` | `127.0.0.1` | Hubble `8088` 端口发布到的宿主机网卡 |
@@ -342,7 +348,7 @@ RocksDB 缓存使用堆外内存。未设置 `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE
 
 5. **数据在意料之外地保留了下来**：`docker compose down` 会保留命名卷。要同时删除该拓扑的数据，请使用 `docker compose down -v`
 
-6. **升级到 master 构建的镜像后出现 `Permission denied`**：基于当前 master 构建的 PD、Store 和 Server 镜像以非 root 用户 `hugegraph`（UID/GID `10001`）运行。
+6. **升级到 master 构建的镜像后出现 `Permission denied`**：基于当前 master 构建的 PD、Store 和 Server 镜像默认以非 root 用户 `hugegraph`（Dockerfile 构建参数默认值 UID/GID `10001`，可在构建时覆盖）运行。
    旧镜像以 root 运行，写入的卷仍归 root 所有。先执行 `docker compose down`（不要用 `down -v`），对每个数据卷执行一次属主变更，再重新启动：
 
    ```bash
@@ -374,23 +380,23 @@ ZooKeeper 和 SOFA 不输出 WARN 以下的日志。转储命名、覆盖参数�
 要删除旧匿名卷，先在 `down` 前用 `docker inspect` 记下卷名，再用 `docker volume rm <name>` 删除该卷。
 后续执行的 `down -v` 无法识别已经脱离容器的旧卷。
 
-**为每个 Kubernetes Pod 准备日志位置。** 在 `/hugegraph-server/logs` 挂载 `emptyDir` 或 PVC；当前 Helm Chart 不会自动添加日志卷。
-日志文件名固定，因此每个 Pod 应使用独立卷，或在共享卷中使用各自的目录。
-
-共享目录可用 `subPathExpr: $(POD_NAME)`，同时通过 Downward API 的 `metadata.name` 传入 `POD_NAME`；Chart 没有自动配置这两项。
-跨节点共享还要求存储支持多节点读写，通常为 `ReadWriteMany`。
-`ReadWriteOnce` 只允许一个节点读写挂载，否则应给每个 Pod 单独的 PVC。
-
-**为转储预留空间和写入时间。** 一份堆转储可能和 JVM 堆一样大，反复失败还会留下多个启动目录。
-卷容量应覆盖需要保留的转储，并满足 `ephemeral-storage` 和 `emptyDir.sizeLimit` 限制，不要使用内存型 `emptyDir`。
-Pod 被驱逐时，`emptyDir` 中的诊断文件也会丢失。存活探针和终止宽限时间应足够写完转储，否则可能只留下不完整文件。
-
-要对 Server 及其子 JVM 关闭转储，在容器内设置 `JAVA_TOOL_OPTIONS=-XX:-HeapDumpOnOutOfMemoryError`：
-可使用 `docker run -e`、Compose `environment:` 或 Kubernetes `env`。
-仅在宿主机 shell 导出不会生效，自带 Compose 也不会自动转发它；这种方式会保留镜像默认的 `JAVA_OPTS`。
-把开关放进 `JAVA_OPTS` 则只影响 Server，并替换其默认值，因此必须保留需要的容器内存参数。
-
-> [!DETAILS]- 探针时限与清理
+> [!DETAILS]- Kubernetes 日志卷、堆转储与探针清理
+>
+> **为每个 Kubernetes Pod 准备日志位置。** 在 `/hugegraph-server/logs` 挂载 `emptyDir` 或 PVC；当前 Helm Chart 不会自动添加日志卷。
+> 日志文件名固定，因此每个 Pod 应使用独立卷，或在共享卷中使用各自的目录。
+>
+> 共享目录可用 `subPathExpr: $(POD_NAME)`，同时通过 Downward API 的 `metadata.name` 传入 `POD_NAME`；Chart 没有自动配置这两项。
+> 跨节点共享还要求存储支持多节点读写，通常为 `ReadWriteMany`。
+> `ReadWriteOnce` 只允许一个节点读写挂载，否则应给每个 Pod 单独的 PVC。
+>
+> **为转储预留空间和写入时间。** 一份堆转储可能和 JVM 堆一样大，反复失败还会留下多个启动目录。
+> 卷容量应覆盖需要保留的转储，并满足 `ephemeral-storage` 和 `emptyDir.sizeLimit` 限制，不要使用内存型 `emptyDir`。
+> Pod 被驱逐时，`emptyDir` 中的诊断文件也会丢失。存活探针和终止宽限时间应足够写完转储，否则可能只留下不完整文件。
+>
+> 要对 Server 及其子 JVM 关闭转储，在容器内设置 `JAVA_TOOL_OPTIONS=-XX:-HeapDumpOnOutOfMemoryError`：
+> 可使用 `docker run -e`、Compose `environment:` 或 Kubernetes `env`。
+> 仅在宿主机 shell 导出不会生效，自带 Compose 也不会自动转发它；这种方式会保留镜像默认的 `JAVA_OPTS`。
+> 把开关放进 `JAVA_OPTS` 则只影响 Server，并替换其默认值，因此必须保留需要的容器内存参数。
 >
 > 存活探针失败后，约经过 `(failureThreshold - 1) × periodSeconds + timeoutSeconds` 即可能触发重启，
 > kubelet 最多再等待 `terminationGracePeriodSeconds` 就会终止进程。请让这些时间足够写完转储。
@@ -398,6 +404,7 @@ Pod 被驱逐时，`emptyDir` 中的诊断文件也会丢失。存活探针和�
 > 启动脚本不会删除 `heapdump_*` 目录，因为子 JVM 可能在 Server 退出后继续使用它。
 > 只有该次启动的所有 JVM 退出后才能清理旧目录，不要删除运行中 Server 最新的目录。
 
+> [!NOTE]
 > **版本范围**：上文描述的是基于当前 master 构建的镜像。1.7.0 及更早的镜像都没有设置 `STDOUT_MODE`，包括上文使用的单机镜像 `hugegraph/hugegraph:1.7.0`：`docker logs`
 > 只能看到入口脚本的输出，服务日志仍在容器内的 `logs/` 中（Server 为 `logs/hugegraph-server.log`）。
 
@@ -445,6 +452,7 @@ HG_SERVER_STARTUP_TIMEOUT_S=300 HUGEGRAPH_VERSION=latest \
 | `hugegraph/pd` | `GET /v1/health` | 8620 | 同上 |
 | `hugegraph/store` | `GET /v1/health` | 8520 | 同上 |
 
-Compose 文件在此之上还定义了自己的健康检查，因此 `--wait` 和 `depends_on: condition: service_healthy` 不依赖镜像内置的检查。Compose 中的检查使用更短的启动期（视服务和拓扑为 30 到 120 秒）和更多的重试次数。
+Compose 文件在此之上还定义了自己的健康检查，因此 `--wait` 和 `depends_on: condition: service_healthy` 不依赖镜像内置的检查。不同服务与拓扑的 `start_period` 各不相同：最小 HStore 的 PD 为 `30s`，单机 Server、最小 HStore 的 Store/Server 以及 HA 的 Server 为 `60s`，HA 的 PD 和 Store 为 `120s`（长于镜像内置的 `90s`），并配有更多重试次数。
 
-> **注意**：`start-hugegraph.sh` 中的 `-m true` 标志（基于 cron 的监控）仅适用于虚拟机/裸机部署，Docker 镜像中未安装也不使用该功能。Docker 用户应依赖内置的 `HEALTHCHECK` 和 Docker 重启策略。
+> [!NOTE]
+> `start-hugegraph.sh` 中的 `-m true` 标志（基于 cron 的监控）仅适用于虚拟机/裸机部署，Docker 镜像中未安装也不使用该功能。Docker 用户应依赖内置的 `HEALTHCHECK` 和 Docker 重启策略。

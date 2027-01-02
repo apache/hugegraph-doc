@@ -8,21 +8,36 @@ release_url: https://github.com/apache/hugegraph/releases/tag/1.7.0
 
 {{< release-card >}}
 
-### 运行环境/版本说明
+## 运行环境/版本说明
 
 > [!NOTE]
-> **1.7.0**版 `hugegraph` 相关组件仅支持 Java 11 编译/运行环境
+> **1.7.0** 版 `hugegraph` 相关组件仅支持 Java 11 编译/运行环境。
 
-### hugegraph
+## 版本亮点
 
-#### API Changes (2)
+- **Server**：新增图查询内存管理框架（[#2649](https://github.com/apache/hugegraph/pull/2649)）、登录接口支持 `token_expire`（[#2754](https://github.com/apache/hugegraph/pull/2754)）、RocksDB 升级至 `8.10.2`（[#2896](https://github.com/apache/hugegraph/pull/2896)）。
+- **Toolchain**：支持 `graphspace`（[#633](https://github.com/apache/hugegraph-toolchain/pull/633)），JDBC 支持 `date` 类型与 MySQL `useSSL`（[#648](https://github.com/apache/hugegraph-toolchain/pull/648)、[#650](https://github.com/apache/hugegraph-toolchain/pull/650)）。
+- **Computer**：Vermeer 迁入 `hugegraph-computer`（[#316](https://github.com/apache/hugegraph-computer/pull/316)），支持按任务优先级调度与 WorkerGroup 配置（[#332](https://github.com/apache/hugegraph-computer/pull/332)、[#336](https://github.com/apache/hugegraph-computer/pull/336)）。
+- **AI**：新增 `text2gremlin` API（[#258](https://github.com/apache/hugegraph-ai/pull/258)）、工作流执行引擎与向量数据库层（[#302](https://github.com/apache/hugegraph-ai/pull/302)、[#304](https://github.com/apache/hugegraph-ai/pull/304)），并统一使用 `uv` 管理所有模块（[#287](https://github.com/apache/hugegraph-ai/pull/287)）。
+
+## 兼容性与破坏性变更 {.update tags="后端, 鉴权, 运行时"}
+
+> [!WARNING]
+> - **禁用旧版后端**：禁用 MySQL、PostgreSQL、Cassandra 等旧存储后端（[#2746](https://github.com/apache/hugegraph/pull/2746)）。
+> - **Auth API 路径变更**：移除 Auth API 路径中的图路径前缀（[#2899](https://github.com/apache/hugegraph/pull/2899)）。
+> - **移除 Java 8 兼容检查**：所有 Dockerfile 迁移至 LTS JDK 11（[#2901](https://github.com/apache/hugegraph/pull/2901)），并移除 `init-store` 中的 Java 8 兼容性判断（[#2905](https://github.com/apache/hugegraph/pull/2905)）。
+> - **AI 关键词提取变更**：**BREAKING CHANGE** 更新关键词提取方法（[#282](https://github.com/apache/hugegraph-ai/pull/282)）。
+
+## hugegraph
+
+### API Changes (2)
 
 > [!DETAILS]- **展开全部 2 个 API Changes PR**
 >
 > - **BREAKING CHANGE**: Disable legacy backends include MySQL/PG/c*(.etc) [#2746](https://github.com/apache/hugegraph/pull/2746)
 > - **BREAKING CHANGE**: Release version 1.7.0 [server + pd + store] [#2889](https://github.com/apache/hugegraph/pull/2889)
 
-#### Feature Changes (9)
+### Feature Changes (9)
 
 > [!DETAILS]- **展开全部 9 个 Feature Changes PR**
 >
@@ -36,7 +51,7 @@ release_url: https://github.com/apache/hugegraph/releases/tag/1.7.0
 > - Add path filter [#2898](https://github.com/apache/hugegraph/pull/2898)
 > - Init serena memory system & add memories [#2902](https://github.com/apache/hugegraph/pull/2902)
 
-#### Bug Fixes (16)
+### Bug Fixes (16)
 
 > [!DETAILS]- **展开全部 16 个 Bug Fixes PR**
 >
@@ -57,13 +72,13 @@ release_url: https://github.com/apache/hugegraph/releases/tag/1.7.0
 > - Remove the judgment for java8 compatibility in the init-store [#2905](https://github.com/apache/hugegraph/pull/2905)
 > - Add missing license and remove binary license.txt & fix tinkerpop ci & remove duplicate module [#2910](https://github.com/apache/hugegraph/pull/2910)
 
-#### Option Changes (1)
+### Option Changes (1)
 
 > [!DETAILS]- **展开全部 1 个 Option Changes PR**
 >
 > - Remove some outdated configuration [#2678](https://github.com/apache/hugegraph/pull/2678)
 
-#### Other Changes (21)
+### Other Changes (21)
 
 > [!DETAILS]- **展开全部 21 个 Other Changes PR**
 >
@@ -89,15 +104,15 @@ release_url: https://github.com/apache/hugegraph/releases/tag/1.7.0
 > - Update test commands and improve documentation clarity [#2893](https://github.com/apache/hugegraph/pull/2893)
 > - Bump rocksdb version from 7.2.2 to 8.10.2 [#2896](https://github.com/apache/hugegraph/pull/2896)
 
-### hugegraph-toolchain
+## hugegraph-toolchain
 
-#### API Changes (1)
+### API Changes (1)
 
 > [!DETAILS]- **展开全部 1 个 API Changes PR**
 >
 > - Support graphspace [#633](https://github.com/apache/hugegraph-toolchain/pull/633)
 
-#### Feature Changes (6)
+### Feature Changes (6)
 
 > [!DETAILS]- **展开全部 6 个 Feature Changes PR**
 >
@@ -108,7 +123,7 @@ release_url: https://github.com/apache/hugegraph/releases/tag/1.7.0
 > - Support concurrent readers, short-id & Graphsrc [#683](https://github.com/apache/hugegraph-toolchain/pull/683)
 > - Init serena onboarding & project memory files [#692](https://github.com/apache/hugegraph-toolchain/pull/692)
 
-#### Bug Fixes (4)
+### Bug Fixes (4)
 
 > [!DETAILS]- **展开全部 4 个 Bug Fixes PR**
 >
@@ -117,7 +132,7 @@ release_url: https://github.com/apache/hugegraph/releases/tag/1.7.0
 > - Adjust Client to 1.7.0 server [#689](https://github.com/apache/hugegraph-toolchain/pull/689)
 > - Remove json license for release 1.7.0 [#698](https://github.com/apache/hugegraph-toolchain/pull/698)
 
-#### Other Changes (8)
+### Other Changes (8)
 
 > [!DETAILS]- **展开全部 8 个 Other Changes PR**
 >
@@ -130,9 +145,9 @@ release_url: https://github.com/apache/hugegraph/releases/tag/1.7.0
 > - Migrate to LTS jdk11 in all Dockerfile [#691](https://github.com/apache/hugegraph-toolchain/pull/691)
 > - Update copyright year in NOTICE file [#697](https://github.com/apache/hugegraph-toolchain/pull/697)
 
-### hugegraph-computer
+## hugegraph-computer
 
-#### Feature Changes (5)
+### Feature Changes (5)
 
 > [!DETAILS]- **展开全部 5 个 Feature Changes PR**
 >
@@ -142,13 +157,13 @@ release_url: https://github.com/apache/hugegraph/releases/tag/1.7.0
 > - Support task priority based scheduling [#336](https://github.com/apache/hugegraph-computer/pull/336)
 > - Avoid 800k [#340](https://github.com/apache/hugegraph-computer/pull/340)
 
-#### Bug Fixes (1)
+### Bug Fixes (1)
 
 > [!DETAILS]- **展开全部 1 个 Bug Fixes PR**
 >
 > - Fix docker file build [#341](https://github.com/apache/hugegraph-computer/pull/341)
 
-#### Other Changes (8)
+### Other Changes (8)
 
 > [!DETAILS]- **展开全部 8 个 Other Changes PR**
 >
@@ -161,9 +176,9 @@ release_url: https://github.com/apache/hugegraph/releases/tag/1.7.0
 > - Bump project version to 1.7.0 (RELEASE) [#338](https://github.com/apache/hugegraph-computer/pull/338)
 > - Update copyright year in NOTICE file [#342](https://github.com/apache/hugegraph-computer/pull/342)
 
-### hugegraph-ai
+## hugegraph-ai
 
-#### API Changes (6)
+### API Changes (6)
 
 > [!DETAILS]- **展开全部 6 个 API Changes PR**
 >
@@ -174,7 +189,7 @@ release_url: https://github.com/apache/hugegraph/releases/tag/1.7.0
 > - Support switching prompt EN/CN [#269](https://github.com/apache/hugegraph-ai/pull/269)
 > - **BREAKING CHANGE**: Update keyword extraction method [#282](https://github.com/apache/hugegraph-ai/pull/282)
 
-#### Feature Changes (56)
+### Feature Changes (56)
 
 > [!DETAILS]- **展开全部 56 个 Feature Changes PR**
 >
@@ -207,7 +222,7 @@ release_url: https://github.com/apache/hugegraph/releases/tag/1.7.0
 > - Disable text2gql by default [#216](https://github.com/apache/hugegraph-ai/pull/216)
 > - Use 4.1-mini and 0.01 temperature by default [#214](https://github.com/apache/hugegraph-ai/pull/214)
 > - Enhance the multi configs for LLM [#212](https://github.com/apache/hugegraph-ai/pull/212)
-> - Textbox to Code [#217](https://github.com/apache/hugegraph-ai/pull/223)
+> - Textbox to Code [#223](https://github.com/apache/hugegraph-ai/pull/223)
 > - Replace the IP + Port with URL [#209](https://github.com/apache/hugegraph-ai/pull/209)
 > - Update gradio's version [#235](https://github.com/apache/hugegraph-ai/pull/235)
 > - Use asyncio to get embeddings [#215](https://github.com/apache/hugegraph-ai/pull/215)
@@ -235,7 +250,7 @@ release_url: https://github.com/apache/hugegraph/releases/tag/1.7.0
 > - Add Fixed Workflow Execution Engine: Flow, Node, and Scheduler Architecture [#302](https://github.com/apache/hugegraph-ai/pull/302)
 > - Support vector db layer V1.0 [#304](https://github.com/apache/hugegraph-ai/pull/304)
 
-#### Bug Fixes (22)
+### Bug Fixes (22)
 
 > [!DETAILS]- **展开全部 22 个 Bug Fixes PR**
 >
@@ -262,13 +277,13 @@ release_url: https://github.com/apache/hugegraph/releases/tag/1.7.0
 > - Fixed cgraph version [#305](https://github.com/apache/hugegraph-ai/pull/305)
 > - Ollama embedding API usage and config param [#306](https://github.com/apache/hugegraph-ai/pull/306)
 
-#### Option Changes (1)
+### Option Changes (1)
 
 > [!DETAILS]- **展开全部 1 个 Option Changes PR**
 >
 > - Remove enable_gql logic in api & rag block [#148](https://github.com/apache/hugegraph-ai/pull/148)
 
-#### Other Changes (11)
+### Other Changes (11)
 
 > [!DETAILS]- **展开全部 11 个 Other Changes PR**
 >
@@ -280,11 +295,11 @@ release_url: https://github.com/apache/hugegraph/releases/tag/1.7.0
 > - Improve README clarity and deployment instructions [#276](https://github.com/apache/hugegraph-ai/pull/276)
 > - Add docker-compose deployment and improve container networking instructions [#280](https://github.com/apache/hugegraph-ai/pull/280)
 > - Update docker compose command [#283](https://github.com/apache/hugegraph-ai/pull/283)
-> - Reduce third-party library log output [#244](https://github.com/apache/hugegraph-ai/pull/284)
+> - Reduce third-party library log output [#284](https://github.com/apache/hugegraph-ai/pull/284)
 > - Update README with improved setup instructions [#294](https://github.com/apache/hugegraph-ai/pull/294)
 > - Add collaborators in asf config [#182](https://github.com/apache/hugegraph-ai/pull/182)
 
-### 发布细节
+## 发布细节
 
 各仓库完整发布说明与贡献者列表请参阅：
 

@@ -24,7 +24,7 @@ for (const language of ['en', 'cn']) {
     const route = `${prefix}/docs/changelog/hugegraph-1.8.0-release-notes/`;
     await page.goto(route);
     const timeline = page.locator('.td-content dl.timeline');
-    const heading = page.locator('h3.update');
+    const heading = page.locator('h2.update');
     await expect(timeline).toHaveCount(1);
     await expect(timeline.locator('dt')).toHaveText(['1.7.0', '1.8.0']);
     await expect(timeline.locator('dd')).toHaveCount(3);
@@ -141,7 +141,7 @@ for (const language of ['en', 'cn']) {
     await diagram.scrollIntoViewIfNeeded();
     await expect(diagram).toHaveAttribute('data-td-diagram-state', 'rendered', { timeout: 20_000 });
     const source = await diagram.locator('.td-mermaid-source code').textContent();
-    expect(source).toContain('flowchart TD');
+    expect(source).toContain('flowchart LR');
     expect(source).toContain('bin/init-store.sh');
     const expand = diagram.locator('[data-td-diagram-expand]');
     await expand.focus();
@@ -197,7 +197,7 @@ for (const language of ['en', 'cn']) {
     const svg = Buffer.concat(chunks).toString('utf8');
     expect(svg).toContain('<svg');
     expect(svg).toContain('xmlns="http://www.w3.org/2000/svg"');
-    expect(svg).toContain('HugeGraph 1.7.0');
+    expect(svg).toContain('1.7.0');
     expect(svg).toContain('bin/start-hugegraph.sh -p true');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
@@ -206,7 +206,7 @@ for (const language of ['en', 'cn']) {
     const markdown = await request.get(`${route}index.md`);
     expect(markdown.ok()).toBe(true);
     const text = await markdown.text();
-    expect(text).toContain('flowchart TD');
+    expect(text).toContain('flowchart LR');
     expect(text).toContain('bin/init-store.sh');
     expect(text).not.toContain('data-td-diagram');
   });
@@ -223,7 +223,7 @@ for (const language of ['en', 'cn']) {
     await expect(timeline.locator('dd')).toHaveCount(3);
     await expect(timeline).toContainText('Java 11');
     await expect(timeline).toContainText('Java 17');
-    const update = page.locator('h3.update').filter({ hasText: compatibilityTitle });
+    const update = page.locator('h2.update').filter({ hasText: compatibilityTitle });
     await expect(update).toHaveCount(1);
     expect(await update.getAttribute('id')).toMatch(new RegExp(`--${compatibilityAnchor}$`));
     const metadata = update.locator('xpath=following-sibling::*[1]');
@@ -241,7 +241,7 @@ for (const language of ['en', 'cn']) {
     const diagramSource = page.locator('pre.td-mermaid-source code').filter({ hasText: 'bin/start-hugegraph.sh -p true' });
     await expect(diagramSource).toHaveCount(1);
     await expect(diagramSource).toBeVisible();
-    await expect(diagramSource).toContainText('flowchart TD');
+    await expect(diagramSource).toContainText('flowchart LR');
     await expect(page.locator('[data-td-diagram-zoom-dialog]')).toHaveCount(0);
   });
 }

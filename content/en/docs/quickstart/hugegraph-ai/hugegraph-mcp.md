@@ -6,27 +6,35 @@ weight: 7
 
 `hugegraph-mcp` exposes HugeGraph tools to AI clients through the Model Context Protocol (MCP).
 It supports schema inspection, structured graph queries, controlled writes, and optional natural-language query generation and graph extraction.
-The MCP client starts a local process and communicates over STDIO. This process is not HugeGraph Server and does not expose an HTTP MCP endpoint.
+The installation example below pins the published **1.7.1** release, which uses STDIO through a local MCP client process and has no HTTP MCP endpoint. Current
+**master / 1.8.0+** also supports optional read-only Streamable HTTP on loopback at `http://127.0.0.1:8000/mcp`.
 
 Ordinary graph queries connect directly to HugeGraph Server. Query generation, extraction, and embedding refresh also require
 [HugeGraph-LLM](./hugegraph-llm.md), where model credentials are configured.
 
+![AI clients reach HugeGraph Server via MCP using STDIO or read-only Streamable HTTP on loopback](/images/docs/diagrams/mcp-architecture-overview.png)
+
 ## Requirements
 
-- Python >= 3.10 for the pinned 1.7.1 release (Python >= 3.12 for master / 1.8.0+).
+- Python >= 3.10 for the pinned 1.7.1 release (Python >= 3.12 for master / 1.8.0+, which depends on `hugegraph-python`).
   A separate HugeGraph-LLM service must also meet that module's Python requirements.
-- [uv](https://docs.astral.sh/uv/getting-started/installation/) and an MCP client that supports STDIO.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) and an MCP client that supports STDIO (or Streamable HTTP on master).
 - HugeGraph Server 1.7.0 or later, reachable from the MCP process. The default graph path is `DEFAULT/hugegraph` and uses the graphspace API.
 - An existing graph and an account with the required permissions. See [authentication and authorization](../../config/config-authentication.md).
 
 ## Installation and Connection
 
-These examples pin the published `hugegraph-mcp==1.7.1` package. Cloning the repository is not required.
+The STDIO example pins the published `hugegraph-mcp==1.7.1` package and does not require a clone. The Streamable HTTP example applies to master / 1.8.0+.
 Replace the address, graph path, and credentials with your deployment values. Verify the connection in read-only mode before enabling supported writes.
 
-For clients that accept a `mcpServers` JSON configuration, add:
+> [!NOTE]
+> **Streamable HTTP prerequisites on master:** Use a dedicated read-only process for a single trusted local application. Use the default `core` toolset and keep
+> `HUGEGRAPH_MCP_READONLY=true`, `HUGEGRAPH_MCP_ADMIN_MODE=false`, and `HUGEGRAPH_MCP_ALLOW_AI=false`. Every request needs an **RS256 JWT** bearer token from
+> the configured issuer with matching audience, expiration, and `hugegraph:read` scope. The stateless service exposes only `inspect_graph_tool`,
+> `inspect_schema_tool`, and `query_graph_data_tool`, using one shared graph account. It does not issue tokens, listen remotely, or isolate tenants. Restart
+> after rotating the RSA public key. Unset `HUGEGRAPH_MCP_TRANSPORT` and restart to return to STDIO.
 
-```json
+```json {tab="STDIO (1.7.1)"}
 {
   "mcpServers": {
     "hugegraph": {
@@ -43,6 +51,22 @@ For clients that accept a `mcpServers` JSON configuration, add:
   }
 }
 ```
+```bash {tab="Streamable HTTP (master)"}
+export HUGEGRAPH_URL="http://127.0.0.1:8080"
+export HUGEGRAPH_GRAPH_PATH="DEFAULT/hugegraph"
+export HUGEGRAPH_USER="your-readonly-user"
+export HUGEGRAPH_PASSWORD="your-password"
+export HUGEGRAPH_MCP_READONLY="true"
+export HUGEGRAPH_MCP_ADMIN_MODE="false"
+export HUGEGRAPH_MCP_ALLOW_AI="false"
+export HUGEGRAPH_MCP_TRANSPORT="streamable-http"
+export HUGEGRAPH_MCP_OAUTH_ISSUER="https://issuer.example.org"
+export HUGEGRAPH_MCP_OAUTH_AUDIENCE="https://mcp.example.org/mcp"
+export HUGEGRAPH_MCP_OAUTH_PUBLIC_KEY_FILE="/etc/hugegraph/issuer-public.pem"
+# 1.8.0 is not yet on PyPI; run Streamable HTTP from the repository source:
+# Connect to http://127.0.0.1:8000/mcp
+uv run --directory hugegraph-mcp hugegraph-mcp
+```
 
 Configuration locations and formats vary between clients. Use your client's instructions to set the same command, arguments, and environment variables.
 If the client cannot find `uvx`, use its absolute path for `command`. Restart the MCP process after changing the configuration.
@@ -53,37 +77,40 @@ You can also start it in a terminal with the environment variables above already
 uvx hugegraph-mcp@1.7.1
 ```
 
-The process waits for protocol messages from the MCP client on stdin; it does not open a web page.
+The STDIO process waits for protocol messages from the MCP client on stdin; it does not open a web page.
 stdout carries MCP JSON-RPC. Do not write extra shell output to that channel.
 
 ### Verify the Connection
 
-List tools through the client, then call `inspect_graph_tool`. The following JSON is the parameter body for MCP `tools/call`,
-not a request to send directly to the HugeGraph REST API.
+The following JSON is the parameter body for MCP `tools/call`, not a request to send directly to the HugeGraph REST API.
 
-```json
-{
-  "name": "inspect_graph_tool",
-  "arguments": {"include_raw_schema": true}
-}
-```
+1. **Check the connection and schema:** List tools through the client, then call `inspect_graph_tool`.
 
-Check for `ok=true` and `data.hugegraph_server_status="available"`.
-Choose an existing vertex label from the schema and replace `person` below with that label:
+   ```json
+   {
+     "name": "inspect_graph_tool",
+     "arguments": {"include_raw_schema": true}
+   }
+   ```
 
-```json
-{
-  "name": "query_graph_data_tool",
-  "arguments": {
-    "target": "vertex",
-    "operation": "page",
-    "label": "person",
-    "limit": 5
-  }
-}
-```
+2. **Confirm availability:** Check for `ok=true` and `data.hugegraph_server_status="available"`.
 
-This tool belongs to the default set of 16 tools. To paginate, pass the returned `next_page` as `page` on the next call,
+3. **Verify a paged read:** Choose an existing vertex label from the schema, replace `person` below, and call `query_graph_data_tool`.
+
+   ```json
+   {
+     "name": "query_graph_data_tool",
+     "arguments": {
+       "target": "vertex",
+       "operation": "page",
+       "label": "person",
+       "limit": 5
+     }
+   }
+   ```
+{.steps}
+
+In 1.7.1, this tool belongs to the default set of 16 tools. To paginate, pass the returned `next_page` as `page` on the next call,
 keeping the same query conditions. An empty result does not necessarily mean the connection failed; check the graph path, label, and existing data.
 
 ## Toolsets and Versions
@@ -125,6 +152,7 @@ Use the tool schema returned to your client for exact parameters.
 | AI generation and extraction | `generate_gremlin_tool`, `extract_graph_data_tool` | Generate queries or graph data without executing generated queries |
 | Embedding refresh | `refresh_vid_embeddings_tool` | Requires AI, admin mode, writes enabled, and confirmation; see service gates below |
 | Raw Gremlin | `execute_gremlin_read_tool`, `execute_gremlin_write_tool` | Both return `FEATURE_DISABLED`; admin mode cannot override this |
+{.wide .expand}
 
 The compatibility toolset excludes `inspect_schema_tool`, `query_graph_data_tool`, `mutate_graph_properties_tool`,
 and the three write-plan tools. Switching to compatibility mode does not enable raw Gremlin execution.
@@ -170,6 +198,18 @@ The following defaults apply to published version `1.7.1`. HugeGraph credentials
 | `HUGEGRAPH_AI_GRAPH_URL` | Unset | Does not change the AI target; ignored in current source |
 | `HUGEGRAPH_AI_TIMEOUT_SECONDS` | `30` | AI HTTP request timeout in seconds |
 | `HUGEGRAPH_MCP_STATE_DIR` | XDG state directory or `~/.local/state/hugegraph-mcp` | Persistent directory for write plans and receipts |
+{.wide .expand}
+
+### Additional Configuration on Master / 1.8.0+
+
+| Environment variable | Default | Description |
+|---|---|---|
+| `HUGEGRAPH_MCP_MAX_REPEAT_TIMES` | `10` | Adds a best-effort Gremlin cost warning above this depth; **does not block queries**. It recognizes only the first `times(N)` with an integer literal and `(` immediately after `times`; it does not match a particular `repeat()` and ignores later calls or forms such as `times (100)`. |
+| `HUGEGRAPH_MCP_TRANSPORT` | Unset (STDIO) | Set to `streamable-http` for the read-only loopback endpoint `http://127.0.0.1:8000/mcp`; unset and restart to restore STDIO. |
+| `HUGEGRAPH_MCP_OAUTH_ISSUER` | Unset | Expected RS256 JWT issuer for Streamable HTTP. |
+| `HUGEGRAPH_MCP_OAUTH_AUDIENCE` | Unset | Expected RS256 JWT audience for Streamable HTTP. |
+| `HUGEGRAPH_MCP_OAUTH_PUBLIC_KEY_FILE` | Unset | RSA public key file for RS256 JWT verification; restart after key rotation. |
+{.wide .expand}
 
 ### Optional AI Features
 
@@ -218,4 +258,4 @@ an established MCP connection or successful HTTP status alone does not prove tha
 - [PyPI package](https://pypi.org/project/hugegraph-mcp/)
 
 Documentation on the repository's `main` branch follows source changes. Check version applicability when using a pinned package;
-the installation examples on this page use `1.7.1`.
+the STDIO example uses `1.7.1`, while the Streamable HTTP example requires the `main` source until `1.8.0` is published on PyPI.

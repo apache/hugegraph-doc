@@ -99,7 +99,7 @@ client.close()
 | `graphspace` | `str` or `None` | `None` | GraphSpace name. When `None`, resolved automatically via version probe. |
 | `timeout` | `float`, `tuple[float, float]` or `None` | `None` | `(connect, read)` timeouts in seconds, or a single float for both. Defaults to `(0.5, 15.0)`. |
 | `token` | `str` or `None` | `None` | Explicit Bearer token; overrides Basic Auth when provided. |
-{.wide}
+{.fields meta="type default"}
 
 Idempotent requests retry on 500, 502, and 504 responses up to three times with a 0.1 backoff factor. Task waiting automatically manages its polling budget
 without extra HTTP retries.
@@ -429,7 +429,8 @@ print(rest.vertex.list(label="person", offset=0, limit=20))
 print(rest.task.list(status="success", page="", limit=20))
 ```
 
-The table below lists all 194 supported operations aligned with the server contract:
+The table below lists the 194 low-level REST operations in `server_contract.json`, pinned to Server commit
+`8e327b8f3d3ffcf61547be7fea1a15d3af2de8b4`. It is not a live validation against every later Server `master` commit:
 
 <!-- BEGIN REST CONTRACT -->
 | Python REST entry | Method | Path | Query parameters |

@@ -196,7 +196,12 @@ Do not include passwords in documentation, screenshots, or committed configurati
 | `operations.pd.username` / `operations.pd.password` | Username `hubble`, empty password | Match PD operations REST authentication. |
 | `operations.store.username` / `operations.store.password` | Username `hubble`, empty password | Set the service account when upstream Store REST authentication is enabled. |
 | `operations.store.allowed_targets` | `[http://127.0.0.1:8520,http://[::1]:8520]` | List trusted Store metric origins. |
-{.td-table--wide}
+{.fields meta="default"}
+
+> [!NOTE]
+> **Optional Vermeer cluster health collection:** `operations.vermeer.enabled` defaults to `false`. When enabled, configure
+> `operations.vermeer.address` and `operations.vermeer.token_file` to collect cluster-level Vermeer health. The token file must contain a Vermeer
+> administrator service token. Direct analysis tasks use the separate `vermeer.url` and `vermeer.token_file` settings with a GraphSpace-scoped token.
 
 For example, when a containerized Store advertises `store:8520`, set:
 

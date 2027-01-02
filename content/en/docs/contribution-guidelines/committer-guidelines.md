@@ -7,7 +7,7 @@ weight: 5
 > [!IMPORTANT]
 > Apache HugeGraph graduated from the Apache Incubator in January 2026. Use **PMC**, **Apache HugeGraph**, and **Apache ID** in emails and docs. Official ASF references: [Adding Committers](https://community.apache.org/newcommitter.html) and [Email Templates](https://community.apache.org/templates/).
 
-# Candidate Requirements
+## Candidate Requirements
 
 1. Candidates must adhere to the [Apache Code of Conduct](https://www.apache.org/foundation/policies/conduct.html).
 2. PMC members evaluate candidates' interactions and sustained contributions across [mailing lists](https://lists.apache.org/list?dev@hugegraph.apache.org), [issues](https://github.com/apache/hugegraph/issues), [pull requests](https://github.com/apache/hugegraph/pulls), and [official documentation](https://hugegraph.apache.org/docs).
@@ -19,14 +19,14 @@ weight: 5
    5. Technical skills and judgment
 4. Candidates should generally have been actively participating in the community for **more than 6 months**, or independently own at least one major module.
 
-# Nomination Process
+## Nomination Process
 
 > [!TIP]
 > **To streamline the process and follow current community practice, discussion and voting are combined into a single `[VOTE]` thread.** You no longer need to send a separate `[DISCUSS]` thread before `[VOTE]`—include the contribution summary, links, and optional candidate intro directly in the `[VOTE]` email. A separate `[DISCUSS]` thread is optional when extra pre-alignment is useful.
 
 **Prerequisite:** Confirm privately with the candidate that they are willing to accept before starting Step 1.
 
-## End-to-End Quick Checklist
+### End-to-End Quick Checklist
 
 | Step | Owner | Channel & Action | Key Rule / Gate |
 | --- | --- | --- | --- |
@@ -38,9 +38,9 @@ weight: 5
 | 6. `WELCOME` | PMC member | `To: private@, <id>@apache.org` | Remind GitHub link at `boxer` (2FA required) |
 | 7. `[ANNOUNCE]` | **PMC** | `To: dev@hugegraph.apache.org` | Candidate replies to introduce themselves |
 | 8. Governance Sync | Maintainer / PMC | [hugegraph-doc](https://github.com/apache/hugegraph-doc): `github-map.json` + `community_roster.py refresh` | Whimsy syncs LDAP & ASF data automatically |
-{.expand}
+{.wide .expand}
 
-## Key Rules & Common Pitfalls
+### Key Rules & Common Pitfalls
 
 > [!WARNING]
 > **Three common mistakes to avoid:**
@@ -69,7 +69,7 @@ weight: 5
 
 ---
 
-## Step 1: Start Discussion, Nomination & Vote (`[VOTE]`)
+### Step 1: Start Discussion, Nomination & Vote (`[VOTE]`)
 
 Any HugeGraph PMC member can initiate a committer nomination directly on `private@hugegraph.apache.org`. You can send it via either the **`lists.apache.org` (Pony Mail) web UI** or a **personal email client** (e.g., Gmail configured with your `@apache.org` address)—choose whichever you prefer, but note that the web UI has extra restrictions (e.g., `To:` is locked to the mailing list, plain-text only, and no attachments). Include the candidate's contribution summary, verifiable links, and (optionally) a brief self-introduction.
 
@@ -155,7 +155,7 @@ Any HugeGraph PMC member can initiate a committer nomination directly on `privat
 
 ---
 
-## Step 2: Close Vote & Announce Results (`[RESULT] [VOTE]`)
+### Step 2: Close Vote & Announce Results (`[RESULT] [VOTE]`)
 
 Once **≥ 72 hours** have passed with **≥ 3 binding `+1` votes** and no unresolved `-1`:
 
@@ -213,7 +213,7 @@ Once **≥ 72 hours** have passed with **≥ 3 binding `+1` votes** and no unres
 
 ---
 
-## Step 3: Send Private Invitation Email (`INVITE`)
+### Step 3: Send Private Invitation Email (`INVITE`)
 
 Send from your **personal `@apache.org` mail client** (not `lists.apache.org` web UI). Matches the official ASF template ([committer-invite.txt](https://community.apache.org/templates/committer-invite.txt)):
 
@@ -297,7 +297,7 @@ Send from your **personal `@apache.org` mail client** (not `lists.apache.org` we
 
 ---
 
-## Step 4: Candidate Acceptance (`ACCEPT`) & ICLA
+### Step 4: Candidate Acceptance (`ACCEPT`) & ICLA
 
 The candidate replies privately using **Reply All** (so `private@hugegraph.apache.org` is copied). If they reply only to you, include `Cc: private@hugegraph.apache.org` when acknowledging their acceptance.
 
@@ -382,7 +382,7 @@ The candidate replies privately using **Reply All** (so `private@hugegraph.apach
 
 After accepting, the candidate should subscribe to `dev@hugegraph.apache.org` (see [subscription guide](https://hugegraph.apache.org/docs/contribution-guidelines/subscribe/)).
 
-### Submitting a New ICLA (Branch B only)
+#### Submitting a New ICLA (Branch B only)
 
 1. Download the [ICLA PDF](https://www.apache.org/licenses/icla.pdf).
 1. Fill in all fields in English: **Full name** (given then family name, or check box if reversed), **Public name** (use a real readable name—never a user ID or nickname), **Postal Address** (full street address including street, building, and unit/apartment number), **Country**, **E-mail**, unique **preferred Apache id(s)** (check `https://people.apache.org/committer-index.html`), **notify project** (`Apache HugeGraph`), and **Date** (`YYYY-MM-DD`).
@@ -418,7 +418,7 @@ When recorded, the ASF Secretary replies to the candidate and notifies `private@
 
 ---
 
-## Step 5: Account Creation (`acreq`) & Whimsy Roster (`CONFIG`)
+### Step 5: Account Creation (`acreq`) & Whimsy Roster (`CONFIG`)
 
 Pick the tab matching the candidate's ICLA/ID status:
 
@@ -473,16 +473,16 @@ Then any HugeGraph PMC member opens [Whimsy Committee Roster](https://whimsy.apa
 
 Once the account exists, the new committer completes setup:
 
-1. Set/reset password at https://id.apache.org/reset/enter (new accounts).
+1. Set/reset password at [id.apache.org/reset/enter](https://id.apache.org/reset/enter) (new accounts).
 1. Review/update personal profile at `https://whimsy.apache.org/roster/committer/<apache-id>`.
-1. Link GitHub account at https://gitbox.apache.org/boxer (**requires GitHub 2FA**).
+1. Link GitHub account at [gitbox.apache.org/boxer](https://gitbox.apache.org/boxer) (**requires GitHub 2FA**).
 1. Confirm `<apache-id>` appears in the HugeGraph committers section of [Whimsy Committee Roster](https://whimsy.apache.org/roster/committee/hugegraph)—otherwise GitHub write access will not take effect.
-1. *(Optional)* Apply for a free JetBrains license at https://www.jetbrains.com/shop/eform/apache.
+1. *(Optional)* Apply for a free [JetBrains Apache license](https://www.jetbrains.com/shop/eform/apache).
 {.steps}
 
 ---
 
-## Step 6: Send Welcome Email (`WELCOME`)
+### Step 6: Send Welcome Email (`WELCOME`)
 
 Adapted from ASF [committer-welcome.txt](https://community.apache.org/templates/committer-welcome.txt):
 
@@ -533,7 +533,7 @@ Adapted from ASF [committer-welcome.txt](https://community.apache.org/templates/
 
 ---
 
-## Step 7: Public Announcement (`[ANNOUNCE]`)
+### Step 7: Public Announcement (`[ANNOUNCE]`)
 
 The **PMC** (usually the nominating PMC member or Chair) sends the announcement email to `dev@hugegraph.apache.org`. The new committer is encouraged to reply and introduce themselves.
 
@@ -561,7 +561,7 @@ The **PMC** (usually the nominating PMC member or Chair) sends the announcement 
 
 ---
 
-## Step 8: Update Governance & Website Roster
+### Step 8: Update Governance & Website Roster
 
 Adding the ID in [Whimsy Committee Roster](https://whimsy.apache.org/roster/committee/hugegraph) automatically syncs LDAP and [ASF Committee data for HugeGraph](https://projects.apache.org/committee.html?hugegraph).
 
@@ -574,7 +574,7 @@ python3 scripts/community_roster.py validate --warn-after-days 90
 
 If ASF committee data does not update automatically after a Whimsy change, coordinate with Apache Community Development or ASF Infra.
 
-# References
+## References
 
 1. https://community.apache.org/newcommitter.html (ASF official adding committers guide)
 2. https://community.apache.org/templates/ (ASF official email templates)

@@ -7,7 +7,7 @@ weight: 5
 > [!IMPORTANT]
 > Apache HugeGraph 已于 2026 年 1 月从 Apache Incubator 毕业。邮件与文档请统一使用 **PMC**、**Apache HugeGraph** 和 **Apache ID**。官方参考：[Adding Committers](https://community.apache.org/newcommitter.html) 与 [官方邮件模板](https://community.apache.org/templates/)。
 
-# 候选人要求
+## 候选人要求
 
 1. 候选人应遵守 [Apache Code of Conduct](https://www.apache.org/foundation/policies/conduct.html)。
 2. PMC 成员将通过[邮件列表](https://lists.apache.org/list?dev@hugegraph.apache.org)、[issues](https://github.com/apache/hugegraph/issues)、[PRs](https://github.com/apache/hugegraph/pulls)、[官网文档](https://hugegraph.apache.org/cn/docs/)等渠道评估候选人的持续贡献与协作表现。
@@ -19,14 +19,14 @@ weight: 5
    5. 技术技能与判断力
 4. 尽可能保证在社区持续参与的时间**超过半年**，或能够独立 owner 至少一个主要模块。
 
-# 推选流程
+## 推选流程
 
 > [!TIP]
 > **为了简化流程、适应新趋势，社区将讨论与投票两个环节合并到了同一个 `[VOTE]` 线程。** 无需强制先发 `[DISCUSS]` 再发 `[VOTE]`——直接在 `[VOTE]` 邮件中写清贡献汇总、链接和可选简介即可。仅在需要提前对齐或存在潜在分歧时，再按需单开 `[DISCUSS]`。
 
 **前置条件：** 发起步骤 1 前，先私下确认候选人愿意接受提名。
 
-## 端到端速查表
+### 端到端速查表
 
 | 步骤 | 执行人 | 渠道与操作 | 关键条件 / 权限 |
 | --- | --- | --- | --- |
@@ -38,9 +38,9 @@ weight: 5
 | 6. `WELCOME` | PMC 成员 | `To: private@, <id>@apache.org` | 提醒在 `boxer` 绑定 GitHub（需 2FA） |
 | 7. `[ANNOUNCE]` | **PMC** | `To: dev@hugegraph.apache.org` | 鼓励新 Committer 回复自我介绍 |
 | 8. 治理信息同步 | 维护者 / PMC | [hugegraph-doc](https://github.com/apache/hugegraph-doc)：`github-map.json` + `community_roster.py refresh` | Whimsy 自动同步 LDAP 与 ASF 数据 |
-{.expand}
+{.wide .expand}
 
-## 核心注意事项（避坑清单）
+### 核心注意事项（避坑清单）
 
 > [!WARNING]
 > **最容易踩的三个坑：**
@@ -69,7 +69,7 @@ weight: 5
 
 ---
 
-## 步骤 1：发起讨论、提名与投票（`[VOTE]`）
+### 步骤 1：发起讨论、提名与投票（`[VOTE]`）
 
 任何 HugeGraph PMC 成员均可直接在 `private@hugegraph.apache.org` 发起合并讨论与投票的 `[VOTE]` 线程。发起方式可在 **`lists.apache.org`（Pony Mail）网页端** 或 **个人邮箱（如绑定 `@apache.org` 的 Gmail）** 之间按个人习惯选择；但请注意网页版存在额外限制（例如 `To:` 锁定为当前邮件组、仅支持纯文本且不支持附件）。邮件中请附上贡献摘要、可验证链接及可选的候选人简介：
 
@@ -155,7 +155,7 @@ weight: 5
 
 ---
 
-## 步骤 2：关闭投票并公布结果（`[RESULT] [VOTE]`）
+### 步骤 2：关闭投票并公布结果（`[RESULT] [VOTE]`）
 
 满足 **≥ 72 小时**、**≥ 3 票 binding `+1`** 且无未解决 `-1` 后：
 
@@ -213,7 +213,7 @@ weight: 5
 
 ---
 
-## 步骤 3：发送私密邀请邮件（`INVITE`）
+### 步骤 3：发送私密邀请邮件（`INVITE`）
 
 请使用**个人 `@apache.org` 邮箱客户端**发送（不要使用 `lists.apache.org` 网页端）。模板同步自 ASF 最新官方模板（[committer-invite.txt](https://community.apache.org/templates/committer-invite.txt)）：
 
@@ -297,7 +297,7 @@ weight: 5
 
 ---
 
-## 步骤 4：候选人接受邀请（`ACCEPT`）与签署 ICLA
+### 步骤 4：候选人接受邀请（`ACCEPT`）与签署 ICLA
 
 候选人应使用 **全部回复**（Reply All）私下回复（确保抄送 `private@hugegraph.apache.org`）。若候选人仅单回了发起人，请在回信确认时手动补上 `Cc: private@hugegraph.apache.org` 留档：
 
@@ -382,7 +382,7 @@ weight: 5
 
 接受后，候选人可订阅 `dev@hugegraph.apache.org`（参考[订阅文档](https://hugegraph.apache.org/cn/docs/contribution-guidelines/subscribe/)）。
 
-### 签署并提交新 ICLA（仅分支 B）
+#### 签署并提交新 ICLA（仅分支 B）
 
 1. 下载 [ICLA PDF](https://www.apache.org/licenses/icla.pdf)。
 1. 全英文填写：**Full name**（名在前、姓在后，或勾选复选框）、**Public name**（填真实可读人名，不要填 ID 或昵称）、**Postal Address**（完整英文地址，精确到街道、楼栋、单元/门牌号）、**Country**、**E-mail**、唯一 **preferred Apache id(s)**（在 `https://people.apache.org/committer-index.html` 查重）、**notify project**（填 `Apache HugeGraph`）与 **Date**（`YYYY-MM-DD`）。
@@ -418,7 +418,7 @@ weight: 5
 
 ---
 
-## 步骤 5：账号申请（`acreq`）与 Whimsy 授权（`CONFIG`）
+### 步骤 5：账号申请（`acreq`）与 Whimsy 授权（`CONFIG`）
 
 按候选人情况选择对应分支：
 
@@ -473,16 +473,16 @@ weight: 5
 
 账号创建后，新 Committer 完成环境配置：
 
-1. 重置/设置密码：https://id.apache.org/reset/enter（新账号）。
+1. 重置/设置密码：[id.apache.org/reset/enter](https://id.apache.org/reset/enter)（新账号）。
 1. 更新个人信息：`https://whimsy.apache.org/roster/committer/<apache-id>`。
-1. 绑定 GitHub 账号：https://gitbox.apache.org/boxer（**需先开启 GitHub 2FA**）。
+1. 绑定 GitHub 账号：[gitbox.apache.org/boxer](https://gitbox.apache.org/boxer)（**需先开启 GitHub 2FA**）。
 1. 确认 `<apache-id>` 已出现在 [Whimsy Committee Roster](https://whimsy.apache.org/roster/committee/hugegraph) 的 Committers 列表中，否则仓库写权限不会生效。
-1. *（可选）* 申请免费 JetBrains 授权：https://www.jetbrains.com/shop/eform/apache。
+1. *（可选）* 申请免费 [JetBrains Apache 授权](https://www.jetbrains.com/shop/eform/apache)。
 {.steps}
 
 ---
 
-## 步骤 6：发送欢迎邮件（`WELCOME`）
+### 步骤 6：发送欢迎邮件（`WELCOME`）
 
 基于 ASF [committer-welcome.txt](https://community.apache.org/templates/committer-welcome.txt)：
 
@@ -533,7 +533,7 @@ weight: 5
 
 ---
 
-## 步骤 7：发布公开公告（`[ANNOUNCE]`）
+### 步骤 7：发布公开公告（`[ANNOUNCE]`）
 
 由 **PMC**（通常是提名成员或 Chair）向 `dev@hugegraph.apache.org` 发送公告邮件，并鼓励新 Committer 回复进行自我介绍：
 
@@ -561,7 +561,7 @@ weight: 5
 
 ---
 
-## 步骤 8：更新治理信息与官网成员快照
+### 步骤 8：更新治理信息与官网成员快照
 
 在 [Whimsy Committee Roster](https://whimsy.apache.org/roster/committee/hugegraph) 添加后，LDAP 与 [HugeGraph 的 ASF Committee 页面](https://projects.apache.org/committee.html?hugegraph) 会自动同步。
 
@@ -574,7 +574,7 @@ python3 scripts/community_roster.py validate --warn-after-days 90
 
 若 Whimsy 更新后 ASF 数据未自动同步，请按官方流程联系 Apache Community Development 或 ASF Infra 协助处理。
 
-# 参考
+## 参考
 
 1. https://community.apache.org/newcommitter.html（ASF 官方指南）
 2. https://community.apache.org/templates/（ASF 官方邮件模板）

@@ -79,6 +79,8 @@ flowchart LR
 > 生产环境必须启用 HugeGraph Server [认证与授权](/cn/docs/config/config-authentication/)、IP 白名单和最小权限授权，并保留 `audit-*.log` 审计记录。Server Auth 不会保护 Vermeer、PD 和 Store 的独立接口；这些 HTTP、gRPC 端口必须限制在可信网络及调用方范围内，Vermeer 对外入口需配置访问控制。
 >
 > 独立手动部署时，默认 `master.ini` 配置为 `auth=none`，下方 Docker 示例仅发布至回环地址；若需远程访问，务必在配置文件中启用 `auth=token`。Helm 部署在两种模式下均要求 Token 鉴权，easy 默认仅通过 NodePort 开放原生 HTTP/UI。
+>
+> **版本一致性要求**：Master 与 Worker 必须运行相同的 Vermeer 版本，注册时会拒绝版本不匹配的节点。升级时应同步重建并更新所有 Master 和 Worker。
 
 下面两种 Docker 启动方式都需要先准备一个宿主机配置目录。请在 Vermeer 仓库根目录执行，将项目提供的 [`master.ini`](https://github.com/apache/hugegraph-computer/blob/master/vermeer/config/master.ini) 和 [`worker.ini`](https://github.com/apache/hugegraph-computer/blob/master/vermeer/config/worker.ini) 模板复制到该目录；挂载会覆盖镜像里的 `/go/bin/config`，所以不要把空目录或整个用户主目录挂进去：
 
@@ -108,7 +110,7 @@ curl --fail --show-error -X POST \
 
 该接口响应 `errcode=0` 表示绑定成功；启用 token 鉴权时还需带上授权请求头。`master_peer` 必须指向 worker 所在网络能访问的 master gRPC 地址。`grpc_peer` 同时用于 worker 监听和向 master 通告自己的地址，不能设为不可从其他容器访问的 `0.0.0.0`。如果更改网络子网或地址，需同步修改此处的 IP；多个 worker 还需要各自唯一且可互相访问的 `grpc_peer` 地址。
 
-1. **方案一：Docker Compose（推荐）**
+#### 方案一：Docker Compose（推荐）
 
 在 Vermeer 仓库根目录运行。可以修改仓库已有的 `docker-compose.yaml`，也可以使用下面的配置。仓库文件当前将整个 `~/` 挂载到配置目录且没有发布 master HTTP 端口，运行前必须按示例更换挂载路径并增加端口映射：
 
@@ -165,71 +167,73 @@ docker-compose logs -f
 docker-compose down
 ```
 
-2. **方案二：通过 docker run 单独启动（手动创建网络并分配静态 IP）**
+> [!DETAILS]- 方案二：通过 docker run 单独启动（手动创建网络并分配静态 IP）
+> 将 `CONFIG_DIR` 设为上面准备的配置目录，并确保复制后的 `worker.ini` 已按固定容器地址设置 `grpc_peer` 和 `master_peer`。该示例中的 `CONFIG_DIR` 需替换为实际的绝对路径。
+>
+> 1. **构建镜像**：
+>
+>    ```shell
+>    docker build -t hugegraph/vermeer .
+>    ```
+>
+> 2. **创建自定义 bridge 网络（一次性操作）**：
+>
+>    ```shell
+>    docker network create --driver bridge \
+>      --subnet 172.20.0.0/24 \
+>      vermeer_network
+>    ```
+>
+> 3. **运行 master 与 worker**（按实际配置路径和 IP 调整）：
+>
+>    ```shell
+>    CONFIG_DIR=/home/user/vermeer-config
+>
+>    docker run -d \
+>      --name vermeer-master \
+>      --network vermeer_network --ip 172.20.0.10 \
+>      -p 127.0.0.1:6688:6688 \
+>      -v ${CONFIG_DIR}:/go/bin/config:ro \
+>      hugegraph/vermeer \
+>      --env=master
+>
+>    docker run -d \
+>      --name vermeer-worker \
+>      --network vermeer_network --ip 172.20.0.11 \
+>      -v ${CONFIG_DIR}:/go/bin/config:ro \
+>      hugegraph/vermeer \
+>      --env=worker
+>    ```
+>
+> 4. **查看日志 / 停止 / 删除**：
+>
+>    ```shell
+>    docker logs -f vermeer-master
+>    docker logs -f vermeer-worker
+>
+>    docker stop vermeer-master vermeer-worker
+>    docker rm vermeer-master vermeer-worker
+>
+>    # 删除自定义网络（如果需要）
+>    docker network rm vermeer_network
+>    ```
+> {.steps}
 
-将 `CONFIG_DIR` 设为上面准备的配置目录，并确保复制后的 `worker.ini` 已按固定容器地址设置 `grpc_peer` 和 `master_peer`。该示例中的 `CONFIG_DIR` 需替换为实际的绝对路径。
-
-构建镜像：
-
-```shell
-docker build -t hugegraph/vermeer .
-```
-
-创建自定义 bridge 网络（一次性操作）：
-
-```shell
-docker network create --driver bridge \
-  --subnet 172.20.0.0/24 \
-  vermeer_network
-```
-
-运行 master（调整 CONFIG_DIR 为您的绝对配置路径，可以根据实际情况调整IP）：
-
-```shell
-CONFIG_DIR=/home/user/vermeer-config
-
-docker run -d \
-  --name vermeer-master \
-  --network vermeer_network --ip 172.20.0.10 \
-  -p 127.0.0.1:6688:6688 \
-  -v ${CONFIG_DIR}:/go/bin/config:ro \
-  hugegraph/vermeer \
-  --env=master
-```
-
-运行 worker：
-
-```shell
-docker run -d \
-  --name vermeer-worker \
-  --network vermeer_network --ip 172.20.0.11 \
-  -v ${CONFIG_DIR}:/go/bin/config:ro \
-  hugegraph/vermeer \
-  --env=worker
-```
-
-查看日志 / 停止 / 删除：
-
-```shell
-docker logs -f vermeer-master
-docker logs -f vermeer-worker
-
-docker stop vermeer-master vermeer-worker
-docker rm vermeer-master vermeer-worker
-
-# 删除自定义网络（如果需要）
-docker network rm vermeer_network
-```
-
-3. **方案三：从源码构建**
-
-构建。具体请参照 [Vermeer Readme](https://github.com/apache/hugegraph-computer/tree/master/vermeer)。
-
-```shell
-go build
-```
-
-从 Vermeer 仓库根目录启动，例如 `./vermeer --env=master` 和 `./vermeer --env=worker01`。`worker01.ini` 中的 `grpc_peer` 应填写可由 master 和其他 worker 访问、且本机可以绑定的地址；`master_peer` 指向 master 的 gRPC 监听地址。
+> [!DETAILS]- 方案三：使用发行包脚本（`vermeer.sh`）或从源码构建
+> 发行包内置了 `vermeer.sh` 启动脚本；在脚本中配置参数后，可分别启动 Master 和 Worker：
+>
+> ```bash
+> ./vermeer.sh start master
+> ./vermeer.sh start worker
+> ```
+>
+> 如需从源码构建，请参照 [Vermeer Readme](https://github.com/apache/hugegraph-computer/tree/master/vermeer)：
+>
+> ```shell
+> go build
+> ```
+>
+> 从 Vermeer 仓库根目录启动，例如 `./vermeer --env=master` 和 `./vermeer --env=worker01`。`worker01.ini` 中的 `grpc_peer` 应填写可由 master 和其他 worker 访问、且本机可以绑定的地址；`master_peer` 指向 master 的 gRPC 监听地址。
 
 启动 master 后，在宿主机验证 HTTP 端口：
 
@@ -307,13 +311,15 @@ curl -H "Authorization: Bearer <token>" http://localhost:6688/graphs
 
 创建任务的流程是先提交 `load` 任务，等待图加载完成，再提交 `compute` 任务。同一张已加载的图可重复用于计算，不会因任务完成而自动删除。异步接口返回创建结果和任务信息（包括任务 ID），不代表任务已经完成；同步接口会一直等待任务进入成功或失败状态，调用方及代理的 HTTP 超时需足够长。任务状态可通过查询接口读取：加载成功为 `loaded`，计算成功为 `complete`，失败为 `error`，取消为 `canceled`，其余状态仍在等待或执行中。图在加载中或错误状态时不能用于计算；删除图要求图处于可删除状态且当前未被使用。
 
+![加载状态为 loaded 后提交计算，状态为 complete 后通过签发任务 ID 的接口读取结果](/images/docs/diagrams/vermeer-task-flow.gif)
+
 可以使用的 url 如下：
 
 - 异步接口：`POST http://master_ip:port/tasks/create`，从响应的 `task.id` 取得任务 ID。
 - 同步接口：`POST http://master_ip:port/tasks/create/sync`，等待该任务结束后返回。
 - 查询单个任务：`GET http://master_ip:port/task/{task_id}`；响应中的 `errcode` 为 `0` 表示查询成功，再按 `task.state` 判断业务状态。异步任务应在客户端设置轮询截止时间；到时只停止客户端等待，不会自动取消服务端任务。
 - 查询保留结果：`GET http://master_ip:port/tasks/value/{task_id}`（或 `/api/v1/tasks/value/{id}`）。
-- 集群健康与遥测快照：`GET http://master_ip:port/api/v1/admin/cluster`（需管理员 token；参见[第四节](#四集群监控与遥测cluster-monitoring--telemetry)）。
+- 集群健康与遥测快照：`GET http://master_ip:port/api/v1/admin/cluster`（启用 token 鉴权时需管理员 token；参见[第四节](#四集群监控与遥测cluster-monitoring--telemetry)）。
 - 图空间计算可用性探针：`GET http://master_ip:port/api/v1/workers/availability`（图空间粒度就绪检测）。
 
 原生客户端使用 `POST /api/v1/tasks/create`，请求包含 `graph`、`task_type`（`load`、`reload` 或 `compute`）及扁平的字符串 `params` 映射。
@@ -437,6 +443,16 @@ POST http://localhost:6688/tasks/create
 
 ### 2.4 通过 Hubble 提交与集成
 
+在 **Hubble Web 界面**中即可直观浏览内置算法表单、监控集群节点并提交任务（点击截图可放大查看）：
+
+```gallery
+![Hubble 内置图算法工作台](/cn/docs/images/hubble/algorithms.jpg) # Hubble 图算法工作台：选择算法、填写参数并提交计算任务
+![Hubble 集群健康与拓扑概览](/cn/docs/images/hubble/cluster-overview.jpg) # Hubble 集群概览：查看分布式节点与服务状态
+```
+
+> [!TIP]
+> 完整算法目录与 1.8.0 输出类型说明见 [OLAP 算法目录](/cn/docs/quickstart/computing/olap-algorithms/)，Token 与健康检查见 [Vermeer 运维与安全](/cn/docs/quickstart/computing/vermeer-operations/)。
+
 使用 Chart 管理的原生集成时，`POST /api/v1.3/vermeer/task` 用于加载或重新加载图，不是计算接口。
 该接口接收 `graphspace`、`graph`、`task_type:"load"` 与可选加载调优参数；等图加载完成后，再通过图级计算接口提交算法：
 
@@ -472,9 +488,7 @@ Hubble 响应封装的 `data.task_id` 是任务 ID，请保留正负号：原生
 
 ### 3.1 PageRank
 
-PageRank 算法又称网页排名算法，是一种由搜索引擎根据网页（节点）之间相互的超链接进行计算的技
-
-术，用来体现网页（节点）的相关性和重要性。
+PageRank 算法又称网页排名算法，是一种由搜索引擎根据网页（节点）之间相互的超链接进行计算的技术，用来体现网页（节点）的相关性和重要性。
 
 - 如果一个网页被很多其他网页链接到，说明这个网页比较重要，也就是其 PageRank 值会相对较高。
 - 如果一个 PageRank 值很高的网页链接到其他网页，那么被链接到的网页的 PageRank 值会相应地提高。
@@ -503,203 +517,203 @@ POST http://localhost:6688/tasks/create
 
 弱连通分量，计算无向图中所有联通的子图，输出各顶点所属的弱联通子图 id，表明各个点之间的连通性，区分不同的连通社区。
 
-request 示例：
-
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "wcc",
- "compute.parallel":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/wcc",
- "compute.max_step":"10"
- }
-}
-```
+> [!DETAILS]- 展开 WCC（弱连通分量） request 示例
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "wcc",
+>  "compute.parallel":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/wcc",
+>  "compute.max_step":"10"
+>  }
+> }
+> ```
 
 ### 3.3 LPA（标签传播）
 
 标签传递算法，是一种图聚类算法，常用在社交网络中，用于发现潜在的社区。
 
-request 示例：
-
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "lpa",
- "compute.parallel":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/lpa",
- "compute.max_step":"10"
- }
-}
-```
+> [!DETAILS]- 展开 LPA（标签传播） request 示例
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "lpa",
+>  "compute.parallel":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/lpa",
+>  "compute.max_step":"10"
+>  }
+> }
+> ```
 
 ### 3.4 Degree Centrality（度中心性）
 
 度中心性算法，算法用于计算图中每个节点的度中心性值，支持无向图和有向图。度中心性是衡量节点重要性的重要指标，节点与其它节点的边越多，则节点的度中心性值越大，节点在图中的重要性也就越高。在无向图中，度中心性的计算是基于边信息统计节点出现次数，得出节点的度中心性的值，在有向图中则基于边的方向进行筛选，基于输入边或输出边信息统计节点出现次数，得到节点的入度值或出度值。它表明各个点的重要性，一般越重要的点度数越高。
 
-request 示例：
-
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "degree",
- "compute.parallel":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/degree",
- "degree.direction":"both"
- }
-}
-```
+> [!DETAILS]- 展开 Degree Centrality（度中心性） request 示例
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "degree",
+>  "compute.parallel":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/degree",
+>  "degree.direction":"both"
+>  }
+> }
+> ```
 
 ### 3.5 Closeness Centrality（紧密中心性）
 
 紧密中心性（Closeness Centrality）用于计算一个节点到所有其他可达节点的最短距离的倒数，进行累积后归一化的值。紧密中心度可以用来衡量信息从该节点传输到其他节点的时间长短。节点的“Closeness Centrality”越大，其在所在图中的位置越靠近中心，适用于社交网络中关键节点发掘等场景。
 
-request 示例：
-
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "closeness_centrality",
- "compute.parallel":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/closeness_centrality",
- "closeness_centrality.sample_rate":"0.01"
- }
-}
-```
+> [!DETAILS]- 展开 Closeness Centrality（紧密中心性） request 示例
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "closeness_centrality",
+>  "compute.parallel":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/closeness_centrality",
+>  "closeness_centrality.sample_rate":"0.01"
+>  }
+> }
+> ```
 
 ### 3.6 Betweenness Centrality（中介中心性算法）
 
 中介中心性算法（Betweeness Centrality）判断一个节点具有"桥梁"节点的值，值越大说明它作为图中两点间必经路径的可能性越大，典型的例子包括社交网络中的共同关注的人。适用于衡量社群围绕某个节点的聚集程度。
 
-request 示例：
-
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "betweenness_centrality",
- "compute.parallel":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/betweenness_centrality",
- "betweenness_centrality.sample_rate":"0.01"
- }
-}
-```
+> [!DETAILS]- 展开 Betweenness Centrality（中介中心性算法） request 示例
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "betweenness_centrality",
+>  "compute.parallel":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/betweenness_centrality",
+>  "betweenness_centrality.sample_rate":"0.01"
+>  }
+> }
+> ```
 
 ### 3.7 Triangle Count（三角形计数）
 
 三角形计数算法，用于计算通过每个顶点的三角形个数，适用于计算用户之间的关系，关联性是不是成三角形。三角形越多，代表图中节点关联程度越高，组织关系越严密。社交网络中的三角形表示存在有凝聚力的社区，识别三角形有助于理解网络中个人或群体的聚类和相互联系。在金融网络或交易网络中，三角形的存在可能表示存在可疑或欺诈活动，三角形计数可以帮助识别可能需要进一步调查的交易模式。
 
-输出的结果为 每个顶点对应一个 Triangle Count，即为每个顶点所在三角形的个数。
+输出的结果为每个顶点对应一个 Triangle Count，即为每个顶点所在三角形的个数；回写 HugeGraph 时的输出值类型为 **`LONG`**（1.8.0 及迁移说明见[1.8.0 Release Notes](/cn/docs/changelog/hugegraph-1.8.0-release-notes/)）。
 
 注：该算法为无向图算法，忽略边的方向。
 
-request 示例：
-
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "triangle_count",
- "compute.parallel":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/triangle_count"
- }
-}
-```
+> [!DETAILS]- 展开 Triangle Count（三角形计数） request 示例
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "triangle_count",
+>  "compute.parallel":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/triangle_count"
+>  }
+> }
+> ```
 
 ### 3.8 K-Core
 
 K-Core 算法，标记所有度数为 K 的顶点，适用于图的剪枝，查找图的核心部分。
 
-request 示例：
+> [!DETAILS]- 展开 K-Core request 示例
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "kcore",
+>  "compute.parallel":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/kcore",
+>  "kcore.degree_k":"5"
+>  }
+> }
+> ```
 
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "kcore",
- "compute.parallel":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/kcore",
- "kcore.degree_k":"5"
- }
-}
-```
-
-### 3.9 SSSP（单元最短路径）
+### 3.9 SSSP（单源最短路径）
 
 单源最短路径算法，求一个点到其他所有点的最短距离。
 
-request 示例：
-
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "sssp",
- "compute.parallel":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/degree",
- "sssp.source":"tom"
- }
-}
-```
+> [!DETAILS]- 展开 SSSP（单源最短路径） request 示例
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "sssp",
+>  "compute.parallel":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/degree",
+>  "sssp.source":"tom"
+>  }
+> }
+> ```
 
 ### 3.10 KOUT
 
 以一个点为起点，获取这个点的 k 层的节点。
 
-request 示例：
-
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "kout",
- "compute.parallel":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/kout",
- "kout.source":"tom",
- "compute.max_step":"6"
- }
-}
-```
+> [!DETAILS]- 展开 KOUT request 示例
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "kout",
+>  "compute.parallel":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/kout",
+>  "kout.source":"tom",
+>  "compute.max_step":"6"
+>  }
+> }
+> ```
 
 ### 3.11 Louvain
 
@@ -707,49 +721,49 @@ Louvain 算法是一种基于模块度的社区发现算法。其基本思想是
 
 Vermeer 上实现的分布式 Louvain 算法受节点顺序、并行计算等因素影响，并且由于 Louvain 算法由于其遍历顺序的随机导致社区压缩也具有一定的随机性，导致重复多次执行可能存在不同的结果。但整体趋势不会有大的变化。
 
-request 示例：
-
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "louvain",
- "compute.parallel":"10",
- "compute.max_step":"1000",
- "louvain.threshold":"0.0000001",
- "louvain.resolution":"1.0",
- "louvain.step":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/louvain"
-  }
- }
-```
+> [!DETAILS]- 展开 Louvain request 示例
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "louvain",
+>  "compute.parallel":"10",
+>  "compute.max_step":"1000",
+>  "louvain.threshold":"0.0000001",
+>  "louvain.resolution":"1.0",
+>  "louvain.step":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/louvain"
+>   }
+>  }
+> ```
 
 ### 3.12 Jaccard 相似度系数
 
 Jaccard index , 又称为 Jaccard 相似系数（Jaccard similarity coefficient）用于比较有限样本集之间的相似性与差异性。Jaccard 系数值越大，样本相似度越高。用于计算一个给定的源点，与图中其他所有点的 Jaccard 相似系数。
 
-request 示例：
-
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "jaccard",
- "compute.parallel":"10",
- "compute.max_step":"2",
- "jaccard.source":"123",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/jaccard"
- }
-}
-```
+> [!DETAILS]- 展开 Jaccard 相似度系数 request 示例
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "jaccard",
+>  "compute.parallel":"10",
+>  "compute.max_step":"2",
+>  "jaccard.source":"123",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/jaccard"
+>  }
+> }
+> ```
 
 ### 3.13 Personalized PageRank
 
@@ -757,71 +771,71 @@ POST http://localhost:6688/tasks/create
 
 由于计算需要使用出度，需要在读取图时需要设置 load.use_out_degree 为 1。
 
-request 示例：
-
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "ppr",
- "compute.parallel":"100",
- "compute.max_step":"10",
- "ppr.source":"123",
- "ppr.damping":"0.85",
- "ppr.diff_threshold":"0.00001",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/ppr"
- }
-}
-```
+> [!DETAILS]- 展开 Personalized PageRank request 示例
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "ppr",
+>  "compute.parallel":"100",
+>  "compute.max_step":"10",
+>  "ppr.source":"123",
+>  "ppr.damping":"0.85",
+>  "ppr.diff_threshold":"0.00001",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/ppr"
+>  }
+> }
+> ```
 
 ### 3.14 全图 Kout
 
 计算图的所有节点的k度邻居（不包含自己以及1～k-1度的邻居），由于全图kout算法内存膨胀比较厉害，目前k限制在1和2，另外，全局kout算法支持过滤功能( 参数如："compute.filter":"risk_level==1"),在计算第k度的是时候进行过滤条件的判断，符合过滤条件的进入最终结果集，算法最终输出是符合条件的邻居个数。
 
-request 示例：
-
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "kout_all",
- "compute.parallel":"10",
- "output.type":"local",
- "output.parallel":"10",
- "output.file_path":"result/kout",
- "compute.max_step":"2",
- "compute.filter":"risk_level==1"
- }
-}
-```
+> [!DETAILS]- 展开 全图 Kout request 示例
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "kout_all",
+>  "compute.parallel":"10",
+>  "output.type":"local",
+>  "output.parallel":"10",
+>  "output.file_path":"result/kout",
+>  "compute.max_step":"2",
+>  "compute.filter":"risk_level==1"
+>  }
+> }
+> ```
 
 ### 3.15 集聚系数 clustering coefficient
 
 集聚系数表示一个图中节点聚集程度的系数。在现实的网络中，尤其是在特定的网络中，由于相对高密度连接点的关系，节点总是趋向于建立一组严密的组织关系。集聚系数算法（Cluster Coefficient）用于计算图中节点的聚集程度。本算法为局部集聚系数。局部集聚系数可以测量图中每一个结点附近的集聚程度。
 
-request 示例：
-
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "clustering_coefficient",
- "compute.parallel":"100",
- "compute.max_step":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/cc"
- }
-}
-```
+> [!DETAILS]- 展开 集聚系数 clustering coefficient request 示例
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "clustering_coefficient",
+>  "compute.parallel":"100",
+>  "compute.max_step":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/cc"
+>  }
+> }
+> ```
 
 ### 3.16 SCC（强连通分量）
 
@@ -842,6 +856,10 @@ POST http://localhost:6688/tasks/create
  }
 }
 ```
+
+### 3.17 Cycle Detection（环检测）
+
+`cycle_detection` 算法用于检测图中的环结构，支持 `boolean`、`all`、`limit` 三种模式。回写 HugeGraph 时，仅在 `boolean` 模式下输出值类型为 **`INT`**，其余模式下输出值类型为 **`TEXT`**（1.8.0 迁移说明见[1.8.0 Release Notes](/cn/docs/changelog/hugegraph-1.8.0-release-notes/)）。
 
 ## 四、集群监控与遥测（Cluster Monitoring & Telemetry）
 
@@ -866,32 +884,34 @@ curl -H "Authorization: Bearer <admin-token>" \
   http://localhost:6688/api/v1/admin/cluster
 ```
 
-```json
-{
-  "schema_version": 1,
-  "observed_at": 1730419200000,
-  "status": "UP",
-  "registered_workers": 1,
-  "ready_workers": 1,
-  "master": {
-    "id": "master", "name": "Vermeer Master", "role": "MASTER",
-    "grpc_peer": "127.0.0.1:6689", "version": "1.8.0",
-    "launch_time": "2026-11-01T08:00:00Z", "status": "UP", "ready": true,
-    "checks": {"http_ready": true, "initialized": true, "service_online": true},
-    "metrics": {"cpu_cores": 0.15, "rss_bytes": 134217728, "sample_window_seconds": 10.0},
-    "metric_status": {"availability": "AVAILABLE", "observed_at": 1730419200000}
-  },
-  "workers": [{
-    "id": "worker-1", "name": "worker-1", "role": "WORKER", "group": "default",
-    "grpc_peer": "127.0.0.1:6789", "version": "1.8.0",
-    "launch_time": "2026-11-01T08:00:05Z", "status": "UP", "ready": true,
-    "checks": {"registered": true, "connection_ready": true, "load_stream_ready": true,
-      "compute_stream_ready": true, "superstep_stream_ready": true},
-    "metrics": {"cpu_cores": 1.42, "rss_bytes": 2147483648, "sample_window_seconds": 10.0},
-    "metric_status": {"availability": "AVAILABLE", "observed_at": 1730419200000}
-  }]
-}
-```
+> [!DETAILS]- 展开集群状态 JSON 响应示例
+>
+> ```json
+> {
+>   "schema_version": 1,
+>   "observed_at": 1730419200000,
+>   "status": "UP",
+>   "registered_workers": 1,
+>   "ready_workers": 1,
+>   "master": {
+>     "id": "master", "name": "Vermeer Master", "role": "MASTER",
+>     "grpc_peer": "127.0.0.1:6689", "version": "1.8.0",
+>     "launch_time": "2026-11-01T08:00:00Z", "status": "UP", "ready": true,
+>     "checks": {"http_ready": true, "initialized": true, "service_online": true},
+>     "metrics": {"cpu_cores": 0.15, "rss_bytes": 134217728, "sample_window_seconds": 10.0},
+>     "metric_status": {"availability": "AVAILABLE", "observed_at": 1730419200000}
+>   },
+>   "workers": [{
+>     "id": "worker-1", "name": "worker-1", "role": "WORKER", "group": "default",
+>     "grpc_peer": "127.0.0.1:6789", "version": "1.8.0",
+>     "launch_time": "2026-11-01T08:00:05Z", "status": "UP", "ready": true,
+>     "checks": {"registered": true, "connection_ready": true, "load_stream_ready": true,
+>       "compute_stream_ready": true, "superstep_stream_ready": true},
+>     "metrics": {"cpu_cores": 1.42, "rss_bytes": 2147483648, "sample_window_seconds": 10.0},
+>     "metric_status": {"availability": "AVAILABLE", "observed_at": 1730419200000}
+>   }]
+> }
+> ```
 ### 4.2 图空间 Worker 可用性探针（`GET /api/v1/workers/availability`）
 
 `GET /api/v1/workers/availability` 专为 Kubernetes 与 Helm 探针提供图空间粒度的计算可用性检测。

@@ -2,141 +2,138 @@
 title: "FAQ"
 linkTitle: "FAQ"
 weight: 6
+description: "排查 HugeGraph 版本升级、HStore 集群、鉴权、Gremlin 与 Cypher 查询、数据导入、Vermeer 和 GraphRAG 的常见问题。"
 ---
 
-## 部署与启动 {#deployment}
+本页汇总近年来社区高频反馈以及版本升级中最容易踩坑的行为边界。通用环境排错（如端口占用、`Content-Type`、curl 解压）不再单列。
 
-### 如何选择 RocksDB 或 HStore {#choose-backend}
+## A. 安装、版本与升级 {#deployment}
 
-开发测试或中小规模单机部署推荐选择 **Server + RocksDB**，部署轻便且性能优异。当数据规模较大（如 TB/PB 级）、需要水平扩容或多副本高可用时，推荐部署 **HStore 分布式集群**（PD + Store + Server）。
+### 1. 为什么升级后原来的 Java 环境和 Gremlin 配置无法启动？ {#java-runtime}
 
-1.7.0 支持 RocksDB、HStore、HBase 和 Memory。Cassandra、ScyllaDB、MySQL、PostgreSQL 等旧后端需使用低于 1.7.0 的版本。
-部署步骤见 [Server 快速开始](/cn/docs/quickstart/hugegraph/hugegraph-server/)。
+HugeGraph 1.7.0 是最后一个支持 Java 11 的版本，当前 master（1.8 基线）要求使用 Java 17 构建和运行，并升级至 TinkerPop 3.8.1 与 Groovy 4。升级时请以新版发行包的 `gremlin-server.yaml` 为基础合并自定义配置，尤其检查 serializer 类名和 registry，避免直接复制旧版配置。参见 [Server 快速开始](/cn/docs/quickstart/hugegraph/hugegraph-server/) 和 [Gremlin 3.8 迁移指南](/cn/docs/guides/gremlin-migration-3.8/)。
 
-### 启动时出现 core dumped 怎么查 {#core-dump}
+### 2. 为什么部署 HStore 时执行 init-store 仍然失败？各组件必须一一对应吗？ {#initialize-backend}
 
-先执行 `java -version` 确认 JDK 版本：**HugeGraph master 分支（以 1.8 为基线）要求 Java 17**，**1.7.0 要求 Java 11**（已不再支持 Java 8）。
-若 JDK 版本正确，进一步查看 Server 日志及 JVM 崩溃日志（`hs_err_pid*.log`），排查是否由于系统架构不匹配、依赖的动态库（如 RocksDB JNI）缺失或系统内存不足引起。
+分布式环境按 **PD → Store → Server** 的顺序启动，先确认 PD 完成选主、Store 注册并具备服务能力；各组件的实例数量无需一一对应。HStore 会跳过本地存储初始化，但启用鉴权时 `init-store` 仍可能初始化内置管理员。只有在存储侧已经持有相关元数据和管理员账号时，才考虑设置 `init_store.enabled=false`。参见 [Server 快速开始](/cn/docs/quickstart/hugegraph/hugegraph-server/)。
 
-### 哪些后端需要 init-store {#initialize-backend}
+### 3. 已有 1.7 HStore 数据能直接换成 1.8 镜像吗？ {#hstore-graphid-upgrade}
 
-使用 RocksDB 或 HBase 等本地持久化后端时，**首次启动前必须执行 `bin/init-store.sh`** 进行初始化。Memory（内存后端）和 HStore（分布式后端）无需执行此脚本，HStore 的存储由 PD 和 Store 统一管理。
+> [!WARNING]
+> **高风险数据操作**：部分 1.7 批量写入路径可能使用保留的 GraphID `0xFFFE`，直接升级后历史数据可能无法按正常图映射读取。
 
-注意：`backend` 与 `serializer` 必须配套使用（例如 RocksDB 配套 `binary`），不可随意替换。若服务启动后提示无法连接后端，请优先检查是否完成初始化以及后端存储配置是否正确。
+升级前应停止写入、保留归属证据、完成冷备份，并在每台 Store 上执行离线检查。发现保留前缀或未完成迁移标记时应暂停升级；只有确认映射合法且不存在异常历史行的数据库才无需转换。详见 [HStore GraphID 升级与恢复](/cn/docs/guides/hstore-graphid-upgrade/)。
 
-### init-store 报 GLIBCXX 版本缺失怎么办 {#native-library}
+### 4. 为什么升级 Docker 或 Hubble 后出现权限或数据异常？ {#docker-hubble-upgrade}
 
-出现以下报错表示当前系统的 `libstdc++` 版本过低，缺少 RocksDB JNI 本地库所需的符号：
+当前 master 镜像默认以非 root 用户运行，旧卷的属主以及 Compose 复用的匿名应用卷都可能导致 `Permission denied` 或旧配置残留。升级前先核对并备份实际数据挂载，迁移至明确的持久卷，再处理目录权限和应用卷更新，避免误用 `down -v`。Hubble 主线使用独立的 H2 2.x 元数据库 `hubble-v2`，不会自动迁移旧元数据；升级时应保留旧包和数据并使用新的数据目录。参见 [Docker Compose 指南](/cn/docs/guides/hugegraph-docker-cluster/) 和 [Hubble 指南](/cn/docs/quickstart/toolchain/hugegraph-hubble/)。
 
-```text
-java.lang.UnsatisfiedLinkError: .../librocksdbjni....so:
-.../libstdc++.so.6: version `GLIBCXX_3.4.10' not found
+### 5. 为什么 RocksDB 模式下进程内存持续增长？ {#rocksdb-memory}
+
+RocksDB 的写缓冲区、块缓存等原生结构会占用 JVM 堆以外的内存，多个图和列族会进一步放大总占用。应同时监控进程 RSS、容器内存限制、JVM 堆，以及 `rocksdb.write_buffer_size`、`rocksdb.max_write_buffer_number` 和 `rocksdb.block_cache_capacity`。大结果集查询需同时限制遍历规模与返回量，仅调大 `-Xmx` 可能反而挤压原生内存。参见 [RocksDB 配置](/cn/docs/config/config-backend-rocksdb/)。
+
+## B. 配置、鉴权与安全 {#configuration}
+
+### 1. 为什么换一个 Server 就找不到图或 Schema？ {#metadata-cluster}
+
+先绕过负载均衡分别访问每个 Server，核对图空间、图名、PD 地址以及实际生效的元数据命名空间。`usePD=true` 时由 Server 的 `cluster` 决定该前缀（默认 `hg-test`）；`usePD=false` 时由首个打开的 HStore 图的 `pd.cluster` 决定（默认 `hg`）。应将生效的前缀与 Store 的 `pd.cluster` 对齐；已有数据的环境在修改前务必确认原命名空间。详见 [HStore 后端配置](/cn/docs/config/config-backend-hstore/)。
+
+### 2. 为什么修改 hstore.shard_count 后副本数没有变化？ {#hstore-shard-count}
+
+当前 Server 虽然声明了 `hstore.shard_count`，但存储适配层并没有读取该配置。副本数由 PD `application.yml` 中的 `partition.default-shard-count` 控制，`hstore.partition_count` 控制的是分区数量。调整已有集群前还需核对当前分区与副本分布。参见 [HStore 后端配置](/cn/docs/config/config-backend-hstore/)。
+
+### 3. 为什么有图的读写权限，Gremlin 仍返回 403？ {#gremlin-execute}
+
+当前 master 默认启用 Groovy `policy`，自定义 Java 调用、线程操作以及部分管理操作会被拦截。启用鉴权后，执行脚本或字节码还需要目标图 `GREMLIN` 资源的 `EXECUTE` 权限，图数据读写权限需另外授予。同步请求应显式设置 `aliases`；省略时可能需要对全部已注册图拥有执行权限。详见 [安全指南：Groovy 脚本策略](/cn/docs/guides/security/#groovy-script-policies)。
+
+### 4. 为什么 Hubble 导入时报 Invalid Token，或 Server 重建后登录失效？ {#invalid-token}
+
+先确认 Token 是否过期、认证图是否一致，以及请求是否被分发至签名密钥不同的 Server。当前 master 的 Docker Compose 应为各 Server 副本配置相同且持久化的 `HUGEGRAPH_AUTH_TOKEN_SECRET`（显式密钥至少 32 字节）。`1.7.0` 单机镜像不读取对应的 `HG_SERVER_AUTH_TOKEN_SECRET`，需要在认证图配置中保留 `auth.token_secret`。参见 [鉴权配置](/cn/docs/config/config-authentication/) 和 [Docker Compose 指南](/cn/docs/guides/hugegraph-docker-cluster/)。
+
+## C. 查询与建模 {#queries}
+
+### 1. 为什么升级到 TinkerPop 3.8 后 Gremlin 报错或结果变少？ {#gremlin-38}
+
+TinkerPop 3.8 移除了 `has(key, traversal)` 重载，并将无参 `none()` 改为 `discard()`；属性缺失时，`order().by()` 可能过滤元素，`project().by()` 可能省略对应键，需要保留元素时应使用 `coalesce()` 提供默认值。需要 Upsert 时可使用 `mergeV()` / `mergeE()` 并明确匹配条件和创建属性。
+
+```groovy {tab="旧写法 (TinkerPop 3.7)"}
+g.V().hasLabel('person')
+ .has('age', __.is(gt(30)))
+ .order().by('age')
+ .none()
+```
+```groovy {tab="新写法 (TinkerPop 3.8)"}
+g.V().hasLabel('person')
+ .has('age', gt(30))
+ .order().by(coalesce(values('age'), constant(0)))
+ .discard()
 ```
 
-解决方法：核对发行包支持的系统架构，升级系统的 `libstdc++`（或安装较新的 GCC 运行库），或者直接使用官方提供的 Docker 镜像运行。
+详见 [Gremlin 3.8 迁移指南](/cn/docs/guides/gremlin-migration-3.8/)。
 
-### 应该使用哪个 Server 启动脚本 {#start-script}
+### 2. 为什么 Cypher 返回 401 或参数超过 16 个就失败？ {#cypher-auth-parameters}
 
-当前发行包统一使用 `bin/start-hugegraph.sh`，GremlinServer 与 REST Server 会在同一个进程中启动。旧版本文档中的 `start-restserver.sh` 和 `start-gremlinserver.sh` 已废弃。
+开启鉴权后，Cypher 请求必须携带有效的 Basic 或 Bearer 凭据，并确认 REST 与实际执行查询的 Gremlin 端点都已正确启用鉴权。参数化查询需使用 JSON `POST` 请求，`parameters` 必须是对象且最多包含 16 个顶层参数；更多字段可组织为 Map 并显式引用，`GET` 不支持参数 Map。参见 [Cypher 使用指南](/cn/docs/language/hugegraph-cypher/)。
 
-### 启动脚本会加载哪些图 {#load-graphs}
+### 3. 为什么建了索引仍然报 NoIndexException？ {#index-coverage}
 
-脚本名称与加载的图无关。Server 默认会扫描并加载 `conf/graphs` 目录下的所有图配置（可在 `conf/rest-server.properties` 中的 `graphs` 修改该目录）。每张本地图使用独立的配置文件，修改配置后需重启 Server。
+索引绑定到具体的顶点或边标签；同名属性存在于多个标签时，只给其中一个标签建索引可能无法满足跨标签查询。当前 master 会检查全部候选标签的索引覆盖范围，避免返回不完整的结果。优先通过 `hasLabel()` 限定目标标签，或为全部相关标签建立与查询谓词兼容的索引。参见 [IndexLabel API](/cn/docs/clients/restful-api/indexlabel/) 和 [HugeGraph Examples](/cn/docs/language/hugegraph-example/)。
 
-注：`graph.load_from_local_config` 默认为 `false`（控制构造阶段预加载），不能用来禁止启动时加载本地图。详见[服务端配置说明](/cn/docs/config/config-guide/)。
+### 4. 为什么 SET/LIST 属性使用 P.within() 查不到？ {#collection-predicate}
 
-## 连接与查询 {#queries}
+`within()` 用于判断单个值是否落在候选值集合内，集合属性的成员匹配需要使用包含谓词。HugeGraph 原生遍历可使用 `ConditionP.contains("gremlin")` 查询包含指定元素的集合属性，并为目标属性建立兼容索引。Java Client、Gremlin 脚本与 Traverser REST API 支持的谓词形式可能存在差异，不要直接把 Java 表达式当作字符串透传给其他接口。参见 [Gremlin 指南](/cn/docs/language/hugegraph-gremlin/) 和 [PropertyKey API](/cn/docs/clients/restful-api/propertykey/)。
 
-### curl 返回乱码怎么办 {#compressed-response}
+### 5. 为什么 CSV 导入边时找不到顶点？一个边标签能连接多种顶点吗？ {#edge-links}
 
-批量顶点和边接口默认会返回 gzip 压缩数据。使用 curl 请求时加上 `--compressed` 参数即可自动解压：
+<span id="vertex-id"></span><span id="modeling"></span>`PRIMARY_KEY` 策略下，业务主键值与完整顶点 ID 可能不同；直接调用 REST API 时应使用实际返回的 ID（字符串 ID 需带双引号并做 URL 编码）并保持类型一致。Loader 的 `source`、`target` 需要按端点标签和主键顺序映射输入列，并先完成顶点导入。
 
-```bash
-curl --compressed \
-  'http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/vertices?limit=10'
-```
+此外，**普通边标签及子类型边标签只能定义一对起止顶点类型**（旧文档曾误写为支持重复调用 `link()`）；需要连接多种端点组合时，请拆分为多个边标签。参见 [HugeGraph Examples](/cn/docs/language/hugegraph-example/) 和 [Loader 指南](/cn/docs/quickstart/toolchain/hugegraph-loader/)。
 
-若开启了认证，需同时传入凭据。若返回内容仍不符合预期，请检查 HTTP 状态码、`Content-Type` 与 `Content-Encoding`，不要把 JSON 报错直接管道传给 `gunzip`。
+## D. 导入、迁移与工具链 {#data-management}
 
-### 按顶点 ID 查询却找不到顶点 {#vertex-id}
+### 1. Loader 中断后如何安全恢复？出现 SUM update outcome is unknown 怎么办？ {#loader-recovery}
 
-先从已有查询结果中确认 `id` 的实际格式和类型：**字符串 ID 需要 JSON 双引号，数值 ID 不需要**。例如字符串 ID `1:marko` 的 JSON 格式应为 `"1:marko"`。
+> [!WARNING]
+> **非幂等写入风险**：出现 `SUM update outcome is unknown` 表示服务端可能已经完成了累加，直接重跑可能导致重复累加。请先核对目标数据，再决定补写范围。
 
-在把 ID 放入 URL 路径时，必须对包含双引号在内的完整字符串进行 URL 编码。若 ID 含有特殊字符，不能仅补双引号而遗漏编码：
+正常停止后继续读取原文件可使用 `--incremental-mode true`，并保持映射、输入路径、目标图和进度目录一致。修复失败记录后使用 `--failure-mode true` 重放失败文件，该操作不会推进原输入进度。参见 [Loader 恢复与失败重放](/cn/docs/quickstart/toolchain/import/hugegraph-loader-recovery/)。
 
-| 字符 | URL 编码 |
+### 2. 为什么 Flink CDC 拒绝主键更新？ {#cdc-identity-update}
+
+当前 CDC 的 `UPDATE` 要求顶点 ID、边端点及排序键保持不变，并配置非空的 `update_strategies`。当源端改变元素身份时，连接器会在写入图之前拒绝该更新，避免删除旧顶点后丢失关联边。需要更换主键时应单独规划数据迁移与关联边重建，不能依赖 Checkpoint 自动转换身份。参见 [Flink CDC 指南](/cn/docs/quickstart/toolchain/import/hugegraph-flink-cdc/)。
+
+### 3. 为什么 SeaTunnel 任务完成后仍然缺少记录？ {#seatunnel-fallback}
+
+请检查 Sink 是否显式开启了 `batch_failure_fallback=true`，以及 `max_insert_errors` 是否允许跳过失败记录。开启逐条回退后，批量失败会转为单行写入，被跳过的记录不会自动写入目标图。要求完整迁移时，建议显式配置 `batch_failure_fallback=false`，并在任务结束后核对源端、目标端与失败记录计数。参见 [SeaTunnel Sink 指南](/cn/docs/quickstart/toolchain/import/hugegraph-seatunnel-connector/)。
+
+### 4. 为什么备份恢复后数据、权限或顶点 ID 发生变化？ {#backup-restore}
+
+<span id="schema-cache"></span>`backup -t all` 导出图的 Schema、顶点和边，不包含系统配置和用户权限，且分批读取不构成全局事务快照。恢复到空图应使用 `RESTORING`，合并已有图使用 `MERGING`（后者可能按目标 Schema ID 重算 `PRIMARY_KEY` 顶点及关联边 ID）。恢复前请检查备份完整性，完成后核对数量与抽样关系；切勿绕过 Server 直接删改底层存储，否则内存中的 Schema 缓存会与磁盘不一致（若已误操作必须重启 Server）。详见 [备份与恢复](/cn/docs/guides/backup-restore/)。
+
+## E. 图计算与 AI {#computing-ai}
+
+### 1. 为什么 Vermeer 返回 405 或没有可用 Worker？ {#vermeer-task}
+
+原生 Vermeer 创建任务应调用 `POST /api/v1/tasks/create`，向集合路径 `POST /api/v1/tasks` 提交会返回 `405`（部分旧构建甚至会返回没有实际创建任务的成功响应）。任务提交后无法调度时，请检查 Worker 注册状态、所属 WorkerGroup 以及 Master/Worker 版本；当前 master 会拒绝版本不一致的 Worker，升级时需同步更新所有计算节点。参见 [Vermeer 快速开始](/cn/docs/quickstart/computing/hugegraph-vermeer/) 和 [计算引擎升级指南](/cn/docs/quickstart/computing/olap-upgrade/)。
+
+### 2. 为什么算法计算完成后无法回写结果？ {#vermeer-result-type}
+
+1.8 基线中部分算法的输出属性类型已收紧，现有图 Schema 的属性键类型不匹配会导致回写失败：
+
+| 算法 / 模式 | 输出属性类型 |
 | --- | --- |
-| `+` | `%2B` |
-| 空格 | `%20` |
-| `/` | `%2F` |
-| `?` | `%3F` |
-| `%` | `%25` |
-| `#` | `%23` |
-| `&` | `%26` |
-| `=` | `%3D` |
-| `"` | `%22` |
+| `triangle_count` | `LONG`（旧 `INT` 属性键无法直接接收） |
+| `cycle_detection`（`boolean` 模式） | `INT` |
+| `cycle_detection`（`all` / `limit` 模式） | `TEXT` |
 
-### 按类型查询顶点或边时超时 {#label-timeout}
+执行前请先核对目标图 Schema；存在类型冲突时应规划新的结果属性键或迁移目标图。参见 [OLAP 算法说明](/cn/docs/quickstart/computing/olap-algorithms/)。
 
-当某个标签下的数据量很大时，全量扫描很容易耗尽资源导致超时。建议优化方式：
-1. 加上 `limit()` 限制返回记录数；
-2. 使用分页机制分批读取；
-3. 配合具体属性过滤，并确保对应属性已建立索引，避免全表扫描。
+### 3. 为什么 Python 客户端和 MCP 示例无法直接运行？ {#python-mcp-version}
 
-### REST 请求正常，Gremlin 返回 500 {#gremlin-connection}
+Python 客户端的 PyPI 发行包名为 `hugegraph-python`，源码目录为 `hugegraph-python-client`，导入模块名为 `pyhugegraph`。当前 AI 主线要求 Python 3.12–3.14，已发布的 SDK 与主线源码示例可能使用不同的接口命名。PyPI `hugegraph-mcp==1.7.1` 使用 STDIO 并支持 Python 3.10+；主线源码在此基础上额外支持受认证的本机只读 Streamable HTTP。参见 [Python 客户端](/cn/docs/clients/client/hugegraph-client-python/) 和 [MCP 指南](/cn/docs/quickstart/hugegraph-ai/hugegraph-mcp/)。
 
-REST 接口正常仅说明 HTTP 入口可用，Gremlin 执行返回 500 通常有以下原因：
-1. **Gremlin Server 连接异常**：检查 `conf/rest-server.properties` 中的 `gremlinserver.url` 是否指向可达的 Gremlin 端口（默认 `8182`，对应 `conf/gremlin-server.yaml`）；
-2. **语句语法或逻辑错误**：例如未加索引导致遍历被拦截；
-3. **认证凭据缺失或过期**。
+### 4. 为什么 GraphRAG 修改 .env 后配置没有生效？旧的 hg-llm Chart 哪里去了？ {#graphrag-configuration}
 
-建议查看 `logs/hugegraph-server.log` 中的异常堆栈定位具体报错。
+当前 HugeGraph-LLM 的配置优先级为：**构造参数 > `settings.yaml` > 进程环境变量 > `.env` > 默认值**。通过网页或 API 保存的模型连接会写入 `settings.yaml`；切换服务地址时还需核对对应凭据，手工修改文件后需重启服务。独立 `hg-llm` Chart 已退役，新部署统一使用 HugeGraph Helm Chart 搭配 `values-rag.yaml`。详见 [LLM 配置参考](/cn/docs/quickstart/hugegraph-ai/config-reference/) 和 [GraphRAG 部署](/cn/docs/quickstart/hugegraph/hugegraph-helm-rag/)。
 
-### REST 请求返回 HTTP 415 {#content-type}
-
-发送带请求体的 POST/PUT 请求时，需在请求头中指定 `Content-Type: application/json`，并确保请求体是合法的 JSON 格式。
-
-## 导入与数据维护 {#data-management}
-
-### Loader 出现 Socket Timeout {#loader-timeout}
-
-导入超时通常由于单批次写入过大或并发压力过高导致。建议：
-1. 适当调小 `--batch-size`（如由 500 降为 200）；
-2. 适当降低并发线程数；
-3. 调大 `--timeout` 并配置重试机制。参数说明见 [Loader 指南](/cn/docs/quickstart/toolchain/hugegraph-loader/)。
-
-### 如何清空一张图 {#clear-graph}
-
-管理员可调用以下接口清空指定图的 Schema、顶点、边和索引（执行前请务必确认目标图并做好备份）：
-
-```text
-DELETE /graphspaces/{graphspace}/graphs/{graph}/clear
-```
-
-请求需携带 `confirm_message` 查询参数，值必须严格等于 `I'm sure to delete all data`（需进行 URL 编码）。完整调用方式见 [Graph API](/cn/docs/clients/restful-api/graphs/)。
-
-### 清理底层存储后，为什么仍提示 Schema 已存在 {#schema-cache}
-
-Server 在内存中维护了 Schema 缓存。如果直接绕过 Server 清理底层存储（如清空 RocksDB 目录或 HBase 表），Server 缓存与实际存储将出现不一致。
-若已手动清理底层，必须**重启 Server**。日常清理建议使用官方提供的 [Clear 图 API](/cn/docs/clients/restful-api/graphs/#clear-graph)。
-
-## 建模与 ID {#modeling}
-
-### 顶点或边 ID 超过长度限制 {#id-length}
-
-为保证底层存储与索引性能，HugeGraph 对 ID 长度作了如下限制（按编码后的字节数计算）：
-- **顶点 ID**：最长 16384 字节（16 KB）；
-- **边 ID**：最长 65536 字节（64 KB）。
-
-建议使用简洁的业务唯一标识作为主键，避免在 ID 中拼接大段文本。注：属性索引值超过 32 字节时会自动转为哈希存储，不会报错超长。
-
-### 是否支持嵌套属性 {#nested-properties}
-
-目前不支持嵌套属性（复杂对象或嵌套 Map）。如果需要表达多层级关系，建议将嵌套对象拆分成独立的顶点，通过边与主体顶点相连。
-
-### 一个边类型能连接多组顶点类型吗 {#edge-links}
-
-支持。创建 `EdgeLabel` 时，对每一组起点和终点类型分别调用一次 `link(sourceLabel, targetLabel)` 即可。
-例如“投资”关系可以同时连接“个人 → 企业”和“企业 → 企业”。旧版 `sourceLabel()` 与 `targetLabel()` 只支持单一配对，现已废弃。
-
-其他问题可搜索 [Server issues](https://github.com/apache/hugegraph/issues) 或 [Toolchain issues](https://github.com/apache/hugegraph-toolchain/issues)。
+其他问题可在 [Server issues](https://github.com/apache/hugegraph/issues)、[Toolchain issues](https://github.com/apache/hugegraph-toolchain/issues)、[Computer issues](https://github.com/apache/hugegraph-computer/issues) 或 [AI issues](https://github.com/apache/hugegraph-ai/issues) 中检索。

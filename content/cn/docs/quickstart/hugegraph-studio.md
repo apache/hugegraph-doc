@@ -5,7 +5,8 @@ draft: true
 weight: 5
 ---
 
-> Note: Studio 已经停止维护, 不再更新, 请转向使用 hubble, 感谢理解
+> [!WARNING]
+> **已废弃 / 历史参考**：HugeGraph-Studio 已停止维护且不再更新，请改用 [HugeGraph-Hubble](/cn/docs/quickstart/toolchain/hugegraph-hubble/)。本页仅保留为旧版本历史记录。
 
 ### 1 HugeGraph-Studio概述 (Deprecated)
 

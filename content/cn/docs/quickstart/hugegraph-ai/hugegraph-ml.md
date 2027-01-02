@@ -8,38 +8,42 @@ HugeGraph-ML 从 HugeGraph 读取图数据并转换为 DGL 图，供节点嵌入
 
 ## 环境要求
 
-- Python 3.10 或更高版本
+- **Python >= 3.12**（`hugegraph-ml/pyproject.toml` 声明版本为 `1.8.0`，与根仓库版本同步）
 - HugeGraph Server 1.5.0 或更高版本；当前 workspace 中的 Python 客户端会拒绝可探测到的更低版本
-- `uv` 0.7 或更高版本
+- `uv` 0.7 或更高版本（或兼容的 Python 打包工具）
 
-所有服务端访问都通过同一仓库中的 `hugegraph-python-client`（即 `pyhugegraph` 包）完成。`HugeGraph2DGL` 使用 Gremlin 接口的 `g.V().hasLabel(...)` 和 `g.E().hasLabel(...)` 拉取点边，数据集导入函数则通过 schema 接口和顶点、边的批量接口写入，每批 500 条。
+所有服务端访问都通过同一仓库中的 `hugegraph-python-client`（即 `hugegraph-python` / `pyhugegraph` 包）完成。`HugeGraph2DGL` 使用 Gremlin 接口的 `g.V().hasLabel(...)` 和 `g.E().hasLabel(...)` 拉取点边，数据集导入函数则通过 schema 接口和顶点、边的批量接口写入，每批 500 条。
 
-ML 依赖在仓库根目录的 `[tool.uv] constraint-dependencies` 中声明版本约束：
+> [!NOTE]
+> `hugegraph-ml/` 通过仓库 `.gitattributes`（`export-ignore`）被排除在源码发布归档包之外，请直接从 Git 仓库克隆获取。当前根项目 `pyproject.toml` 不再声明 `ml` extra，也没有 ML 路径源依赖；`hugegraph-ml/pyproject.toml` 直接声明 `dgl`、`ogb`、`catboost`、`category-encoders`、`torch`、`tqdm`、`packaging`、`torchdata`、`PyYAML`、`numpy`、`pandas`、`pydantic` 以及本地路径源 `hugegraph-python>=1.8.0,<2`。
 
-| 依赖 | 版本约束 |
-|---|---|
-| `torch` | `==2.2.0` |
-| `dgl` | `~=2.1.0` |
-| `ogb` | `~=1.3.6` |
-| `torchdata` | `~=0.7.0` |
-| `catboost` | `~=1.2.3` |
-| `category-encoders` | `~=2.6.3` |
-| `numpy` | `~=1.24.4` |
-| `pandas` | `~=2.2.3` |
-
-这些约束限定依赖版本，不指定 CPU 或 CUDA 构建。支持 `gpu` 参数的任务默认值 `-1` 表示使用 CPU；使用 GPU 时，需要安装彼此兼容的 CUDA 版 `torch` 和 `dgl`。
+这些依赖不指定 CPU 或 CUDA 构建。支持 `gpu` 参数的任务默认值 `-1` 表示使用 CPU；使用 GPU 时，需要安装彼此兼容的 CUDA 版 `torch` 和 `dgl`。
 
 ## 安装
 
-```bash
-git clone https://github.com/apache/hugegraph-ai.git
-cd hugegraph-ai
-uv sync --extra ml
-source .venv/bin/activate
-cd hugegraph-ml/src
-```
+请在独立 Python `>=3.12` 虚拟环境中从 `hugegraph-ml/` 目录安装（不要在仓库根目录使用已移除的 `uv sync --extra ml`）：
 
-HugeGraph-ML 是根项目的路径依赖，但不属于 `uv` workspace members。应在仓库根目录选择 `ml` extra，让 `uv` 按 workspace 配置安装它及其本地客户端依赖。
+1. **克隆仓库并进入模块目录**：
+
+   ```bash
+   git clone https://github.com/apache/hugegraph-ai.git
+   cd hugegraph-ai/hugegraph-ml
+   ```
+
+2. **创建并激活虚拟环境，安装 `hugegraph-ml` 及其本地 `hugegraph-python` 依赖**：
+
+   ```bash
+   uv venv --python 3.12 .venv
+   source .venv/bin/activate
+   uv pip install -e .
+   ```
+
+3. **切换到源码目录运行示例**：
+
+   ```bash
+   cd src
+   ```
+{.steps}
 
 ## 已实现模型
 
@@ -247,6 +251,6 @@ GRAND 每次增强采样都会返回一组 logits，`NodeClassify` 会对列表�
 - Schema 不匹配：示例默认使用 `CORA_vertex` 和 `CORA_edge`，自有数据需要传入实际标签。
 - `ValueError: Graph is missing required node attribute ...`：节点分类任务需要 `ndata` 中包含 `feat`、`label`、`train_mask`、`val_mask` 和 `test_mask`。请导入带掩码的数据集，或给 `convert_graph` 传入自定义的 `mask_keys`。
 - `ValueError: dataset not supported`：导入函数只接受上表列出的名称，且 `import_graph_from_ogb` 匹配 `ogbl-collab` 时不做大写转换。
-- DGL 或 PyTorch 导入失败：回到仓库根目录重新执行 `uv sync --extra ml`，并确认当前 Python 来自根目录 `.venv`。
+- DGL 或 PyTorch 导入失败：确认已激活 `hugegraph-ml/` 下按上述步骤创建的 Python `>=3.12` 虚拟环境，并重新安装兼容版本的 `torch` 与 `dgl`（根仓库已无 `--extra ml`）。
 - `bgrl_example.py` 目前在导入阶段就会失败：它从 `hugegraph_ml.models.bgrl` 导入 `MLP_Predictor`，而该模块中的类名是 `MLPPredictor`。
 - `care_gnn_example.py` 读取 `AMAZON_user_v` 和三个 `AMAZON_net_*_e` 边标签，仓库内没有对应的导入函数，需要自行准备该数据集后再运行。

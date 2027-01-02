@@ -7,6 +7,7 @@ aliases:
   - /docs/guides/toplingdb/
 ---
 
+> [!WARNING]
 > **Development interface:** This guide applies to development builds with the optional ToplingDB runtime enabled.
 > Existing releases and image tags do not establish support, and runtime acceptance remains a deployment prerequisite.
 
@@ -19,37 +20,42 @@ HugeGraph defaults to standard RocksDB. Enable Topling separately for each proce
 | Standalone RocksDB Server | `rocksdb.provider=topling` in each selected graph properties file | `bin/start-hugegraph.sh` |
 | PD | `provider: topling` under `rocksdb` in `conf/application.yml` | `bin/start-hugegraph-pd.sh` |
 | Store | `provider: topling` under `rocksdb` in `conf/application-pd.yml` | `bin/start-hugegraph-store.sh` |
+{.wide}
 
 A standalone Server keeps `backend=rocksdb`; an HStore-backed Server uses `backend=hstore` and needs no local Topling runtime.
 All local RocksDB graphs in one Server process must use the same provider. The business setting must match the runtime selected by its launcher.
 
 ## Build and prepare a standard distribution
 
-Build the normal distributions from the source repository root using Java 17 and Maven 3.6.3 or later:
+Preparation requires a Java 17 JDK, Maven 3.6.3 or later, Linux x86_64, `sha256sum`, `unzip`, `od`, `ldd`, GNU `mv`,
+and the selected JAR's native dependencies, including its glibc and libaio requirements.
 
-```bash
-mvn clean package -Dmaven.test.skip=true -Dmaven.javadoc.skip=true
-```
+1. **Build the normal distribution** from the source repository root:
 
-Obtain a trusted Topling Easy Migrate JNI JAR and its SHA-256 through your artifact channel. Preparation requires a Java 17 JDK, Linux x86_64,
-`sha256sum`, `unzip`, `od`, `ldd`, and GNU `mv`. The selected JAR's native dependencies, including its glibc and libaio requirements, must be installed.
+   ```bash
+   mvn clean package -Dmaven.test.skip=true -Dmaven.javadoc.skip=true
+   ```
 
-Stop the component, unpack a fresh standard distribution, and run from that component directory:
+1. **Stop the component, unpack a fresh standard distribution, and prepare its local Topling runtime**. Obtain a trusted Topling Easy Migrate JNI JAR
+   and its SHA-256 through your artifact channel. Enter each unpacked distribution directory (Server, PD and Store, as applicable),
+   then run these commands separately in each directory:
 
-```bash
-export TOPLING_JNI_JAR=/absolute/path/to/rocksdbjni-topling.jar
-export TOPLING_JNI_SHA256='<trusted-64-character-sha256>'
-bash bin/prepare-topling.sh
-```
+   ```bash
+   export TOPLING_JNI_JAR=/absolute/path/to/rocksdbjni-topling.jar
+   export TOPLING_JNI_SHA256='<trusted-64-character-sha256>'
+   bash bin/prepare-topling.sh
+   ```
+{.steps}
 
-The script verifies the copied JAR's hash, Topling Java marker, one Linux x86_64 JNI entry, ELF architecture and native dependencies.
-Before installation, a disposable database verifies that the selected JNI actually applies EasyMigrate configuration to its persisted write-buffer size.
-Unsupported builds are rejected even when their marker and hash match. The probe does not certify existing-data compatibility or every production setting.
-A checksum receipt binds this verification to the installed JAR and native library; launchers reject missing or changed receipts. Use a fresh distribution
-when upgrading from an older preparation script. Launch rejects inherited RocksDB JNI preloads in default/standard mode
-and competing JNI in Topling mode, while preserving unrelated preloads.
-It installs `topling/rocksdbjni.jar`, its native library and optional web resources outside `lib`. Preparation refuses an existing `topling` directory;
-replace a runtime by preparing another stopped, fresh distribution. Repeat preparation separately for Server, PD and Store as applicable.
+> [!DETAILS]- Validation probe and preload conflicts
+> The script verifies the copied JAR's hash, Topling Java marker, one Linux x86_64 JNI entry, ELF architecture and native dependencies.
+> Before installation, a disposable database verifies that the selected JNI actually applies EasyMigrate configuration to its persisted write-buffer size.
+> Unsupported builds are rejected even when their marker and hash match. The probe does not certify existing-data compatibility or every production setting.
+> A checksum receipt binds this verification to the installed JAR and native library; launchers reject missing or changed receipts. Use a fresh distribution
+> when upgrading from an older preparation script. Launch rejects inherited RocksDB JNI preloads in default/standard mode
+> and competing JNI in Topling mode, while preserving unrelated preloads.
+> It installs `topling/rocksdbjni.jar`, its native library and optional web resources outside `lib`. Preparation refuses an existing `topling` directory;
+> replace a runtime by preparing another stopped, fresh distribution.
 
 ## Keep data outside the distribution
 
@@ -64,6 +70,7 @@ Note that each graph requires distinct, dedicated data and WAL directories to pr
 | PD | `conf/application.yml`: `pd.data-path` | `/srv/hugegraph/topling/pd` |
 | Store data | `conf/application.yml`: `app.data-path` | `/srv/hugegraph/topling/store/data` |
 | Store Raft | `conf/application.yml`: `app.raft-path` | `/srv/hugegraph/topling/store/raft` |
+{.wide}
 
 For a standalone Server, edit every selected graph configuration, for example `conf/graphs/hugegraph.properties`
 (replace `hugegraph` with the corresponding graph name for each graph):

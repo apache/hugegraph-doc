@@ -6,7 +6,8 @@ weight: 2
 
 If you need to copy data from one HugeGraph graph to another, use `graph2graph`: HugeGraph Source reads vertices and edges from the source graph (graph A), and HugeGraph Sink writes them to the target graph (graph B), with an optional Transform in between. The data path is `graph A → HugeGraph Source → (optional Transform) → HugeGraph Sink → graph B`. If you need to export graph data to a file, JDBC, Kafka, or another system, use `graph2any`, where a downstream Sink receives the records read by HugeGraph Source. This page covers both job types.
 
-> **Version requirement: This guide targets SeaTunnel [3.0+](https://seatunnel.apache.org/download/)**
+> [!NOTE]
+> **Version requirement: This guide targets SeaTunnel [3.0+](https://seatunnel.apache.org/download/).** Before use, verify Source and Sink version compatibility, reserved columns, date timezones, and migration semantics against your installed Apache SeaTunnel distribution.
 
 SeaTunnel 3.0+ provides HugeGraph Source, with schema auto-discovery and multi-label reads.
 See the [official Source documentation](https://seatunnel.apache.org/docs/connectors/source/HugeGraph/)
@@ -47,121 +48,112 @@ helm/hugegraph/examples/seatunnel/clone/
 
 [![Regenerating a primary key can change 1:marko to 2:marko; CUSTOMIZE_STRING preserves the original ID so edge endpoints still resolve](/docs/images/seatunnel/seatunnel-preserve-ids-en.png)](/docs/images/seatunnel/seatunnel-preserve-ids-en.png)
 
-### 1.1 Migrate vertices first
+1. <span id="11-migrate-vertices-first"></span>**Migrate vertices first:** Source adds a `~id` column for the original ID, and Sink stores it as a string. Do not declare `~id` in `schema.fields`; manually declaring this reserved column is rejected.
 
-Source adds a `~id` column for the original ID, and Sink stores it as a string. Do not declare `~id` in `schema.fields`; manually declaring this reserved column is rejected.
+   > [!DETAILS]- Expand the configuration and save it as `config/graph2graph-person.conf`
+   >
+   > ```hocon
+   > env {
+   >   job.mode = "BATCH"
+   > }
+   >
+   > source {
+   >   HugeGraph {
+   >     host = "source-hugegraph"
+   >     port = 8080
+   >     graph_name = "hugegraph"
+   >     graph_space = "DEFAULT"
+   >     label = "person"
+   >     label_type = "VERTEX"
+   >     schema = {
+   >       fields = {
+   >         name = "string"
+   >         age = "int"
+   >       }
+   >     }
+   >   }
+   > }
+   >
+   > sink {
+   >   HugeGraph {
+   >     host = "target-hugegraph"
+   >     port = 8080
+   >     graph_name = "hugegraph"
+   >     graph_space = "DEFAULT"
+   >     batch_failure_fallback = false
+   >     mappings = [
+   >       {
+   >         type = "VERTEX"
+   >         label = "person"
+   >         idStrategy = "CUSTOMIZE_STRING"
+   >         idFields = ["~id"]
+   >         properties = ["name", "age"]
+   >       }
+   >     ]
+   >   }
+   > }
+   > ```
 
-<details>
-<summary>Expand the configuration and save it as config/graph2graph-person.conf</summary>
+   ```bash {class="td-code-command" lineNos=false}
+   ./bin/seatunnel.sh --config ./config/graph2graph-person.conf -m local
+   ```
 
-```hocon
-env {
-  job.mode = "BATCH"
-}
+2. <span id="12-migrate-edges-second"></span>**Migrate edges second:** After the vertex job succeeds, use the `~source_id` and `~target_id` columns added by Source to locate endpoints. Because the previous job preserved the original IDs, these columns can refer directly to vertices in the target graph.
 
-source {
-  HugeGraph {
-    host = "source-hugegraph"
-    port = 8080
-    graph_name = "hugegraph"
-    graph_space = "DEFAULT"
-    label = "person"
-    label_type = "VERTEX"
-    schema = {
-      fields = {
-        name = "string"
-        age = "int"
-      }
-    }
-  }
-}
+   > [!DETAILS]- Expand the configuration and save it as `config/graph2graph-knows.conf`
+   >
+   > ```hocon
+   > env {
+   >   job.mode = "BATCH"
+   > }
+   >
+   > source {
+   >   HugeGraph {
+   >     host = "source-hugegraph"
+   >     port = 8080
+   >     graph_name = "hugegraph"
+   >     graph_space = "DEFAULT"
+   >     label = "knows"
+   >     label_type = "EDGE"
+   >     schema = {
+   >       fields = {
+   >         since = "int"
+   >       }
+   >     }
+   >   }
+   > }
+   >
+   > sink {
+   >   HugeGraph {
+   >     host = "target-hugegraph"
+   >     port = 8080
+   >     graph_name = "hugegraph"
+   >     graph_space = "DEFAULT"
+   >     check_vertex = true
+   >     batch_failure_fallback = false
+   >     mappings = [
+   >       {
+   >         type = "EDGE"
+   >         label = "knows"
+   >         sourceConfig = {
+   >           label = "person"
+   >           idFields = ["~source_id"]
+   >         }
+   >         targetConfig = {
+   >           label = "person"
+   >           idFields = ["~target_id"]
+   >         }
+   >         properties = ["since"]
+   >       }
+   >     ]
+   >   }
+   > }
+   > ```
 
-sink {
-  HugeGraph {
-    host = "target-hugegraph"
-    port = 8080
-    graph_name = "hugegraph"
-    graph_space = "DEFAULT"
-    batch_failure_fallback = false
-    mappings = [
-      {
-        type = "VERTEX"
-        label = "person"
-        idStrategy = "CUSTOMIZE_STRING"
-        idFields = ["~id"]
-        properties = ["name", "age"]
-      }
-    ]
-  }
-}
-```
-
-</details>
-
-```bash
-./bin/seatunnel.sh --config ./config/graph2graph-person.conf -m local
-```
-
-### 1.2 Migrate edges second
-
-After the vertex job succeeds, use the `~source_id` and `~target_id` columns added by Source to locate endpoints. Because the previous job preserved the original IDs, these columns can refer directly to vertices in the target graph.
-
-<details>
-<summary>Expand the configuration and save it as config/graph2graph-knows.conf</summary>
-
-```hocon
-env {
-  job.mode = "BATCH"
-}
-
-source {
-  HugeGraph {
-    host = "source-hugegraph"
-    port = 8080
-    graph_name = "hugegraph"
-    graph_space = "DEFAULT"
-    label = "knows"
-    label_type = "EDGE"
-    schema = {
-      fields = {
-        since = "int"
-      }
-    }
-  }
-}
-
-sink {
-  HugeGraph {
-    host = "target-hugegraph"
-    port = 8080
-    graph_name = "hugegraph"
-    graph_space = "DEFAULT"
-    check_vertex = true
-    batch_failure_fallback = false
-    mappings = [
-      {
-        type = "EDGE"
-        label = "knows"
-        sourceConfig = {
-          label = "person"
-          idFields = ["~source_id"]
-        }
-        targetConfig = {
-          label = "person"
-          idFields = ["~target_id"]
-        }
-        properties = ["since"]
-      }
-    ]
-  }
-}
-```
-
-</details>
-
-```bash
-./bin/seatunnel.sh --config ./config/graph2graph-knows.conf -m local
-```
+   ```bash {class="td-code-command" lineNos=false}
+   ./bin/seatunnel.sh --config ./config/graph2graph-knows.conf -m local
+   ```
+{.steps}
 
 This example checks endpoints and makes write errors fail the job. The default `check_vertex = false` does not guarantee a consistent result: a missing endpoint can create a dangling edge, so a successful job is not a substitute for checking the migrated graph.
 

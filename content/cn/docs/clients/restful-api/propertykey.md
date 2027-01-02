@@ -5,32 +5,33 @@ weight: 2
 description: "PropertyKey（属性键）REST 接口:定义图中所有属性的数据类型和基数约束,是构建图模式的基础元素。"
 ---
 
-### 1.2 PropertyKey
+## 1.2 PropertyKey
 
-Params 说明：
+> [!NOTE]
+> **鉴权要求**：启用鉴权时，创建/更新需 `property_key_write`，读取需 `space_member` 或 `property_key_read`，删除需 `property_key_delete`。
 
-- name：属性类型名称，必填
-- data_type：属性类型数据类型，包括：bool、byte、int、long、float、double、text、date、uuid、blob，
-  默认 `text` 类型 (代表 string 字符串类型)。关于 Gremlin-Groovy 谓词中的数值字面量类型转换规则，详见
-  [Gremlin-Groovy 数值字面量与属性谓词转换规则](/cn/docs/language/hugegraph-gremlin/#gremlin-groovy-数值字面量与属性谓词转换规则)。
-- cardinality：属性类型基数，包括：single、list、set，默认 `single` (代表单属性值)
+| 字段 | 说明 |
+|---|---|
+| `name` | 属性类型名称，必填。 |
+| `data_type` | 数据类型：`bool`、`byte`、`int`、`long`、`float`、`double`、`text`、`date`、`uuid`、`blob`，默认 `text`（字符串）。数值字面量转换规则详见 [Gremlin-Groovy 数值字面量与属性谓词转换规则](/cn/docs/language/hugegraph-gremlin/#gremlin-groovy-数值字面量与属性谓词转换规则)。 |
+| `cardinality` | 基数：`single`、`list`、`set`，默认 `single`（单属性值）。 |
+| `id` | 属性类型 ID 值；仅在 `RESTORING` 模式下接受。 |
+| `aggregate_type` | 聚合类型（如 `NONE`）。 |
+| `write_type` | 写入类型（如 `OLTP`）。 |
+| `check_exist` | 创建时是否检查同名属性键已存在。 |
+| `properties` | 属性的属性；对于属性键而言此项为空。 |
+| `user_data` | 属性类型通用元数据（如设置 `min`/`max` 预留字段，当前不做校验）。 |
+{.fields}
 
-请求体字段说明：
+### 1.2.1 创建一个 PropertyKey
 
-- id：属性类型 id 值
-- properties：属性的属性，对于属性而言，此项为空
-- user_data：设置属性类型的通用信息，比如可设置 age 属性的取值范围，最小为 0，最大为 100；目前此项不做任何校验，只为后期拓展提供预留入口
-
-
-#### 1.2.1 创建一个 PropertyKey
-
-##### Method & Url
+#### Method & Url
 
 ```http request
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertykeys
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -40,13 +41,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyk
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 202
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -67,19 +68,19 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyk
 }
 ```
 
-#### 1.2.2 为已存在的 PropertyKey 添加或移除 userdata
+### 1.2.2 为已存在的 PropertyKey 添加、移除 userdata 或清理 OLAP 属性
 
-##### Params
+#### Params
 
-- action: 表示当前行为是添加还是移除，取值为`append`（添加）和`eliminate`（移除）
+- `action`: 取值为 `append`（添加）、`eliminate`（移除）或 `clear`（仅适用于 OLAP 属性键，返回 `property_key` 和 `task_id`；该操作会异步**删除该 OLAP 属性数据表及对应索引数据**）。
 
-##### Method & Url
+#### Method & Url
 
 ```http request
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertykeys/age?action=append
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -91,13 +92,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyke
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 202
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -120,88 +121,89 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyke
 }
 ```
 
-#### 1.2.3 获取所有的 PropertyKey
+### 1.2.3 获取所有的 PropertyKey
 
-##### Method & Url
+可通过查询参数 `names` 按名称列表筛选。
+
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertykeys
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+> [!DETAILS]- 完整 Response Body 示例
+> ```json
+> {
+>     "propertykeys": [
+>         {
+>             "id": 3,
+>             "name": "city",
+>             "data_type": "TEXT",
+>             "cardinality": "SINGLE",
+>             "properties": [],
+>             "user_data": {}
+>         },
+>         {
+>             "id": 2,
+>             "name": "age",
+>             "data_type": "INT",
+>             "cardinality": "SINGLE",
+>             "properties": [],
+>             "user_data": {}
+>         },
+>         {
+>             "id": 5,
+>             "name": "lang",
+>             "data_type": "TEXT",
+>             "cardinality": "SINGLE",
+>             "properties": [],
+>             "user_data": {}
+>         },
+>         {
+>             "id": 4,
+>             "name": "weight",
+>             "data_type": "DOUBLE",
+>             "cardinality": "SINGLE",
+>             "properties": [],
+>             "user_data": {}
+>         },
+>         {
+>             "id": 6,
+>             "name": "date",
+>             "data_type": "TEXT",
+>             "cardinality": "SINGLE",
+>             "properties": [],
+>             "user_data": {}
+>         },
+>         {
+>             "id": 1,
+>             "name": "name",
+>             "data_type": "TEXT",
+>             "cardinality": "SINGLE",
+>             "properties": [],
+>             "user_data": {}
+>         },
+>         {
+>             "id": 7,
+>             "name": "price",
+>             "data_type": "INT",
+>             "cardinality": "SINGLE",
+>             "properties": [],
+>             "user_data": {}
+>         }
+>     ]
+> }
+> ```
 
-```json
-{
-    "propertykeys": [
-        {
-            "id": 3,
-            "name": "city",
-            "data_type": "TEXT",
-            "cardinality": "SINGLE",
-            "properties": [],
-            "user_data": {}
-        },
-        {
-            "id": 2,
-            "name": "age",
-            "data_type": "INT",
-            "cardinality": "SINGLE",
-            "properties": [],
-            "user_data": {}
-        },
-        {
-            "id": 5,
-            "name": "lang",
-            "data_type": "TEXT",
-            "cardinality": "SINGLE",
-            "properties": [],
-            "user_data": {}
-        },
-        {
-            "id": 4,
-            "name": "weight",
-            "data_type": "DOUBLE",
-            "cardinality": "SINGLE",
-            "properties": [],
-            "user_data": {}
-        },
-        {
-            "id": 6,
-            "name": "date",
-            "data_type": "TEXT",
-            "cardinality": "SINGLE",
-            "properties": [],
-            "user_data": {}
-        },
-        {
-            "id": 1,
-            "name": "name",
-            "data_type": "TEXT",
-            "cardinality": "SINGLE",
-            "properties": [],
-            "user_data": {}
-        },
-        {
-            "id": 7,
-            "name": "price",
-            "data_type": "INT",
-            "cardinality": "SINGLE",
-            "properties": [],
-            "user_data": {}
-        }
-    ]
-}
-```
+### 1.2.4 根据 name 获取 PropertyKey
 
-#### 1.2.4 根据 name 获取 PropertyKey
-
-##### Method & Url
+#### Method & Url
 
 ```http request
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertykeys/age
@@ -209,13 +211,13 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyke
 
 其中，`age`为要获取的 PropertyKey 的名称
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -235,9 +237,9 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyke
 }
 ```
 
-#### 1.2.5 根据 name 删除 PropertyKey
+### 1.2.5 根据 name 删除 PropertyKey
 
-##### Method & Url
+#### Method & Url
 
 ```http request
 DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertykeys/age
@@ -245,13 +247,13 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propert
 
 其中，`age`为要删除的 PropertyKey 的名称
 
-##### Response Status
+#### Response Status
 
 ```json
 202
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {

@@ -40,7 +40,7 @@ draft: true
   - [自定义插件](guides/architectural/custom-plugin)
   - [设计](guides/architectural/desgin-concept)
 - [备份与恢复](guides/backup-restore)
-- [Docker 集群](guides/hugegraph-docker-cluster)
+- [Docker Compose](guides/hugegraph-docker-cluster)
 - [安全](guides/security)
 - [开发测试](guides/dev-test/_index)
   - [Toolchain 本地测试](guides/dev-test/toolchain-local-test)

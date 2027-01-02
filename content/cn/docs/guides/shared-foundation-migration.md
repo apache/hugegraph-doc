@@ -54,18 +54,13 @@ Core 序列化器保留后端适配逻辑，委托共享代码完成编解码。
 
 先检查代码实际使用的类型。以下 ID 构造调用保留相同的字符串值，只需要迁移 import。
 
-**调整前，使用 1.7.0 core API**
-
-```java
+```java {tab="调整前 (1.7.0 core API)"}
 import org.apache.hugegraph.backend.id.Id;
 import org.apache.hugegraph.backend.id.IdGenerator;
 
 Id vertexId = IdGenerator.of("vertex-1");
 ```
-
-**调整后，使用共享 API**
-
-```java
+```java {tab="调整后 (共享 API)"}
 import org.apache.hugegraph.id.Id;
 import org.apache.hugegraph.id.IdGenerator;
 
@@ -87,6 +82,7 @@ Id vertexId = IdGenerator.of("vertex-1");
 | 后端序列化器中的共享字节与编码逻辑 | `org.apache.hugegraph.serializer.*` |
 | Core `HugeException` | `org.apache.hugegraph.exception.HugeException` |
 | `org.apache.hugegraph.SchemaGraph`/`SchemaDriver` | `org.apache.hugegraph.store.schema.*` |
+{.wide .expand}
 
 ID 包只迁移 `Id`、`IdGenerator`、`EdgeId`、`IdUtil`、`SplicingIdGenerator`。
 `SnowflakeIdGenerator` 保留在 core 的 `org.apache.hugegraph.backend.id`，继续使用原 import。
@@ -102,6 +98,7 @@ ID 包只迁移 `Id`、`IdGenerator`、`EdgeId`、`IdUtil`、`SplicingIdGenerato
 | `HugeGraph.sameAs(HugeGraph)` | Override 改为 `sameAs(org.apache.hugegraph.HugeGraphSupplier)`，没有旧签名的重载。 |
 | `GraphSerializer.writeIndex`/`readIndex` | 接收或返回共享 `org.apache.hugegraph.structure.Index`，并调整调用方。 |
 | 自定义 `HugeElement` 子类 | 通过 `element()` 提供共享 `BaseElement`，通过 `wrapProperty` 适配属性。 |
+{.wide}
 
 元素适配器继续使用共享状态，不要恢复已移除的引擎状态字段，也不要新增一套邻接集合。
 Gremlin `classImports` 和脚本需将 `org.apache.hugegraph.backend.id.IdGenerator` 改为 `org.apache.hugegraph.id.IdGenerator`。
@@ -114,11 +111,15 @@ Common 的 JWT 依赖为 optional，直接使用 JWT 的模块需声明所需库
 
 ### 使用配套依赖包时调整下游异常
 
+> [!NOTE]
+> 以下下游异常替换属于与配套发布包协同的变更；使用前请以实际发布的 Toolchain、Hubble 与 Computer 依赖包为准（当前检查的 Toolchain 源码树尚未包含上述替代类）。
+
 | 原下游入口 | 替换为 |
 |---|---|
 | Hubble `org.apache.hugegraph.exception.HugeException` | `org.apache.hugegraph.exception.HubbleException` |
 | Java client `org.apache.hugegraph.exception.NotSupportException` | `org.apache.hugegraph.exception.ClientNotSupportException` |
 | Hubble 自带的 `org.apache.hugegraph.license.MachineInfo` | 保留 import，使用 common 的实现。 |
+{.wide}
 
 与 import 一起修改构造调用和 catch。`HubbleException` 保留 `RuntimeException` 父类和字符串构造器。
 `ClientNotSupportException` 保留 `ClientException` 父类及 message/cause、message/arguments 构造器。
@@ -139,10 +140,11 @@ Toolchain、Computer 调整仍是未发布的下游交接内容，需要配套�
 最后验证发行包服务及图数据读写。OLAP 从每个顶点一行改为每个属性和顶点一行；匹配的旧行仍可读取，覆盖丢失的值不能恢复，不支持混合版本滚动升级。*
 
 1. 按已有[备份恢复流程](/cn/docs/guides/backup-restore/)备份图数据，并保留部署配置。
-2. 准备配套的 Server、PD、Store 发行包，以及重新构建的插件和实际需要的下游集成。
-3. 按下方配置对齐元数据命名空间，保留既有底层图名称。
-4. 在验证环境演练，启动发行包中的服务，读取历史数据，执行受影响查询和写入。
-5. 暂停写入后同步升级部署。所有 Server、Store 写入端使用配套发行包且检查通过后，再恢复写入。
+1. 准备配套的 Server、PD、Store 发行包，以及重新构建的插件和实际需要的下游集成。
+1. 按下方配置对齐元数据命名空间，保留既有底层图名称。
+1. 在验证环境演练，启动发行包中的服务，读取历史数据，执行受影响查询和写入。
+1. 暂停写入后同步升级部署。所有 Server、Store 写入端使用配套发行包且检查通过后，再恢复写入。
+{.steps}
 
 本次整合不会自动重写图数据、重建索引或恢复历史项。演练时需检查下方兼容性场景。
 
@@ -180,6 +182,7 @@ pd:
 | Schema 端点 | 可读取匹配的冗余元数据和旧版仅含端点字段的 map；拒绝冲突或格式错误的端点。 |
 | 普通 schema 索引 | Server 创建的 key 保留 key/name-TTL 布局。 |
 | 带正过期时间的 Store SYSTEM-label 索引 | 保留稳定 key 和旧版 13 字节 value 封装，label 读取端识别这个有明确边界的封装。 |
+{.wide .expand}
 
 Core SYSTEM-label 写入端保留原有字节。这次迁移不为这些 key 添加 TTL 后缀，也不改变前缀删除行为。
 原本不支持的仅凭索引重建元素功能仍不支持。

@@ -14,6 +14,8 @@ Computer and Vermeer, in the same repository, are separate implementations: Comp
 
 Computer reads graph data from HugeGraph or HDFS and writes results to either system. The runtime can spill some data to disk; whether a job completes still depends on input size, resources, and configuration. Disk spilling does not remove resource limits.
 
+![How the HugeGraph-Computer master coordinates workers and message exchange across BSP supersteps](/images/docs/diagrams/computer-bsp-overview.png)
+
 ## 2. Prerequisites and Connections
 
 Building and running Computer requires **JDK 11 for the pinned 1.7.0 release** (or **JDK 17+ for 1.8.0+ and master**, across build hosts and cluster workers);
@@ -134,13 +136,56 @@ When authentication is required, add `--user "$HG_USER:$HG_PASSWORD"` to curl. S
 
 Ensure computing Pods can reach HugeGraph-Server, then install a cluster-compatible cert-manager using its [official installation guide](https://cert-manager.io/docs/installation/). The Computer Operator manifests deploy the Operator, etcd, and MinIO. Use the same Computer release for the CRD and Operator manifests; this example uses 1.7.0:
 
-```bash
-VERSION=1.7.0 # Use the same release for CRD and Operator manifests
-kubectl apply -f "https://raw.githubusercontent.com/apache/hugegraph-computer/${VERSION}/computer/computer-k8s-operator/manifest/hugegraph-computer-crd.v1.yaml"
-kubectl apply -f "https://raw.githubusercontent.com/apache/hugegraph-computer/${VERSION}/computer/computer-k8s-operator/manifest/hugegraph-computer-operator.yaml"
-kubectl rollout status deployment/hugegraph-computer-operator-controller-manager \
-  -n hugegraph-computer-operator-system --timeout=120s
-```
+1. **Install the CRD and Operator** using the same Computer release:
+
+   ```bash
+   VERSION=1.7.0 # Use the same release for CRD and Operator manifests
+   kubectl apply -f "https://raw.githubusercontent.com/apache/hugegraph-computer/${VERSION}/computer/computer-k8s-operator/manifest/hugegraph-computer-crd.v1.yaml"
+   kubectl apply -f "https://raw.githubusercontent.com/apache/hugegraph-computer/${VERSION}/computer/computer-k8s-operator/manifest/hugegraph-computer-operator.yaml"
+   kubectl rollout status deployment/hugegraph-computer-operator-controller-manager \
+     -n hugegraph-computer-operator-system --timeout=120s
+   ```
+
+2. **Optionally enable MinIO snapshots** using the 1.7.0 port mapping correction below. `snapshot.write` defaults to `false`; enable it in the job
+   configuration to write snapshots. See the [snapshot configuration examples](/docs/quickstart/computing/hugegraph-computer-config/#4-snapshot--storage-configuration).
+
+3. **Prepare the `HugeGraphComputerJob`** and save it as `pagerank-job.yaml`. Replace the HugeGraph URL with an address reachable by computing Pods.
+   - **Image and runtime**: The example uses the official Docker Hub `hugegraph/hugegraph-computer:latest` image (Java 17) and built-in PageRank JAR.
+     For HDFS in Kubernetes or Docker, use a Java 17-compatible Hadoop 3.5.0 cluster or image.
+   - **Custom algorithms and partitions**: Bundle custom algorithm JARs in the image and select them with `jarFile`, or download them via HTTP(S)
+     using `remoteJarUri`. The partition count must be at least the worker count.
+
+   ```yaml
+   apiVersion: operator.hugegraph.apache.org/v1
+   kind: HugeGraphComputerJob
+   metadata:
+     namespace: hugegraph-computer-operator-system
+     name: pagerank-sample
+   spec:
+     jobId: pagerank-sample
+     algorithmName: page_rank
+     image: hugegraph/hugegraph-computer:latest # Official Docker Hub image
+     jarFile: /hugegraph/hugegraph-computer/algorithm/builtin-algorithm.jar
+     pullPolicy: IfNotPresent
+     workerInstances: 1
+     masterCpu: 500m
+     workerCpu: 500m
+     masterMemory: 1Gi
+     workerMemory: 2Gi
+     computerConf:
+       job.partitions_count: "1"
+       algorithm.params_class: org.apache.hugegraph.computer.algorithm.centrality.pagerank.PageRankParams
+       hugegraph.url: http://hugegraph-server:8080
+       hugegraph.name: hugegraph
+   ```
+
+4. **Apply the job and wait for completion**:
+
+   ```bash
+   kubectl apply -f pagerank-job.yaml
+   kubectl get hcjob pagerank-sample -n hugegraph-computer-operator-system --watch
+   ```
+{.steps}
 
 > [!DETAILS]- Optional: enable MinIO snapshots (1.7.0)
 >
@@ -152,43 +197,6 @@ kubectl rollout status deployment/hugegraph-computer-operator-controller-manager
 >   --type=json \
 >   -p='[{"op":"replace","path":"/spec/ports/0/targetPort","value":9000}]'
 > ```
-
-Replace the HugeGraph URL with a service address reachable by computing Pods, then submit a `HugeGraphComputerJob`.
-This example uses the official Docker Hub image `hugegraph/hugegraph-computer:latest` (built on Java 17) and its
-built-in PageRank JAR. When testing HDFS inputs or outputs in Kubernetes or Docker environments, pair with an Apache
-Hadoop 3.5.0 compatible storage cluster or image. Custom algorithm JARs can be bundled in the image and selected with
-`jarFile`, or downloaded from HTTP(S) with `remoteJarUri`. The partition count must be at least the worker count.
-
-Save the following YAML as `pagerank-job.yaml`, then apply it:
-
-```yaml
-apiVersion: operator.hugegraph.apache.org/v1
-kind: HugeGraphComputerJob
-metadata:
-  namespace: hugegraph-computer-operator-system
-  name: pagerank-sample
-spec:
-  jobId: pagerank-sample
-  algorithmName: page_rank
-  image: hugegraph/hugegraph-computer:latest # Official Docker Hub image
-  jarFile: /hugegraph/hugegraph-computer/algorithm/builtin-algorithm.jar
-  pullPolicy: IfNotPresent
-  workerInstances: 1
-  masterCpu: 500m
-  workerCpu: 500m
-  masterMemory: 1Gi
-  workerMemory: 2Gi
-  computerConf:
-    job.partitions_count: "1"
-    algorithm.params_class: org.apache.hugegraph.computer.algorithm.centrality.pagerank.PageRankParams
-    hugegraph.url: http://hugegraph-server:8080
-    hugegraph.name: hugegraph
-```
-
-```bash
-kubectl apply -f pagerank-job.yaml
-kubectl get hcjob pagerank-sample -n hugegraph-computer-operator-system --watch
-```
 
 `SUCCEEDED` means the job completed. By default, the Operator deletes the CR and computing resources after completion. Expand the following instructions when you need to retain state or investigate a failed job.
 
@@ -231,5 +239,9 @@ Current built-in algorithms include:
 - Centrality: PageRank, Betweenness Centrality, Closeness Centrality, Degree Centrality.
 - Communities and structure: Clustering Coefficient, K-core, LPA, Triangle Count, WCC.
 - Paths and sampling: ring detection, filtered ring detection, single-source shortest path, Random Walk.
+
+> [!NOTE]
+> **Input edge ID compatibility:** In current source and 1.8.0+, `HugeConverter.convertEdgeName` accepts concatenated edge IDs with **4 to 6** segments,
+> including legacy four-segment and six-segment IDs with direction. Other segment counts fall back to the edge object’s own name.
 
 Implementations are in [`computer/computer-algorithm`](https://github.com/apache/hugegraph-computer/tree/master/computer/computer-algorithm). Custom algorithms must follow the Computer API and be packaged as loadable JARs; see the [Computer README](https://github.com/apache/hugegraph-computer/blob/master/computer/README.md) for modules and development entry points.

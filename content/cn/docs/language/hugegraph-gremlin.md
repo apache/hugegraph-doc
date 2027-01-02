@@ -4,21 +4,28 @@ linkTitle: "Gremlin 查询语言"
 weight: 1
 ---
 
-### 概述
+## 概述
 
 HugeGraph 原生支持 [Apache TinkerPop3](https://tinkerpop.apache.org) 的图遍历查询语言 [Gremlin](https://tinkerpop.apache.org/gremlin.html)。
 与关系型数据库使用的声明式 SQL 不同，Gremlin 是一种通用的图遍历与计算语言，能够精准控制图的拓扑路径探索，执行实体创建（Vertex 与 Edge）、属性修改、批量删除以及复杂的图分析。
 
-HugeGraph 基于 TinkerPop **3.8.1** 引擎构建。完整规范与语法参考请查阅 [Apache TinkerPop 3.8.1 官方参考文档](https://tinkerpop.apache.org/docs/3.8.1/reference/)。
+HugeGraph 当前运行于 TinkerPop **3.8.1** 与 Groovy **4.0.25**（Java 17）。完整规范与语法参考请查阅 [Apache TinkerPop 3.8.1 官方参考文档](https://tinkerpop.apache.org/docs/3.8.1/reference/)。
 若习惯声明式模式匹配（类似 SQL 或 Neo4j 风格），HugeGraph 同时提供 [Cypher 查询语言](/cn/docs/language/hugegraph-cypher/) 支持。
+
+> [!WARNING]
+> **从 TinkerPop 3.5.1 升级**
+>
+> 从 TinkerPop 3.5.1 迁移至 3.8.1 时，请完整审阅整个跨版本升级区间的行为变化，并在测试环境中验证现有遍历与脚本：
+> - 涉及 `has(key, traversal)`、`store()`、带作用域的 `aggregate()`、无参 `none()`（改用 `discard()`，带谓词的 `none(P)` 仍是独立形式）、`by()` 缺失值语义及 `choose()` 分支等变更，具体迁移清单见 [HugeGraph 1.8.0 发布说明](/cn/docs/changelog/hugegraph-1.8.0-release-notes/) 与 [Gremlin 3.8 迁移指南](/cn/docs/guides/gremlin-migration-3.8/)。
+> - 默认启用的 Groovy 脚本策略（`policy`）会限制允许的语法结构、方法签名与超时上限，详见 [安全指南：Groovy 脚本策略](/cn/docs/guides/security/#groovy-script-policies)。
 
 ---
 
-### TinkerPop 特性支持
+## TinkerPop 特性支持
 
 HugeGraph 实现了 TinkerPop 规范核心接口，针对图存储、顶点、边以及属性数据类型的具体支持情况如下：
 
-#### 图级特性（Graph Features）
+### 图级特性（Graph Features）
 
 | 特性名称 | 含义与说明 | 支持情况 |
 |---|---|---|
@@ -29,7 +36,7 @@ HugeGraph 实现了 TinkerPop 规范核心接口，针对图存储、顶点、�
 | `ConcurrentAccess` | 是否支持同一底层数据实例的多连接并发访问 | `false` |
 {.wide}
 
-#### 顶点特性（Vertex Features）
+### 顶点特性（Vertex Features）
 
 | 特性名称 | 含义与说明 | 支持情况 |
 |---|---|---|
@@ -48,7 +55,7 @@ HugeGraph 实现了 TinkerPop 规范核心接口，针对图存储、顶点、�
 | `RemoveVertices` | 是否支持从图中删除指定顶点 | `true` |
 {.wide}
 
-#### 边特性（Edge Features）
+### 边特性（Edge Features）
 
 | 特性名称 | 含义与说明 | 支持情况 |
 |---|---|---|
@@ -64,7 +71,7 @@ HugeGraph 实现了 TinkerPop 规范核心接口，针对图存储、顶点、�
 | `RemoveEdges` | 是否支持从图中删除指定边 | `true` |
 {.wide}
 
-#### 数据类型支持（Data Type Features）
+### 数据类型支持（Data Type Features）
 
 | 特性名称 | 含义与说明 | 支持情况 |
 |---|---|---|
@@ -85,14 +92,14 @@ HugeGraph 实现了 TinkerPop 规范核心接口，针对图存储、顶点、�
 | `SerializableValues` | 是否支持直接存储任意 Java 序列化对象 | `false` |
 | `StringArrayValues` | 字符串数组（`String[]`） | `false` |
 | `StringValues` | 标准文本字符串类型（`text`/`string`） | `true` |
-| `UniformListValues` | 存储同类型元素的集合列表（由 Schema 中的 `cardinality()` 与 `valueList()` 机制原生支持） | `false`（由 Schema 支持） |
+| `UniformListValues` | 存储同类型元素的集合列表。不同 Feature 作用域返回值不同：`HugeDataTypeFeatures` 返回 `true`（使用 `LIST` 属性值时须配合 `cardinality.list`），而 `HugeVertexPropertyFeatures` 与 `HugeEdgePropertyFeatures` 重写为 `false` | 视作用域而定（`HugeDataTypeFeatures`：`true`；顶点/边属性 Feature：`false`） |
 {.wide}
 
 ---
 
-### Gremlin 常用步骤参考
+## Gremlin 常用步骤参考
 
-HugeGraph 支持 Gremlin 遍历规范定义的各项步骤。完整说明与高级遍历用法请参阅 [TinkerPop 3.8.1 步骤参考](https://tinkerpop.apache.org/docs/3.8.1/reference/)。
+HugeGraph 支持常用 Gremlin 遍历步骤；在默认 Groovy 脚本策略（`policy`）模式下，允许的语法结构、绑定与方法签名受策略引擎约束。兼容性与迁移说明请参阅 [安全指南：Groovy 脚本策略](/cn/docs/guides/security/#groovy-script-policies) 及上游 [Groovy script policies](https://github.com/apache/hugegraph/blob/master/docs/security/groovy-script-policies.md)，完整步骤语义请参阅 [TinkerPop 3.8.1 步骤参考](https://tinkerpop.apache.org/docs/3.8.1/reference/)。
 
 | 步骤 | 说明 | 官方文档 |
 |---|---|---|
@@ -135,7 +142,7 @@ HugeGraph 支持 Gremlin 遍历规范定义的各项步骤。完整说明与高�
 | `where` | 使用表达式或谓词（`eq`、`neq`、`gt` 等）进行条件筛选过滤 | [where step](https://tinkerpop.apache.org/docs/3.8.1/reference/#where-step) |
 {.wide .expand}
 
-### Gremlin-Groovy 数值字面量与属性谓词转换规则
+## Gremlin-Groovy 数值字面量与属性谓词转换规则
 
 在通过 Gremlin-Groovy（例如 HTTP `/gremlin` 接口、HugeGraph-Console 或 HugeGraph-Hubble）
 执行图查询时，Groovy 默认将不带类型后缀的小数字面量（如 `1.0` 或 `1.5`）解析为
@@ -174,7 +181,7 @@ g.E().has('weight', P.within(1.0)).count()
 g.E().has('weight', P.lt(1.5d)).count()
 ```
 
-### 全局 has() 查询的索引要求
+## 全局 has() 查询的索引要求
 
 索引规则取决于遍历的起点。全局 `g.V()` 或 `g.E()` 扫描中，`has()` 使用的每个用户属性都需要建立索引（例如数值属性上的 `.range()` 范围索引）。从已知顶点出发并沿其边扩展的遍历（如 `g.V(vertexId).outE('DocEdge').has('tag', 'x')`）会通过该顶点解析候选边，因此不需要为 `tag` 建立索引。没有适用的索引、主键查询或已知起点时，即使只有一个元素匹配，HugeGraph 也会抛出 `NoIndexException`。
 

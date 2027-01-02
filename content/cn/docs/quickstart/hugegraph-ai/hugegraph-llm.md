@@ -9,6 +9,8 @@ HugeGraph-LLM 用于知识图谱构建、GraphRAG 和自然语言图查询。演
 > [!WARNING]
 > 生产环境必须为 HugeGraph-LLM 启用自身的登录认证（`ENABLE_LOGIN=True`，并替换 `USER_TOKEN`、`ADMIN_TOKEN`），同时在防火墙或网络入口设置来源 IP 白名单。HugeGraph Server 还必须单独开启认证与授权（见[认证与授权说明](/cn/docs/config/config-authentication/)）并保留 Server 审计日志（标准日志文件为 `audit-*.log`），为 `GRAPH_USER` 配置只具备该服务所需权限的账号。AI 服务 token 只认证 LLM 页面和 API，不能替代 HugeGraph Server 认证。
 
+![HugeGraph-LLM 融合知识图谱构建与向量/图混合检索的 GraphRAG 流程总览](/images/docs/diagrams/llm-rag-pipeline-overview.png)
+
 ## 环境要求
 
 > AI 总结项目文档：[Ask DeepWiki](https://deepwiki.com/apache/hugegraph-ai)
@@ -51,8 +53,8 @@ Compose 文件会把 `${PROJECT_PATH}/hugegraph-llm/.env` 挂载到容器内的 
 
 ## 容器镜像
 
-| 镜像 | 构建文件 | 内容 |
-|---|---|---|
+| 构建文件 | 内容 |
+|---|---|
 | `docker/Dockerfile.llm` | 源码运行镜像构建配方，入口是 `python -m hugegraph_llm.demo.rag_demo.app --host 0.0.0.0 --port 8001` |
 | `docker/Dockerfile.nk` | 基于 `nk-llm` extra 用 Nuitka 编译的二进制镜像构建配方，入口是 `./app.dist/app.bin` |
 
@@ -62,7 +64,10 @@ Compose 文件引用未指定标签的 `hugegraph/rag`，Docker 会使用默认�
 
 ## Kubernetes 部署
 
-`docker/charts/hg-llm` 是 RAG 服务的 Helm chart，部署 `hugegraph/graphrag` 镜像。默认发布 `NodePort` 类型的 Service，把节点端口 `8039` 和服务端口 `8080` 映射到容器端口 `8001`，名称固定为 `hg-llm-service`。Ingress 和水平自动扩缩容已定义但默认关闭。
+> [!WARNING]
+> 独立的 `docker/charts/hg-llm` Chart 已退役（仅作历史参考），新部署请使用统一的 [HugeGraph 系统 Helm Chart — GraphRAG 部署指南](/cn/docs/quickstart/hugegraph/hugegraph-helm-rag/)（通过 `values-rag.yaml` 中的 `rag.enabled=true` 启用并配置访问入口与凭据）。
+
+`docker/charts/hg-llm` 是早期 RAG 服务的 Helm chart，部署 `hugegraph/graphrag` 镜像。默认发布 `NodePort` 类型的 Service，把节点端口 `8039` 和服务端口 `8080` 映射到容器端口 `8001`，名称固定为 `hg-llm-service`。Ingress 和水平自动扩缩容已定义但默认关闭。
 
 该 chart 只部署 RAG 服务，不会部署 HugeGraph Server。挂载的 `.env` 中要把 `GRAPH_URL` 设为 Pod 可访问的 HugeGraph 地址，并配置匹配的用户名和密码。
 
@@ -95,23 +100,21 @@ kubectl create configmap hugegraph-llm-prompt-config --from-file=/path/to/config
 
 1. **启动 Web 应用服务：**
 
-   ```bash
+   ```bash {tab="默认启动"}
    cd hugegraph-llm
    python -m hugegraph_llm.demo.rag_demo.app
    ```
+   ```bash {tab="自定义地址与端口"}
+   cd hugegraph-llm
+   python -m hugegraph_llm.demo.rag_demo.app \
+     --host 127.0.0.1 \
+     --port 18001
+   ```
 {.steps}
-
-自定义监听地址和端口：
-
-```bash
-python -m hugegraph_llm.demo.rag_demo.app \
-  --host 127.0.0.1 \
-  --port 18001
-```
 
 设置 `HG_DEV_RELOAD=1` 可让 uvicorn 以自动重载方式启动，便于开发调试。
 
-服务以 `hugegraph-llm/.env` 保存模型、HugeGraph 和登录配置。提示词放在 `hugegraph-llm/src/hugegraph_llm/resources/demo/config_prompt.yaml`。缺少文件时，配置代码会按默认值创建。
+服务从 `hugegraph-llm/.env` 与 `settings.yaml` 读取配置：网页/API 保存的模型连接写入 `settings.yaml`（不会改写部署 `.env` 文件），详细优先级见[配置参考](./config-reference.md#配置加载)。提示词放在 `hugegraph-llm/src/hugegraph_llm/resources/demo/config_prompt.yaml`。缺少文件时，配置代码会按默认值创建。
 
 `.env` 路径按以下顺序解析：先看是否设置了 `HUGEGRAPH_LLM_ENV_PATH`；未设置时，从源码运行则使用 `hugegraph-llm/.env`；否则使用当前工作目录下的 `.env`。
 

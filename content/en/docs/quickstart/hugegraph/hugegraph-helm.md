@@ -14,12 +14,17 @@ for example, a `0.4.x` Chart can deploy a `1.8.x` service.
 > For production, choose a stable Chart once the corresponding HugeGraph service has been released, and review its image versions.
 > Image tags can change; set each component's `image.digest` to keep using the same image content.
 
+![HugeGraph Helm presets for a single node with one PD, Store and Server, optional Vermeer, and a cluster with three of each core service](/images/docs/diagrams/helm-topology-overview.png)
+
 [Artifact Hub](https://artifacthub.io/packages/helm/hugegraph-helm/hugegraph-helm) helps you find the Chart, browse versions and read installation instructions.
 The packages themselves are downloaded from GHCR or Docker Hub.
 See the [chart README](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/README.md) for settings and source-based development,
 and the [operations reference](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md) for lifecycle procedures.
 
 ![Find a Chart version on Artifact Hub, download from GHCR or Docker Hub, and install with Helm](/images/helm-oci-install.png)
+
+For GraphRAG, see [Deploy GraphRAG with Helm](/docs/quickstart/hugegraph/hugegraph-helm-rag/).
+Before upgrading existing HStore 1.7 data, complete the [GraphID upgrade and recovery checks](/docs/guides/hstore-graphid-upgrade/).
 
 ## 1 Install
 
@@ -129,6 +134,7 @@ Besides PD, Store, Server and Hubble, the Chart can run two optional engines in 
 | **Hubble** | Enabled (`true`) | Web UI for graphs, graph spaces and tasks | Single-replica Deployment | Follows global `mode` (NodePort or ClusterIP) |
 | **SeaTunnel** | Disabled (`false`) | Data import, export and graph-to-graph migration | `standalone` / `cluster` | NodePort in easy, ClusterIP in strict; HTTP Basic auth |
 | **Vermeer** | Disabled (`false`) | In-memory graph algorithms, run from Hubble | `standalone` / `cluster` | NodePort in easy, ClusterIP in strict; Token auth, wired to Hubble |
+{.wide}
 
 Enable either engine by setting its `enabled` key to `true` in values. Their administrator passwords are generated independently from Server.
 For `seatunnel.service.type` and `vermeer.service.type`, `null` inherits the mode default: NodePort in easy mode, ClusterIP in strict mode.
@@ -347,36 +353,37 @@ files they create stay owned by root, and `OnRootMismatch` checks only the volum
 build from this version rather than relying on `latest`. A non-empty `image.digest` wins over `image.tag`, and `--reuse-values` keeps an existing digest,
 so a release pinned by digest must change the digest, not only the tag.
 
-If a release already ran root images with `fsGroup` set, roll out the first `10001` image together with a one-time recursive ownership change. Set the
-images in the same command, so the recursive change runs for the `10001` image rather than for a pinned root image. The example clears any reused digest so
-the tag applies; a release pinned by digest sets `pd.image.digest` and `store.image.digest` to the digests of this version's images instead:
+1. If a release already ran root images with `fsGroup` set, roll out the first `10001` image together with a one-time recursive ownership change. Set the
+   images in the same command, so the recursive change runs for the `10001` image rather than for a pinned root image. The example clears any reused digest so
+   the tag applies; a release pinned by digest sets `pd.image.digest` and `store.image.digest` to the digests of this version's images instead:
 
-```bash
-helm upgrade hugegraph "$CHART" --devel -n hugegraph --reuse-values \
-  --set pd.image.tag=<this-version> \
-  --set store.image.tag=<this-version> \
-  --set-string pd.image.digest= \
-  --set-string store.image.digest= \
-  --set pd.podSecurityContext.fsGroupChangePolicy=Always \
-  --set store.podSecurityContext.fsGroupChangePolicy=Always \
-  --wait --timeout 15m
-```
+   ```bash
+   helm upgrade hugegraph "$CHART" --devel -n hugegraph --reuse-values \
+     --set pd.image.tag=<this-version> \
+     --set store.image.tag=<this-version> \
+     --set-string pd.image.digest= \
+     --set-string store.image.digest= \
+     --set pd.podSecurityContext.fsGroupChangePolicy=Always \
+     --set store.podSecurityContext.fsGroupChangePolicy=Always \
+     --wait --timeout 15m
+   ```
 
-Before switching the policy back, check that every PD and Store Pod runs the `10001` image you set, not an older root image:
+1. Before switching the policy back, check that every PD and Store Pod runs the `10001` image you set, not an older root image:
 
-```bash
-kubectl get pods -n hugegraph \
-  -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.spec.containers[*].image}{"\n"}{end}'
-```
+   ```bash
+   kubectl get pods -n hugegraph \
+     -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.spec.containers[*].image}{"\n"}{end}'
+   ```
 
-`--reuse-values` keeps `Always`, which walks the whole volume on every Pod start, so set the policy back once those Pods are running:
+1. `--reuse-values` keeps `Always`, which walks the whole volume on every Pod start, so set the policy back once those Pods are running:
 
-```bash
-helm upgrade hugegraph "$CHART" --devel -n hugegraph --reuse-values \
-  --set pd.podSecurityContext.fsGroupChangePolicy=OnRootMismatch \
-  --set store.podSecurityContext.fsGroupChangePolicy=OnRootMismatch \
-  --wait --timeout 15m
-```
+   ```bash
+   helm upgrade hugegraph "$CHART" --devel -n hugegraph --reuse-values \
+     --set pd.podSecurityContext.fsGroupChangePolicy=OnRootMismatch \
+     --set store.podSecurityContext.fsGroupChangePolicy=OnRootMismatch \
+     --wait --timeout 15m
+   ```
+{.steps}
 
 Volumes whose CSI driver ignores `fsGroup` (for example many NFS drivers) and `hostPath` volumes need a one-time `chown -R 10001:10001` instead.
 
@@ -393,7 +400,7 @@ For scheduling, NetworkPolicy, rolling updates and recovery, see [Kubernetes ope
 With `seatunnel.enabled=true`, the release also runs a SeaTunnel Zeta engine and its Web UI.
 The default `apache/seatunnel:3.0.0` image already includes the HugeGraph Source and Sink connectors, so no custom image or plugin is needed.
 
-```text
+```filetree {wrap=true title="SeaTunnel example configs and migration files"}
 hugegraph-helm/
   examples/
     values-seatunnel-standalone.yaml # Standalone preset (1 Hybrid node, lightweight for local/dev use)
@@ -412,7 +419,7 @@ flowchart TB
     subgraph Release["Same Helm Release"]
         ST["SeaTunnel Zeta<br/>Hybrid Node"] -->|Read / Write| HG["HugeGraph<br/>Server + PD + Store"]
     end
-    U["Operators"] -->|Web UI / REST (HTTP Basic)| ST
+    U["Operators"] -->|"Web UI / REST (HTTP Basic)"| ST
 ```
 
 ### 6.1 Choose Standalone or Cluster Mode

@@ -22,17 +22,18 @@ HugeGraph supports fast storage and queries for tens of billions of vertices and
 ## Ecosystem Overview
 
 ```text
-+----------------------------------------------------------------------+
-|              Apache HugeGraph - Full-Stack Graph System              |
-+------------------+--------------------+------------------------------+
-| Graph DB (OLTP)  | Graph Compute      | Graph AI                     |
-| HugeGraph        | Vermeer (Memory)   | HugeGraph-AI                 |
-| Server           | Computer (Dist.)   | GraphRAG / GNN / Py          |
-+------------------+--------------------+------------------------------+
-|                         HugeGraph Toolchain                          |
-| Hubble | Loader | Client (Java/Go/Python; Rust WIP) | Spark | Tools  |
-| SeaTunnel 3.0+: Source + Sink                                        |
-+----------------------------------------------------------------------+
+╭───────────────────────────────────────────────────────────────────────────╮
+│                 Apache HugeGraph  ·  Full-Stack Ecosystem                 │
+├───────────────────────┬────────────────────────┬──────────────────────────┤
+│  Graph DB (OLTP)      │  Graph Compute (OLAP)  │  Graph AI & Agents       │
+│  HugeGraph Server     │  Vermeer* (Memory/Go)  │  Ontogeny · GraphRAG     │
+│  PD · HStore · Rocks  │  Computer (Java BSP)   │  MCP · LLM SDK · ML      │
+│  Gremlin · Cypher     │  REST API · Telemetry  │  Python / Vermeer Client │
+├───────────────────────┴────────────────────────┴──────────────────────────┤
+│                            HugeGraph Toolchain                            │
+│  Hubble (UI / Text2GQL) · Loader (Resume / Replay) · Flink CDC (J17)      │
+│  Tools · Spark 3.5 Connector · SeaTunnel 3.0+ · Client (Java / Go / Py)   │
+╰───────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## HugeGraph Server (OLTP Graph Engine)
@@ -43,8 +44,8 @@ HugeGraph Server is the OLTP engine and service entry point for the graph databa
 - **Query languages**: Supports Gremlin (TinkerPop 3) and Cypher (OpenCypher)
 - **REST API**: Provides endpoints for schemas, graph data, queries, tasks, and operations
 - **Indexes and queries**: Supports exact, range, and compound-condition queries
-- **Storage backends**: Supports RocksDB (recommended for standalone), HStore (recommended for distributed), and HBase (legacy backends such as Cassandra,
-  MySQL, and PostgreSQL were disabled in 1.7.0 and removed in 1.8.0)
+- **Storage backends**: Supports RocksDB (recommended for standalone), HStore (recommended for distributed), and HBase (deprecated and planned for removal in HugeGraph 2.0). Legacy backends such as Cassandra,
+  MySQL, and PostgreSQL were disabled in 1.7.0 and removed in 1.8.0
 
 The main modules include `hugegraph-core`, the storage backend modules, and `hugegraph-api`. Core implements the graph model, transactions, and query logic; backend modules connect to specific storage systems; and the API module provides HTTP access. Current REST resource paths include the graph space and graph name, for example:
 
@@ -52,7 +53,7 @@ The main modules include `hugegraph-core`, the storage backend modules, and `hug
 /graphspaces/{graphspace}/graphs/{graph}
 ```
 
-Standalone deployments commonly use RocksDB. Distributed deployments use HStore: PD manages cluster metadata and partition scheduling, while Store persists graph data and replicas. HBase can be used as a separate storage backend.
+Standalone deployments commonly use RocksDB. Distributed deployments use HStore: PD manages cluster metadata and partition scheduling, while Store persists graph data and replicas. HBase can be used as a separate storage backend; it is deprecated and planned for removal in 2.0.
 
 - [Server Quick Start](/docs/quickstart/hugegraph/hugegraph-server/)
 - [PD Quick Start](/docs/quickstart/hugegraph/hugegraph-pd/)
@@ -71,6 +72,7 @@ HugeGraph Toolchain provides clients, data import, visual management, Spark inte
 | [Spark Connector](/docs/quickstart/toolchain/hugegraph-spark-connector/) | Reads and writes HugeGraph data in Spark jobs for offline big-data processing |
 | [SeaTunnel Sink](/docs/quickstart/toolchain/import/hugegraph-seatunnel-connector/) | Imports data into HugeGraph through SeaTunnel 3.0+; see the [Source guide](/docs/quickstart/toolchain/export-migration/hugegraph-seatunnel-source/) for exports and migrations |
 | [Tools](/docs/quickstart/toolchain/hugegraph-tools/) | Provides command-line operations for deployment, graph management, backup and restore, and Gremlin execution |
+{.wide}
 
 ## Graph Computing Engines (OLAP)
 
@@ -86,8 +88,11 @@ Both engines can read HugeGraph data, but their runtime architectures, resource 
 
 ## HugeGraph-AI (Graph + AI)
 
-HugeGraph-AI connects graph technology with large language models and graph machine learning frameworks. The repository uses Python 3.10 or later and manages its workspace with `uv`. Its main modules are:
+HugeGraph-AI connects graph technology with large language models and graph machine learning frameworks. The repository uses Python 3.12 or later and manages its workspace with `uv`. Its main modules are:
 
+- **Ontogeny**: Provides a self-evolving operational ontology platform
+- **hugegraph-mcp**: Provides graph tools for AI clients through MCP
+- **hugegraph-llm-sdk**: Provides schema design, validation, and property-graph extraction
 - **hugegraph-llm**: Provides GraphRAG, knowledge graph construction, natural-language queries, and Text2Gremlin
 - **hugegraph-ml**: Provides models for node classification, graph classification, graph embeddings, link prediction, and fraud detection
 - **hugegraph-python-client**: Manages schemas, graph data, and Gremlin queries from Python
@@ -97,22 +102,25 @@ HugeGraph-AI connects graph technology with large language models and graph mach
 
 ## Deployment Modes
 
-| Mode | Core Components | Suitable Scenarios | Data Scale |
+| Mode | Core Components | Suitable Scenarios | Reference Scale |
 |---|---|---|---|
-| **Standalone (OLTP)** | Server + RocksDB | Development, testing, Graph AI, and small to medium-scale production environments | ≤ 2 TB |
-| **Distributed (OLTP)** | Server + PD + Store (HStore) | Production, horizontal scaling, and multi-replica deployment | ≤ 1 PB |
+| **Standalone (OLTP)** | Server + RocksDB | Development, testing, Graph AI, and small to medium-scale production environments | ≤ 2 TB (illustrative) |
+| **Distributed (OLTP)** | Server + PD + Store (HStore) | Production, horizontal scaling, and multi-replica deployment | ≤ 1 PB (illustrative) |
 
+{.wide}
+
+These scales are general reference figures; actual capacity depends on hardware, graph structure, and workload.
 Graph computing is an OLAP workload. Its capacity and resource requirements depend on the selected engine, graph structure, and algorithm, and do not use the OLTP storage capacity figures above.
 
 ## Where to Start
 
-| Goal | Documentation |
-|---|---|
-| Start the graph database and run queries | [Server Quick Start](/docs/quickstart/hugegraph/hugegraph-server/) |
-| Import data in batches | [Loader](/docs/quickstart/toolchain/hugegraph-loader/), [SeaTunnel](/docs/quickstart/toolchain/import/hugegraph-seatunnel-connector/) |
-| Manage graphs through a web interface | [Hubble](/docs/quickstart/toolchain/hugegraph-hubble/) |
-| Run graph algorithms | [HugeGraph Computing](/docs/quickstart/computing/hugegraph-vermeer/) |
-| Build GraphRAG or graph machine learning applications | [HugeGraph-AI](/docs/quickstart/hugegraph-ai/) |
+- [Server Quick Start](/docs/quickstart/hugegraph/hugegraph-server/) — Start the graph database and run queries.
+- [Loader](/docs/quickstart/toolchain/hugegraph-loader/) — Import data in batches from files, JDBC, Kafka, or HDFS.
+- [SeaTunnel](/docs/quickstart/toolchain/import/hugegraph-seatunnel-connector/) — Import or migrate graph data with SeaTunnel 3.0+.
+- [Hubble](/docs/quickstart/toolchain/hugegraph-hubble/) — Manage graphs and queries through a web interface.
+- [HugeGraph Computing](/docs/quickstart/computing/hugegraph-vermeer/) — Run Vermeer or Computer graph algorithms.
+- [HugeGraph-AI](/docs/quickstart/hugegraph-ai/) — Build GraphRAG or graph machine learning applications.
+{.cards}
 
 ## Community {#community}
 

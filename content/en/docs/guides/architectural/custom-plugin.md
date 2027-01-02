@@ -6,18 +6,19 @@ aliases:
   - /docs/guides/custom-plugin/
 ---
 
-For plugins targeting the planned 1.8.0 shared-foundation API, follow the
-[Java/SPI migration guide](/docs/guides/shared-foundation-migration/) and recompile against matching artifacts.
-The examples below describe the 1.7.0 API.
+> [!NOTE]
+> For plugins targeting the planned 1.8.0 shared-foundation API, follow the
+> [Java/SPI migration guide](/docs/guides/shared-foundation-migration/) and recompile against matching artifacts.
+> Current master `hugegraph-core` depends on `hugegraph-struct`. The examples below describe the 1.7.0 API.
 
-### Background
+## Background
 
 1. HugeGraph is not only open source and open, but also simple and easy to use. General users can easily add plug-in extension functions without changing the source code.
 2. HugeGraph supports a variety of built-in storage backends, and also allows users to extend custom backends without changing the existing source code.
 3. HugeGraph supports full-text search. The full-text search function involves word segmentation in various languages. Currently, there are 7 built-in word 
 breakers (ansj, hanlp, smartcn, jieba, jcseg, mmseg4j, ikanalyzer), and it also allows users to expand custom word breakers without changing the existing source code.
 
-### Scalable dimension
+## Scalable dimension
 
 Currently, the plug-in method provides extensions in the following dimensions:
 
@@ -26,7 +27,7 @@ Currently, the plug-in method provides extensions in the following dimensions:
 - Custom configuration items
 - tokenizer
 
-### Plug-in implementation mechanism
+## Plug-in implementation mechanism
 
 1. **Provide SPI interface**: HugeGraph provides the `HugeGraphPlugin` interface, supporting pluggability via Java SPI.
 2. **Registration functions**: `HugeGraphPlugin` exposes static registration methods: `registerOptions()`, `registerBackend()`, `registerSerializer()`, and `registerAnalyzer()`.
@@ -35,15 +36,16 @@ Currently, the plug-in method provides extensions in the following dimensions:
 5. **Deploy and activate**: Place the packaged JAR in the HugeGraph Server `plugins/` directory, configure the custom options, and restart the service.
 {.steps}
 
-### Plug-in implementation process example
+## Plug-in implementation process example
 
-#### 1 Create a new maven project
+### 1 Create a new maven project
 
-##### 1.1 Name the project name: hugegraph-plugin-demo
+#### 1.1 Name the project name: hugegraph-plugin-demo
 
-##### 1.2 Add `hugegraph-core` Jar package dependencies
+#### 1.2 Add `hugegraph-core` Jar package dependencies
 
-The Maven `pom.xml` is shown below. Match `hugegraph.version` to the target Server version; this example uses the current master version 1.7.0:
+The Maven `pom.xml` is shown below. Match `hugegraph.version` to the target Server version; this example uses the historical 1.7.0 release.
+For 1.8.0 and later builds, use the corresponding version; `hugegraph-core` now depends on `hugegraph-struct`:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -75,11 +77,11 @@ The Maven `pom.xml` is shown below. Match `hugegraph.version` to the target Serv
 
 ```
  
-#### 2 Realize extended functions
+### 2 Realize extended functions
 
-##### 2.1 Extending a custom backend
+#### 2.1 Extending a custom backend
 
-###### 2.1.1  Implement the interface BackendStoreProvider
+##### 2.1.1  Implement the interface BackendStoreProvider
 
 - Realizable interfaces: `org.apache.hugegraph.backend.store.BackendStoreProvider`
 - Or inherit an abstract class:`org.apache.hugegraph.backend.store.AbstractBackendStoreProvider`
@@ -120,7 +122,7 @@ public class RocksDBStoreProvider extends AbstractBackendStoreProvider {
 }
 ```
 
-###### 2.1.2 Implement interface BackendStore
+##### 2.1.2 Implement interface BackendStore
 
 The main abstract methods of `BackendStore` are shown below; default helper methods are omitted:
 
@@ -186,7 +188,7 @@ public interface BackendStore {
 }
 ```
  
-###### 2.1.3 Extending custom serializers
+##### 2.1.3 Extending custom serializers
 
 The serializer must inherit the abstract class: `org.apache.hugegraph.backend.serializer.AbstractSerializer` 
 ( `implements GraphSerializer, SchemaSerializer`) The main interface is defined as follows:
@@ -219,7 +221,7 @@ public interface SchemaSerializer {
 }
 ```
 
-###### 2.1.4 Extend custom configuration items
+##### 2.1.4 Extend custom configuration items
 
 When adding a custom backend, it may be necessary to add new configuration items. The implementation process mainly includes:
 
@@ -281,7 +283,7 @@ public class RocksDBOptions extends OptionHolder {
 }
 ```
 
-##### 2.2 Extend custom tokenizer
+#### 2.2 Extend custom tokenizer
 
 The tokenizer needs to implement the interface `org.apache.hugegraph.analyzer.Analyzer`, take implementing a SpaceAnalyzer space tokenizer as an example.
 
@@ -303,7 +305,7 @@ public class SpaceAnalyzer implements Analyzer {
 }
 ```
  
-#### 3. Implement the plug-in interface and register it
+### 3. Implement the plug-in interface and register it
 
 The plug-in registration entry is `HugeGraphPlugin.register()`, the custom plug-in must implement this interface method, and register the extension 
 items defined above inside it. The interface `org.apache.hugegraph.plugin.HugeGraphPlugin` is defined as follows:
@@ -358,13 +360,14 @@ public class DemoPlugin implements HugeGraphPlugin {
 }
 ```
 
-#### 4. Configure SPI entry
+### 4. Configure SPI entry
 
-1. Make sure the services directory exists: hugegraph-plugin-demo/resources/META-INF/services
-2. Create a text file in the services directory: org.apache.hugegraph.plugin.HugeGraphPlugin
-3. The content of the file is as follows: org.apache.hugegraph.plugin.DemoPlugin
+1. Make sure the services directory exists: `hugegraph-plugin-demo/resources/META-INF/services`
+1. Create a text file in the services directory: `org.apache.hugegraph.plugin.HugeGraphPlugin`
+1. The content of the file is: `org.apache.hugegraph.plugin.DemoPlugin`
+{.steps}
 
-#### 5. Make Jar package
+### 5. Make Jar package
 
 Through maven packaging, execute the command in the project directory mvn package, and a Jar package file will be generated in the 
 target directory. Copy the Jar package to the `plugins` directory when using it, and restart the service to take effect.

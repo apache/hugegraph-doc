@@ -5,12 +5,13 @@ weight: 1
 sidebar_expanded: true
 ---
 
-> **Note:** 
-> 
-> The current performance metrics are based on an earlier version. The **latest version** has significant 
-> improvements in both performance and functionality. We encourage you to refer to the most recent release featuring 
-> **autonomous distributed storage** and **enhanced computational push down capabilities**. Alternatively, 
-> you may wait for the community to update the data with these enhancements.
+> [!WARNING]
+> **The benchmark data is long outdated; do not use it as a current performance reference**
+>
+> This page records benchmark results for an early historical version (v0.5.6). The test environment and implementation have evolved substantially.
+> These results **must not** be used to assess current performance.
+> Current releases provide **HStore distributed storage** and **enhanced computation pushdown**.
+> The community will update results for newer releases as they become available and welcomes feedback and contributions.
 
 The [HugeGraph 0.4.4 historical benchmark]({{< relref path="/docs/performance/hugegraph-benchmark-0.4.4.md" lang="en" >}}) in this directory uses data collected in 2018 and is provided for historical reference only.
 
@@ -285,3 +286,9 @@ _Explanation_
 ##### Conclusion
 
 - Performance of community detection algorithm: Neo4j > HugeGraph > Titan
+
+> [!WARNING]
+> **The benchmark data is long outdated; do not use it as a current performance reference**
+>
+> The results above are based on v0.5.6 and **must not** be used to assess current HugeGraph performance.
+> The community will update results for newer releases as they become available.

@@ -30,10 +30,10 @@
           "page": "/docs/quickstart/hugegraph",
           "children": [
             {
-              "page": "/docs/quickstart/hugegraph/hugegraph-hstore"
+              "page": "/docs/quickstart/hugegraph/hugegraph-pd"
             },
             {
-              "page": "/docs/quickstart/hugegraph/hugegraph-pd"
+              "page": "/docs/quickstart/hugegraph/hugegraph-hstore"
             }
           ]
         },
@@ -55,7 +55,15 @@
               "page": "/docs/quickstart/toolchain/import",
               "children": [
                 {
-                  "page": "/docs/quickstart/toolchain/hugegraph-loader"
+                  "page": "/docs/quickstart/toolchain/hugegraph-loader",
+                  "children": [
+                    {
+                      "page": "/docs/quickstart/toolchain/import/hugegraph-loader-recovery"
+                    }
+                  ]
+                },
+                {
+                  "page": "/docs/quickstart/toolchain/import/hugegraph-flink-cdc"
                 },
                 {
                   "page": "/docs/quickstart/toolchain/import/hugegraph-seatunnel-connector"
@@ -82,7 +90,15 @@
           "page": "/docs/quickstart/computing",
           "children": [
             {
-              "page": "/docs/quickstart/computing/hugegraph-vermeer"
+              "page": "/docs/quickstart/computing/hugegraph-vermeer",
+              "children": [
+                {
+                  "page": "/docs/quickstart/computing/vermeer-operations"
+                },
+                {
+                  "page": "/docs/quickstart/hugegraph-ai/vermeer-python-client"
+                }
+              ]
             },
             {
               "page": "/docs/quickstart/computing/hugegraph-computer",
@@ -91,6 +107,12 @@
                   "page": "/docs/quickstart/computing/hugegraph-computer-config"
                 }
               ]
+            },
+            {
+              "page": "/docs/quickstart/computing/olap-algorithms"
+            },
+            {
+              "page": "/docs/quickstart/computing/olap-upgrade"
             }
           ]
         },
@@ -98,25 +120,30 @@
           "page": "/docs/quickstart/hugegraph-ai",
           "children": [
             {
-              "page": "/docs/quickstart/hugegraph-ai/quick_start"
-            },
-            {
-              "page": "/docs/quickstart/hugegraph-ai/hugegraph-llm"
-            },
-            {
-              "page": "/docs/quickstart/hugegraph-ai/hugegraph-mcp"
+              "page": "/docs/quickstart/hugegraph-ai/hugegraph-llm",
+              "children": [
+                {
+                  "page": "/docs/quickstart/hugegraph-ai/quick_start"
+                },
+                {
+                  "page": "/docs/quickstart/hugegraph-ai/config-reference"
+                },
+                {
+                  "page": "/docs/quickstart/hugegraph-ai/rest-api"
+                }
+              ]
             },
             {
               "page": "/docs/quickstart/hugegraph-ai/hugegraph-llm-sdk"
             },
             {
+              "page": "/docs/quickstart/hugegraph-ai/hugegraph-mcp"
+            },
+            {
+              "page": "/docs/quickstart/hugegraph-ai/ontogeny"
+            },
+            {
               "page": "/docs/quickstart/hugegraph-ai/hugegraph-ml"
-            },
-            {
-              "page": "/docs/quickstart/hugegraph-ai/config-reference"
-            },
-            {
-              "page": "/docs/quickstart/hugegraph-ai/rest-api"
             }
           ]
         },
@@ -139,10 +166,10 @@
               "page": "/docs/clients/restful-api",
               "children": [
                 {
-                  "page": "/docs/clients/restful-api/graphs"
+                  "page": "/docs/clients/restful-api/graphspace"
                 },
                 {
-                  "page": "/docs/clients/restful-api/graphspace"
+                  "page": "/docs/clients/restful-api/graphs"
                 },
                 {
                   "page": "/docs/clients/restful-api/auth"
@@ -181,13 +208,13 @@
                   "page": "/docs/clients/restful-api/traverser"
                 },
                 {
+                  "page": "/docs/clients/restful-api/rank"
+                },
+                {
                   "page": "/docs/clients/restful-api/task"
                 },
                 {
                   "page": "/docs/clients/restful-api/rebuild"
-                },
-                {
-                  "page": "/docs/clients/restful-api/rank"
                 },
                 {
                   "page": "/docs/clients/restful-api/metrics"
@@ -196,6 +223,15 @@
                   "page": "/docs/clients/restful-api/other"
                 }
               ]
+            },
+            {
+              "page": "/docs/clients/pd-api"
+            },
+            {
+              "page": "/docs/clients/store-api"
+            },
+            {
+              "page": "/docs/clients/restful-api/vermeer"
             },
             {
               "page": "/docs/clients/client",
@@ -223,10 +259,12 @@
               "page": "/docs/language/hugegraph-gremlin"
             },
             {
-              "page": "/docs/language/hugegraph-cypher"
-            },
-            {
-              "page": "/docs/language/cypher-compatibility"
+              "page": "/docs/language/hugegraph-cypher",
+              "children": [
+                {
+                  "page": "/docs/language/cypher-compatibility"
+                }
+              ]
             },
             {
               "page": "/docs/language/migrate-from-neo4j"
@@ -262,10 +300,15 @@
       "page": "/docs/_nav/operate",
       "children": [
         {
-          "page": "/docs/quickstart/hugegraph/hugegraph-helm"
-        },
-        {
-          "page": "/docs/quickstart/hugegraph/hugegraph-helm-operations"
+          "page": "/docs/quickstart/hugegraph/hugegraph-helm",
+          "children": [
+            {
+              "page": "/docs/quickstart/hugegraph/hugegraph-helm-operations"
+            },
+            {
+              "page": "/docs/quickstart/hugegraph/hugegraph-helm-rag"
+            }
+          ]
         },
         {
           "page": "/docs/config",
@@ -277,6 +320,15 @@
               "page": "/docs/config/config-option"
             },
             {
+              "page": "/docs/config/config-backend-rocksdb"
+            },
+            {
+              "page": "/docs/config/config-backend-hstore"
+            },
+            {
+              "page": "/docs/config/config-backend-hbase"
+            },
+            {
               "page": "/docs/config/config-authentication"
             },
             {
@@ -285,13 +337,67 @@
           ]
         },
         {
-          "page": "/docs/guides/backup-restore"
-        },
-        {
           "page": "/docs/guides/security"
         },
         {
           "page": "/docs/guides/faq"
+        },
+        {
+          "page": "/docs/guides/backup-restore",
+          "children": [
+            {
+              "page": "/docs/guides/rocksdb-snapshot-recovery"
+            }
+          ]
+        },
+        {
+          "page": "/docs/guides/upgrade",
+          "children": [
+            {
+              "page": "/docs/guides/hstore-graphid-upgrade"
+            },
+            {
+              "page": "/docs/guides/gremlin-migration-3.8"
+            },
+            {
+              "page": "/docs/guides/shared-foundation-migration"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reference",
+      "page": "/docs/_nav/reference",
+      "children": [
+        {
+          "page": "/docs/changelog",
+          "children": [
+            {
+              "page": "/docs/changelog/hugegraph-1.8.0-release-notes"
+            },
+            {
+              "page": "/docs/changelog/hugegraph-1.7.0-release-notes"
+            },
+            {
+              "page": "/docs/changelog/hugegraph-1.5.0-release-notes"
+            },
+            {
+              "page": "/docs/changelog/hugegraph-1.3.0-release-notes"
+            },
+            {
+              "page": "/docs/changelog/hugegraph-1.2.0-release-notes"
+            },
+            {
+              "page": "/docs/changelog/hugegraph-1.0.0-release-notes"
+            }
+          ]
+        },
+        {
+          "page": "/docs/download/download"
+        },
+        {
+          "page": "/docs/guides"
         },
         {
           "page": "/docs/performance",
@@ -314,52 +420,15 @@
               ]
             },
             {
-              "page": "/docs/performance/hugegraph-benchmark-0.5.6",
-              "children": [
-                {
-                  "page": "/docs/performance/hugegraph-benchmark-0.4.4"
-                }
-              ]
+              "page": "/docs/performance/hugegraph-benchmark-0.4.4"
+            },
+            {
+              "page": "/docs/performance/hugegraph-benchmark-0.5.6"
             },
             {
               "page": "/docs/performance/hugegraph-loader-performance"
             }
           ]
-        }
-      ]
-    },
-    {
-      "id": "reference",
-      "page": "/docs/_nav/reference",
-      "children": [
-        {
-          "page": "/docs/guides"
-        },
-        {
-          "page": "/docs/changelog",
-          "children": [
-            {
-              "page": "/docs/changelog/hugegraph-1.0.0-release-notes"
-            },
-            {
-              "page": "/docs/changelog/hugegraph-1.2.0-release-notes"
-            },
-            {
-              "page": "/docs/changelog/hugegraph-1.3.0-release-notes"
-            },
-            {
-              "page": "/docs/changelog/hugegraph-1.5.0-release-notes"
-            },
-            {
-              "page": "/docs/changelog/hugegraph-1.7.0-release-notes"
-            },
-            {
-              "page": "/docs/changelog/hugegraph-1.8.0-release-notes"
-            }
-          ]
-        },
-        {
-          "page": "/docs/download/download"
         },
         {
           "page": "/docs/contribution-guidelines",
@@ -429,13 +498,13 @@
           "url": "/docs/quickstart/hugegraph/",
           "children": [
             {
-              "page": "/docs/quickstart/hugegraph/hugegraph-hstore",
-              "url": "/docs/quickstart/hugegraph/hugegraph-hstore/",
+              "page": "/docs/quickstart/hugegraph/hugegraph-pd",
+              "url": "/docs/quickstart/hugegraph/hugegraph-pd/",
               "children": []
             },
             {
-              "page": "/docs/quickstart/hugegraph/hugegraph-pd",
-              "url": "/docs/quickstart/hugegraph/hugegraph-pd/",
+              "page": "/docs/quickstart/hugegraph/hugegraph-hstore",
+              "url": "/docs/quickstart/hugegraph/hugegraph-hstore/",
               "children": []
             }
           ]
@@ -467,6 +536,17 @@
                 {
                   "page": "/docs/quickstart/toolchain/hugegraph-loader",
                   "url": "/docs/quickstart/toolchain/hugegraph-loader/",
+                  "children": [
+                    {
+                      "page": "/docs/quickstart/toolchain/import/hugegraph-loader-recovery",
+                      "url": "/docs/quickstart/toolchain/import/hugegraph-loader-recovery/",
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "page": "/docs/quickstart/toolchain/import/hugegraph-flink-cdc",
+                  "url": "/docs/quickstart/toolchain/import/hugegraph-flink-cdc/",
                   "children": []
                 },
                 {
@@ -506,7 +586,18 @@
             {
               "page": "/docs/quickstart/computing/hugegraph-vermeer",
               "url": "/docs/quickstart/computing/hugegraph-vermeer/",
-              "children": []
+              "children": [
+                {
+                  "page": "/docs/quickstart/computing/vermeer-operations",
+                  "url": "/docs/quickstart/computing/vermeer-operations/",
+                  "children": []
+                },
+                {
+                  "page": "/docs/quickstart/hugegraph-ai/vermeer-python-client",
+                  "url": "/docs/quickstart/hugegraph-ai/vermeer-python-client/",
+                  "children": []
+                }
+              ]
             },
             {
               "page": "/docs/quickstart/computing/hugegraph-computer",
@@ -518,6 +609,16 @@
                   "children": []
                 }
               ]
+            },
+            {
+              "page": "/docs/quickstart/computing/olap-algorithms",
+              "url": "/docs/quickstart/computing/olap-algorithms/",
+              "children": []
+            },
+            {
+              "page": "/docs/quickstart/computing/olap-upgrade",
+              "url": "/docs/quickstart/computing/olap-upgrade/",
+              "children": []
             }
           ]
         },
@@ -526,13 +627,29 @@
           "url": "/docs/quickstart/hugegraph-ai/",
           "children": [
             {
-              "page": "/docs/quickstart/hugegraph-ai/quick_start",
-              "url": "/docs/quickstart/hugegraph-ai/quick_start/",
-              "children": []
-            },
-            {
               "page": "/docs/quickstart/hugegraph-ai/hugegraph-llm",
               "url": "/docs/quickstart/hugegraph-ai/hugegraph-llm/",
+              "children": [
+                {
+                  "page": "/docs/quickstart/hugegraph-ai/quick_start",
+                  "url": "/docs/quickstart/hugegraph-ai/quick_start/",
+                  "children": []
+                },
+                {
+                  "page": "/docs/quickstart/hugegraph-ai/config-reference",
+                  "url": "/docs/quickstart/hugegraph-ai/config-reference/",
+                  "children": []
+                },
+                {
+                  "page": "/docs/quickstart/hugegraph-ai/rest-api",
+                  "url": "/docs/quickstart/hugegraph-ai/rest-api/",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "page": "/docs/quickstart/hugegraph-ai/hugegraph-llm-sdk",
+              "url": "/docs/quickstart/hugegraph-ai/hugegraph-llm-sdk/",
               "children": []
             },
             {
@@ -541,23 +658,13 @@
               "children": []
             },
             {
-              "page": "/docs/quickstart/hugegraph-ai/hugegraph-llm-sdk",
-              "url": "/docs/quickstart/hugegraph-ai/hugegraph-llm-sdk/",
+              "page": "/docs/quickstart/hugegraph-ai/ontogeny",
+              "url": "/docs/quickstart/hugegraph-ai/ontogeny/",
               "children": []
             },
             {
               "page": "/docs/quickstart/hugegraph-ai/hugegraph-ml",
               "url": "/docs/quickstart/hugegraph-ai/hugegraph-ml/",
-              "children": []
-            },
-            {
-              "page": "/docs/quickstart/hugegraph-ai/config-reference",
-              "url": "/docs/quickstart/hugegraph-ai/config-reference/",
-              "children": []
-            },
-            {
-              "page": "/docs/quickstart/hugegraph-ai/rest-api",
-              "url": "/docs/quickstart/hugegraph-ai/rest-api/",
               "children": []
             }
           ]
@@ -578,13 +685,13 @@
               "url": "/docs/clients/restful-api/",
               "children": [
                 {
-                  "page": "/docs/clients/restful-api/graphs",
-                  "url": "/docs/clients/restful-api/graphs/",
+                  "page": "/docs/clients/restful-api/graphspace",
+                  "url": "/docs/clients/restful-api/graphspace/",
                   "children": []
                 },
                 {
-                  "page": "/docs/clients/restful-api/graphspace",
-                  "url": "/docs/clients/restful-api/graphspace/",
+                  "page": "/docs/clients/restful-api/graphs",
+                  "url": "/docs/clients/restful-api/graphs/",
                   "children": []
                 },
                 {
@@ -648,6 +755,11 @@
                   "children": []
                 },
                 {
+                  "page": "/docs/clients/restful-api/rank",
+                  "url": "/docs/clients/restful-api/rank/",
+                  "children": []
+                },
+                {
                   "page": "/docs/clients/restful-api/task",
                   "url": "/docs/clients/restful-api/task/",
                   "children": []
@@ -655,11 +767,6 @@
                 {
                   "page": "/docs/clients/restful-api/rebuild",
                   "url": "/docs/clients/restful-api/rebuild/",
-                  "children": []
-                },
-                {
-                  "page": "/docs/clients/restful-api/rank",
-                  "url": "/docs/clients/restful-api/rank/",
                   "children": []
                 },
                 {
@@ -673,6 +780,21 @@
                   "children": []
                 }
               ]
+            },
+            {
+              "page": "/docs/clients/pd-api",
+              "url": "/docs/clients/pd-api/",
+              "children": []
+            },
+            {
+              "page": "/docs/clients/store-api",
+              "url": "/docs/clients/store-api/",
+              "children": []
+            },
+            {
+              "page": "/docs/clients/restful-api/vermeer",
+              "url": "/docs/clients/restful-api/vermeer/",
+              "children": []
             },
             {
               "page": "/docs/clients/client",
@@ -714,12 +836,13 @@
             {
               "page": "/docs/language/hugegraph-cypher",
               "url": "/docs/language/hugegraph-cypher/",
-              "children": []
-            },
-            {
-              "page": "/docs/language/cypher-compatibility",
-              "url": "/docs/language/cypher-compatibility/",
-              "children": []
+              "children": [
+                {
+                  "page": "/docs/language/cypher-compatibility",
+                  "url": "/docs/language/cypher-compatibility/",
+                  "children": []
+                }
+              ]
             },
             {
               "page": "/docs/language/migrate-from-neo4j",
@@ -770,12 +893,18 @@
         {
           "page": "/docs/quickstart/hugegraph/hugegraph-helm",
           "url": "/docs/quickstart/hugegraph/hugegraph-helm/",
-          "children": []
-        },
-        {
-          "page": "/docs/quickstart/hugegraph/hugegraph-helm-operations",
-          "url": "/docs/quickstart/hugegraph/hugegraph-helm-operations/",
-          "children": []
+          "children": [
+            {
+              "page": "/docs/quickstart/hugegraph/hugegraph-helm-operations",
+              "url": "/docs/quickstart/hugegraph/hugegraph-helm-operations/",
+              "children": []
+            },
+            {
+              "page": "/docs/quickstart/hugegraph/hugegraph-helm-rag",
+              "url": "/docs/quickstart/hugegraph/hugegraph-helm-rag/",
+              "children": []
+            }
+          ]
         },
         {
           "page": "/docs/config",
@@ -792,6 +921,21 @@
               "children": []
             },
             {
+              "page": "/docs/config/config-backend-rocksdb",
+              "url": "/docs/config/config-backend-rocksdb/",
+              "children": []
+            },
+            {
+              "page": "/docs/config/config-backend-hstore",
+              "url": "/docs/config/config-backend-hstore/",
+              "children": []
+            },
+            {
+              "page": "/docs/config/config-backend-hbase",
+              "url": "/docs/config/config-backend-hbase/",
+              "children": []
+            },
+            {
               "page": "/docs/config/config-authentication",
               "url": "/docs/config/config-authentication/",
               "children": []
@@ -804,11 +948,6 @@
           ]
         },
         {
-          "page": "/docs/guides/backup-restore",
-          "url": "/docs/guides/backup-restore/",
-          "children": []
-        },
-        {
           "page": "/docs/guides/security",
           "url": "/docs/guides/security/",
           "children": []
@@ -816,6 +955,91 @@
         {
           "page": "/docs/guides/faq",
           "url": "/docs/guides/faq/",
+          "children": []
+        },
+        {
+          "page": "/docs/guides/backup-restore",
+          "url": "/docs/guides/backup-restore/",
+          "children": [
+            {
+              "page": "/docs/guides/rocksdb-snapshot-recovery",
+              "url": "/docs/guides/rocksdb-snapshot-recovery/",
+              "children": []
+            }
+          ]
+        },
+        {
+          "page": "/docs/guides/upgrade",
+          "url": "/docs/guides/upgrade/",
+          "children": [
+            {
+              "page": "/docs/guides/hstore-graphid-upgrade",
+              "url": "/docs/guides/hstore-graphid-upgrade/",
+              "children": []
+            },
+            {
+              "page": "/docs/guides/gremlin-migration-3.8",
+              "url": "/docs/guides/gremlin-migration-3.8/",
+              "children": []
+            },
+            {
+              "page": "/docs/guides/shared-foundation-migration",
+              "url": "/docs/guides/shared-foundation-migration/",
+              "children": []
+            }
+          ]
+        }
+      ],
+      "group": "operate"
+    },
+    {
+      "page": "/docs/_nav/reference",
+      "url": "@group/reference",
+      "children": [
+        {
+          "page": "/docs/changelog",
+          "url": "/docs/changelog/",
+          "children": [
+            {
+              "page": "/docs/changelog/hugegraph-1.8.0-release-notes",
+              "url": "/docs/changelog/hugegraph-1.8.0-release-notes/",
+              "children": []
+            },
+            {
+              "page": "/docs/changelog/hugegraph-1.7.0-release-notes",
+              "url": "/docs/changelog/hugegraph-1.7.0-release-notes/",
+              "children": []
+            },
+            {
+              "page": "/docs/changelog/hugegraph-1.5.0-release-notes",
+              "url": "/docs/changelog/hugegraph-1.5.0-release-notes/",
+              "children": []
+            },
+            {
+              "page": "/docs/changelog/hugegraph-1.3.0-release-notes",
+              "url": "/docs/changelog/hugegraph-1.3.0-release-notes/",
+              "children": []
+            },
+            {
+              "page": "/docs/changelog/hugegraph-1.2.0-release-notes",
+              "url": "/docs/changelog/hugegraph-1.2.0-release-notes/",
+              "children": []
+            },
+            {
+              "page": "/docs/changelog/hugegraph-1.0.0-release-notes",
+              "url": "/docs/changelog/hugegraph-1.0.0-release-notes/",
+              "children": []
+            }
+          ]
+        },
+        {
+          "page": "/docs/download/download",
+          "url": "/docs/download/download/",
+          "children": []
+        },
+        {
+          "page": "/docs/guides",
+          "url": "/docs/guides/",
           "children": []
         },
         {
@@ -839,15 +1063,14 @@
               ]
             },
             {
+              "page": "/docs/performance/hugegraph-benchmark-0.4.4",
+              "url": "/docs/performance/hugegraph-benchmark-0.4.4/",
+              "children": []
+            },
+            {
               "page": "/docs/performance/hugegraph-benchmark-0.5.6",
               "url": "/docs/performance/hugegraph-benchmark-0.5.6/",
-              "children": [
-                {
-                  "page": "/docs/performance/hugegraph-benchmark-0.4.4",
-                  "url": "/docs/performance/hugegraph-benchmark-0.4.4/",
-                  "children": []
-                }
-              ]
+              "children": []
             },
             {
               "page": "/docs/performance/hugegraph-loader-performance",
@@ -855,59 +1078,6 @@
               "children": []
             }
           ]
-        }
-      ],
-      "group": "operate"
-    },
-    {
-      "page": "/docs/_nav/reference",
-      "url": "@group/reference",
-      "children": [
-        {
-          "page": "/docs/guides",
-          "url": "/docs/guides/",
-          "children": []
-        },
-        {
-          "page": "/docs/changelog",
-          "url": "/docs/changelog/",
-          "children": [
-            {
-              "page": "/docs/changelog/hugegraph-1.0.0-release-notes",
-              "url": "/docs/changelog/hugegraph-1.0.0-release-notes/",
-              "children": []
-            },
-            {
-              "page": "/docs/changelog/hugegraph-1.2.0-release-notes",
-              "url": "/docs/changelog/hugegraph-1.2.0-release-notes/",
-              "children": []
-            },
-            {
-              "page": "/docs/changelog/hugegraph-1.3.0-release-notes",
-              "url": "/docs/changelog/hugegraph-1.3.0-release-notes/",
-              "children": []
-            },
-            {
-              "page": "/docs/changelog/hugegraph-1.5.0-release-notes",
-              "url": "/docs/changelog/hugegraph-1.5.0-release-notes/",
-              "children": []
-            },
-            {
-              "page": "/docs/changelog/hugegraph-1.7.0-release-notes",
-              "url": "/docs/changelog/hugegraph-1.7.0-release-notes/",
-              "children": []
-            },
-            {
-              "page": "/docs/changelog/hugegraph-1.8.0-release-notes",
-              "url": "/docs/changelog/hugegraph-1.8.0-release-notes/",
-              "children": []
-            }
-          ]
-        },
-        {
-          "page": "/docs/download/download",
-          "url": "/docs/download/download/",
-          "children": []
         },
         {
           "page": "/docs/contribution-guidelines",
@@ -974,15 +1144,15 @@
       "@group/components",
       "/docs/quickstart/hugegraph/"
     ],
-    "/docs/quickstart/hugegraph/hugegraph-hstore/": [
-      "@group/components",
-      "/docs/quickstart/hugegraph/",
-      "/docs/quickstart/hugegraph/hugegraph-hstore/"
-    ],
     "/docs/quickstart/hugegraph/hugegraph-pd/": [
       "@group/components",
       "/docs/quickstart/hugegraph/",
       "/docs/quickstart/hugegraph/hugegraph-pd/"
+    ],
+    "/docs/quickstart/hugegraph/hugegraph-hstore/": [
+      "@group/components",
+      "/docs/quickstart/hugegraph/",
+      "/docs/quickstart/hugegraph/hugegraph-hstore/"
     ],
     "/docs/quickstart/toolchain/": [
       "@group/components",
@@ -1015,6 +1185,19 @@
       "/docs/quickstart/toolchain/",
       "/docs/quickstart/toolchain/import/",
       "/docs/quickstart/toolchain/hugegraph-loader/"
+    ],
+    "/docs/quickstart/toolchain/import/hugegraph-loader-recovery/": [
+      "@group/components",
+      "/docs/quickstart/toolchain/",
+      "/docs/quickstart/toolchain/import/",
+      "/docs/quickstart/toolchain/hugegraph-loader/",
+      "/docs/quickstart/toolchain/import/hugegraph-loader-recovery/"
+    ],
+    "/docs/quickstart/toolchain/import/hugegraph-flink-cdc/": [
+      "@group/components",
+      "/docs/quickstart/toolchain/",
+      "/docs/quickstart/toolchain/import/",
+      "/docs/quickstart/toolchain/import/hugegraph-flink-cdc/"
     ],
     "/docs/quickstart/toolchain/import/hugegraph-seatunnel-connector/": [
       "@group/components",
@@ -1054,6 +1237,18 @@
       "/docs/quickstart/computing/",
       "/docs/quickstart/computing/hugegraph-vermeer/"
     ],
+    "/docs/quickstart/computing/vermeer-operations/": [
+      "@group/components",
+      "/docs/quickstart/computing/",
+      "/docs/quickstart/computing/hugegraph-vermeer/",
+      "/docs/quickstart/computing/vermeer-operations/"
+    ],
+    "/docs/quickstart/hugegraph-ai/vermeer-python-client/": [
+      "@group/components",
+      "/docs/quickstart/computing/",
+      "/docs/quickstart/computing/hugegraph-vermeer/",
+      "/docs/quickstart/hugegraph-ai/vermeer-python-client/"
+    ],
     "/docs/quickstart/computing/hugegraph-computer/": [
       "@group/components",
       "/docs/quickstart/computing/",
@@ -1065,44 +1260,62 @@
       "/docs/quickstart/computing/hugegraph-computer/",
       "/docs/quickstart/computing/hugegraph-computer-config/"
     ],
+    "/docs/quickstart/computing/olap-algorithms/": [
+      "@group/components",
+      "/docs/quickstart/computing/",
+      "/docs/quickstart/computing/olap-algorithms/"
+    ],
+    "/docs/quickstart/computing/olap-upgrade/": [
+      "@group/components",
+      "/docs/quickstart/computing/",
+      "/docs/quickstart/computing/olap-upgrade/"
+    ],
     "/docs/quickstart/hugegraph-ai/": [
       "@group/components",
       "/docs/quickstart/hugegraph-ai/"
-    ],
-    "/docs/quickstart/hugegraph-ai/quick_start/": [
-      "@group/components",
-      "/docs/quickstart/hugegraph-ai/",
-      "/docs/quickstart/hugegraph-ai/quick_start/"
     ],
     "/docs/quickstart/hugegraph-ai/hugegraph-llm/": [
       "@group/components",
       "/docs/quickstart/hugegraph-ai/",
       "/docs/quickstart/hugegraph-ai/hugegraph-llm/"
     ],
-    "/docs/quickstart/hugegraph-ai/hugegraph-mcp/": [
+    "/docs/quickstart/hugegraph-ai/quick_start/": [
       "@group/components",
       "/docs/quickstart/hugegraph-ai/",
-      "/docs/quickstart/hugegraph-ai/hugegraph-mcp/"
+      "/docs/quickstart/hugegraph-ai/hugegraph-llm/",
+      "/docs/quickstart/hugegraph-ai/quick_start/"
+    ],
+    "/docs/quickstart/hugegraph-ai/config-reference/": [
+      "@group/components",
+      "/docs/quickstart/hugegraph-ai/",
+      "/docs/quickstart/hugegraph-ai/hugegraph-llm/",
+      "/docs/quickstart/hugegraph-ai/config-reference/"
+    ],
+    "/docs/quickstart/hugegraph-ai/rest-api/": [
+      "@group/components",
+      "/docs/quickstart/hugegraph-ai/",
+      "/docs/quickstart/hugegraph-ai/hugegraph-llm/",
+      "/docs/quickstart/hugegraph-ai/rest-api/"
     ],
     "/docs/quickstart/hugegraph-ai/hugegraph-llm-sdk/": [
       "@group/components",
       "/docs/quickstart/hugegraph-ai/",
       "/docs/quickstart/hugegraph-ai/hugegraph-llm-sdk/"
     ],
+    "/docs/quickstart/hugegraph-ai/hugegraph-mcp/": [
+      "@group/components",
+      "/docs/quickstart/hugegraph-ai/",
+      "/docs/quickstart/hugegraph-ai/hugegraph-mcp/"
+    ],
+    "/docs/quickstart/hugegraph-ai/ontogeny/": [
+      "@group/components",
+      "/docs/quickstart/hugegraph-ai/",
+      "/docs/quickstart/hugegraph-ai/ontogeny/"
+    ],
     "/docs/quickstart/hugegraph-ai/hugegraph-ml/": [
       "@group/components",
       "/docs/quickstart/hugegraph-ai/",
       "/docs/quickstart/hugegraph-ai/hugegraph-ml/"
-    ],
-    "/docs/quickstart/hugegraph-ai/config-reference/": [
-      "@group/components",
-      "/docs/quickstart/hugegraph-ai/",
-      "/docs/quickstart/hugegraph-ai/config-reference/"
-    ],
-    "/docs/quickstart/hugegraph-ai/rest-api/": [
-      "@group/components",
-      "/docs/quickstart/hugegraph-ai/",
-      "/docs/quickstart/hugegraph-ai/rest-api/"
     ],
     "/docs/clients/": [
       "@group/develop",
@@ -1113,17 +1326,17 @@
       "/docs/clients/",
       "/docs/clients/restful-api/"
     ],
-    "/docs/clients/restful-api/graphs/": [
-      "@group/develop",
-      "/docs/clients/",
-      "/docs/clients/restful-api/",
-      "/docs/clients/restful-api/graphs/"
-    ],
     "/docs/clients/restful-api/graphspace/": [
       "@group/develop",
       "/docs/clients/",
       "/docs/clients/restful-api/",
       "/docs/clients/restful-api/graphspace/"
+    ],
+    "/docs/clients/restful-api/graphs/": [
+      "@group/develop",
+      "/docs/clients/",
+      "/docs/clients/restful-api/",
+      "/docs/clients/restful-api/graphs/"
     ],
     "/docs/clients/restful-api/auth/": [
       "@group/develop",
@@ -1197,6 +1410,12 @@
       "/docs/clients/restful-api/",
       "/docs/clients/restful-api/traverser/"
     ],
+    "/docs/clients/restful-api/rank/": [
+      "@group/develop",
+      "/docs/clients/",
+      "/docs/clients/restful-api/",
+      "/docs/clients/restful-api/rank/"
+    ],
     "/docs/clients/restful-api/task/": [
       "@group/develop",
       "/docs/clients/",
@@ -1209,12 +1428,6 @@
       "/docs/clients/restful-api/",
       "/docs/clients/restful-api/rebuild/"
     ],
-    "/docs/clients/restful-api/rank/": [
-      "@group/develop",
-      "/docs/clients/",
-      "/docs/clients/restful-api/",
-      "/docs/clients/restful-api/rank/"
-    ],
     "/docs/clients/restful-api/metrics/": [
       "@group/develop",
       "/docs/clients/",
@@ -1226,6 +1439,21 @@
       "/docs/clients/",
       "/docs/clients/restful-api/",
       "/docs/clients/restful-api/other/"
+    ],
+    "/docs/clients/pd-api/": [
+      "@group/develop",
+      "/docs/clients/",
+      "/docs/clients/pd-api/"
+    ],
+    "/docs/clients/store-api/": [
+      "@group/develop",
+      "/docs/clients/",
+      "/docs/clients/store-api/"
+    ],
+    "/docs/clients/restful-api/vermeer/": [
+      "@group/develop",
+      "/docs/clients/",
+      "/docs/clients/restful-api/vermeer/"
     ],
     "/docs/clients/client/": [
       "@group/develop",
@@ -1272,6 +1500,7 @@
     "/docs/language/cypher-compatibility/": [
       "@group/develop",
       "/docs/language/",
+      "/docs/language/hugegraph-cypher/",
       "/docs/language/cypher-compatibility/"
     ],
     "/docs/language/migrate-from-neo4j/": [
@@ -1313,7 +1542,13 @@
     ],
     "/docs/quickstart/hugegraph/hugegraph-helm-operations/": [
       "@group/operate",
+      "/docs/quickstart/hugegraph/hugegraph-helm/",
       "/docs/quickstart/hugegraph/hugegraph-helm-operations/"
+    ],
+    "/docs/quickstart/hugegraph/hugegraph-helm-rag/": [
+      "@group/operate",
+      "/docs/quickstart/hugegraph/hugegraph-helm/",
+      "/docs/quickstart/hugegraph/hugegraph-helm-rag/"
     ],
     "/docs/config/": [
       "@group/operate",
@@ -1329,6 +1564,21 @@
       "/docs/config/",
       "/docs/config/config-option/"
     ],
+    "/docs/config/config-backend-rocksdb/": [
+      "@group/operate",
+      "/docs/config/",
+      "/docs/config/config-backend-rocksdb/"
+    ],
+    "/docs/config/config-backend-hstore/": [
+      "@group/operate",
+      "/docs/config/",
+      "/docs/config/config-backend-hstore/"
+    ],
+    "/docs/config/config-backend-hbase/": [
+      "@group/operate",
+      "/docs/config/",
+      "/docs/config/config-backend-hbase/"
+    ],
     "/docs/config/config-authentication/": [
       "@group/operate",
       "/docs/config/",
@@ -1339,10 +1589,6 @@
       "/docs/config/",
       "/docs/config/config-https/"
     ],
-    "/docs/guides/backup-restore/": [
-      "@group/operate",
-      "/docs/guides/backup-restore/"
-    ],
     "/docs/guides/security/": [
       "@group/operate",
       "/docs/guides/security/"
@@ -1351,84 +1597,111 @@
       "@group/operate",
       "/docs/guides/faq/"
     ],
-    "/docs/performance/": [
+    "/docs/guides/backup-restore/": [
       "@group/operate",
-      "/docs/performance/"
+      "/docs/guides/backup-restore/"
     ],
-    "/docs/performance/api-performance/": [
+    "/docs/guides/rocksdb-snapshot-recovery/": [
       "@group/operate",
-      "/docs/performance/",
-      "/docs/performance/api-performance/"
+      "/docs/guides/backup-restore/",
+      "/docs/guides/rocksdb-snapshot-recovery/"
     ],
-    "/docs/performance/api-performance/hugegraph-api-0.5.6-cassandra/": [
+    "/docs/guides/upgrade/": [
       "@group/operate",
-      "/docs/performance/",
-      "/docs/performance/api-performance/",
-      "/docs/performance/api-performance/hugegraph-api-0.5.6-cassandra/"
+      "/docs/guides/upgrade/"
     ],
-    "/docs/performance/api-performance/hugegraph-api-0.5.6-rocksdb/": [
+    "/docs/guides/hstore-graphid-upgrade/": [
       "@group/operate",
-      "/docs/performance/",
-      "/docs/performance/api-performance/",
-      "/docs/performance/api-performance/hugegraph-api-0.5.6-rocksdb/"
+      "/docs/guides/upgrade/",
+      "/docs/guides/hstore-graphid-upgrade/"
     ],
-    "/docs/performance/hugegraph-benchmark-0.5.6/": [
+    "/docs/guides/gremlin-migration-3.8/": [
       "@group/operate",
-      "/docs/performance/",
-      "/docs/performance/hugegraph-benchmark-0.5.6/"
+      "/docs/guides/upgrade/",
+      "/docs/guides/gremlin-migration-3.8/"
     ],
-    "/docs/performance/hugegraph-benchmark-0.4.4/": [
+    "/docs/guides/shared-foundation-migration/": [
       "@group/operate",
-      "/docs/performance/",
-      "/docs/performance/hugegraph-benchmark-0.5.6/",
-      "/docs/performance/hugegraph-benchmark-0.4.4/"
-    ],
-    "/docs/performance/hugegraph-loader-performance/": [
-      "@group/operate",
-      "/docs/performance/",
-      "/docs/performance/hugegraph-loader-performance/"
-    ],
-    "/docs/guides/": [
-      "@group/reference",
-      "/docs/guides/"
+      "/docs/guides/upgrade/",
+      "/docs/guides/shared-foundation-migration/"
     ],
     "/docs/changelog/": [
       "@group/reference",
       "/docs/changelog/"
-    ],
-    "/docs/changelog/hugegraph-1.0.0-release-notes/": [
-      "@group/reference",
-      "/docs/changelog/",
-      "/docs/changelog/hugegraph-1.0.0-release-notes/"
-    ],
-    "/docs/changelog/hugegraph-1.2.0-release-notes/": [
-      "@group/reference",
-      "/docs/changelog/",
-      "/docs/changelog/hugegraph-1.2.0-release-notes/"
-    ],
-    "/docs/changelog/hugegraph-1.3.0-release-notes/": [
-      "@group/reference",
-      "/docs/changelog/",
-      "/docs/changelog/hugegraph-1.3.0-release-notes/"
-    ],
-    "/docs/changelog/hugegraph-1.5.0-release-notes/": [
-      "@group/reference",
-      "/docs/changelog/",
-      "/docs/changelog/hugegraph-1.5.0-release-notes/"
-    ],
-    "/docs/changelog/hugegraph-1.7.0-release-notes/": [
-      "@group/reference",
-      "/docs/changelog/",
-      "/docs/changelog/hugegraph-1.7.0-release-notes/"
     ],
     "/docs/changelog/hugegraph-1.8.0-release-notes/": [
       "@group/reference",
       "/docs/changelog/",
       "/docs/changelog/hugegraph-1.8.0-release-notes/"
     ],
+    "/docs/changelog/hugegraph-1.7.0-release-notes/": [
+      "@group/reference",
+      "/docs/changelog/",
+      "/docs/changelog/hugegraph-1.7.0-release-notes/"
+    ],
+    "/docs/changelog/hugegraph-1.5.0-release-notes/": [
+      "@group/reference",
+      "/docs/changelog/",
+      "/docs/changelog/hugegraph-1.5.0-release-notes/"
+    ],
+    "/docs/changelog/hugegraph-1.3.0-release-notes/": [
+      "@group/reference",
+      "/docs/changelog/",
+      "/docs/changelog/hugegraph-1.3.0-release-notes/"
+    ],
+    "/docs/changelog/hugegraph-1.2.0-release-notes/": [
+      "@group/reference",
+      "/docs/changelog/",
+      "/docs/changelog/hugegraph-1.2.0-release-notes/"
+    ],
+    "/docs/changelog/hugegraph-1.0.0-release-notes/": [
+      "@group/reference",
+      "/docs/changelog/",
+      "/docs/changelog/hugegraph-1.0.0-release-notes/"
+    ],
     "/docs/download/download/": [
       "@group/reference",
       "/docs/download/download/"
+    ],
+    "/docs/guides/": [
+      "@group/reference",
+      "/docs/guides/"
+    ],
+    "/docs/performance/": [
+      "@group/reference",
+      "/docs/performance/"
+    ],
+    "/docs/performance/api-performance/": [
+      "@group/reference",
+      "/docs/performance/",
+      "/docs/performance/api-performance/"
+    ],
+    "/docs/performance/api-performance/hugegraph-api-0.5.6-cassandra/": [
+      "@group/reference",
+      "/docs/performance/",
+      "/docs/performance/api-performance/",
+      "/docs/performance/api-performance/hugegraph-api-0.5.6-cassandra/"
+    ],
+    "/docs/performance/api-performance/hugegraph-api-0.5.6-rocksdb/": [
+      "@group/reference",
+      "/docs/performance/",
+      "/docs/performance/api-performance/",
+      "/docs/performance/api-performance/hugegraph-api-0.5.6-rocksdb/"
+    ],
+    "/docs/performance/hugegraph-benchmark-0.4.4/": [
+      "@group/reference",
+      "/docs/performance/",
+      "/docs/performance/hugegraph-benchmark-0.4.4/"
+    ],
+    "/docs/performance/hugegraph-benchmark-0.5.6/": [
+      "@group/reference",
+      "/docs/performance/",
+      "/docs/performance/hugegraph-benchmark-0.5.6/"
+    ],
+    "/docs/performance/hugegraph-loader-performance/": [
+      "@group/reference",
+      "/docs/performance/",
+      "/docs/performance/hugegraph-loader-performance/"
     ],
     "/docs/contribution-guidelines/": [
       "@group/reference",
@@ -1473,8 +1746,8 @@
       "/docs/_nav/reference"
     ],
     "/docs/quickstart/hugegraph/": [
-      "/docs/quickstart/hugegraph/hugegraph-hstore",
-      "/docs/quickstart/hugegraph/hugegraph-pd"
+      "/docs/quickstart/hugegraph/hugegraph-pd",
+      "/docs/quickstart/hugegraph/hugegraph-hstore"
     ],
     "/docs/quickstart/toolchain/": [
       "/docs/quickstart/toolchain/visualization",
@@ -1487,8 +1760,12 @@
     ],
     "/docs/quickstart/toolchain/import/": [
       "/docs/quickstart/toolchain/hugegraph-loader",
+      "/docs/quickstart/toolchain/import/hugegraph-flink-cdc",
       "/docs/quickstart/toolchain/import/hugegraph-seatunnel-connector",
       "/docs/quickstart/toolchain/hugegraph-spark-connector"
+    ],
+    "/docs/quickstart/toolchain/hugegraph-loader/": [
+      "/docs/quickstart/toolchain/import/hugegraph-loader-recovery"
     ],
     "/docs/quickstart/toolchain/export-migration/": [
       "/docs/quickstart/toolchain/hugegraph-tools",
@@ -1496,28 +1773,40 @@
     ],
     "/docs/quickstart/computing/": [
       "/docs/quickstart/computing/hugegraph-vermeer",
-      "/docs/quickstart/computing/hugegraph-computer"
+      "/docs/quickstart/computing/hugegraph-computer",
+      "/docs/quickstart/computing/olap-algorithms",
+      "/docs/quickstart/computing/olap-upgrade"
+    ],
+    "/docs/quickstart/computing/hugegraph-vermeer/": [
+      "/docs/quickstart/computing/vermeer-operations",
+      "/docs/quickstart/hugegraph-ai/vermeer-python-client"
     ],
     "/docs/quickstart/computing/hugegraph-computer/": [
       "/docs/quickstart/computing/hugegraph-computer-config"
     ],
     "/docs/quickstart/hugegraph-ai/": [
-      "/docs/quickstart/hugegraph-ai/quick_start",
       "/docs/quickstart/hugegraph-ai/hugegraph-llm",
-      "/docs/quickstart/hugegraph-ai/hugegraph-mcp",
       "/docs/quickstart/hugegraph-ai/hugegraph-llm-sdk",
-      "/docs/quickstart/hugegraph-ai/hugegraph-ml",
+      "/docs/quickstart/hugegraph-ai/hugegraph-mcp",
+      "/docs/quickstart/hugegraph-ai/ontogeny",
+      "/docs/quickstart/hugegraph-ai/hugegraph-ml"
+    ],
+    "/docs/quickstart/hugegraph-ai/hugegraph-llm/": [
+      "/docs/quickstart/hugegraph-ai/quick_start",
       "/docs/quickstart/hugegraph-ai/config-reference",
       "/docs/quickstart/hugegraph-ai/rest-api"
     ],
     "/docs/clients/": [
       "/docs/clients/restful-api",
+      "/docs/clients/pd-api",
+      "/docs/clients/store-api",
+      "/docs/clients/restful-api/vermeer",
       "/docs/clients/client",
       "/docs/clients/gremlin-console"
     ],
     "/docs/clients/restful-api/": [
-      "/docs/clients/restful-api/graphs",
       "/docs/clients/restful-api/graphspace",
+      "/docs/clients/restful-api/graphs",
       "/docs/clients/restful-api/auth",
       "/docs/clients/restful-api/schema",
       "/docs/clients/restful-api/propertykey",
@@ -1530,9 +1819,9 @@
       "/docs/clients/restful-api/gremlin",
       "/docs/clients/restful-api/cypher",
       "/docs/clients/restful-api/traverser",
+      "/docs/clients/restful-api/rank",
       "/docs/clients/restful-api/task",
       "/docs/clients/restful-api/rebuild",
-      "/docs/clients/restful-api/rank",
       "/docs/clients/restful-api/metrics",
       "/docs/clients/restful-api/other"
     ],
@@ -1544,8 +1833,10 @@
     "/docs/language/": [
       "/docs/language/hugegraph-gremlin",
       "/docs/language/hugegraph-cypher",
-      "/docs/language/cypher-compatibility",
       "/docs/language/migrate-from-neo4j"
+    ],
+    "/docs/language/hugegraph-cypher/": [
+      "/docs/language/cypher-compatibility"
     ],
     "/docs/guides/architectural/": [
       "/docs/guides/architectural/custom-plugin",
@@ -1555,31 +1846,44 @@
       "/docs/guides/dev-test/toolchain-local-test",
       "/docs/guides/dev-test/toplingdb"
     ],
+    "/docs/quickstart/hugegraph/hugegraph-helm/": [
+      "/docs/quickstart/hugegraph/hugegraph-helm-operations",
+      "/docs/quickstart/hugegraph/hugegraph-helm-rag"
+    ],
     "/docs/config/": [
       "/docs/config/config-guide",
       "/docs/config/config-option",
+      "/docs/config/config-backend-rocksdb",
+      "/docs/config/config-backend-hstore",
+      "/docs/config/config-backend-hbase",
       "/docs/config/config-authentication",
       "/docs/config/config-https"
     ],
+    "/docs/guides/backup-restore/": [
+      "/docs/guides/rocksdb-snapshot-recovery"
+    ],
+    "/docs/guides/upgrade/": [
+      "/docs/guides/hstore-graphid-upgrade",
+      "/docs/guides/gremlin-migration-3.8",
+      "/docs/guides/shared-foundation-migration"
+    ],
+    "/docs/changelog/": [
+      "/docs/changelog/hugegraph-1.8.0-release-notes",
+      "/docs/changelog/hugegraph-1.7.0-release-notes",
+      "/docs/changelog/hugegraph-1.5.0-release-notes",
+      "/docs/changelog/hugegraph-1.3.0-release-notes",
+      "/docs/changelog/hugegraph-1.2.0-release-notes",
+      "/docs/changelog/hugegraph-1.0.0-release-notes"
+    ],
     "/docs/performance/": [
       "/docs/performance/api-performance",
+      "/docs/performance/hugegraph-benchmark-0.4.4",
       "/docs/performance/hugegraph-benchmark-0.5.6",
       "/docs/performance/hugegraph-loader-performance"
     ],
     "/docs/performance/api-performance/": [
       "/docs/performance/api-performance/hugegraph-api-0.5.6-cassandra",
       "/docs/performance/api-performance/hugegraph-api-0.5.6-rocksdb"
-    ],
-    "/docs/performance/hugegraph-benchmark-0.5.6/": [
-      "/docs/performance/hugegraph-benchmark-0.4.4"
-    ],
-    "/docs/changelog/": [
-      "/docs/changelog/hugegraph-1.0.0-release-notes",
-      "/docs/changelog/hugegraph-1.2.0-release-notes",
-      "/docs/changelog/hugegraph-1.3.0-release-notes",
-      "/docs/changelog/hugegraph-1.5.0-release-notes",
-      "/docs/changelog/hugegraph-1.7.0-release-notes",
-      "/docs/changelog/hugegraph-1.8.0-release-notes"
     ],
     "/docs/contribution-guidelines/": [
       "/docs/contribution-guidelines/contribute",

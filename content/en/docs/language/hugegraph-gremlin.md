@@ -4,7 +4,7 @@ linkTitle: "Gremlin Query Language"
 weight: 1
 ---
 
-### Overview
+## Overview
 
 HugeGraph supports [Gremlin](https://tinkerpop.apache.org/gremlin.html), a graph traversal query language of [Apache TinkerPop3](https://tinkerpop.apache.org).
 While SQL is a query language for relational databases, Gremlin is a general-purpose query language for graph databases, enabling entity creation, property
@@ -12,12 +12,17 @@ modification, deletion, and traversal queries.
 
 For developers seeking declarative pattern matching (similar to SQL or Neo4j style), HugeGraph also supports [Cypher](/docs/language/hugegraph-cypher/).
 
-> [!NOTE]
-> HugeGraph is powered by the TinkerPop **3.8.1** engine (running on Java 17 and Groovy 4.0.25).
-> Upgrading from an older version? Review the [Gremlin & TinkerPop Migration Guide](/docs/guides/gremlin-migration-3.8/) for removed legacy syntax
-> and behavioral changes.
+HugeGraph runs on TinkerPop **3.8.1** and Groovy **4.0.25** with Java 17. See the
+[TinkerPop 3.8.1 reference](https://tinkerpop.apache.org/docs/3.8.1/reference/) for the full specification and syntax.
 
-### TinkerPop Features
+> [!WARNING]
+> **Upgrading from TinkerPop 3.5.1**
+>
+> Review behavior changes across the entire upgrade path to 3.8.1 and test existing traversals and scripts before upgrading.
+> - Changes affect `has(key, traversal)`, `store()`, scoped `aggregate()`, no-argument `none()` (use `discard()`; `none(P)` remains a separate form), missing-value semantics in `by()`, and `choose()` branches. See the [1.8.0 release notes](/docs/changelog/hugegraph-1.8.0-release-notes/) and [Gremlin migration guide](/docs/guides/gremlin-migration-3.8/).
+> - The default Groovy script policy (`policy`) restricts syntax, method signatures, and timeout limits. See [Groovy script policies](/docs/guides/security/#groovy-script-policies).
+
+## TinkerPop Features
 
 HugeGraph implements the TinkerPop framework, but not all TinkerPop features are implemented.
 
@@ -90,13 +95,13 @@ The table below lists the support status of various TinkerPop features in HugeGr
 | SerializableValues |                                                                                                                                                                                                                                                                      | false   |
 | StringArrayValues  |                                                                                                                                                                                                                                                                      | false   |
 | StringValues       |                                                                                                                                                                                                                                                                      | true    |
-| UniformListValues  | Supports setting of a {@code List} value. The assumption is that the {@code List} can contain arbitrary serializable values that may or may not be defined as a feature itself. As this{@code List} is "uniform" it must contain objects of the same type.           | false (supported via Schema valueList()) |
+| `UniformListValues` | Lists of values of the same type. `HugeDataTypeFeatures` returns `true` (`LIST` property values require `cardinality.list`); `HugeVertexPropertyFeatures` and `HugeEdgePropertyFeatures` override it to `false`. | Depends on feature scope |
 {.wide}
 
-### Gremlin Steps
+## Gremlin Steps
 
-HugeGraph supports all steps of Gremlin. For complete reference information about Gremlin,
-please refer to the [Apache TinkerPop 3.8.1 official documentation](https://tinkerpop.apache.org/docs/3.8.1/reference/).
+HugeGraph supports common Gremlin traversal steps. The default Groovy script policy (`policy`) restricts syntax, bindings, and method signatures.
+See the [security guide](/docs/guides/security/#groovy-script-policies), upstream [Groovy script policies](https://github.com/apache/hugegraph/blob/master/docs/security/groovy-script-policies.md), and the [TinkerPop 3.8.1 reference](https://tinkerpop.apache.org/docs/3.8.1/reference/) for step semantics.
 
 | Step | Description | Documentation |
 |---|---|---|
@@ -139,7 +144,7 @@ please refer to the [Apache TinkerPop 3.8.1 official documentation](https://tink
 | `where` | Filters traversal results. Supports `eq`, `neq`, `lt`, `lte`, `gt`, `gte`, and `between` operators. | [where step](https://tinkerpop.apache.org/docs/3.8.1/reference/#where-step) |
 {.wide .expand}
 
-### Numeric Literal Coercion in Gremlin-Groovy Predicates
+## Numeric Literal Coercion in Gremlin-Groovy Predicates
 
 In Gremlin-Groovy, an unsuffixed decimal literal such as `1.0` or `1.5` is parsed as
 `java.math.BigDecimal`, and an unsuffixed integer literal such as `1` is parsed as
@@ -186,7 +191,7 @@ g.E().has('weight', P.within(1.0)).count()
 g.E().has('weight', P.lt(1.5d)).count()
 ```
 
-### Index Requirement for Global has() Queries
+## Index Requirement for Global has() Queries
 
 The index rule depends on where the traversal starts. A global `g.V()` or `g.E()` scan needs an
 index on every user property used by `has()` (for example, a `.range()` index on numeric

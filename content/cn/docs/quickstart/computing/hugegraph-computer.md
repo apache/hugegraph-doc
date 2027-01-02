@@ -14,6 +14,8 @@ search_boost: 1.6
 
 Computer 支持从 HugeGraph 或 HDFS 读取图数据，并可将结果写回 HugeGraph 或 HDFS。运行时可把部分数据溢写到磁盘；能否完成任务仍取决于输入规模、资源和配置，不应把溢写能力理解为不受资源限制。
 
+![HugeGraph-Computer 基于 BSP 超步在 Master 与 Worker 之间完成分布式图计算的执行总览](/images/docs/diagrams/computer-bsp-overview.png)
+
 ## 2. 前置条件与连接
 
 构建和运行 Computer 在**示例固定的 1.7.0 版本需使用 JDK 11**（主线 **1.8.0+ 及 master 要求 JDK 17 或更高版本**，包括集群中各计算节点与 Worker）；
@@ -133,13 +135,53 @@ curl --fail --compressed \
 
 先确保 HugeGraph-Server 对计算 Pod 可达，并按 [cert-manager 官方安装文档](https://cert-manager.io/docs/installation/)安装与集群兼容的 cert-manager。Computer Operator 清单会部署 Operator、etcd 和 MinIO；CRD 与 Operator 清单应使用同一 Computer 发行版本。下面以 1.7.0 发布版为例：
 
-```bash
-VERSION=1.7.0 # CRD 和 Operator 清单使用同一发布版本
-kubectl apply -f "https://raw.githubusercontent.com/apache/hugegraph-computer/${VERSION}/computer/computer-k8s-operator/manifest/hugegraph-computer-crd.v1.yaml"
-kubectl apply -f "https://raw.githubusercontent.com/apache/hugegraph-computer/${VERSION}/computer/computer-k8s-operator/manifest/hugegraph-computer-operator.yaml"
-kubectl rollout status deployment/hugegraph-computer-operator-controller-manager \
-  -n hugegraph-computer-operator-system --timeout=120s
-```
+1. **安装 CRD 与 Operator**：CRD 与 Operator 清单应使用同一 Computer 发行版本。下面以 1.7.0 发布版为例。
+
+   ```bash
+   VERSION=1.7.0 # CRD 和 Operator 清单使用同一发布版本
+   kubectl apply -f "https://raw.githubusercontent.com/apache/hugegraph-computer/${VERSION}/computer/computer-k8s-operator/manifest/hugegraph-computer-crd.v1.yaml"
+   kubectl apply -f "https://raw.githubusercontent.com/apache/hugegraph-computer/${VERSION}/computer/computer-k8s-operator/manifest/hugegraph-computer-operator.yaml"
+   kubectl rollout status deployment/hugegraph-computer-operator-controller-manager \
+     -n hugegraph-computer-operator-system --timeout=120s
+   ```
+
+2. **（可选）启用 MinIO 快照**：`snapshot.write` 默认值为 `false`，默认可跳过；如需启用，请先按[作业配置示例](/cn/docs/quickstart/computing/hugegraph-computer-config/)开启快照写入选项，并参考下方 `1.7.0` 端口映射修正说明。
+
+3. **准备并提交 `HugeGraphComputerJob`**：把 HugeGraph 地址替换为计算 Pod 能访问的服务地址后保存为 `pagerank-job.yaml`。
+   - **镜像与运行时**：示例使用官方 Docker Hub 镜像 `hugegraph/hugegraph-computer:latest`（Java 17 运行时）和内置 PageRank 算法包；测试 HDFS 输入输出时需搭配兼容 Java 17 的 Apache Hadoop 3.5.0。
+   - **自定义算法与分区**：可通过镜像内 `jarFile` 或 HTTP(S) `remoteJarUri` 加载自定义算法 JAR；分区数须不小于 worker 数量。
+
+   ```yaml
+   apiVersion: operator.hugegraph.apache.org/v1
+   kind: HugeGraphComputerJob
+   metadata:
+     namespace: hugegraph-computer-operator-system
+     name: pagerank-sample
+   spec:
+     jobId: pagerank-sample
+     algorithmName: page_rank
+     image: hugegraph/hugegraph-computer:latest # 官方 Docker Hub 镜像
+     jarFile: /hugegraph/hugegraph-computer/algorithm/builtin-algorithm.jar
+     pullPolicy: IfNotPresent
+     workerInstances: 1
+     masterCpu: 500m
+     workerCpu: 500m
+     masterMemory: 1Gi
+     workerMemory: 2Gi
+     computerConf:
+       job.partitions_count: "1"
+       algorithm.params_class: org.apache.hugegraph.computer.algorithm.centrality.pagerank.PageRankParams
+       hugegraph.url: http://hugegraph-server:8080
+       hugegraph.name: hugegraph
+   ```
+
+4. **应用作业清单并等待完成**：
+
+   ```bash
+   kubectl apply -f pagerank-job.yaml
+   kubectl get hcjob pagerank-sample -n hugegraph-computer-operator-system --watch
+   ```
+{.steps}
 
 > [!DETAILS]- 可选：启用 MinIO 快照（1.7.0）
 >
@@ -151,42 +193,6 @@ kubectl rollout status deployment/hugegraph-computer-operator-controller-manager
 >   --type=json \
 >   -p='[{"op":"replace","path":"/spec/ports/0/targetPort","value":9000}]'
 > ```
-
-把 HugeGraph 地址替换为计算 Pod 能访问的服务地址后，提交 `HugeGraphComputerJob`。示例使用 Docker Hub 官方镜像
-`hugegraph/hugegraph-computer:latest`（基于 Java 17 运行时）和内置 PageRank 算法包。若在 Kubernetes 或 Docker 环境下测试 HDFS 输入输出，
-请搭配兼容 Java 17 的 Apache Hadoop 3.5.0 存储集群或镜像使用。自定义算法可打包进镜像并通过 `jarFile` 指定，也可通过 `remoteJarUri` 从 HTTP(S) 地址下载。
-分区数需不小于 worker 数量。
-
-将以下 YAML 保存为 `pagerank-job.yaml`，然后应用该文件：
-
-```yaml
-apiVersion: operator.hugegraph.apache.org/v1
-kind: HugeGraphComputerJob
-metadata:
-  namespace: hugegraph-computer-operator-system
-  name: pagerank-sample
-spec:
-  jobId: pagerank-sample
-  algorithmName: page_rank
-  image: hugegraph/hugegraph-computer:latest # 官方 Docker Hub 镜像
-  jarFile: /hugegraph/hugegraph-computer/algorithm/builtin-algorithm.jar
-  pullPolicy: IfNotPresent
-  workerInstances: 1
-  masterCpu: 500m
-  workerCpu: 500m
-  masterMemory: 1Gi
-  workerMemory: 2Gi
-  computerConf:
-    job.partitions_count: "1"
-    algorithm.params_class: org.apache.hugegraph.computer.algorithm.centrality.pagerank.PageRankParams
-    hugegraph.url: http://hugegraph-server:8080
-    hugegraph.name: hugegraph
-```
-
-```bash
-kubectl apply -f pagerank-job.yaml
-kubectl get hcjob pagerank-sample -n hugegraph-computer-operator-system --watch
-```
 
 `SUCCEEDED` 表示作业完成。Operator 默认会在作业完成后删除 CR 和计算资源；需要保留结果或排查失败作业时，可按需展开下方说明。
 
@@ -229,5 +235,8 @@ PageRank 写回 HugeGraph 后按上一节设置读模式并查询。若改用 HD
 - 中心性：PageRank、Betweenness Centrality、Closeness Centrality、Degree Centrality。
 - 社区与结构：Clustering Coefficient、K-core、LPA、Triangle Count、WCC。
 - 路径与采样：环检测、带过滤的环检测、单源最短路径、Random Walk。
+
+> [!NOTE]
+> **输入边 ID 兼容性（1.8.0+）**：在当前源码 / `1.8.0` 及以上版本中，`HugeConverter.convertEdgeName` 解析拼接边 ID 时接受 **4 至 6** 段格式（含旧版 4 段与带方向的 6 段）；其他段数会回退为边对象自身的名称（不适用于 `1.7.0`）。
 
 算法实现位于 [`computer/computer-algorithm`](https://github.com/apache/hugegraph-computer/tree/master/computer/computer-algorithm)。自定义算法需要遵循 Computer API 并打包为可加载的 JAR；模块划分和开发入口见[Computer README](https://github.com/apache/hugegraph-computer/blob/master/computer/README.md)。

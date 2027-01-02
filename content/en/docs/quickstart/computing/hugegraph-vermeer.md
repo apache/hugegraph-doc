@@ -82,6 +82,9 @@ flowchart LR
 > Manual standalone deployments default to `auth=none` in `master.ini`, and the Docker examples below publish to loopback only.
 > When deploying manually for remote access, always enable `auth=token`. The Helm deployment requires token authentication in both modes
 > and exposes only native HTTP/UI through NodePort in easy mode by default.
+>
+> **Version consistency:** Master and Worker must run the same Vermeer version; registration rejects mismatched nodes. Rebuild and update all Masters and
+> Workers together when upgrading.
 
 Both Docker options need a host configuration directory. From the Vermeer repository root, copy the supplied [`master.ini`](https://github.com/apache/hugegraph-computer/blob/master/vermeer/config/master.ini) and [`worker.ini`](https://github.com/apache/hugegraph-computer/blob/master/vermeer/config/worker.ini) templates. The mount hides image configuration under `/go/bin/config`, so never mount an empty directory or your entire home directory there:
 
@@ -111,7 +114,7 @@ curl --fail --show-error -X POST \
 
 An `errcode=0` response confirms binding; with token authentication, also supply the authorization header. `master_peer` must reach master gRPC from the worker network. `grpc_peer` is both the listener and advertised worker address, so do not advertise `0.0.0.0`, which other containers cannot reach. Update these IPs when changing the subnet or addresses; each additional worker needs a unique, mutually reachable `grpc_peer`.
 
-1. **Option 1: Docker Compose (Recommended)**
+#### Option 1: Docker Compose (Recommended)
 
 Run from the Vermeer repository root. Modify existing `docker-compose.yaml` or use the following example. The repository file currently mounts all of `~/` as configuration and does not publish master HTTP; replace the mount and add the port mapping before starting:
 
@@ -168,71 +171,73 @@ docker-compose logs -f
 docker-compose down
 ```
 
-2. **Option 2: Separate docker run Commands (Manual Network and Static IPs)**
+> [!DETAILS]- Option 2: Separate docker run commands (manual network and static IPs)
+> Set `CONFIG_DIR` to the prepared configuration directory and ensure `grpc_peer` and `master_peer` match the static container addresses. Replace the example
+> path with the actual absolute path.
+>
+> 1. **Build the image**:
+>
+>    ```shell
+>    docker build -t hugegraph/vermeer .
+>    ```
+>
+> 2. **Create a custom bridge network** once:
+>
+>    ```shell
+>    docker network create --driver bridge \
+>      --subnet 172.20.0.0/24 \
+>      vermeer_network
+>    ```
+>
+> 3. **Run master and worker**, adjusting paths and IPs as needed:
+>
+>    ```shell
+>    CONFIG_DIR=/home/user/vermeer-config
+>
+>    docker run -d \
+>      --name vermeer-master \
+>      --network vermeer_network --ip 172.20.0.10 \
+>      -p 127.0.0.1:6688:6688 \
+>      -v ${CONFIG_DIR}:/go/bin/config:ro \
+>      hugegraph/vermeer \
+>      --env=master
+>
+>    docker run -d \
+>      --name vermeer-worker \
+>      --network vermeer_network --ip 172.20.0.11 \
+>      -v ${CONFIG_DIR}:/go/bin/config:ro \
+>      hugegraph/vermeer \
+>      --env=worker
+>    ```
+>
+> 4. **View logs, stop, and remove**:
+>
+>    ```shell
+>    docker logs -f vermeer-master
+>    docker logs -f vermeer-worker
+>    docker stop vermeer-master vermeer-worker
+>    docker rm vermeer-master vermeer-worker
+>    # Delete the custom network if needed
+>    docker network rm vermeer_network
+>    ```
+> {.steps}
 
-Set `CONFIG_DIR` to the prepared configuration directory, with `grpc_peer` and `master_peer` matching the static container addresses. Replace the example `CONFIG_DIR` with your actual absolute path.
-
-Build the image:
-
-```shell
-docker build -t hugegraph/vermeer .
-```
-
-Create a custom bridge network (once):
-
-```shell
-docker network create --driver bridge \
-  --subnet 172.20.0.0/24 \
-  vermeer_network
-```
-
-Run master (use your absolute `CONFIG_DIR` and adjust IPs as needed):
-
-```shell
-CONFIG_DIR=/home/user/vermeer-config
-
-docker run -d \
-  --name vermeer-master \
-  --network vermeer_network --ip 172.20.0.10 \
-  -p 127.0.0.1:6688:6688 \
-  -v ${CONFIG_DIR}:/go/bin/config:ro \
-  hugegraph/vermeer \
-  --env=master
-```
-
-Run worker:
-
-```shell
-docker run -d \
-  --name vermeer-worker \
-  --network vermeer_network --ip 172.20.0.11 \
-  -v ${CONFIG_DIR}:/go/bin/config:ro \
-  hugegraph/vermeer \
-  --env=worker
-```
-
-View logs / stop / remove:
-
-```shell
-docker logs -f vermeer-master
-docker logs -f vermeer-worker
-
-docker stop vermeer-master vermeer-worker
-docker rm vermeer-master vermeer-worker
-
-# Delete the custom network if needed
-docker network rm vermeer_network
-```
-
-3. **Option 3: Build from Source**
-
-Build following the [Vermeer README](https://github.com/apache/hugegraph-computer/tree/master/vermeer).
-
-```shell
-go build
-```
-
-Start from the Vermeer root directory with `./vermeer --env=master` and `./vermeer --env=worker01`. In `worker01.ini`, set `grpc_peer` to an address bindable locally and reachable by master and other workers; point `master_peer` to master gRPC.
+> [!DETAILS]- Option 3: Use the distribution script (`vermeer.sh`) or build from source
+> Configure the bundled script, then start Master and Worker separately:
+>
+> ```bash
+> ./vermeer.sh start master
+> ./vermeer.sh start worker
+> ```
+>
+> To build from source, follow the [Vermeer README](https://github.com/apache/hugegraph-computer/tree/master/vermeer):
+>
+> ```shell
+> go build
+> ```
+>
+> Start from the Vermeer root directory with `./vermeer --env=master` and `./vermeer --env=worker01`. In `worker01.ini`, set `grpc_peer` to an address bindable
+> locally and reachable by master and other workers; point `master_peer` to master gRPC.
 
 After starting master, check its HTTP port from the host:
 
@@ -311,6 +316,8 @@ To integrate with Kubernetes Secrets without wrapping raw credentials in JSON, c
 
 Submit a `load` task, wait for loading to finish, then submit a `compute` task. A loaded graph can support repeated computations and is not deleted after completion. Asynchronous APIs return creation results and task information, including ID, before completion; synchronous APIs wait for success or failure, so client and proxy HTTP timeouts must be sufficiently long. Query task states: `loaded` for successful loading, `complete` for successful computation, `error` for failure, and `canceled` for cancellation; other states remain waiting or running. Graphs loading or in an error state cannot be computed. Deletion requires a deletable graph state and no current usage.
 
+![Wait for loaded before compute and complete before reading results via the API that issued the task ID](/images/docs/diagrams/vermeer-task-flow.gif)
+
 Available URLs:
 
 - Asynchronous: `POST http://master_ip:port/tasks/create`; read the ID from response `task.id`.
@@ -318,7 +325,8 @@ Available URLs:
 - Query task: `GET http://master_ip:port/task/{task_id}`. `errcode=0` indicates a successful query; inspect `task.state` for task status.
   Set a client polling deadline for asynchronous jobs; reaching it stops client waiting without canceling the server task.
 - Read retained results: `GET http://master_ip:port/tasks/value/{task_id}` (or `/api/v1/tasks/value/{id}`).
-- Cluster health snapshot: `GET http://master_ip:port/api/v1/admin/cluster` (admin token required; see [Section 4](#4-cluster-monitoring-and-telemetry)).
+- Cluster health snapshot: `GET http://master_ip:port/api/v1/admin/cluster` (admin token required when token authentication is enabled; see [Section
+  4](#4-cluster-monitoring-and-telemetry)).
 - Worker availability probe: `GET http://master_ip:port/api/v1/workers/availability` (space-scoped availability check).
 
 Native clients submit `POST /api/v1/tasks/create` with `graph`, `task_type` (`load`, `reload` or `compute`), and a flat string-valued `params` map.
@@ -444,6 +452,15 @@ POST http://localhost:6688/tasks/create
 
 ### 2.4 Submit and Integrate via Hubble
 
+```gallery
+![Hubble graph algorithm workbench](/docs/images/hubble/algorithms.jpg) # Select an algorithm, set parameters, and submit a task in Hubble
+![Hubble cluster health and topology](/docs/images/hubble/cluster-overview.jpg) # Review distributed nodes and service status in Hubble
+```
+
+> [!TIP]
+> See [OLAP algorithms](/docs/quickstart/computing/olap-algorithms/) for algorithm choices and
+> [Vermeer operations](/docs/quickstart/computing/vermeer-operations/) for operational guidance.
+
 With Chart-managed native integration, `POST /api/v1.3/vermeer/task` is used to load or reload a graph, not for computation.
 It accepts `graphspace`, `graph`, `task_type:"load"`, and optional loading tuning parameters.
 Once the graph is loaded, submit the algorithm via the graph-level computation endpoint:
@@ -513,21 +530,23 @@ The weakly connected components algorithm calculates all connected subgraphs in 
 
 Request example:
 
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "wcc",
- "compute.parallel":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/wcc",
- "compute.max_step":"10"
- }
-}
-```
+> [!DETAILS]- Expand WCC (Weakly Connected Components) request example
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "wcc",
+>  "compute.parallel":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/wcc",
+>  "compute.max_step":"10"
+>  }
+> }
+> ```
 
 ### 3.3 LPA (Label Propagation Algorithm)
 
@@ -535,21 +554,23 @@ The label propagation algorithm is a graph clustering algorithm commonly used in
 
 Request example:
 
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "lpa",
- "compute.parallel":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/lpa",
- "compute.max_step":"10"
- }
-}
-```
+> [!DETAILS]- Expand LPA (Label Propagation Algorithm) request example
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "lpa",
+>  "compute.parallel":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/lpa",
+>  "compute.max_step":"10"
+>  }
+> }
+> ```
 
 ### 3.4 Degree Centrality
 
@@ -557,21 +578,23 @@ The degree centrality algorithm calculates the degree centrality value of each n
 
 Request example:
 
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "degree",
- "compute.parallel":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/degree",
- "degree.direction":"both"
- }
-}
-```
+> [!DETAILS]- Expand Degree Centrality request example
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "degree",
+>  "compute.parallel":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/degree",
+>  "degree.direction":"both"
+>  }
+> }
+> ```
 
 ### 3.5 Closeness Centrality
 
@@ -579,21 +602,23 @@ Closeness centrality is used to calculate the inverse of the shortest distance f
 
 Request example:
 
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "closeness_centrality",
- "compute.parallel":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/closeness_centrality",
- "closeness_centrality.sample_rate":"0.01"
- }
-}
-```
+> [!DETAILS]- Expand Closeness Centrality request example
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "closeness_centrality",
+>  "compute.parallel":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/closeness_centrality",
+>  "closeness_centrality.sample_rate":"0.01"
+>  }
+> }
+> ```
 
 ### 3.6 Betweenness Centrality
 
@@ -601,46 +626,51 @@ The betweenness centrality algorithm determines the value of a node as a "bridge
 
 Request example:
 
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "betweenness_centrality",
- "compute.parallel":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/betweenness_centrality",
- "betweenness_centrality.sample_rate":"0.01"
- }
-}
-```
+> [!DETAILS]- Expand Betweenness Centrality request example
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "betweenness_centrality",
+>  "compute.parallel":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/betweenness_centrality",
+>  "betweenness_centrality.sample_rate":"0.01"
+>  }
+> }
+> ```
 
 ### 3.7 Triangle Count
 
 The triangle count algorithm calculates the number of triangles passing through each vertex, suitable for calculating the relationships between users and whether the associations form triangles. The more triangles, the higher the degree of association between nodes in the graph, and the tighter the organizational relationship. In social networks, triangles indicate cohesive communities, and identifying triangles helps understand clustering and interconnections among individuals or groups in the network. In financial or transaction networks, the presence of triangles may indicate suspicious or fraudulent activities, and triangle counting can help identify transaction patterns that may require further investigation.
 
-The output result is the Triangle Count corresponding to each vertex, i.e., the number of triangles the vertex is part of.
+The output is the Triangle Count for each vertex, i.e., the number of triangles it belongs to. In 1.8.0 and later, the value type written back to
+HugeGraph is **`LONG`**; see the [1.8.0 migration notes](/docs/changelog/hugegraph-1.8.0-release-notes/).
 
 Note: This algorithm is for undirected graphs and ignores edge directions.
 
 Request example:
 
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "triangle_count",
- "compute.parallel":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/triangle_count"
- }
-}
-```
+> [!DETAILS]- Expand Triangle Count request example
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "triangle_count",
+>  "compute.parallel":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/triangle_count"
+>  }
+> }
+> ```
 
 ### 3.8 K-Core
 
@@ -648,43 +678,47 @@ The K-Core algorithm marks all vertices with a degree of K, suitable for graph p
 
 Request example:
 
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "kcore",
- "compute.parallel":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/kcore",
- "kcore.degree_k":"5"
- }
-}
-```
+> [!DETAILS]- Expand K-Core request example
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "kcore",
+>  "compute.parallel":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/kcore",
+>  "kcore.degree_k":"5"
+>  }
+> }
+> ```
 
 ### 3.9 SSSP (Single Source Shortest Path)
 
-The single source the shortest path algorithm calculates the shortest distance from one point to all other points.
+The single-source shortest path algorithm calculates the shortest distance from one point to all other points.
 
 Request example:
 
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "sssp",
- "compute.parallel":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/degree",
- "sssp.source":"tom"
- }
-}
-```
+> [!DETAILS]- Expand SSSP (Single Source Shortest Path) request example
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "sssp",
+>  "compute.parallel":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/degree",
+>  "sssp.source":"tom"
+>  }
+> }
+> ```
 
 ### 3.10 KOUT
 
@@ -692,22 +726,24 @@ Starting from a point, get the k-layer nodes of this point.
 
 Request example:
 
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "kout",
- "compute.parallel":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/kout",
- "kout.source":"tom",
- "compute.max_step":"6"
- }
-}
-```
+> [!DETAILS]- Expand KOUT request example
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "kout",
+>  "compute.parallel":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/kout",
+>  "kout.source":"tom",
+>  "compute.max_step":"6"
+>  }
+> }
+> ```
 
 ### 3.11 Louvain
 
@@ -717,24 +753,26 @@ The distributed Louvain algorithm implemented on Vermeer is affected by factors 
 
 Request example:
 
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "louvain",
- "compute.parallel":"10",
- "compute.max_step":"1000",
- "louvain.threshold":"0.0000001",
- "louvain.resolution":"1.0",
- "louvain.step":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/louvain"
-  }
- }
-```
+> [!DETAILS]- Expand Louvain request example
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "louvain",
+>  "compute.parallel":"10",
+>  "compute.max_step":"1000",
+>  "louvain.threshold":"0.0000001",
+>  "louvain.resolution":"1.0",
+>  "louvain.step":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/louvain"
+>   }
+>  }
+> ```
 
 ### 3.12 Jaccard Similarity Coefficient
 
@@ -742,22 +780,24 @@ The Jaccard index, also known as the Jaccard similarity coefficient, is used to 
 
 Request example:
 
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "jaccard",
- "compute.parallel":"10",
- "compute.max_step":"2",
- "jaccard.source":"123",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/jaccard"
- }
-}
-```
+> [!DETAILS]- Expand Jaccard Similarity Coefficient request example
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "jaccard",
+>  "compute.parallel":"10",
+>  "compute.max_step":"2",
+>  "jaccard.source":"123",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/jaccard"
+>  }
+> }
+> ```
 
 ### 3.13 Personalized PageRank
 
@@ -767,24 +807,26 @@ Since the calculation requires using out-degree, load.use_out_degree needs to be
 
 Request example:
 
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "ppr",
- "compute.parallel":"100",
- "compute.max_step":"10",
- "ppr.source":"123",
- "ppr.damping":"0.85",
- "ppr.diff_threshold":"0.00001",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/ppr"
- }
-}
-```
+> [!DETAILS]- Expand Personalized PageRank request example
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "ppr",
+>  "compute.parallel":"100",
+>  "compute.max_step":"10",
+>  "ppr.source":"123",
+>  "ppr.damping":"0.85",
+>  "ppr.diff_threshold":"0.00001",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/ppr"
+>  }
+> }
+> ```
 
 ### 3.14 Global Kout
 
@@ -792,22 +834,24 @@ Calculate the k-degree neighbors of all nodes in the graph (excluding themselves
 
 Request example:
 
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "kout_all",
- "compute.parallel":"10",
- "output.type":"local",
- "output.parallel":"10",
- "output.file_path":"result/kout",
- "compute.max_step":"2",
- "compute.filter":"risk_level==1"
- }
-}
-```
+> [!DETAILS]- Expand Global Kout request example
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "kout_all",
+>  "compute.parallel":"10",
+>  "output.type":"local",
+>  "output.parallel":"10",
+>  "output.file_path":"result/kout",
+>  "compute.max_step":"2",
+>  "compute.filter":"risk_level==1"
+>  }
+> }
+> ```
 
 ### 3.15 Clustering Coefficient
 
@@ -815,21 +859,23 @@ The clustering coefficient represents the coefficient of the clustering degree o
 
 Request example:
 
-```javascript
-POST http://localhost:6688/tasks/create
-{
- "task_type": "compute",
- "graph": "testdb",
- "params": {
- "compute.algorithm": "clustering_coefficient",
- "compute.parallel":"100",
- "compute.max_step":"10",
- "output.type":"local",
- "output.parallel":"1",
- "output.file_path":"result/cc"
- }
-}
-```
+> [!DETAILS]- Expand Clustering Coefficient request example
+>
+> ```javascript
+> POST http://localhost:6688/tasks/create
+> {
+>  "task_type": "compute",
+>  "graph": "testdb",
+>  "params": {
+>  "compute.algorithm": "clustering_coefficient",
+>  "compute.parallel":"100",
+>  "compute.max_step":"10",
+>  "output.type":"local",
+>  "output.parallel":"1",
+>  "output.file_path":"result/cc"
+>  }
+> }
+> ```
 
 ### 3.16 SCC (Strongly Connected Components)
 
@@ -853,6 +899,11 @@ POST http://localhost:6688/tasks/create
 }
 
 ```
+
+### 3.17 Cycle Detection
+
+`cycle_detection` detects cycles in a graph and supports `boolean`, `all`, and `limit` modes. In 1.8.0 and later, the value type written back to HugeGraph is **`INT`** in
+`boolean` mode and **`TEXT`** in the other modes. See the [1.8.0 migration notes](/docs/changelog/hugegraph-1.8.0-release-notes/).
 
 ## 4. Cluster Monitoring and Telemetry
 
@@ -878,32 +929,34 @@ curl -H "Authorization: Bearer <admin-token>" \
   http://localhost:6688/api/v1/admin/cluster
 ```
 
-```json
-{
-  "schema_version": 1,
-  "observed_at": 1730419200000,
-  "status": "UP",
-  "registered_workers": 1,
-  "ready_workers": 1,
-  "master": {
-    "id": "master", "name": "Vermeer Master", "role": "MASTER",
-    "grpc_peer": "127.0.0.1:6689", "version": "1.8.0",
-    "launch_time": "2026-11-01T08:00:00Z", "status": "UP", "ready": true,
-    "checks": {"http_ready": true, "initialized": true, "service_online": true},
-    "metrics": {"cpu_cores": 0.15, "rss_bytes": 134217728, "sample_window_seconds": 10.0},
-    "metric_status": {"availability": "AVAILABLE", "observed_at": 1730419200000}
-  },
-  "workers": [{
-    "id": "worker-1", "name": "worker-1", "role": "WORKER", "group": "default",
-    "grpc_peer": "127.0.0.1:6789", "version": "1.8.0",
-    "launch_time": "2026-11-01T08:00:05Z", "status": "UP", "ready": true,
-    "checks": {"registered": true, "connection_ready": true, "load_stream_ready": true,
-      "compute_stream_ready": true, "superstep_stream_ready": true},
-    "metrics": {"cpu_cores": 1.42, "rss_bytes": 2147483648, "sample_window_seconds": 10.0},
-    "metric_status": {"availability": "AVAILABLE", "observed_at": 1730419200000}
-  }]
-}
-```
+> [!DETAILS]- Cluster telemetry response
+>
+> ```json
+> {
+>   "schema_version": 1,
+>   "observed_at": 1730419200000,
+>   "status": "UP",
+>   "registered_workers": 1,
+>   "ready_workers": 1,
+>   "master": {
+>     "id": "master", "name": "Vermeer Master", "role": "MASTER",
+>     "grpc_peer": "127.0.0.1:6689", "version": "1.8.0",
+>     "launch_time": "2026-11-01T08:00:00Z", "status": "UP", "ready": true,
+>     "checks": {"http_ready": true, "initialized": true, "service_online": true},
+>     "metrics": {"cpu_cores": 0.15, "rss_bytes": 134217728, "sample_window_seconds": 10.0},
+>     "metric_status": {"availability": "AVAILABLE", "observed_at": 1730419200000}
+>   },
+>   "workers": [{
+>     "id": "worker-1", "name": "worker-1", "role": "WORKER", "group": "default",
+>     "grpc_peer": "127.0.0.1:6789", "version": "1.8.0",
+>     "launch_time": "2026-11-01T08:00:05Z", "status": "UP", "ready": true,
+>     "checks": {"registered": true, "connection_ready": true, "load_stream_ready": true,
+>       "compute_stream_ready": true, "superstep_stream_ready": true},
+>     "metrics": {"cpu_cores": 1.42, "rss_bytes": 2147483648, "sample_window_seconds": 10.0},
+>     "metric_status": {"availability": "AVAILABLE", "observed_at": 1730419200000}
+>   }]
+> }
+> ```
 ### 4.2 Space Worker Availability Probe (`GET /api/v1/workers/availability`)
 
 `GET /api/v1/workers/availability` provides a space-scoped readiness check for Kubernetes and Helm availability hooks.

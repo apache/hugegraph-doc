@@ -4,9 +4,10 @@ linkTitle: "Setup Server in IDEA"
 weight: 4
 ---
 
-> **Scope**: These IDEA instructions are based on the HugeGraph [1.2.0 release tag](https://github.com/apache/hugegraph/tree/1.2.0) and retained as historical debugging steps. For current source layout and verification commands, see the [contribution process](/docs/contribution-guidelines/contribute/) and [Server quick start](/docs/quickstart/hugegraph/hugegraph-server/). Do not infer the current module list from this page.
+> [!WARNING]
+> **Scope**: These IDEA instructions are based on the HugeGraph [1.2.0 release tag](https://github.com/apache/hugegraph/tree/1.2.0) and retained as historical debugging steps. For current source layout and verification commands, see the [contribution process](/docs/contribution-guidelines/contribute/) and [Server quick start](/docs/quickstart/hugegraph/hugegraph-server/). Do not infer the current module list or a JDK downgrade from this page.
 
-### Background
+## Background
 
 The [Quick Start](/docs/quickstart/hugegraph/hugegraph-server/) section provides instructions on how to start and stop HugeGraph-Server using **scripts**. In this guide, we will explain how to run and debug HugeGraph-Server on the Linux platform using **IntelliJ IDEA**.
 
@@ -23,9 +24,9 @@ with this [config-doc](https://github.com/apache/hugegraph/wiki/The-style-config
 git clone https://github.com/apache/hugegraph.git
 ```
 
-### Steps
+## Steps
 
-#### 1. Copy Configuration Files
+### 1. Copy Configuration Files
 
 To avoid the impact of configuration file changes on Git tracking, it is recommended to copy the required configuration files to a separate folder. Run the following command to copy the files:
 
@@ -37,9 +38,12 @@ cp -r hugegraph-server/hugegraph-dist/src/assembly/static/scripts \
 
 Replace `path-to-your-directory` with the path to the directory where you want to copy the files. Run the command from the repository root, the `hugegraph-dist` module lives under the top-level `hugegraph-server` directory.
 
-> The following ToplingDB steps apply only to historical custom builds. Current master contains neither `preload-topling.sh` nor the ToplingDB module; skip this note when debugging current master.
+> [!NOTE]
+> Current master includes `bin/preload-topling.sh` and `bin/prepare-topling.sh` for the optional Topling runtime on Linux x86_64 with Java 17.
+> The `LD_PRELOAD=libjemalloc.so:librocksdbjni-linux64.so` instructions in step 2 apply only to historical custom builds.
+> For current master, see [ToplingDB development integration](/docs/guides/dev-test/toplingdb/).
 
-#### 2. Configure `InitStore` to initialize the graph
+### 2. Configure `InitStore` to initialize the graph
 
 First, you need to configure the database backend in the configuration files. In this example, we will use RocksDB. Open `path-to-your-directory/conf/graphs/hugegraph.properties` and configure it as follows:
 
@@ -87,7 +91,7 @@ Once the configuration is completed, run it. If the execution is successful, the
 2023-06-05 00:43:39 [hugegraph-shutdown] [INFO] o.a.h.HugeFactory - HugeGraph is shutting down
 ```
 
-#### 3. Running `HugeGraphServer`
+### 3. Running `HugeGraphServer`
 
 Similarly, open the `Run/Debug Configurations` panel in IntelliJ IDEA and create a new `Application` configuration. Follow these steps for the configuration:
 
@@ -118,7 +122,7 @@ Once the configuration is completed, run it. If you see the following logs, it m
 2023-06-05 00:51:56 [gremlin-server-boss-1] [INFO] o.a.t.g.s.GremlinServer - Channel started at port 8182.
 ```
 
-#### 4. Debugging `HugeGraphServer` (optional)
+### 4. Debugging `HugeGraphServer` (optional)
 
 After completing the above configuration, you can try debugging `HugeGraphServer`. Run `HugeGraphServer` in debug mode and set a breakpoint at the following [location](https://github.com/apache/hugegraph/blob/1.2.0/hugegraph-server/hugegraph-api/src/main/java/org/apache/hugegraph/api/graph/VertexAPI.java#L238):
 
@@ -133,39 +137,42 @@ public String list(@Context GraphManager manager,
 Then use the RESTful API to request `HugeGraphServer`:
 
 ```bash
-curl "http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/vertices" | gunzip
+curl --compressed -fsS "http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/vertices"
 ```
 
 At this point, you can view detailed variable information in the debugger.
 
-#### 5. Log4j2 Configuration
+### 5. Log4j2 Configuration
 
 By default, when running `InitStore` and `HugeGraphServer`, the Log4j2 configuration file path read is `hugegraph-server/hugegraph-dist/src/main/resources/log4j2.xml`, not `path-to-your-directory/conf/log4j2.xml`. This configuration file is read when starting HugeGraph-Server using the **script**.
 
 To avoid maintaining two separate configuration files, you can modify the Log4j2 configuration file path when running and debugging HugeGraph-Server in **IntelliJ IDEA**:
 
 1. Open the previously created `Application` configuration.
-2. Click on `Modify options` - `Add VM options`.
-3. Set the VM options to `-Dlog4j.configurationFile=conf/log4j2.xml`.
+1. Click on `Modify options` - `Add VM options`.
+1. Set the VM options to `-Dlog4j.configurationFile=conf/log4j2.xml`.
+{.steps}
 
-### Possible Issues
+## Possible Issues
 
-#### 1. java: package sun.misc does not exist
+> [!WARNING]
+> **Do not downgrade the current master project SDK to Java 8**. HugeGraph 1.8.0+ source builds and runtime support only Java 17.
+> The `sun.misc` / `--release` advice below applies only to the historical Java 11 / 1.2.0 debugging environment.
 
-The reason may be that cross-compilation is triggered when using Java 11 to compile, causing the symbol of `sun.misc.Unsafe` used in the project to not be found. There are two possible solutions:
-
-1. In IntelliJ IDEA, go to `Preferences/Settings` and find the `Java Compiler` panel. Then, disable the `--release` option (recommended).
-2. Set the Project SDK to 8 (Deprecated soon).
-
-#### 2. java: *.store.raft.rpc.RaftRequests does not exist (RPC Generated Files)
-
-The reason is that the source code didn't include the `RPC-generated` files. You could try 2 ways to fix it:
-1. [CMD]`mvn clean compile` in the **root** directory (Recommend)
-2. [UI] right click on the `hugegraph` repo and select `Maven->Generate Sources and Update Folders`. This will rebuild the repo and correctly generate the required files.
-
-#### 3. Unable to Print Location Information (%l) in Log4j2
-
-This is because Log4j2 uses asynchronous loggers. You can refer to the [official documentation](https://logging.apache.org/log4j/2.x/manual/layouts.html#LocationInformation) for configuration details.
+> [!DETAILS]- Historical troubleshooting (Java 11 / 1.2.0)
+> ### 1. java: package sun.misc does not exist
+>
+> Cross-compilation with Java 11 may prevent the compiler from finding `sun.misc.Unsafe`. In IntelliJ IDEA, disable `--release` under
+> `Preferences/Settings` → `Java Compiler` for the historical Java 11 environment; do not switch current Java 17 master to SDK 8.
+>
+> ### 2. java: *.store.raft.rpc.RaftRequests does not exist (RPC Generated Files)
+>
+> The source does not include the generated RPC files. Run `mvn clean compile -DskipTests` in the repository root (recommended),
+> or right-click the `hugegraph` module in IDEA and select `Maven -> Generate Sources and Update Folders`.
+>
+> ### 3. Unable to Print Location Information (%l) in Log4j2
+>
+> Log4j2 uses asynchronous loggers. See the [Log4j2 documentation](https://logging.apache.org/log4j/2.x/manual/layouts.html#LocationInformation) for configuration.
 
 ---
 

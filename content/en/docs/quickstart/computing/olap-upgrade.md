@@ -15,7 +15,7 @@ This guide covers compatibility changes, checks, and rollback considerations whe
 | **Master / Worker versions (Vermeer)** | Permissive | **Strict validation** | Master rejects mismatched Workers; upgrade and roll out Master and all Workers together. |
 | **Task creation REST path (Vermeer)** | `POST` to the original collection path | **`/api/v1/tasks/create`** | The old collection `POST` returns HTTP `405`; update callers and scripts. |
 | **`triangle_count` write-back type** | `INT` | **`LONG`** | Plan a new property key or target graph migration if an existing key has type `INT`. |
-| **`cycle_detection` (`boolean`) write-back type** | `TEXT` | **`INT`** | Other modes (`all`, `limit`) remain `STRING`; verify the target schema before switching. |
+| **`cycle_detection` (`boolean`) write-back type** | `TEXT` | **`INT`** | Other modes (`all`, `limit`) remain `TEXT`; verify the target schema before switching. |
 | **Edge ID compatibility (Computer)** | Old segment count only | **4 to 6 segments** | `HugeConverter.convertEdgeName` supports concatenated edge IDs with 4–6 segments (not available in `1.7.0`). |
 | **Token authentication and stop scripts (Vermeer)** | Old format / process-name termination | **File-based credentials, versioned HMAC-SHA256 tokens, and safe stopping** | Update dependent services' `token_file`, including Hubble, and ask UI users to sign in again. |
 {.wide .expand}

@@ -859,7 +859,7 @@ POST http://localhost:6688/tasks/create
 
 ### 3.17 Cycle Detection（环检测）
 
-`cycle_detection` 算法用于检测图中的环结构，支持 `boolean`、`all`、`limit` 三种模式。回写 HugeGraph 时，仅在 `boolean` 模式下输出值类型为 **`INT`**，其余模式下输出值类型为 **`STRING`**（1.8.0 迁移说明见[1.8.0 Release Notes](/cn/docs/changelog/hugegraph-1.8.0-release-notes/)）。
+`cycle_detection` 算法用于检测图中的环结构，支持 `boolean`、`all`、`limit` 三种模式。回写 HugeGraph 时，仅在 `boolean` 模式下输出值类型为 **`INT`**，其余模式下输出值类型为 **`TEXT`**（1.8.0 迁移说明见[1.8.0 Release Notes](/cn/docs/changelog/hugegraph-1.8.0-release-notes/)）。
 
 ## 四、集群监控与遥测（Cluster Monitoring & Telemetry）
 

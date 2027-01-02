@@ -18,7 +18,7 @@ This catalog lists the built-in OLAP graph algorithms registered in the Vermeer 
 | Category | Algorithm (source file) | Description / constraints |
 | --- | --- | --- |
 | **Centrality** | `pagerank` (`pagerank.go`) | Global vertex importance ranking |
-| **Centrality** | `personalized_pagerank` (`personalized_pagerank.go`) | Personalized PageRank around a source vertex |
+| **Centrality** | `ppr` (`personalized_pagerank.go`) | Personalized PageRank around a source vertex |
 | **Centrality** | `degree` (`degree.go`) | Vertex degree statistics |
 | **Centrality** | `betweenness_centrality` (`betweenness_centrality.go`) | Betweenness centrality (unweighted graph semantics) |
 | **Centrality** | `closeness_centrality` (`closeness_centrality.go`) | Closeness centrality |

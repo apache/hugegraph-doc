@@ -24,7 +24,7 @@ This guide covers recovery and replay when HugeGraph Loader jobs are interrupted
              │     └──► --failure-mode true (replay failures without changing source progress)
              │
              └── Log says "SUM update outcome is unknown"
-                   └──► Stop automatic retries; reconcile graph and batch records first
+                   └──► Stop retries; reconcile graph, then reconstruct unapplied records from input and logs
 ```
 
 ## 1. Resume an Import (`--incremental-mode true`)
@@ -48,7 +48,9 @@ If a response is lost or times out, the server may **already** have applied the 
 
 1. **Pause and identify batches**: Preserve the failure directory and Loader logs. Identify affected batches by submission sequence for each input, element type and label in the run.
 2. **Check graph state**: Query the target graph to determine whether each batch was applied.
-3. **Isolate completed mappings**: Mark confirmed successful mappings with `"skip": true`, then compensate or replay only records that were not applied.
+3. **Isolate and compensate**: Mark confirmed successful mappings with `"skip": true`. Unknown-outcome `SUM` records may be absent from `.error` files;
+   reconstruct unapplied records from the original input and Loader logs, then compensate separately. Use `--failure-mode true` only for explicitly rejected
+   records.
 4. **Check `--batch-failure-fallback`**: For `SUM` updates, single-row fallback is allowed only when the server explicitly rejects the entire batch, not when the outcome is unknown.
 {.steps}
 

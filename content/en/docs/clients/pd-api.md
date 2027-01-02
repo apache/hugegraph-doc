@@ -44,10 +44,10 @@ HugeGraph PD (Placement Driver) is the control plane for a distributed HugeGraph
 
 | Message | Key fields and enums |
 | --- | --- |
-| **`Partition`** | `id`, `graph_name`, `start_key`, `end_key`, `shards`, `state` (`PState_None` / `PState_Normal` / `PState_Splitting` / `PState_Offline`), `version` |
+| **`Partition`** | `id`, `graph_name`, `start_key`, `end_key`, `version`, `state` (`PState_None` / `PState_Normal` / `PState_Warn` / `PState_Offline` / `PState_Fault`), `message` |
 | **`Shard`** | `store_id`, `role` (`None` / `Leader` / `Follower` / `Learner`) |
 | **`Store`** | `id`, `address` (gRPC), `raft_address`, `state`, `labels`, `stats`, `last_heartbeat`, `version` |
-| **`Graph`** | `graph_name`, `partition_count`, `state` (`Graph_Normal` / `Graph_Deleting`) |
+| **`Graph`** | `graph_name`, `partition_count`, `state` (`PartitionState`, as listed for `Partition`), `message`, `graph_state` (`GraphState`) |
 {.wide .expand}
 
 ### Store states and safe retirement (`Exiting` → `Tombstone`)

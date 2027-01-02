@@ -60,7 +60,7 @@ description: "Vermeer Master 对外暴露的 REST 路由总览：无需鉴权端
 {.wide .expand}
 
 > [!NOTE]
-> 在旧版 `1.7.0` 中，`/workers` 与 `/master` 存在不同的鉴权例外行为；升级至当前主线（`1.8` 基线）后统一纳入 `authFilters` 保护，请按实际集群版本核对访问控制策略。
+> 在旧版 `1.7.0` 中，`/workers` 与 `/master` 未传入鉴权过滤器，即使启用 Token 鉴权也可无 Token 访问；升级至当前主线（`1.8` 基线）后统一纳入 `authFilters` 保护，请按实际集群版本核对访问控制策略。
 
 ## 3. 管理员接口（`/api/v1/admin/*`，需要管理员 Token）
 

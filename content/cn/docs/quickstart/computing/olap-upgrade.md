@@ -15,7 +15,7 @@ description: "从 1.7.0 升级 HugeGraph Computer 与 Vermeer 至 1.8.0 的 Java
 | **Master / Worker 版本对齐（Vermeer）** | 宽松 | **严格校验** | Master 会拒绝版本不匹配的 Worker，必须同步升级并滚动 Master 与全部 Worker |
 | **创建任务 REST 路径（Vermeer）** | 原集合路径 `POST` | **`/api/v1/tasks/create`** | 原任务集合路径 `POST` 返回 HTTP `405`，请更新所有调用方与脚本 |
 | **`triangle_count` 回写类型** | `INT` | **`LONG`** | 已有图中若存在 `INT` 类型旧属性键，请提前规划新属性键或目标图迁移 |
-| **`cycle_detection`（`boolean`）回写类型** | `TEXT` | **`INT`** | 其余模式（`all`、`limit`）仍为 `STRING`；切换前校验目标 Schema |
+| **`cycle_detection`（`boolean`）回写类型** | `TEXT` | **`INT`** | 其余模式（`all`、`limit`）仍为 `TEXT`；切换前校验目标 Schema |
 | **边 ID 兼容（Computer）** | 仅旧段数 | **4 至 6 段** | `HugeConverter.convertEdgeName` 支持 4–6 段拼接边 ID（不适用于 `1.7.0`） |
 | **Token 鉴权与停止脚本（Vermeer）** | 旧格式 / 按进程名强杀 | **文件化凭证 + 版本化 HMAC-SHA256 Token；安全停止** | 切换后更新 Hubble 等依赖服务的 `token_file`，并通知 UI 用户重新登录 |
 {.wide .expand}

@@ -60,6 +60,10 @@ This page lists the Vermeer Master REST routes in `vermeer/apps/master/services/
 | `/api/v1/master` | Inspect Master runtime information |
 {.wide .expand}
 
+> [!NOTE]
+> In 1.7.0, `/workers` and `/master` are registered without authentication filters. Current master protects them with `authFilters` when authentication is
+> enabled. Check the access policy for your deployed version.
+
 ## Administrator endpoints (`/api/v1/admin/*`)
 
 When `auth=token` is enabled, these endpoints require administrator credentials (`Authorization: Bearer <admin-token>`).

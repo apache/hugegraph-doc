@@ -45,7 +45,7 @@ business key.
    [Cypher Compatibility Notes](/docs/language/cypher-compatibility/) and
    [Limitations](/docs/language/hugegraph-cypher/#limitations) to classify them into
    "works as-is", "rewrite as Gremlin", or "switch to a REST API".
-1. **Create the schema first**: define VertexLabel / EdgeLabel / PropertyKey
+1. **Create the schema first**: choose the vertex ID strategy before creating labels (see [ID mapping](#suggested-migration-path)); define VertexLabel / EdgeLabel / PropertyKey
    and indexes through the schema API — HugeGraph requires the schema to
    exist before data is written.
 1. **Import data**: Use [Apache SeaTunnel](https://seatunnel.apache.org/download/) Neo4j Source and HugeGraph Sink for direct migration,
@@ -61,8 +61,8 @@ business key.
 > check behavior against your installed SeaTunnel version:
 > - [Neo4j Source](https://seatunnel.apache.org/docs/3.0.0/connectors/source/Neo4j/) reads Cypher results with explicit field schemas and supports multi-table reads via `tables_configs`.
 > - [HugeGraph Sink](https://seatunnel.apache.org/docs/3.0.0/connectors/sink/HugeGraph/) supports multiple mappings. Use `mappings` for vertices and edges
->   and follow the connector's schema creation rules. SeaTunnel 3.0.0 defaults to `batch_failure_fallback=true` and `max_insert_errors=500`.
->   To fail fast during migration, explicitly set `batch_failure_fallback=false` and `max_insert_errors=0`. If you allow skipped rows, capture and
+>   and follow the connector's schema creation rules. SeaTunnel 3.0.0 defaults to `batch_failure_fallback=false` and `max_insert_errors=0`.
+>   If you configure skipped rows, capture and
 >   reconcile them and compare counts before cutover.
 > - [HugeGraph Source](https://seatunnel.apache.org/docs/3.0.0/connectors/source/HugeGraph/) supports schema discovery and parallel reads across labels for export and migration.
 >

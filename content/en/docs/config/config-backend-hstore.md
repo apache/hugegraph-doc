@@ -295,9 +295,9 @@ whether Server loads metadata, graph configs, and its internal system graph from
 does not imply competing registrations by itself. Changing the flag cannot prove ownership.
 The converter refuses a partition DB registered to both the system and a business graph.
 
-Before requesting snapshots, preserve writer and deletion history, including deleted graphs and system graphs such as `DEFAULT/~sys_graph/g`. A new
-snapshot can discard older log evidence. Confirm one historical owner and its full backend name (for example `DEFAULT/hugegraph/g`). If uncertain, stop.
-Fence clients, stop writers, disable automatic restarts, record the read baseline, paths and voters, then stop Server. With 1.7 PD and all voters healthy,
+Fence clients, stop writers, and disable automatic restarts. Before requesting snapshots, preserve writer and deletion history, including deleted graphs and
+system graphs such as `DEFAULT/~sys_graph/g`. A new snapshot can discard older log evidence. Confirm one historical owner and its full backend name
+(for example `DEFAULT/hugegraph/g`). If uncertain, stop. Record the read baseline, paths and voters, then stop Server. With 1.7 PD and all voters healthy,
 request snapshots on every voter. Where enabled, `curl -fsS http://127.0.0.1:8520/test/snapshot` is asynchronous. Wait for publication and compare the
 index, term and voters for each partition.
 Stop all Stores. Verify every Store JVM has exited, even if the shutdown script reported success. Then stop PD. Keep a matching immutable cold backup of

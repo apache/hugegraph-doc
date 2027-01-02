@@ -24,7 +24,7 @@ description: "HugeGraph Loader 的本地文件断点续传（--incremental-mode�
              │     └──► --failure-mode true（不修改源进度，仅重放失败行）
              │
              └── 日志出现 "SUM update outcome is unknown"
-                   └──► 停止自动重试，先核对图数据与批次记录，再人工决定补偿
+                   └──► 停止重试，核对图数据后从输入与日志重建未生效记录并单独导入
 ```
 
 ## 1. 断点续传（`--incremental-mode true`）

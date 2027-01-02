@@ -20,16 +20,21 @@ description: "3 分钟用 Docker 或 Helm All-in-One 启动 HugeGraph（含示�
 # 启动 Server (8080) + Hubble 可视化工作台 (http://127.0.0.1:8088)
 # 注：当前官方 Compose 暂未内置 Vermeer；如需同时体验 Vermeer，见下方 Helm All-in-One
 curl -fsSLO https://raw.githubusercontent.com/apache/hugegraph/master/docker/docker-compose.yml
-docker compose -f docker-compose.yml up -d --wait
+mkdir -p conf/hubble
+curl -fsSL https://raw.githubusercontent.com/apache/hugegraph/master/docker/conf/hubble/standalone.properties -o conf/hubble/standalone.properties
+sed 's/"8080:8080"/"127.0.0.1:8080:8080"/' docker-compose.yml > docker-compose.local.yml
+docker compose -f docker-compose.local.yml up -d --wait
 ```
 ```bash {tab="Docker 单机（仅 Server）"}
-# 无可视化界面；如需稳定发布版，将 latest 换为 1.7.0
+# 无可视化界面；此示例使用当前镜像
 docker run -d --name hugegraph-server \
-  -p 8080:8080 \
+  -p 127.0.0.1:8080:8080 \
   -e PRELOAD=true \
   hugegraph/hugegraph:latest
 ```
 
+> 本地 Compose 副本将 Server 端口绑定到本机；更改端口绑定前请检查网络暴露范围。
+>
 > 更多 HStore 多节点拓扑与鉴权配置见 [Docker Compose 指南](/cn/docs/guides/hugegraph-docker-cluster/)。
 
 ### 可选：Helm 最小全功能 All-in-One（K8s）
@@ -49,6 +54,8 @@ helm install hugegraph ./hugegraph-helm -n hugegraph \
 
 ## 2. 等待并探活
 
+以下探活和查询示例适用于当前主线的 Docker 部署。Helm 部署请先运行 `kubectl -n hugegraph port-forward svc/hugegraph-server 8080:8080`。Helm 默认启用鉴权，请按 [Helm 指南](/cn/docs/quickstart/hugegraph/hugegraph-helm/) 获取管理员密码，并在需要鉴权的请求中添加 `-u admin:<password>`。以下示例适用于当前主线；1.7.0 请参考 {{< version-doc-link version="1.7" path="docs/" label="1.7 文档" />}}。
+
 约 15–30 秒后检查服务端版本接口：
 
 ```bash
@@ -58,6 +65,8 @@ curl -fsS http://127.0.0.1:8080/versions
 看到 JSON 版本信息即表示 Server 已就绪。
 
 ## 3. 执行你的第一个图查询
+
+启用鉴权时，请提供相应的授权请求头，参见[鉴权指南](/cn/docs/config/config-authentication/)。
 
 ```bash {tab="Cypher"}
 curl -fsS -X POST http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/cypher \

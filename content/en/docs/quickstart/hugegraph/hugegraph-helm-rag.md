@@ -18,8 +18,8 @@ for resources and user configuration.
 
 Run these commands from the `apache/hugegraph` repository root. The RAG resources PVC requests `10Gi` by default, separately from PD/Store storage.
 
-```bash {tab="Distributed cluster + GraphRAG"}
-helm upgrade --install hugegraph ./helm/hugegraph \
+```bash {tab="New distributed installation + GraphRAG"}
+helm install hugegraph ./helm/hugegraph \
   -n hugegraph --create-namespace \
   -f helm/hugegraph/values-cluster.yaml \
   -f helm/hugegraph/values-rag.yaml \
@@ -27,14 +27,23 @@ helm upgrade --install hugegraph ./helm/hugegraph \
 
 kubectl -n hugegraph port-forward svc/hugegraph-rag 8001:8001
 ```
-```bash {tab="Standalone + GraphRAG"}
-helm upgrade --install hugegraph ./helm/hugegraph \
+```bash {tab="New standalone installation + GraphRAG"}
+helm install hugegraph ./helm/hugegraph \
   -n hugegraph --create-namespace \
   -f helm/hugegraph/values-single.yaml \
   -f helm/hugegraph/values-rag.yaml \
   --wait --timeout 15m
 
 kubectl -n hugegraph port-forward svc/hugegraph-rag 8001:8001
+```
+
+For an existing release, review its current values (`helm get values hugegraph -n hugegraph -a`) and the RAG override before upgrading:
+
+```bash {tab="Enable RAG on an existing release"}
+helm upgrade hugegraph ./helm/hugegraph \
+  -n hugegraph --reuse-values \
+  -f helm/hugegraph/values-rag.yaml \
+  --wait --timeout 15m
 ```
 
 Open `http://127.0.0.1:8001/`. The only required RAG switch is `rag.enabled: true`, supplied by `values-rag.yaml`. The Chart automatically derives the same
@@ -113,6 +122,9 @@ rag:
       key: password
 ```
 
+- **Transport security**: The HTTP example is for development or testing only. Use HTTPS and valid TLS certificates when connecting to an external Server or
+  exposing services in production. Mount a trusted CA via Secret or ConfigMap and configure the RAG client to trust it; never send credentials over an untrusted
+  network using plain HTTP.
 - **Persistence**: RAG inherits `persistence.enabled` by default and uses a single replica with a `Recreate` strategy. Its PVC remains by default when RAG is
   disabled or the release is uninstalled. It contains saved credentials; restrict access to backups and volumes.
 - **Non-root and network policy**: The default UID/GID/fsGroup is `1000`, capabilities are dropped and no ServiceAccount token is mounted. In `strict` mode, the

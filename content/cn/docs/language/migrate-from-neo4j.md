@@ -40,7 +40,7 @@ weight: 4
 1. **盘点查询**：对照 [Cypher 兼容性说明](/cn/docs/language/cypher-compatibility/) 与
    [使用限制](/cn/docs/language/hugegraph-cypher/#使用限制)，梳理应用中的 Cypher 语句，
    确认直接可用、需改写为 Gremlin 或需调用 REST API 的部分。
-1. **先建 schema**：用 schema API 建好 VertexLabel/EdgeLabel/PropertyKey 和索引 ——
+1. **先建 schema**：创建标签前先选择顶点 ID 策略（见下方 [ID 映射细则](#建议的迁移路径)），再用 schema API 建好 VertexLabel/EdgeLabel/PropertyKey 和索引 ——
    HugeGraph 在写入前要求 schema 存在。
 1. **导入数据**：首选路径是 [Apache SeaTunnel](https://seatunnel.apache.org/download/) 的 `Neo4j` Source 与 `HugeGraph` Sink 直接迁移（无需中间文件导出）；小数据集可用 REST，基于文件的大批量导入仍可使用 [HugeGraph Loader](https://github.com/apache/hugegraph-toolchain/tree/master/hugegraph-loader)。HugeGraph 侧配置与示例见 [通过 SeaTunnel Sink 导入图数据](/cn/docs/quickstart/toolchain/import/hugegraph-seatunnel-connector/)。先导入顶点、后导入边，并在切换前用业务样本验证。
 1. **灰度切换**：Cypher 能表达的查询保持不动，暂不支持的改写为
@@ -50,7 +50,7 @@ weight: 4
 > [!DETAILS]- SeaTunnel 3.0.0 连接器能力与 ID 映射细则
 > [SeaTunnel 连接器文档](https://seatunnel.apache.org/docs/3.0.0/introduction/about/) 说明了可依赖的能力（具体行为请以实际安装的 SeaTunnel 版本为准）：
 > - [Neo4j Source](https://seatunnel.apache.org/docs/3.0.0/connectors/source/Neo4j/) 以显式字段 schema 读取 Cypher 查询结果，支持通过 `tables_configs` 的多表读取。
-> - [HugeGraph Sink](https://seatunnel.apache.org/docs/3.0.0/connectors/sink/HugeGraph/) 支持多映射 —— 顶点/边请使用推荐的 `mappings` 配置，并遵循其 schema 创建行为。注意该 Sink 默认值为 `batch_failure_fallback=true`、`max_insert_errors=500`（可能静默跳过失败行）；迁移场景建议显式设置 `batch_failure_fallback=false` 与 `max_insert_errors=0` 以快速失败。若确需允许跳过失败记录，请在正式切换前捕获并核对跳过行，并比对数据总条数。
+> - [HugeGraph Sink](https://seatunnel.apache.org/docs/3.0.0/connectors/sink/HugeGraph/) 支持多映射 —— 顶点/边请使用推荐的 `mappings` 配置，并遵循其 schema 创建行为。注意该 Sink 默认值为 `batch_failure_fallback=false`、`max_insert_errors=0`，用于快速失败。若确需允许跳过失败记录，请在正式切换前捕获并核对跳过行，并比对数据总条数。
 > - [HugeGraph Source](https://seatunnel.apache.org/docs/3.0.0/connectors/source/HugeGraph/) 支持 schema 自动发现与多标签并行读取，使 HugeGraph 的导出与迁移工作流成为可能。
 >
 > 将 Neo4j 属性映射为 HugeGraph PropertyKey，并在导入前先定好顶点 ID 策略。Sink 对除 `AUTOMATIC` 之外的每种顶点策略都要求 `idFields`，边映射还需要分别设置 `sourceConfig.idFields` 与 `targetConfig.idFields`，因此 Neo4j 查询必须返回承载 ID 的字段：

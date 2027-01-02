@@ -204,6 +204,13 @@
       "1.3": "cn/docs/clients/hugegraph-client/",
       "1.0": "cn/docs/clients/hugegraph-client/"
     },
+    "cn:clients/pd-api": {
+      "latest": "cn/docs/clients/pd-api/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
     "cn:clients/restful-api": {
       "latest": "cn/docs/clients/restful-api/",
       "1.7": "cn/docs/clients/restful-api/",
@@ -330,6 +337,13 @@
       "1.3": "cn/docs/clients/restful-api/variable/",
       "1.0": "cn/docs/clients/restful-api/variable/"
     },
+    "cn:clients/restful-api/vermeer": {
+      "latest": "cn/docs/clients/restful-api/vermeer/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
     "cn:clients/restful-api/vertex": {
       "latest": "cn/docs/clients/restful-api/vertex/",
       "1.7": "cn/docs/clients/restful-api/vertex/",
@@ -343,6 +357,13 @@
       "1.5": "cn/docs/clients/restful-api/vertexlabel/",
       "1.3": "cn/docs/clients/restful-api/vertexlabel/",
       "1.0": "cn/docs/clients/restful-api/vertexlabel/"
+    },
+    "cn:clients/store-api": {
+      "latest": "cn/docs/clients/store-api/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
     },
     "cn:config": {
       "latest": "cn/docs/config/",
@@ -540,8 +561,22 @@
       "1.3": null,
       "1.0": null
     },
+    "cn:guides/hstore-graphid-upgrade": {
+      "latest": "cn/docs/guides/hstore-graphid-upgrade/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
     "cn:guides/hugegraph-docker-cluster": {
       "latest": "cn/docs/guides/hugegraph-docker-cluster/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
+    "cn:guides/rocksdb-snapshot-recovery": {
+      "latest": "cn/docs/guides/rocksdb-snapshot-recovery/",
       "1.7": null,
       "1.5": null,
       "1.3": null,
@@ -564,6 +599,13 @@
     "cn:guides/toolchain-local-test": {
       "latest": null,
       "1.7": "cn/docs/guides/toolchain-local-test/",
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
+    "cn:guides/upgrade": {
+      "latest": "cn/docs/guides/upgrade/",
+      "1.7": null,
       "1.5": null,
       "1.3": null,
       "1.0": null
@@ -750,6 +792,27 @@
       "1.3": null,
       "1.0": null
     },
+    "cn:quickstart/computing/olap-algorithms": {
+      "latest": "cn/docs/quickstart/computing/olap-algorithms/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
+    "cn:quickstart/computing/olap-upgrade": {
+      "latest": "cn/docs/quickstart/computing/olap-upgrade/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
+    "cn:quickstart/computing/vermeer-operations": {
+      "latest": "cn/docs/quickstart/computing/vermeer-operations/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
     "cn:quickstart/hugegraph": {
       "latest": "cn/docs/quickstart/hugegraph/",
       "1.7": "cn/docs/quickstart/hugegraph/",
@@ -799,6 +862,13 @@
       "1.3": null,
       "1.0": null
     },
+    "cn:quickstart/hugegraph-ai/ontogeny": {
+      "latest": "cn/docs/quickstart/hugegraph-ai/ontogeny/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
     "cn:quickstart/hugegraph-ai/quick_start": {
       "latest": "cn/docs/quickstart/hugegraph-ai/quick_start/",
       "1.7": "cn/docs/quickstart/hugegraph-ai/quick_start/",
@@ -829,6 +899,13 @@
     },
     "cn:quickstart/hugegraph/hugegraph-helm-operations": {
       "latest": "cn/docs/quickstart/hugegraph/hugegraph-helm-operations/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
+    "cn:quickstart/hugegraph/hugegraph-helm-rag": {
+      "latest": "cn/docs/quickstart/hugegraph/hugegraph-helm-rag/",
       "1.7": null,
       "1.5": null,
       "1.3": null,
@@ -906,6 +983,20 @@
     },
     "cn:quickstart/toolchain/import": {
       "latest": "cn/docs/quickstart/toolchain/import/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
+    "cn:quickstart/toolchain/import/hugegraph-flink-cdc": {
+      "latest": "cn/docs/quickstart/toolchain/import/hugegraph-flink-cdc/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
+    "cn:quickstart/toolchain/import/hugegraph-loader-recovery": {
+      "latest": "cn/docs/quickstart/toolchain/import/hugegraph-loader-recovery/",
       "1.7": null,
       "1.5": null,
       "1.3": null,
@@ -1051,6 +1142,13 @@
       "1.3": "docs/clients/hugegraph-client/",
       "1.0": "docs/clients/hugegraph-client/"
     },
+    "en:clients/pd-api": {
+      "latest": "docs/clients/pd-api/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
     "en:clients/restful-api": {
       "latest": "docs/clients/restful-api/",
       "1.7": "docs/clients/restful-api/",
@@ -1177,6 +1275,13 @@
       "1.3": "docs/clients/restful-api/variable/",
       "1.0": "docs/clients/restful-api/variable/"
     },
+    "en:clients/restful-api/vermeer": {
+      "latest": "docs/clients/restful-api/vermeer/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
     "en:clients/restful-api/vertex": {
       "latest": "docs/clients/restful-api/vertex/",
       "1.7": "docs/clients/restful-api/vertex/",
@@ -1190,6 +1295,13 @@
       "1.5": "docs/clients/restful-api/vertexlabel/",
       "1.3": "docs/clients/restful-api/vertexlabel/",
       "1.0": "docs/clients/restful-api/vertexlabel/"
+    },
+    "en:clients/store-api": {
+      "latest": "docs/clients/store-api/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
     },
     "en:config": {
       "latest": "docs/config/",
@@ -1387,8 +1499,22 @@
       "1.3": null,
       "1.0": null
     },
+    "en:guides/hstore-graphid-upgrade": {
+      "latest": "docs/guides/hstore-graphid-upgrade/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
     "en:guides/hugegraph-docker-cluster": {
       "latest": "docs/guides/hugegraph-docker-cluster/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
+    "en:guides/rocksdb-snapshot-recovery": {
+      "latest": "docs/guides/rocksdb-snapshot-recovery/",
       "1.7": null,
       "1.5": null,
       "1.3": null,
@@ -1411,6 +1537,13 @@
     "en:guides/toolchain-local-test": {
       "latest": null,
       "1.7": "docs/guides/toolchain-local-test/",
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
+    "en:guides/upgrade": {
+      "latest": "docs/guides/upgrade/",
+      "1.7": null,
       "1.5": null,
       "1.3": null,
       "1.0": null
@@ -1597,6 +1730,27 @@
       "1.3": null,
       "1.0": null
     },
+    "en:quickstart/computing/olap-algorithms": {
+      "latest": "docs/quickstart/computing/olap-algorithms/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
+    "en:quickstart/computing/olap-upgrade": {
+      "latest": "docs/quickstart/computing/olap-upgrade/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
+    "en:quickstart/computing/vermeer-operations": {
+      "latest": "docs/quickstart/computing/vermeer-operations/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
     "en:quickstart/hugegraph": {
       "latest": "docs/quickstart/hugegraph/",
       "1.7": "docs/quickstart/hugegraph/",
@@ -1646,6 +1800,13 @@
       "1.3": null,
       "1.0": null
     },
+    "en:quickstart/hugegraph-ai/ontogeny": {
+      "latest": "docs/quickstart/hugegraph-ai/ontogeny/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
     "en:quickstart/hugegraph-ai/quick_start": {
       "latest": "docs/quickstart/hugegraph-ai/quick_start/",
       "1.7": "docs/quickstart/hugegraph-ai/quick_start/",
@@ -1676,6 +1837,13 @@
     },
     "en:quickstart/hugegraph/hugegraph-helm-operations": {
       "latest": "docs/quickstart/hugegraph/hugegraph-helm-operations/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
+    "en:quickstart/hugegraph/hugegraph-helm-rag": {
+      "latest": "docs/quickstart/hugegraph/hugegraph-helm-rag/",
       "1.7": null,
       "1.5": null,
       "1.3": null,
@@ -1753,6 +1921,20 @@
     },
     "en:quickstart/toolchain/import": {
       "latest": "docs/quickstart/toolchain/import/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
+    "en:quickstart/toolchain/import/hugegraph-flink-cdc": {
+      "latest": "docs/quickstart/toolchain/import/hugegraph-flink-cdc/",
+      "1.7": null,
+      "1.5": null,
+      "1.3": null,
+      "1.0": null
+    },
+    "en:quickstart/toolchain/import/hugegraph-loader-recovery": {
+      "latest": "docs/quickstart/toolchain/import/hugegraph-loader-recovery/",
       "1.7": null,
       "1.5": null,
       "1.3": null,

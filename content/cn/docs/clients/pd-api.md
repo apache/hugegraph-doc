@@ -43,10 +43,10 @@ HugeGraph PD（Placement Driver）是分布式 HugeGraph 集群的控制面，�
 
 | 消息类型 | 关键字段与枚举 |
 | --- | --- |
-| **`Partition`** | `id`、`graph_name`、`start_key`、`end_key`、`shards`、`state`（`PState_None` / `PState_Normal` / `PState_Splitting` / `PState_Offline`）、`version` |
+| **`Partition`** | `id`、`graph_name`、`start_key`、`end_key`、`version`、`state`（`PState_None` / `PState_Normal` / `PState_Warn` / `PState_Offline` / `PState_Fault`）、`message` |
 | **`Shard`** | `store_id`、`role`（`None` / `Leader` / `Follower` / `Learner`） |
 | **`Store`** | `id`、`address`（gRPC）、`raft_address`、`state`、`labels`、`stats`、`last_heartbeat`、`version` |
-| **`Graph`** | `graph_name`、`partition_count`、`state`（`Graph_Normal` / `Graph_Deleting`） |
+| **`Graph`** | `graph_name`、`partition_count`、`state`（`PartitionState`，取值同 `Partition`）、`message`、`graph_state`（`GraphState`） |
 {.wide .expand}
 
 ### Store 状态机与安全下线（`Exiting` → `Tombstone`）

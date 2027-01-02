@@ -18,7 +18,7 @@ description: "Vermeer 与 HugeGraph Computer 内置图算法总览、图假设�
 | 分类 | 算法名（源码文件） | 说明 / 关键约束 |
 | --- | --- | --- |
 | **中心性** | `pagerank`（`pagerank.go`） | 全局节点重要性排序 |
-| **中心性** | `personalized_pagerank`（`personalized_pagerank.go`） | 围绕源顶点的个性化 PageRank |
+| **中心性** | `ppr`（`personalized_pagerank.go`） | 围绕源顶点的个性化 PageRank |
 | **中心性** | `degree`（`degree.go`） | 顶点度统计 |
 | **中心性** | `betweenness_centrality`（`betweenness_centrality.go`） | 介数中心性（无权图语义） |
 | **中心性** | `closeness_centrality`（`closeness_centrality.go`） | 接近中心性 |

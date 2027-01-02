@@ -903,7 +903,7 @@ POST http://localhost:6688/tasks/create
 ### 3.17 Cycle Detection
 
 `cycle_detection` detects cycles in a graph and supports `boolean`, `all`, and `limit` modes. In 1.8.0 and later, the value type written back to HugeGraph is **`INT`** in
-`boolean` mode and **`STRING`** in the other modes. See the [1.8.0 migration notes](/docs/changelog/hugegraph-1.8.0-release-notes/).
+`boolean` mode and **`TEXT`** in the other modes. See the [1.8.0 migration notes](/docs/changelog/hugegraph-1.8.0-release-notes/).
 
 ## 4. Cluster Monitoring and Telemetry
 

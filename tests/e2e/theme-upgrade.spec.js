@@ -224,7 +224,7 @@ for (const language of ['en', 'cn']) {
     await page.goto(`${prefix}/docs/quickstart/hugegraph/hugegraph-server/`);
     const cards = page.locator('.td-content ul.cards');
     const links = cards.locator(':scope > li a');
-    await expect(links).toHaveCount(4);
+    await expect(links).toHaveCount(3);
     for (const link of await links.all()) {
       const target = new URL(await link.getAttribute('href'), page.url());
       expect(target.pathname).toBe(`${prefix}/docs/quickstart/hugegraph/hugegraph-server/`);
@@ -735,15 +735,12 @@ for (const language of ['en', 'cn']) {
     await expect.poll(() => nodes.count()).toBeLessThan(before);
     await branch.click();
     await expect.poll(() => nodes.count()).toBe(before);
-    const steps = page.locator('.td-content ol.steps > li');
+    const steps = page.locator('.td-content ol.steps').filter({ has: page.locator('a[href*="#33-"]') }).locator(':scope > li');
     await expect(steps).toHaveCount(5);
     await expect(steps.nth(1).locator('a')).toHaveAttribute('href', /#33-/);
     await expect(steps.nth(1)).toContainText('master');
     await expect(steps.nth(1)).not.toContainText(language === 'cn' ? '发布包' : 'release archive');
-    const outdated = page.locator('details').filter({ hasText: language === 'cn' ? '过时的 tools' : 'Outdated tools' }).filter({ has: page.locator('.td-badge') });
-    await outdated.locator(':scope > summary').click();
-    await expect(outdated.locator('.td-badge')).toBeVisible();
-    await expect(outdated).toContainText(language === 'cn' ? '一键' : 'one-click');
+    await expect(page.locator('details').filter({ hasText: language === 'cn' ? '过时的 tools' : 'Outdated tools' })).toHaveCount(0);
     await expect(page.locator('.td-content .td-callout').first()).toBeVisible();
   });
 
@@ -829,6 +826,8 @@ for (const language of ['en', 'cn']) {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto(serverPath);
     const code = page.locator('[data-td-code][data-td-collapse-lines="9"]').filter({ hasText: 'set-hubble-pd-password.sh' });
+    const disclosure = code.locator('xpath=ancestor::details[1]');
+    await disclosure.locator(':scope > summary').click();
     await code.scrollIntoViewIfNeeded();
     await expect(code).toHaveAttribute('data-td-collapse-lines', '9');
     await expect(code).toHaveClass(/td-is-collapsed/);

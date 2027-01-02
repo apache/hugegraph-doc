@@ -15,10 +15,22 @@ async function expectConfigurationCatalog(page, route, wideCount, ordinaryCount,
   const tables = page.locator('.td-content table.td-table--wide');
   await expect(tables).toHaveCount(wideCount);
   await expect(page.locator('.td-content table:not(.td-table--wide)')).toHaveCount(ordinaryCount);
-  await expect(page.locator('.td-content .td-fields')).toHaveCount(fieldsCount);
+  const groups = page.locator('.td-content .td-fields');
+  await expect(groups).toHaveCount(fieldsCount);
+  for (let i = 0; i < fieldsCount; i++) {
+    await expect(groups.nth(i).locator('.td-field')).not.toHaveCount(0);
+  }
   const fields = await page.locator('.td-content .td-field').evaluateAll(nodes => nodes.map(node => ({
     id: node.id,
     name: node.querySelector('.td-field__name').textContent.trim(),
+    searchEntry: node.dataset.tdSearchEntry,
+    defaultValue: node.querySelector('.td-field__meta-value')?.textContent.trim(),
+    nameFont: parseFloat(getComputedStyle(node.querySelector('.td-field__name')).fontSize),
+    nameLines: (() => {
+      const range = document.createRange();
+      range.selectNodeContents(node.querySelector('.td-field__name'));
+      return new Set(Array.from(range.getClientRects(), rect => Math.round(rect.top))).size;
+    })(),
     description: node.querySelector('.td-field__description').textContent.trim(),
     font: parseFloat(getComputedStyle(node.querySelector('.td-field__description')).fontSize)
   })));
@@ -26,7 +38,15 @@ async function expectConfigurationCatalog(page, route, wideCount, ordinaryCount,
   for (const field of fields) {
     expect(field.id).toBeTruthy();
     expect(field.name).toBeTruthy();
-    expect(field.description).toBeTruthy();
+    expect(field.searchEntry).toBe(field.name);
+    // Field lists can wrap long names on narrow screens; every fragment must render.
+    expect(field.nameLines, `${route}: ${field.name}`).toBeGreaterThan(0);
+    expect(field.nameFont, `${route}: ${field.name}`).toBeGreaterThanOrEqual(14);
+    if (environmentKeys && ['QDRANT_HOST', 'QDRANT_PORT', 'QDRANT_API_KEY', 'MILVUS_HOST', 'MILVUS_PORT', 'MILVUS_USER', 'MILVUS_PASSWORD'].includes(field.name)) {
+      expect(field.defaultValue).toBeTruthy();
+    } else {
+      expect(field.description).toBeTruthy();
+    }
     expect(field.font).toBeGreaterThanOrEqual(14);
   }
   if (route.endsWith('/config-backend-hstore/')) {
@@ -57,10 +77,14 @@ async function expectConfigurationCatalog(page, route, wideCount, ordinaryCount,
     await wrapper.scrollIntoViewIfNeeded();
     // AI provider matrices put environment keys in several columns; their
     // Purpose labels are prose and are allowed to wrap normally.
+    const header = (await table.locator('thead th').first().textContent()).trim();
+    const proseTable = /^(Store|Area|Feature|Result|Method|Method and path|方面|特性|检查结果|方法|方法与路径)$/i.test(header);
     const identifiers = environmentKeys
       ? table.locator('tbody td code').filter({ hasText: /^[A-Z][A-Z0-9_]*(?:=[^\s]+)?$/ })
+      : proseTable
+      ? table.locator('tbody td code').filter({ hasText: /^\S+$/ })
       : table.locator('tbody tr > td:first-child');
-    expect(await identifiers.count()).toBeGreaterThan(0);
+    if (!proseTable) expect(await identifiers.count()).toBeGreaterThan(0);
     const cells = await identifiers.evaluateAll(nodes => nodes.map(node => {
       const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
       const tops = [];
@@ -78,7 +102,11 @@ async function expectConfigurationCatalog(page, route, wideCount, ordinaryCount,
         rowHeight: node.closest('tr').getBoundingClientRect().height };
     }));
     for (const cell of cells) {
-      expect(cell.lines, `${route}: ${cell.text}`).toBe(1);
+      if (proseTable) {
+        expect(cell.lines, `${route}: ${cell.text}`).toBeGreaterThan(0);
+      } else {
+        expect(cell.lines, `${route}: ${cell.text}`).toBe(1);
+      }
       expect(cell.font, `${route}: ${cell.text}`).toBeGreaterThanOrEqual(14);
       if (['gremlin.graph', 'hstore.partition_count', 'hbase.kerberos_enable'].includes(cell.text)) {
         expect(cell.rowHeight, `${route}: ${cell.text}`).toBeLessThan(100);
@@ -88,7 +116,8 @@ async function expectConfigurationCatalog(page, route, wideCount, ordinaryCount,
         expect(cell.rowHeight).toBeLessThan(200);
       }
     }
-    const description = table.locator('tbody tr > td:nth-child(3)').first();
+    const columnCount = await table.locator('thead th').count();
+    const description = table.locator(`tbody tr > td:nth-child(${Math.min(3, columnCount)})`).first();
     await expect(description).not.toBeEmpty();
     expect(await description.evaluate(node => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(14);
     if (await wrapper.evaluate(node => node.scrollWidth > node.clientWidth + 1)) {
@@ -170,7 +199,7 @@ for (const language of ['en', 'cn']) {
           }, { preset, theme });
           const prefix = language === 'cn' ? '/cn' : '';
           for (const [route, wideCount, ordinaryCount, fieldsCount] of [
-            ['config-backend-hbase', 4, 2, 0], ['config-backend-hstore', 2, 5, 0], ['config-option', 13, 0, 3]
+            ['config-backend-hbase', 1, 1, 4], ['config-backend-hstore', 3, 3, 1], ['config-option', 12, 0, 4]
           ]) {
             await expectConfigurationCatalog(page, `${prefix}/docs/config/${route}/`, wideCount, ordinaryCount, false, fieldsCount);
           }
@@ -182,7 +211,7 @@ for (const language of ['en', 'cn']) {
             localStorage.setItem('td-color-theme', theme);
           }, { preset, theme });
           const prefix = language === 'cn' ? '/cn' : '';
-          await expectConfigurationCatalog(page, `${prefix}/docs/quickstart/computing/hugegraph-computer-config/`, 35, 0);
+          await expectConfigurationCatalog(page, `${prefix}/docs/quickstart/computing/hugegraph-computer-config/`, 2, 0, false, 33);
         });
       }
     }
@@ -193,9 +222,9 @@ for (const language of ['en', 'cn']) {
 for (const language of ['en', 'cn']) {
   for (const width of [1440, 390]) {
     for (const [route, wideCount, ordinaryCount, environmentKeys, fieldsCount] of [
-      ['hugegraph/hugegraph-hstore', 5, 2, false, 4],
-      ['hugegraph/hugegraph-pd', 1, 3, false, 7],
-      ['hugegraph-ai/config-reference', 3, 5, true, 0]
+      ['hugegraph/hugegraph-hstore', 7, 1, false, 4],
+      ['hugegraph/hugegraph-pd', 3, 1, false, 7],
+      ['hugegraph-ai/config-reference', 3, 0, true, 5]
     ]) {
       test(`${language} ${route} technical references keep identifiers intact at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 1000 });

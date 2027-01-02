@@ -4,11 +4,11 @@ const { test, expect } = require('./artifact-test');
 // including catalogues whose current URL differs from their archived predecessor.
 const catalogues = [
   ['clients/restful-api/graphspace', 2, [['internal_algorithm_image_url', 2]]],
-  ['quickstart/toolchain/hugegraph-tools', 1, ['HUGEGRAPH_TRUST_STORE_PASSWORD']],
-  ['quickstart/toolchain/visualization/hugegraph-hubble-hstore', 2, ['operations.store.allowed_targets', 'Leader/Follower']],
+  ['quickstart/toolchain/hugegraph-tools', 7, ['HUGEGRAPH_TRUST_STORE_PASSWORD']],
+  ['quickstart/toolchain/visualization/hugegraph-hubble-hstore', 1, ['operations.store.allowed_targets', 'Leader/Follower']],
   ['guides/hugegraph-docker-cluster', 5, ['HG_PD_INITIAL_STORE_COUNT', 'HG_STORE_RAFT_ADDRESS',
     'HG_SERVER_REQUIRE_AUTH_TOKEN_SECRET', 'HUGEGRAPH_AUTH_TOKEN_SECRET', '/hugegraph-server/logs']],
-  ['quickstart/toolchain/import/hugegraph-seatunnel-connector', 1, ['env.sink.flush.interval']],
+  ['quickstart/toolchain/import/hugegraph-seatunnel-connector', 0, ['env.sink.flush.interval']],
   ['quickstart/hugegraph-ai/hugegraph-ml', 4, ['convert_graph_with_edge_feat(', 'import_graph_from_dgl_with_edge_feat',
     'hetero_sample_embed_gatne.py', 'correct_and_smooth_example.py']],
   ['quickstart/toolchain/hugegraph-loader', 1, ['--single-insert-threads']]
@@ -31,9 +31,9 @@ for (const language of ['en', 'cn']) {
           const [identifier, expectedTables] = Array.isArray(entry) ? entry : [entry, 1];
           // Bind every technical table to its content, so swapping an opt-in
           // with an ordinary table cannot pass through a matching page total.
-          const matchingTables = tables.filter({ hasText: identifier });
+          const matchingTables = page.locator('.td-content table.td-table--wide, .td-content .td-field').filter({ hasText: identifier });
           await expect(matchingTables, identifier).toHaveCount(expectedTables);
-          const cells = matchingTables.locator('tbody td').filter({ hasText: identifier });
+          const cells = matchingTables.locator('tbody td, .td-field__name, .td-field__description').filter({ hasText: identifier });
           expect(await cells.count(), identifier).toBeGreaterThan(0);
           const measurements = await cells.evaluateAll((nodes, identifier) => nodes.flatMap(node => {
             const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);

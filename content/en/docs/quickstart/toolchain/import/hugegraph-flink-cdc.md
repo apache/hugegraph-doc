@@ -8,6 +8,8 @@ description: "HugeGraph CDC synchronization with Flink 2.2.1 and MySQL CDC 3.6.0
 HugeGraph Loader's Flink CDC integration targets **Flink 2.2.1** and **MySQL CDC 3.6.0-2.2**. The submitting JVM, JobManager and TaskManager must all run **Java
 17**.
 
+![MySQL changes pass through one source and sink per mapping. A changed identity stops the update.](/images/docs/diagrams/flink-cdc-flow.gif)
+
 > [!WARNING]
 > **Validation scope**: CI has verified vertex CDC with real MySQL and Flink for snapshots, inserts, updates, deletes, `NULL`, primary-key change rejection,
 > TaskManager restart, savepoint replay and rebuilding a new database. Edge CDC, more complex mappings and production cluster deployment require separate

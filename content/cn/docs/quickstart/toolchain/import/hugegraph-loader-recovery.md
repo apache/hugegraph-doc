@@ -7,6 +7,8 @@ description: "HugeGraph Loader 的本地文件断点续传（--incremental-mode�
 
 本指南说明 HugeGraph Loader 在任务中断、局部失败或写请求结果未知时的安全恢复与重放流程（基于 `apache/hugegraph-toolchain` 最新 `master` 实现）。
 
+![从断点恢复本地导入、重放失败行，或核实结果未知的 SUM 写入并重建未写入的记录](/images/docs/diagrams/loader-recovery-flow.gif)
+
 > [!NOTE]
 > 基础映射配置与常规导入用法请参阅 [HugeGraph Loader 指南](/cn/docs/quickstart/toolchain/hugegraph-loader/)。
 

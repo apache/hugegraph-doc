@@ -7,6 +7,8 @@ description: "Resume local HugeGraph Loader imports, replay failed rows, and rec
 
 This guide covers recovery and replay when HugeGraph Loader jobs are interrupted, partially fail, or have an unknown write outcome. It describes the current `apache/hugegraph-toolchain` `master` implementation.
 
+![Resume a local import, replay failed rows or verify uncertain SUM writes before reconstructing missing rows](/images/docs/diagrams/loader-recovery-flow.gif)
+
 > [!NOTE]
 > See the [Loader guide](/docs/quickstart/toolchain/hugegraph-loader/) for mapping configuration and normal imports.
 

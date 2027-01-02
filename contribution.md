@@ -6,7 +6,9 @@ For the short workflow, start with [README.md](./README.md). This file records t
 
 - [ ] Build the site with the strict production command and keep the complete exit status.
 - [ ] Update both `content/en/` and `content/cn/` when the change applies to both languages.
-- [ ] Include before/after screenshots for visual or navigation changes.
+- [ ] For visual, layout, navigation, theme, component or runtime changes, include a compact Unicode flow
+  and before/after screenshots with alt text, or use a short GIF in place of screenshots when motion helps.
+  For text-only edits and typos, a short before/after example is enough.
 - [ ] Preserve public English routes under `/docs/...` and Chinese routes under `/cn/docs/...`.
 - [ ] Link the related issue when one exists.
 

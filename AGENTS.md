@@ -78,7 +78,10 @@ upgrade or deployment workflow. Use `go.mod` / `go.sum` for the theme and
 Use [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md), [contribution.md](contribution.md) and the canonical
 [PR writing guide](https://github.com/apache/hugegraph/blob/master/docs/CONTRIBUTING.md#write-the-pr-description).
 
-- Text-only doc updates and typos do not need an image: summarize the before/after text or route change concisely, note EN/CN alignment, and report the checks
-  run (and what remains untested).
-- For visual, layout, navigation, theme, component or runtime changes, include before/after screenshots (or a short looping GIF for interactions) with
-  descriptive alt text, and verify that both the description and images load and match the latest diff before requesting review.
+- Explain the reader’s problem, the decision and its trade-off. Report checks and gaps.
+  End with one line for **Impact** and **Languages**, covering affected routes and EN/CN alignment.
+- For text-only changes and typos, a short before/after example is enough. Images and diagrams are optional.
+- For visual, layout, navigation, theme, component or runtime changes, put before/after screenshots
+  with descriptive alt text near the start of **Main Changes**. Prefer a GIF when motion clarifies an interaction.
+  Show the outcome in frame one and keep it visible or label intermediate states.
+  Include a compact Unicode flow in a fenced text block. Check both visuals against the latest diff.

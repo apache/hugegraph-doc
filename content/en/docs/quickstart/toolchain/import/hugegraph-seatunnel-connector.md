@@ -8,8 +8,9 @@ aliases:
 
 SeaTunnel connects data sources such as databases and Kafka to HugeGraph. The connector has two parts: **Source reads data and Sink writes data**<sup>[1][2]</sup>, with SeaTunnel transform components available between them. To export or migrate data from HugeGraph, see the [SeaTunnel Source export and migration guide](/docs/quickstart/toolchain/export-migration/hugegraph-seatunnel-source/).
 
+> [!NOTE]
 > **Version requirement: This guide targets SeaTunnel [3.0+](https://seatunnel.apache.org/download/).**
-> All examples use the `mappings` configuration available in SeaTunnel 3.0+.
+> All examples use the `mappings` configuration available in SeaTunnel 3.0+. Verify SeaTunnel features, Java requirements, engine support, and connector delivery against the documentation for your installed Apache SeaTunnel distribution.
 
 With HugeGraph Helm, you can directly [enable the built-in SeaTunnel engine](/docs/quickstart/hugegraph/hugegraph-helm/#6-start-seatunnel).
 That path includes the pre-configured connector, runtime environment, and same-release credential references.
@@ -31,15 +32,15 @@ Click a diagram to view the original size.
 | --- | --- | --- | --- |
 | Task coverage | ✅ Direct graph imports | ✅ Backup, restore, and export | ✅ Import, export, and migration with composable Source, Transform, and Sink stages |
 | Job configuration | JSON mapping file describing the source, vertices, and edges | Command-line options and operations | [HOCON job file](https://seatunnel.apache.org/docs/introduction/concepts/config/)<sup>[3]</sup> combining Source, Transform, and Sink |
-| Default deployment | ✅ Standalone CLI; ⚠️ Spark Loader can extend it | ✅ Standalone CLI | ✅ Standalone; ✅ distributed |
-| Execution engine | ⚠️ Mainly CLI; Spark Loader is a separate extension | ❌ Does not provide a Spark/Flink execution engine | ✅ HugeGraph Source and Sink support Zeta, Spark, and Flink<sup>[1][2][7][8][9][10]</sup> |
+| Default deployment | ✅ Standalone CLI; ⚠️ optional Spark Loader / Flink CDC integration | ✅ Standalone CLI | ✅ Standalone; ✅ distributed |
+| Execution engine | ⚠️ Mainly CLI; Spark Loader and Flink CDC integrations are also available (current mainline Flink CDC targets Flink 2.2.1, MySQL CDC 3.6.0-2.2, and Java 17; bounded CI does not imply production readiness or end-to-end edge-write guarantees) | ❌ Does not provide a Spark/Flink execution engine | ✅ HugeGraph Source and Sink support Zeta, Spark, and Flink<sup>[1][2][7][8][9][10]</sup> |
 | Frontend and observability | ❌ No built-in frontend; inspect CLI logs | ❌ No built-in frontend; inspect CLI logs | ✅ Built-in Web UI job panel for task status and runtime information |
 | Input and output | ⚠️ Focused on graph imports and common files, JDBC, Kafka, and similar sources | ⚠️ Focused on graph data and backup files in common storage | ✅ Dozens of connectors, including JDBC, Kafka, and SQL-CDC |
 | Scheduling and resource management | ❌ No unified cross-task scheduling or resource allocation | ❌ No unified cross-task scheduling or resource allocation | ⚠️ Can integrate with DolphinScheduler for scheduling and task management |
 | Simplicity | ✅ Focused and simple; a future binary CLI will make quick use easier | ✅ Direct commands for standalone operations | ⚠️ More runtime components, suited to long-lived data pipelines |
 | High-throughput import | ✅ Supports bypass-server and other optimizations; measured peaks can reach 1-2 million records/s with specific backends and hardware, so benchmark the actual setup | ⚠️ Focuses on backup and export rather than bulk-import throughput | ✅ Scales throughput through parallelism, distributed engines, and connectors |
 
-SeaTunnel covers Loader's graph-import and Tools' export and migration scenarios in one expandable pipeline, and it also supports SQL-CDC and dozens of input and output types. Loader and Tools normally run on one machine, while SeaTunnel supports both standalone and distributed deployments and scales with data and task volume. Tools' `schedule-backup` can create a crontab entry, but it does not provide unified workflow orchestration and resource management.
+SeaTunnel covers Loader's graph-import and Tools' export and migration scenarios in one expandable pipeline, and it also supports SQL-CDC and dozens of input and output types. Loader defaults to a standalone CLI and also offers Spark Loader and [Flink CDC integration](https://github.com/apache/hugegraph-toolchain/blob/master/hugegraph-loader/docs/flink-cdc-java17.md); Tools defaults to standalone. SeaTunnel supports both standalone and distributed deployments and scales with data and task volume. Tools' `schedule-backup` can create a crontab entry, but it does not provide unified workflow orchestration and resource management.
 
 > **Existing Spark/Flink daily jobs**
 >
@@ -51,32 +52,39 @@ Loader and Tools are focused, direct, and quick to start. Use Loader for a direc
 
 ### 2.1 Get SeaTunnel 3.0+
 
-Use JDK 11 and set `JAVA_HOME`; the official [deployment guide](https://seatunnel.apache.org/docs/getting-started/locally/deployment/)
-lists Java 8 and 11 as prerequisites. Choose a 3.0+ binary distribution from the
-[official release page](https://seatunnel.apache.org/download/)<sup>[4]</sup> and verify its checksum or signature using the files linked there.
-The commands below use 3.0.0 as an example; set `SEATUNNEL_VERSION` to the release you downloaded.
+1. **Download and extract SeaTunnel 3.0+**:
 
-```bash
-export SEATUNNEL_VERSION=3.0.0
-tar -xzf "apache-seatunnel-${SEATUNNEL_VERSION}-bin.tar.gz"
-cd "apache-seatunnel-${SEATUNNEL_VERSION}"
-```
+   Use JDK 11 and set `JAVA_HOME`; the official [deployment guide](https://seatunnel.apache.org/docs/getting-started/locally/deployment/)
+   lists Java 8 and 11 as prerequisites. Choose a 3.0+ binary distribution from the
+   [official release page](https://seatunnel.apache.org/download/)<sup>[4]</sup> and verify its checksum or signature using the files linked there.
+   The commands below use 3.0.0 as an example; set `SEATUNNEL_VERSION` to the release you downloaded.
 
-The binary distribution does not include connector plugins. In `config/plugin_config`, select the connectors needed by the examples:
+   ```bash
+   export SEATUNNEL_VERSION=3.0.0
+   tar -xzf "apache-seatunnel-${SEATUNNEL_VERSION}-bin.tar.gz"
+   cd "apache-seatunnel-${SEATUNNEL_VERSION}"
+   ```
 
-```text
---seatunnel-connectors--
-connector-hugegraph
-connector-jdbc
-connector-kafka
---end--
-```
+2. **Configure the required connector plugins**:
 
-Install the matching released plugins using the upstream plugin installation instructions<sup>[5]</sup>:
+   The binary distribution does not include connector plugins. In `config/plugin_config`, select the connectors needed by the examples:
 
-```bash
-sh bin/install-plugin.sh "${SEATUNNEL_VERSION}"
-```
+   ```text
+   --seatunnel-connectors--
+   connector-hugegraph
+   connector-jdbc
+   connector-kafka
+   --end--
+   ```
+
+3. **Install matching plugins and prepare the driver**:
+
+   Install the matching released plugins using the [upstream plugin installation instructions](https://seatunnel.apache.org/docs/getting-started/locally/deployment/#download-the-connector-plugins)<sup>[5]</sup>:
+
+   ```bash
+   sh bin/install-plugin.sh "${SEATUNNEL_VERSION}"
+   ```
+{.steps}
 
 Run the remaining commands from this installation directory and keep the engine and connector plugins at the same version.
 This guide uses the bundled **Zeta engine in local mode**<sup>[6][7]</sup>. Check that `connectors/` contains HugeGraph, JDBC, and Kafka
@@ -176,56 +184,53 @@ CREATE TABLE knows (
 INSERT INTO knows VALUES ('marko', 'vadas', 2010);
 ```
 
-<details>
-<summary>Expand the configuration and save it as config/sql2graph-knows.conf</summary>
-
-```hocon
-env {
-  job.mode = "BATCH"
-}
-
-source {
-  Jdbc {
-    url = "jdbc:mysql://mysql:3306/demo?useSSL=false&serverTimezone=UTC"
-    driver = "com.mysql.cj.jdbc.Driver"
-    username = "seatunnel"
-    password = "change_me"
-    query = "SELECT source_name, target_name, since FROM knows ORDER BY source_name, target_name"
-  }
-}
-
-sink {
-  HugeGraph {
-    host = "hugegraph"
-    port = 8080
-    graph_name = "hugegraph"
-    graph_space = "DEFAULT"
-    batch_failure_fallback = false
-    check_vertex = true
-    mappings = [
-      {
-        type = "EDGE"
-        label = "knows"
-        sourceConfig = {
-          label = "person"
-          idFields = ["source_name"]
-        }
-        targetConfig = {
-          label = "person"
-          idFields = ["target_name"]
-        }
-        fieldMapping = {
-          source_name = "name"
-          target_name = "name"
-        }
-        properties = ["since"]
-      }
-    ]
-  }
-}
-```
-
-</details>
+> [!DETAILS]- Expand the configuration and save it as `config/sql2graph-knows.conf`
+>
+> ```hocon
+> env {
+>   job.mode = "BATCH"
+> }
+>
+> source {
+>   Jdbc {
+>     url = "jdbc:mysql://mysql:3306/demo?useSSL=false&serverTimezone=UTC"
+>     driver = "com.mysql.cj.jdbc.Driver"
+>     username = "seatunnel"
+>     password = "change_me"
+>     query = "SELECT source_name, target_name, since FROM knows ORDER BY source_name, target_name"
+>   }
+> }
+>
+> sink {
+>   HugeGraph {
+>     host = "hugegraph"
+>     port = 8080
+>     graph_name = "hugegraph"
+>     graph_space = "DEFAULT"
+>     batch_failure_fallback = false
+>     check_vertex = true
+>     mappings = [
+>       {
+>         type = "EDGE"
+>         label = "knows"
+>         sourceConfig = {
+>           label = "person"
+>           idFields = ["source_name"]
+>         }
+>         targetConfig = {
+>           label = "person"
+>           idFields = ["target_name"]
+>         }
+>         fieldMapping = {
+>           source_name = "name"
+>           target_name = "name"
+>         }
+>         properties = ["since"]
+>       }
+>     ]
+>   }
+> }
+> ```
 
 After the vertex job succeeds, run the edge job:
 
@@ -253,48 +258,50 @@ Kafka is useful for a continuous stream of events. Create the `user-events` topi
 
 Save the following as `config/kafka2graph.conf`:
 
-```hocon
-env {
-  job.mode = "STREAMING"
-  checkpoint.interval = 10000
-  sink.flush.interval = 5000
-}
-
-source {
-  Kafka {
-    bootstrap.servers = "kafka:9092"
-    topic = "user-events"
-    consumer.group = "hugegraph-import"
-    start_mode = "earliest"
-    format = "json"
-    schema = {
-      fields = {
-        name = "string"
-        age = "int"
-      }
-    }
-  }
-}
-
-sink {
-  HugeGraph {
-    host = "hugegraph"
-    port = 8080
-    graph_name = "hugegraph"
-    graph_space = "DEFAULT"
-    batch_failure_fallback = false
-    mappings = [
-      {
-        type = "VERTEX"
-        label = "person"
-        idStrategy = "PRIMARY_KEY"
-        idFields = ["name"]
-        properties = ["name", "age"]
-      }
-    ]
-  }
-}
-```
+> [!DETAILS]- Kafka configuration
+>
+> ```hocon
+> env {
+>   job.mode = "STREAMING"
+>   checkpoint.interval = 10000
+>   sink.flush.interval = 5000
+> }
+>
+> source {
+>   Kafka {
+>     bootstrap.servers = "kafka:9092"
+>     topic = "user-events"
+>     consumer.group = "hugegraph-import"
+>     start_mode = "earliest"
+>     format = "json"
+>     schema = {
+>       fields = {
+>         name = "string"
+>         age = "int"
+>       }
+>     }
+>   }
+> }
+>
+> sink {
+>   HugeGraph {
+>     host = "hugegraph"
+>     port = 8080
+>     graph_name = "hugegraph"
+>     graph_space = "DEFAULT"
+>     batch_failure_fallback = false
+>     mappings = [
+>       {
+>         type = "VERTEX"
+>         label = "person"
+>         idStrategy = "PRIMARY_KEY"
+>         idFields = ["name"]
+>         properties = ["name", "age"]
+>       }
+>     ]
+>   }
+> }
+> ```
 
 ```bash
 ./bin/seatunnel.sh --config ./config/kafka2graph.conf -m local
@@ -318,9 +325,9 @@ The following table applies to the SeaTunnel 3.0+ version used by this guide:
 | `batch_size` | Number of records per batch; default 500 |
 | `env.sink.flush.interval` | Zeta scheduled flush interval in milliseconds |
 | `check_vertex` | Check edge endpoints; the edge job in this guide sets it to `true` |
-| [`batch_failure_fallback`](https://seatunnel.apache.org/docs/connectors/sink/HugeGraph/)<sup>[2]</sup> | Defaults to `true`, so a failed batch falls back to record-by-record retries, capped by `max_insert_errors`; the examples explicitly set `false` so a batch failure stops the job |
-| `max_insert_errors` | Number of failed records that record-by-record fallback may skip; default `500`, `-1` for unlimited, and only applies when `batch_failure_fallback` is enabled |
-{.td-table--wide}
+| [`batch_failure_fallback`](https://seatunnel.apache.org/docs/connectors/sink/HugeGraph/)<sup>[2]</sup> | Defaults to `false` (`v3.0.0` and `dev` `HugeGraphOptions.java`), so a batch failure stops the job by default; setting `true` enables record-by-record retries capped by `max_insert_errors` |
+| `max_insert_errors` | Number of failed records that record-by-record fallback may skip; default `0` (`-1` for unlimited), and only applies when `batch_failure_fallback=true` |
+{.fields}
 
 Use these checks when a job fails:
 

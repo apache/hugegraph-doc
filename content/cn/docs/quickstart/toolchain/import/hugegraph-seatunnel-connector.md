@@ -8,7 +8,8 @@ aliases:
 
 SeaTunnel 可以把数据库、Kafka 等数据源接入 HugeGraph。连接器分为两部分：**Source 负责读取，Sink 负责写入**<sup>[1][2]</sup>，中间可以接 SeaTunnel 的数据转换组件。需要从 HugeGraph 导出或迁移数据时，请查看[SeaTunnel Source 导出与迁移文档](/cn/docs/quickstart/toolchain/export-migration/hugegraph-seatunnel-source/)。
 
-> **版本要求：本文面向 SeaTunnel [3.0+](https://seatunnel.apache.org/download/)。** 所有示例使用 SeaTunnel 3.0+ 提供的 `mappings` 配置。
+> [!NOTE]
+> **版本要求：本文面向 SeaTunnel [3.0+](https://seatunnel.apache.org/download/)。** 所有示例使用 SeaTunnel 3.0+ 提供的 `mappings` 配置。SeaTunnel 自身的功能、Java 要求、引擎支持与连接器交付行为请以所安装的 Apache SeaTunnel 发行版文档为准。
 
 通过 HugeGraph Helm 部署时，可直接[启用内置 SeaTunnel](/cn/docs/quickstart/hugegraph/hugegraph-helm/#6-start-seatunnel)。
 Chart 已预置 HugeGraph 连接器、运行环境及同 Release 的连接凭据；本页重点介绍接入外部数据源时的作业配置。
@@ -29,15 +30,15 @@ Chart 已预置 HugeGraph 连接器、运行环境及同 Release 的连接凭据
 | --- | --- | --- | --- |
 | 任务覆盖 | ✅ 直接导入图数据 | ✅ 备份、恢复和导出 | ✅ 导入、导出与迁移，可组合 Source、Transform、Sink |
 | 任务配置 | JSON 映射文件，描述输入源、顶点和边 | 命令行参数和运维命令 | [HOCON 作业文件](https://seatunnel.apache.org/docs/introduction/concepts/config/)<sup>[3]</sup>，组合 Source、Transform 和 Sink |
-| 默认部署 | ✅ 单机 CLI；⚠️ 可借助 Spark Loader 扩展 | ✅ 单机 CLI | ✅ 单机；✅ 分布式 |
-| 执行引擎 | ⚠️ 以 CLI 为主，Spark Loader 是独立扩展 | ❌ 不提供 Spark/Flink 执行引擎 | ✅ HugeGraph Source/Sink 支持 Zeta、Spark、Flink<sup>[1][2][7][8][9][10]</sup> |
+| 默认部署 | ✅ 单机 CLI；⚠️ 可选 Spark Loader / Flink CDC 集成 | ✅ 单机 CLI | ✅ 单机；✅ 分布式 |
+| 执行引擎 | ⚠️ 以 CLI 为主；另提供 Spark Loader 与 Flink CDC 集成（当前主线 Flink CDC 目标为 Flink 2.2.1、MySQL CDC 3.6.0-2.2、Java 17；有界 CI 不代表生产就绪或端到端边写入保证） | ❌ 不提供 Spark/Flink 执行引擎 | ✅ HugeGraph Source/Sink 支持 Zeta、Spark、Flink<sup>[1][2][7][8][9][10]</sup> |
 | 前端与可观测性 | ❌ 无内置前端，查看 CLI 日志 | ❌ 无内置前端，查看 CLI 日志 | ✅ 内置 Web UI 作业面板，方便查看任务状态和运行情况 |
 | 输入与输出 | ⚠️ 围绕图导入，支持常见文件、JDBC、Kafka 等 | ⚠️ 围绕图数据和备份文件，支持常见存储 | ✅ 数十种连接器，含 JDBC、Kafka、SQL-CDC 等 |
 | 调度与资源管理 | ❌ 无统一的跨任务调度和资源分配机制 | ❌ 无统一的跨任务调度和资源分配机制 | ⚠️ 可结合 DolphinScheduler 做调度和任务管理 |
 | 易用性 | ✅ 专注导入，配置简单；后续提供二进制 CLI 后更方便快速使用 | ✅ 命令直接，适合单机运维 | ⚠️ 配置和运行组件较多，适合长期数据管道 |
 | 高性能导入 | ✅ 支持 bypass-server 等优化；特定后端和硬件条件下，实测峰值可达 100～200 万条/秒，需按实际场景压测 | ⚠️ 重点是备份和导出，不以批量导入吞吐为主要目标 | ✅ 依靠并行度、分布式引擎和连接器扩展吞吐 |
 
-SeaTunnel 覆盖 Loader 的图导入和 Tools 的导出、迁移场景，可以把两类任务放进同一条可扩展管道，还支持 SQL-CDC 和数十种输入输出类型。默认情况下，Loader 和 Tools 都在单机运行；SeaTunnel 同时支持单机和分布式部署，可随着数据量和任务数量扩展。Tools 的 `schedule-backup` 可以创建 crontab 任务，但它不负责统一的任务编排和资源管理。
+SeaTunnel 覆盖 Loader 的图导入和 Tools 的导出、迁移场景，可以把两类任务放进同一条可扩展管道，还支持 SQL-CDC 和数十种输入输出类型。Loader 默认以单机 CLI 运行，另提供 Spark Loader 与 Flink CDC 集成（详见 [flink-cdc-java17.md](https://github.com/apache/hugegraph-toolchain/blob/master/hugegraph-loader/docs/flink-cdc-java17.md)）；Tools 默认在单机运行。SeaTunnel 同时支持单机和分布式部署，可随着数据量和任务数量扩展。Tools 的 `schedule-backup` 可以创建 crontab 任务，但它不负责统一的任务编排和资源管理。
 
 > **已有 Spark/Flink 每日任务**
 >
@@ -49,33 +50,30 @@ Loader 和 Tools 的优势是专注、直接、上手快。需要直接导入图
 
 ### 2.1 获取 SeaTunnel 3.0+
 
-使用 JDK 11 并设置 `JAVA_HOME`；官方[部署文档](https://seatunnel.apache.org/docs/getting-started/locally/deployment/)
-列出的前置要求为 Java 8 或 11。从[官方下载页](https://seatunnel.apache.org/download/)<sup>[4]</sup>
-选择 3.0+ 二进制发行包，并使用页面提供的校验文件或签名验证下载包。
-下面以 3.0.0 为例，请将 `SEATUNNEL_VERSION` 改为实际下载的发行版本。
+1. **下载并解压 SeaTunnel 3.0+**：使用 JDK 11 并设置 `JAVA_HOME`；官方[部署文档](https://seatunnel.apache.org/docs/getting-started/locally/deployment/)列出的前置要求为 Java 8 或 11。从[官方下载页](https://seatunnel.apache.org/download/)<sup>[4]</sup>选择 3.0+ 二进制发行包，并使用页面提供的校验文件或签名验证下载包。下面以 3.0.0 为例，请将 `SEATUNNEL_VERSION` 改为实际下载的发行版本。
 
-```bash
-export SEATUNNEL_VERSION=3.0.0
-tar -xzf "apache-seatunnel-${SEATUNNEL_VERSION}-bin.tar.gz"
-cd "apache-seatunnel-${SEATUNNEL_VERSION}"
-```
+   ```bash
+   export SEATUNNEL_VERSION=3.0.0
+   tar -xzf "apache-seatunnel-${SEATUNNEL_VERSION}-bin.tar.gz"
+   cd "apache-seatunnel-${SEATUNNEL_VERSION}"
+   ```
 
-二进制发行包不包含连接器插件。在 `config/plugin_config` 中选择示例需要的连接器：
+2. **配置所需连接器插件**：二进制发行包不包含连接器插件，在 `config/plugin_config` 中选择示例需要的连接器。
 
-```text
---seatunnel-connectors--
-connector-hugegraph
-connector-jdbc
-connector-kafka
---end--
-```
+   ```text
+   --seatunnel-connectors--
+   connector-hugegraph
+   connector-jdbc
+   connector-kafka
+   --end--
+   ```
 
-按官方[插件安装说明](https://seatunnel.apache.org/docs/getting-started/locally/deployment/#download-the-connector-plugins)<sup>[5]</sup>
-安装同版本的已发布插件：
+3. **安装同版本插件并准备驱动**：按官方[插件安装说明](https://seatunnel.apache.org/docs/getting-started/locally/deployment/#download-the-connector-plugins)<sup>[5]</sup>安装同版本插件。
 
-```bash
-sh bin/install-plugin.sh "${SEATUNNEL_VERSION}"
-```
+   ```bash
+   sh bin/install-plugin.sh "${SEATUNNEL_VERSION}"
+   ```
+{.steps}
 
 后续命令均在该安装目录执行，引擎和连接器插件保持相同版本。
 本文使用自带的 **Zeta 引擎和 local 模式**<sup>[6][7]</sup>。确认 `connectors/` 中有 HugeGraph，以及所需的 JDBC 或 Kafka 插件<sup>[11][12]</sup>。
@@ -175,56 +173,53 @@ CREATE TABLE knows (
 INSERT INTO knows VALUES ('marko', 'vadas', 2010);
 ```
 
-<details>
-<summary>展开配置，保存为 config/sql2graph-knows.conf</summary>
-
-```hocon
-env {
-  job.mode = "BATCH"
-}
-
-source {
-  Jdbc {
-    url = "jdbc:mysql://mysql:3306/demo?useSSL=false&serverTimezone=UTC"
-    driver = "com.mysql.cj.jdbc.Driver"
-    username = "seatunnel"
-    password = "change_me"
-    query = "SELECT source_name, target_name, since FROM knows ORDER BY source_name, target_name"
-  }
-}
-
-sink {
-  HugeGraph {
-    host = "hugegraph"
-    port = 8080
-    graph_name = "hugegraph"
-    graph_space = "DEFAULT"
-    batch_failure_fallback = false
-    check_vertex = true
-    mappings = [
-      {
-        type = "EDGE"
-        label = "knows"
-        sourceConfig = {
-          label = "person"
-          idFields = ["source_name"]
-        }
-        targetConfig = {
-          label = "person"
-          idFields = ["target_name"]
-        }
-        fieldMapping = {
-          source_name = "name"
-          target_name = "name"
-        }
-        properties = ["since"]
-      }
-    ]
-  }
-}
-```
-
-</details>
+> [!DETAILS]- 展开配置，保存为 `config/sql2graph-knows.conf`
+>
+> ```hocon
+> env {
+>   job.mode = "BATCH"
+> }
+>
+> source {
+>   Jdbc {
+>     url = "jdbc:mysql://mysql:3306/demo?useSSL=false&serverTimezone=UTC"
+>     driver = "com.mysql.cj.jdbc.Driver"
+>     username = "seatunnel"
+>     password = "change_me"
+>     query = "SELECT source_name, target_name, since FROM knows ORDER BY source_name, target_name"
+>   }
+> }
+>
+> sink {
+>   HugeGraph {
+>     host = "hugegraph"
+>     port = 8080
+>     graph_name = "hugegraph"
+>     graph_space = "DEFAULT"
+>     batch_failure_fallback = false
+>     check_vertex = true
+>     mappings = [
+>       {
+>         type = "EDGE"
+>         label = "knows"
+>         sourceConfig = {
+>           label = "person"
+>           idFields = ["source_name"]
+>         }
+>         targetConfig = {
+>           label = "person"
+>           idFields = ["target_name"]
+>         }
+>         fieldMapping = {
+>           source_name = "name"
+>           target_name = "name"
+>         }
+>         properties = ["since"]
+>       }
+>     ]
+>   }
+> }
+> ```
 
 确认顶点任务成功后，再执行边任务：
 
@@ -252,48 +247,50 @@ Kafka 适合持续接收事件。先创建 `user-events` topic，再写入以下
 
 保存为 `config/kafka2graph.conf`：
 
-```hocon
-env {
-  job.mode = "STREAMING"
-  checkpoint.interval = 10000
-  sink.flush.interval = 5000
-}
-
-source {
-  Kafka {
-    bootstrap.servers = "kafka:9092"
-    topic = "user-events"
-    consumer.group = "hugegraph-import"
-    start_mode = "earliest"
-    format = "json"
-    schema = {
-      fields = {
-        name = "string"
-        age = "int"
-      }
-    }
-  }
-}
-
-sink {
-  HugeGraph {
-    host = "hugegraph"
-    port = 8080
-    graph_name = "hugegraph"
-    graph_space = "DEFAULT"
-    batch_failure_fallback = false
-    mappings = [
-      {
-        type = "VERTEX"
-        label = "person"
-        idStrategy = "PRIMARY_KEY"
-        idFields = ["name"]
-        properties = ["name", "age"]
-      }
-    ]
-  }
-}
-```
+> [!DETAILS]- 展开 Kafka 流式导入配置（config/kafka2graph.conf）
+>
+> ```hocon
+> env {
+>   job.mode = "STREAMING"
+>   checkpoint.interval = 10000
+>   sink.flush.interval = 5000
+> }
+>
+> source {
+>   Kafka {
+>     bootstrap.servers = "kafka:9092"
+>     topic = "user-events"
+>     consumer.group = "hugegraph-import"
+>     start_mode = "earliest"
+>     format = "json"
+>     schema = {
+>       fields = {
+>         name = "string"
+>         age = "int"
+>       }
+>     }
+>   }
+> }
+>
+> sink {
+>   HugeGraph {
+>     host = "hugegraph"
+>     port = 8080
+>     graph_name = "hugegraph"
+>     graph_space = "DEFAULT"
+>     batch_failure_fallback = false
+>     mappings = [
+>       {
+>         type = "VERTEX"
+>         label = "person"
+>         idStrategy = "PRIMARY_KEY"
+>         idFields = ["name"]
+>         properties = ["name", "age"]
+>       }
+>     ]
+>   }
+> }
+> ```
 
 ```bash
 ./bin/seatunnel.sh --config ./config/kafka2graph.conf -m local
@@ -317,9 +314,9 @@ HugeGraph Sink 是 **at-least-once（至少一次）** 写入，故障恢复可�
 | `batch_size` | 单批记录数，默认 500 |
 | `env.sink.flush.interval` | Zeta 定时刷新间隔，单位毫秒 |
 | `check_vertex` | 写边时检查端点，本文的边任务设为 `true` |
-| [`batch_failure_fallback`](https://seatunnel.apache.org/docs/connectors/sink/HugeGraph/)<sup>[2]</sup> | 默认 `true`，批量失败后逐条重试，最多跳过 `max_insert_errors` 条失败记录；本文示例显式设为 `false`，让批量失败直接终止任务 |
-| `max_insert_errors` | 逐条回退时允许跳过的失败记录数；默认 `500`，`-1` 表示不限制，仅在开启 `batch_failure_fallback` 时生效 |
-{.td-table--wide}
+| [`batch_failure_fallback`](https://seatunnel.apache.org/docs/connectors/sink/HugeGraph/)<sup>[2]</sup> | 默认 `false`（`v3.0.0` 与 `dev` `HugeGraphOptions.java`），批量失败默认直接终止任务；显式设为 `true` 时会逐条重试，最多跳过 `max_insert_errors` 条失败记录 |
+| `max_insert_errors` | 逐条回退时允许跳过的失败记录数；默认 `0`（`-1` 表示不限制），仅在开启 `batch_failure_fallback=true` 时生效 |
+{.fields}
 
 遇到问题时可按下面检查：
 

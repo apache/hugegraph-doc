@@ -4,22 +4,24 @@ linkTitle: "Manage with Tools"
 weight: 3
 ---
 
-### 1 HugeGraph-Tools Overview
+## Overview {#1-hugegraph-tools-overview}
 
-HugeGraph-Tools manages graphs and tasks and provides backup and restore commands. It also retains deployment commands for legacy Server/Studio versions.
+HugeGraph-Tools manages graphs and asynchronous tasks, executes Gremlin, backs up, restores and migrates graphs, and backs up authentication data.
+It also retains deployment commands for early historical Server/Studio versions.
 
-> **Testing Guide**: For running HugeGraph-Tools tests locally, please refer to [HugeGraph Toolchain Local Testing Guide](/docs/guides/dev-test/toolchain-local-test/)
+> [!TIP]
+> To run Tools tests locally, see the [Toolchain local testing guide](/docs/guides/dev-test/toolchain-local-test/).
 
-### 2 Get HugeGraph-Tools
+## Get HugeGraph-Tools {#2-get-hugegraph-tools}
 
 HugeGraph-Tools is included in the Toolchain distribution. You can obtain it via:
 
-- [Download compiled archive](#21-download-the-compiled-archive) — Download the official released Toolchain tarball.
+- [Download the 1.7.0 binary package](#21-download-the-compiled-archive) — Download the official released Toolchain tarball.
 - [Compile released 1.7.0 from source](#22-clone-source-code-to-compile-and-install) — Build release 1.7.0 using Git tag or source archive with JDK 11.
 - [Build current master source](#build-current-source) — Build latest master Tools with JDK 17.
 {.cards}
 
-#### 2.1 Download the compiled archive
+### Download the 1.7.0 binary package {#21-download-the-compiled-archive}
 
 The following example uses the released HugeGraph-Toolchain `1.7.0` package. Check the [download page](/docs/download/download/) for releases.
 
@@ -33,7 +35,7 @@ tar zxf "${ARCHIVE}.tar.gz"
 cd "${ARCHIVE}/apache-hugegraph-tools-incubating-${VERSION}"
 ```
 
-#### 2.2 Clone source code to compile and install
+### Build release 1.7.0 from source {#22-clone-source-code-to-compile-and-install}
 
 Choose one source below. Both build the released `1.7.0` Tools; install Maven and JDK 11 first. The archive route also requires `wget`.
 Each example ends in the generated Tools directory, where `bin/hugegraph help` lists the available commands.
@@ -59,7 +61,7 @@ bin/hugegraph help
 
 The build also writes `hugegraph-tools/target/apache-hugegraph-tools-incubating-1.7.0.tar.gz` relative to the source root.
 
-#### 2.3 Build current source {#build-current-source}
+### Build current master source {#build-current-source}
 
 To use unreleased features from the master branch, build Tools from source (master is currently based on 1.8; requires JDK 17, Maven 3.6.3+, and Python 3.9+):
 
@@ -72,15 +74,23 @@ To use unreleased features from the master branch, build Tools from source (mast
 
 1. **Build matching Server SDK**
 
-   Run the script below to download Server source and install the SDK into an isolated Maven repository:
+   Retrieve the pinned 40-character Server commit SHA, download the source, and install the SDK into an isolated Maven repository.
+   `checkout-server.sh` does not accept the branch name `master`:
 
    ```bash
-   java -version
+   export JAVA_HOME=/path/to/jdk-17
+   export PATH="$JAVA_HOME/bin:$PATH"
+   "$JAVA_HOME/bin/java" -version
    mvn -version
    candidate_dir=$(mktemp -d)
    mkdir -p "$candidate_dir/m2"
+   server_commit=$(python3 - <<'PY_COMMIT'
+   import runpy
+   print(runpy.run_path("hugegraph-client/assembly/travis/verify_candidate_image_sdk.py")["COMMIT"])
+   PY_COMMIT
+   )
    bash hugegraph-client/assembly/travis/install-candidate-sdk.sh \
-     master "$candidate_dir/server" "$candidate_dir/m2"
+     "$server_commit" "$candidate_dir/server" "$candidate_dir/m2"
    ```
 
    See the [Java 17 migration guide](https://github.com/apache/hugegraph-toolchain/blob/master/docs/java17-migration.md) for details.
@@ -98,56 +108,53 @@ To use unreleased features from the master branch, build Tools from source (mast
 
 Keep the SDK repository while using this source build. The master build directory does not contain `incubating`.
 
-### 3 How to use
+## Usage and command reference {#3-how-to-use}
 
-#### 3.1 Function overview
+> [!NOTE]
+> **Version scope:** The command safety guarantees in this section apply to **master / 1.8.0+**: `schedule-backup` rejects passwords in cron
+> and rotates completed backups only after success, and `migrate` refuses to change a `LOADING` target's mode. Do not rely on these protections
+> in **1.7.0**: scheduled backups can write passwords to cron and rotate backups after failure, and migration can change a `LOADING` target's mode.
 
-From the extracted or generated Tools directory, run `bin/hugegraph help` for the command list,
-or `bin/hugegraph help <sub-command>` for one command. The commands cover these tasks.
+### Feature overview {#31-function-overview}
 
-- Graph management type, graph-mode-set, graph-mode-get, graph-list, graph-get, graph-clear, graph-create, graph-clone and graph-drop
-- Asynchronous task management type, task-list, task-get, task-delete, task-cancel and task-clear
-- Gremlin type, gremlin-execute and gremlin-schedule
-- Backup/Restore type, backup, restore, migrate, schedule-backup and dump
-- Authentication data backup/restore type, auth-backup and auth-restore
-- Legacy Server/Studio deployment, deploy, clear, start-all and stop-all
+From the extracted or built Tools directory, run `bin/hugegraph help` for all commands, or `bin/hugegraph help <subcommand>` for current options.
 
-```bash
+```text {class="td-code-command" lineNos=false}
 Usage: hugegraph [options] [command] [command options]
 ```
 
-##### 3.2 [options]-Global Variable
+| Category | Commands |
+| --- | --- |
+| Graph management | `graph-mode-set`, `graph-mode-get`, `graph-list`, `graph-get`, `graph-clear`, `graph-create`, `graph-clone`, `graph-drop` |
+| Asynchronous tasks | `task-list`, `task-get`, `task-delete`, `task-cancel`, `task-clear` |
+| Gremlin execution | `gremlin-execute`, `gremlin-schedule` |
+| Backup / restore / migration | `backup`, `restore`, `migrate`, `schedule-backup`, `dump` |
+| Authentication data backup / restore | `auth-backup`, `auth-restore` |
+| Legacy Server / Studio deployment | `deploy`, `clear`, `start-all`, `stop-all` |
+{.wide .expand}
 
-Set these global connection options on the command line or through the environment variables below.
+### Global options and environment variables {#32-options-global-variable}
 
-- `--graph` selects the graph, default `hugegraph`.
-- `--url` sets the Server address, default `http://127.0.0.1:8080`.
-- `--user` supplies the username when Server authentication is enabled.
-- `--password` supplies that user's password.
-- `--timeout` sets the connection timeout, default 30 seconds.
-- `--trust-store-file` selects the HTTPS truststore. An empty value uses the built-in `conf/hugegraph.truststore`.
-- `--trust-store-password` supplies its password. An empty value uses the built-in truststore password.
-- `--throw-mode` defaults to `false`, which prints errors and exits. Set it to `true` to throw exceptions, mainly for tests.
+Set these on the command line or in environment variables. `export` applies to the current shell and its child commands.
 
-> The scheme in `--url` selects the protocol. Use `https://...` for HTTPS and set truststore options only with that scheme.
-> Supply both `--user` and `--password`, or omit both.
+| Option | Environment variable | Default / description |
+| --- | --- | --- |
+| `--url` | `HUGEGRAPH_URL` | `http://127.0.0.1:8080`; scheme selects the protocol |
+| `--graph` | `HUGEGRAPH_GRAPH` | `hugegraph` |
+| `--user` | `HUGEGRAPH_USERNAME` | With authentication enabled, provide or omit together with `--password` |
+| `--password` | `HUGEGRAPH_PASSWORD` | Used with `--user`; `schedule-backup` forbids an explicit argument |
+| `--timeout` | `HUGEGRAPH_TIMEOUT` | Connection timeout, default `30` seconds |
+| `--trust-store-file` | `HUGEGRAPH_TRUST_STORE_FILE` | HTTPS only; empty uses `conf/hugegraph.truststore` |
+| `--trust-store-password` | `HUGEGRAPH_TRUST_STORE_PASSWORD` | HTTPS only; empty uses built-in truststore password; `schedule-backup` forbids an explicit argument |
+| `--throw-mode` | — | Default `false` prints errors and exits; `true` throws exceptions, mainly for tests |
+{.wide .expand}
 
-Use `export` to set an option for the current shell and the commands launched from it.
+> [!WARNING]
+> `schedule-backup` **rejects** explicit `--password` and `--trust-store-password` arguments. Supply `HUGEGRAPH_PASSWORD` and
+> `HUGEGRAPH_TRUST_STORE_PASSWORD` in the startup environment **when cron runs**, for example by loading them in `bin/hugegraph` from a file readable
+> only by the backup account. Environment variables set only while registering the command do not apply to later scheduled runs.
 
-
-| Global Variable                   | Environment Variable           | Example                                            |
-|------------------------|--------------------------------|----------------------------------------------------|
-| --url                  | HUGEGRAPH_URL                  | export HUGEGRAPH_URL=http://127.0.0.1:8080         |
-| --graph                | HUGEGRAPH_GRAPH                | export HUGEGRAPH_GRAPH=hugegraph                   |
-| --user                 | HUGEGRAPH_USERNAME             | export HUGEGRAPH_USERNAME=admin                    |
-| --password             | HUGEGRAPH_PASSWORD             | export HUGEGRAPH_PASSWORD=test                     |
-| --timeout              | HUGEGRAPH_TIMEOUT              | export HUGEGRAPH_TIMEOUT=30                        |
-| --trust-store-file     | HUGEGRAPH_TRUST_STORE_FILE     | export HUGEGRAPH_TRUST_STORE_FILE=/tmp/trust-store |
-| --trust-store-password | HUGEGRAPH_TRUST_STORE_PASSWORD | export HUGEGRAPH_TRUST_STORE_PASSWORD=xxxx         |
-{.td-table--wide}
-
-Both forms below count vertices in the same graph; choose either form. The example uses a local Server without authentication.
-For an authenticated Server, also provide the username and password described above.
+These examples count vertices on a local Server without authentication. For an authenticated Server, provide both username and password.
 
 ```bash {tab="CLI flags"}
 ./bin/hugegraph --url http://127.0.0.1:8080 --graph hugegraph gremlin-execute --script 'g.V().count()'
@@ -159,668 +166,252 @@ export HUGEGRAPH_GRAPH=hugegraph
 ./bin/hugegraph gremlin-execute --script 'g.V().count()'
 ```
 
-You can also set these variables in `bin/hugegraph`.
+You can also set these variables at the top of `bin/hugegraph`. The script reads `JAVA_HOME` (warns if unset; needed for HTTPS) and `JAVA_OPTIONS`
+(defaults to `-Xms512m` and an `-Xmx` calculated from free memory when empty).
 
-```text
-#!/bin/bash
+### Graph management commands {#33-graph-management-type-graph-mode-set-graph-mode-get-graph-list-graph-get-graph-clear-graph-create-graph-clone-and-graph-drop}
 
-# Set environment here if needed
-#export HUGEGRAPH_URL=
-#export HUGEGRAPH_GRAPH=
-#export HUGEGRAPH_USERNAME=
-#export HUGEGRAPH_PASSWORD=
-#export HUGEGRAPH_TIMEOUT=
-#export HUGEGRAPH_TRUST_STORE_FILE=
-#export HUGEGRAPH_TRUST_STORE_PASSWORD=
-```
+| Command | Key options | Description |
+| --- | --- | --- |
+| `graph-mode-set` | `-m`/`--graph-mode` (required) | Set restore mode: `NONE`, `RESTORING`, `MERGING`, `LOADING` |
+| `graph-mode-get` | — | Get restore mode |
+| `graph-list` | — | List all graphs on Server |
+| `graph-get` | — | Get current graph and storage backend type |
+| `graph-clear` | `-c`/`--confirm-message` (required) | Clear schema and data; confirmation is `I'm sure to delete all data` **without literal double quotes** |
+| `graph-create` | `-n`/`--name` (default `g`), `-f`/`--file` | Create a graph from a configuration file |
+| `graph-clone` | `-n`/`--name` (default `g`), `--clone-graph-name` (default `hugegraph`) | Clone an existing graph |
+| `graph-drop` | `-c`/`--confirm-message` (required) | Remove the graph; confirmation is `I'm sure to drop the graph` **without literal double quotes** |
+{.wide .expand}
 
-`bin/hugegraph` also reads `JAVA_HOME` (a warning is printed when it is not set, and it is needed for https) and `JAVA_OPTIONS` (JVM options; when it is empty the script uses `-Xms512m` plus an `-Xmx` computed from the free memory of the machine).
+> [!NOTE]
+> - Quotes around `--confirm-message` in a shell command control tokenization and are not part of the text sent to Server.
+> - `graph-create`, `graph-clone`, `graph-clear`, and `graph-drop` raise `--timeout` to at least `300` seconds.
+> - Set a new target to `RESTORING` before restoring a backup unchanged; use `MERGING` before merging into an existing graph.
 
-##### 3.3 Graph Management Type, graph-mode-set, graph-mode-get, graph-list, graph-get, graph-clear, graph-create, graph-clone and graph-drop
+### Asynchronous task management commands {#34-asynchronous-task-management-typetask-listtask-gettask-deletetask-cancel-and-task-clear}
 
-- graph-mode-set, set graph restore mode
-  - --graph-mode or -m, required, specifies the mode to be set, legal values include [NONE, RESTORING, MERGING, LOADING]
-- graph-mode-get, get graph restore mode
-- graph-list, list all graphs in a HugeGraph-Server
-- graph-get, get a graph and its storage backend type
-- graph-clear, clear all schema and data of a graph
-  - --confirm-message or -c, required, delete confirmation information, manual input is required, double confirmation to prevent accidental deletion, "I'm sure to delete all data", including double quotes
-- graph-create, create a new graph with configuration file
-  - --name or -n, optional, the name of the new graph, default is g
-  - --file or -f, the path to the graph configuration file, the content of the file is sent to HugeGraph-Server as the config of the new graph
-- graph-clone, clone an existing graph
-  - --name or -n, optional, the name of the cloned graph, default is g
-  - --clone-graph-name, optional, the name of the source graph to clone from, default is hugegraph
-- graph-drop, drop a graph (different from graph-clear, this completely removes the graph)
-  - --confirm-message or -c, required, confirmation message "I'm sure to drop the graph", including double quotes
+| Command | Key options | Description |
+| --- | --- | --- |
+| `task-list` | `--status`, `--limit` (default `-1`; explicit values must be positive) | List tasks; statuses are case insensitive: `UNKNOWN`, `NEW`, `QUEUED`, `RESTORING`, `RUNNING`, `SUCCESS`, `CANCELLED`, `FAILED` |
+| `task-get` | `--task-id` (required) | Show task details |
+| `task-delete` | `--task-id` (required) | Delete a task record |
+| `task-cancel` | `--task-id` (required) | Cancel a task |
+| `task-clear` | `--force` | Clear completed tasks; with `--force`, cancel unfinished tasks first and clear all |
+{.wide .expand}
 
-> graph-create, graph-clone, graph-clear and graph-drop raise --timeout to at least 300 seconds.
+### Gremlin execution commands {#35-gremlin-typegremlin-execute-and-gremlin-schedule}
 
-> Before restoring into a new graph, set its mode to `RESTORING`. To merge into an existing graph, use `MERGING`.
+> [!WARNING]
+> Gremlin can modify data or invoke system calls. Use it only in trusted networks; configure Server [authentication](/docs/config/config-authentication/)
+> and an IP allowlist, and restrict execution access to authorized users.
 
-##### 3.4 Asynchronous task management Type，task-list、task-get、task-delete、task-cancel and task-clear
+| Command | Key options | Description |
+| --- | --- | --- |
+| `gremlin-execute` | `-f`/`--file` or `-s`/`--script` (exactly one required), `-a`/`--aliases`, `-b`/`--bindings`, `-l`/`--language` (default `gremlin-groovy`) | Execute synchronously and return results |
+| `gremlin-schedule` | `-f`/`--file` or `-s`/`--script` (exactly one required), `-b`/`--bindings`, `-l`/`--language` (default `gremlin-groovy`) | Submit asynchronously and immediately return a task ID |
+{.wide .expand}
 
-- task-list，List the asynchronous tasks in a graph, which can be filtered according to the status of the tasks
-  - --status，Optional, specify the status of the task to view, i.e. filter tasks by status, legal values include [UNKNOWN, NEW, QUEUED, RESTORING, RUNNING, SUCCESS, CANCELLED, FAILED] (case insensitive)
-  - --limit，Optional, specify the number of tasks to be obtained, the default is -1, which means to obtain all eligible tasks, a value passed explicitly must be positive
-- task-get，Get detailed information about an asynchronous task
-  - --task-id，Required, specifies the ID of the asynchronous task
-- task-delete，Delete information about an asynchronous task
-  - --task-id，Required, specifies the ID of the asynchronous task
-- task-cancel，Cancel the execution of an asynchronous task
-  - --task-id，Required, the ID of the asynchronous task to cancel
-- task-clear，Clean up completed asynchronous tasks
-  - --force，Optional. When set, it means to clean up all asynchronous tasks. Unfinished ones are canceled first, and then all asynchronous tasks are cleared. By default, only completed asynchronous tasks are cleaned up
+`--file` is a UTF-8 script; `--aliases` and `--bindings` use `key1=value1,key2=value2,...`.
 
-##### 3.5 Gremlin Type，gremlin-execute and gremlin-schedule
+### Backup, restore, and migration commands {#36-backuprestore-type}
 
-> ⚠️ **SEC Reminder**: The execution of Gremlin depends on the actual logic of the statements, which may involve scenarios such as large-scale data modification and high-risk system calls with potential implicit hazards. Please use this tool **only in secure and trusted network environments**. It is imperative to configure and secure **HugeGraph-Server** with the **[Authentication System (Auth)](/docs/config/config-authentication/)** and an **IP Whitelist** to restrict execution requests on the server side. Never hand over the tool or expose the execution entry to unauthorized personnel.
+#### `backup`
 
-- gremlin-execute, send Gremlin statements to HugeGraph-Server to execute query or modification operations, execute synchronously, and return results after completion
-  - --file or -f, specify the script file to execute, UTF-8 encoding, mutually exclusive with --script
-  - --script or -s, specifies the script string to execute, mutually exclusive with --file
-  - --aliases or -a, Gremlin alias settings, the format is: key1=value1,key2=value2,...
-  - --bindings or -b, Gremlin binding settings, the format is: key1=value1,key2=value2,...
-  - --language or -l, the language of the Gremlin script, the default is gremlin-groovy
-  > --file and --script are mutually exclusive, one of them must be set
-- gremlin-schedule, send Gremlin statements to HugeGraph-Server to perform query or modification operations, asynchronous execution, and return the asynchronous task id immediately after the task is submitted
-  - --file or -f, specify the script file to execute, UTF-8 encoding, mutually exclusive with --script
-  - --script or -s, specifies the script string to execute, mutually exclusive with --file
-  - --bindings or -b, Gremlin binding settings, the format is: key1=value1,key2=value2,...
-  - --language or -l, the language of the Gremlin script, the default is gremlin-groovy
-  > --file and --script are mutually exclusive, one of them must be set
+Back up graph schema or data to local disk or HDFS in JSON or text format:
 
-##### 3.6 Backup/Restore Type
+- `--format`: `json` (default) or `text`; only JSON can be restored.
+- `--all-properties`, `--properties`, `--label`: effective only for text; with `--label`, `--huge-types` must contain only `vertex` or `edge`.
+- `--compress`: defaults to `true`.
+- `-d`/`--directory`: defaults to `./{graphName}` locally or `{fs.default.name}/{graphName}` on HDFS.
+- `-t`/`--huge-types`: comma-separated `all` (six types), `schema` (four schema types), or a combination of `vertex`, `edge`, `vertex_label`,
+  `edge_label`, `property_key`, `index_label`.
+- `-l`/`--log`: log directory, default `./logs`.
+- `--retry`: retries, default `3`.
+- `-T`/`--thread-num`: threads, default `Math.min(10, Math.max(4, CPUs / 2))`.
+- `-s`/`--split-size`: default and minimum `1048576` (1M).
+- `-D`: HDFS dynamic settings, for example `-Dfs.default.name=hdfs://localhost:9000`.
 
-- backup, back up the schema or data in a certain graph out of the HugeGraph system, and store it on the local disk or HDFS in the form of JSON
-  - --format, the backup format, optional values include [json, text], the default is json
-  - --all-properties, whether to back up all properties of vertices/edges, only valid when --format is text, default false
-  - --label, the vertex label or edge label to be backed up, only applied when --format is text; when it is set, --huge-types must name exactly one type and that type must be vertex or edge, otherwise the command fails
-  - --properties, properties of vertices/edges to be backed up, separated by commas, only valid when --format is text, valid only when backing up vertices or edges
-  - --compress, whether to compress data during backup, the default is true
-  - --directory or -d, the directory to store schema or data, the default is './{graphName}' for local directory, and '{fs.default.name}/{graphName}' for HDFS
-  - --huge-types or -t, the data types to be backed up, separated by commas, the optional value is 'all' or a combination of one or more [vertex, edge, vertex_label, edge_label, property_key, index_label], 'all' Represents all 6 types, namely vertices, edges and all schemas, 'schema' represents the 4 schema types [vertex_label, edge_label, property_key, index_label]
-  - --log or -l, specify the log directory, the default is ./logs
-  - --retry, specify the number of failed retries, the default is 3
-  - --thread-num or -T, the number of threads to use, default is Math.min(10, Math.max(4, CPUs / 2))
-  - --split-size or -s, specifies the size of splitting vertices or edges when backing up, the default is 1048576, and it must be at least 1048576 (1M)
-  - -D, use the mode of -Dkey=value to specify dynamic parameters, and specify HDFS configuration items when backing up data to HDFS, for example: -Dfs.default.name=hdfs://localhost:9000
-  > If --timeout is less than 120 seconds, backup (and the backup step of migrate) uses 120 seconds
-- restore, restore schema or data stored in JSON format to a new graph (RESTORING mode) or merge into an existing graph (MERGING mode)
-  - --directory or -d, the directory to store schema or data, the default is './{graphName}' for local directory, and '{fs.default.name}/{graphName}' for HDFS
-  - --clean, whether to delete the directory specified by --directory after the recovery map is completed, the default is false
-  - --huge-types or -t, data types to restore, separated by commas, optional value is 'all' or a combination of one or more [vertex, edge, vertex_label, edge_label, property_key, index_label], 'all' Represents all 6 types, namely vertices, edges and all schemas, 'schema' represents the 4 schema types [vertex_label, edge_label, property_key, index_label]
-  - --log or -l, specify the log directory, the default is ./logs
-  - --retry, specify the number of failed retries, the default is 3
-  - --thread-num or -T, the number of threads to use, default is Math.min(10, Math.max(4, CPUs / 2))
-  - -D, use the mode of -Dkey=value to specify dynamic parameters, which are used to specify HDFS configuration items when restoring graphs from HDFS, for example: -Dfs.default.name=hdfs://localhost:9000
-  > `restore` accepts backups made with `--format json`.
-  > restore requires the graph to be in RESTORING or MERGING mode (set it with graph-mode-set first), otherwise the command fails
-- migrate, migrate the currently connected graph to another HugeGraphServer
-  - --target-graph, the name of the target graph, the default is hugegraph
-  - --target-url, the HugeGraphServer where the target graph is located, the default is http://127.0.0.1:8081
-  - --target-user, the username used to access the target graph
-  - --target-password, the password to access the target map
-  - --target-timeout, the timeout for accessing the target map
-  - --target-trust-store-file, access the truststore file used by the target graph
-  - --target-trust-store-password, the password to access the truststore used by the target map
-  - --directory or -d, during the migration process, the directory where the schema or data of the source graph is stored. For a local directory, the default is './{graphName}'; for HDFS, the default is '{fs.default.name}/ {graphName}'
-  - --huge-types or -t, the data types to be migrated, separated by commas, the optional value is 'all' or a combination of one or more [vertex, edge, vertex_label, edge_label, property_key, index_label], 'all' Represents all 6 types, namely vertices, edges and all schemas, 'schema' represents the 4 schema types [vertex_label, edge_label, property_key, index_label]
-  - --log or -l, specify the log directory, the default is ./logs
-  - --retry, specify the number of failed retries, the default is 3
-  - --thread-num or -T, the number of threads to use, default is Math.min(10, Math.max(4, CPUs / 2))
-  - --split-size or -s, specify the size of the vertex or edge block when backing up the source graph during the migration process, the default is 1048576, and it must be at least 1048576 (1M)
-  - -D, use the mode of -Dkey=value to specify dynamic parameters, which are used to specify HDFS configuration items when the data needs to be backed up to HDFS during the migration process, for example: -Dfs.default.name=hdfs://localhost: 9000
-  - --graph-mode or -m, the mode to set the target graph when restoring the source graph to the target graph, legal values include [RESTORING, MERGING], the default is RESTORING. The target graph is switched to this mode during the migration and switched back to its original mode afterwards
-  - --keep-local-data, whether to keep the backup of the source map generated in the process of migrating the map, the default is false, that is, the backup of the source map is not kept after the default migration map ends
-  > [!WARNING]
-  > **Backup & Migration Failures**: If any vertex or edge data page fails after configured retries, the backup halts immediately with an error, and `migrate`
-  > does not proceed to restore the target graph. Partial backup files and shard diagnostics (files ending in `_shards`, such as `vertex_failed_shards` or
-  > `edge_timeout_shards`) are preserved in `./logs` for root-cause diagnosis.
-  > The backup directory (`--directory`) and log directory (`--log`, default `./logs`) are independent. Note that task initialization automatically clears
-  > files ending in `_shards` from the selected log directory. Before retrying, copy diagnostic files elsewhere or select a new `--log` directory as well as
-  > a clean `--directory`.
-- schedule-backup, periodically back up the graph and keep a certain number of the latest backups (currently only supports local file systems)
-  - --directory or -d, required, specifies the directory of the backup data
-  - --backup-num, optional, specifies the number of latest backups to save, defaults to 3
-  - --interval, an optional item, specifies the backup cycle, the format is the same as the Linux crontab format, the default is "0 0 * * *" (every day at 00:00)
-  > schedule-backup adds a crontab entry that runs `backup -t all` into `{directory}/{graph}/hugegraph-backup-{yyMMddHHmm}/` and keeps only the latest --backup-num backups. A relative --directory is resolved against the hugegraph-tools home directory, and `{directory}/{graph}` must not exist yet
-- dump, export all vertices and edges in the graph, using the `vertex vertex-edge1 vertex-edge2...` JSON format by default.
-  To customize the format, implement a `Formatter` subclass such as `CustomFormatter` under `hugegraph-tools/src/main/java/org/apache/hugegraph/formatter`, then select it when running the command:
-  `bin/hugegraph dump -f CustomFormatter`
-  - --formatter or -f, specify the formatter to use, the default is JsonFormatter
-  - --directory or -d, the directory where schema or data is stored, the default is './{graphName}' for local directory, and '{fs.default.name}/{graphName}' for HDFS
-  - --log or -l, specify the log directory, the default is ./logs
-  - --retry, specify the number of failed retries, the default is 3
-  - --thread-num or -T, the number of threads to use, default is Math.min(10, Math.max(4, CPUs / 2))
-  - --split-size or -s, specifies the size of splitting vertices or edges when backing up, the default is 1048576, and it must be at least 1048576 (1M)
-  - -D, use the mode of -Dkey=value to specify dynamic parameters, and specify HDFS configuration items when backing up data to HDFS, for example: -Dfs.default.name=hdfs://localhost:9000
+If `--timeout` is below `120` seconds, `backup` and the backup phase of `migrate` use `120` seconds.
 
-##### 3.7 Authentication data backup/restore type
+#### `restore`
 
-- auth-backup, backup authentication data to a specified directory
-  - --types or -t, types of authentication data to back up, separated by commas, optional value is 'all' or a combination of one or more [user, group, target, belong, access], 'all' represents all 5 types; 'belong' requires 'user' and 'group' to be included, 'access' requires 'group' and 'target' to be included
-  - --directory, directory to store backup data, the default is './auth-backup-restore' for local directory, and '{fs.default.name}/auth-backup-restore' for HDFS (this option has no -d short form)
-  - --retry, specify the number of failed retries, the default is 3
-  - -D, use the mode of -Dkey=value to specify dynamic parameters, and specify HDFS configuration items when backing up data to HDFS, for example: -Dfs.default.name=hdfs://localhost:9000
-- auth-restore, restore authentication data from a specified directory
-  - --types or -t, types of authentication data to restore, separated by commas, optional value is 'all' or a combination of one or more [user, group, target, belong, access], 'all' represents all 5 types; 'belong' requires 'user' and 'group' to be included, 'access' requires 'group' and 'target' to be included
-  - --directory, directory where backup data is stored, the default is './auth-backup-restore' for local directory, and '{fs.default.name}/auth-backup-restore' for HDFS (this option has no -d short form)
-  - --retry, specify the number of failed retries, the default is 3
-  - --strategy, conflict handling strategy, optional values are [stop, ignore], default is stop. stop means stop restoring when encountering conflicts, ignore means ignore conflicts and continue restoring
-  - --init-password, initial password to set when restoring users, required when --types includes user
-  - -D, use the mode of -Dkey=value to specify dynamic parameters, which are used to specify HDFS configuration items when restoring data from HDFS, for example: -Dfs.default.name=hdfs://localhost:9000
+Restore a JSON backup to a target already in `RESTORING` or `MERGING` mode:
 
-##### 3.8 Install the deployment type
+- `-d`/`--directory`, `-t`/`--huge-types`, `-l`/`--log`, `--retry`, `-T`/`--thread-num`, and `-D` mean the same as for `backup`.
+- `--clean` deletes `--directory` after restoration, default `false`. Use only when there are no active writers and retained data is no longer needed.
 
-Note: These deployment commands only apply to legacy versions (Server 0.6.1~0.10.4 and Studio 0.6.1~0.10.0),
-and do not support current HugeGraph Server or Hubble.
-For modern deployments, follow [Server Quick Start](/docs/quickstart/hugegraph/hugegraph-server/)
-and [Hubble Quick Start](/docs/quickstart/toolchain/hugegraph-hubble/).
-The options below are retained only for maintaining legacy environments.
+> [!WARNING]
+> **Restore failure**: Keep the backup and compare it with target schema and data before retrying.
+> - `Failed to read` can occur after some writes have succeeded.
+> - `The write outcome is unknown` means Server may have applied the write. For indexes, run `task-list` and wait for the matching build to finish.
+> - Vertex and edge batches are subject to retry policies; check persisted data even without an unknown-outcome message.
 
-- deploy, one-click download, install and start HugeGraph-Server and HugeGraph-Studio
-  - -v, required, specifies the HugeGraph-Server and HugeGraph-Studio version to install, must be one of the versions listed in bin/version-map.yaml (0.6, 0.7, 0.8, 0.9, 0.10), which maps it to the matching server and studio release versions
-  - -p, required, specifies the installed HugeGraph-Server and HugeGraph-Studio directories
-  - -u, optional, specifies the link to download the HugeGraph-Server and HugeGraph-Studio compressed packages
-- clear, clean up HugeGraph-Server and HugeGraph-Studio directories and tarballs (refuses to run while a matching server or studio process is still alive, and prompts before each removal)
-  - -p, required, specifies the directory of HugeGraph-Server and HugeGraph-Studio to be cleaned
-- start-all, start HugeGraph-Server and HugeGraph-Studio with one click
-  - -v, required, specifies the installed HugeGraph-Server and HugeGraph-Studio version to start, same values as deploy
-  - -p, required, specifies the directory where HugeGraph-Server and HugeGraph-Studio are installed
-- stop-all, close HugeGraph-Server and HugeGraph-Studio with one click
+#### `migrate`
 
-> deploy, start-all, clear and stop-all are handed by `bin/hugegraph` straight to the shell scripts `bin/deploy.sh`, `bin/start-all.sh`, `bin/clear.sh` and `bin/stop-all.sh`, so the global options and environment variables in 3.2 do not apply to them.
+Migrate the connected source graph to another HugeGraph Server:
 
-> `deploy -u` overrides the download URL and saves it in `~/hugegraph-download-url-prefix`.
-> Later runs without `-u` reuse the saved URL. Without either setting, the script uses `https://github.com/hugegraph`.
+- Target options: `--target-graph` (default `hugegraph`), `--target-url` (default `http://127.0.0.1:8081`), `--target-user`, `--target-password`,
+  `--target-timeout`, `--target-trust-store-file`, and `--target-trust-store-password`.
+- Backup and concurrency options: `-d`/`--directory`, `-t`/`--huge-types`, `-l`/`--log`, `--retry`, `-T`/`--thread-num`, `-s`/`--split-size`, `-D`, as
+  for `backup`.
+- `-m`/`--graph-mode`: target mode during migration, `RESTORING` (default) or `MERGING`.
+- `--keep-local-data`: default `false`; automatic backup cleanup occurs only after migration succeeds and the target's original mode is restored.
 
-##### 3.9 Specific command parameters
+> [!WARNING]
+> **Exclusive output directories and migration failures**:
+> - `backup`, `dump`, `auth-backup`, and `migrate` exclusively occupy their output directories, writing a `.hugegraph-backup` marker locally or on
+>   HDFS. `migrate` requires a dedicated empty or nonexistent directory. Use a new directory for each migration or retry, and separate `--log`
+>   directories for concurrent tasks. If a killed process leaves a marker, retry with a new directory.
+> - If source backup shards still fail after retries, migration stops before restoring the target and retains downloaded chunks and `*_shards`
+>   diagnostics. A new run clears old `*_shards` files from the log directory; save them or choose a new `--log` before retrying.
+> - If the target is in **`LOADING`** mode, migration stops before changing mode or writing and retains the backup. Wait for Loader to finish and
+>   retry with a new directory. A Server conflict while entering migration mode also stops without overwriting the mode.
+> - If failure occurs **before any write is attempted**, migration tries to restore the target's original mode and retains the backup.
+> - After **a write has been attempted**, failure may leave partial data; migration **retains the backup** and leaves the target **in maintenance
+>   mode**. Keep it out of application traffic, inspect the data or rebuild a separate target from the retained backup, then check `graph-mode-get`
+>   and restore the original mode using `graph-mode-set -m <original-mode>`. If restoring the mode after success fails, the tool reports the expected
+>   original mode and retained backup path.
 
-The help output below lists each subcommand and its options.
+#### `schedule-backup`
 
-```bash
-Usage: hugegraph [options] [command] [command options]
-  Options:
-    --graph
-      Name of graph
-      Default: hugegraph
-    --password
-      Password of user
-    --throw-mode
-      Whether the hugegraph-tools work to throw an exception
-      Default: false
-    --timeout
-      Connection timeout
-      Default: 30
-    --trust-store-file
-      The path of client truststore file used when https protocol is enabled
-    --trust-store-password
-      The password of the client truststore file used when the https protocol 
-      is enabled
-    --url
-      The URL of HugeGraph-Server
-      Default: http://127.0.0.1:8080
-    --user
-      Name of user
-  Commands:
-    graph-create      Create graph with config
-      Usage: graph-create [options]
-        Options:
-          --file, -f
-            Creating graph config file
-          --name, -n
-            The name of new created graph, default is g
-            Default: g
+Schedule `backup -t all` with crontab (local filesystem only), writing `{directory}/{graph}/hugegraph-backup-{yyMMddHHmm}/`:
 
-    graph-clone      Clone graph
-      Usage: graph-clone [options]
-        Options:
-          --clone-graph-name
-            The name of cloned graph, default is hugegraph
-            Default: hugegraph
-          --name, -n
-            The name of new created graph, default is g
-            Default: g
+- `-d`/`--directory` (required): relative paths resolve from the `hugegraph-tools` root. The parent `{directory}` must already exist, and
+  `{directory}/{graph}` must not exist; the script runs `mkdir "$graph_dir"`.
+- `--backup-num`: completed backups to retain, default `3`.
+- `--interval`: five-field Linux crontab expression, default `"0 0 * * *"` (daily at 00:00).
 
-    graph-list      List all graphs
-      Usage: graph-list
+> [!NOTE]
+> - Completed `hugegraph-backup-*` directories rotate only after a **successful** backup, always keeping the newly published backup.
+> - Ordinary failures retain up to `--backup-num` separate `.hugegraph-backup-failed-*` directories per graph, outside the completed quota.
+>   Interrupted or unmarked staging directories require manual inspection and are not rotated.
+> - Each graph has a `.hugegraph-backup-logs` directory; the next run may overwrite shard diagnostics. Save needed logs before retrying.
+> - Explicit `--password` and `--trust-store-password` are rejected. Supply `HUGEGRAPH_PASSWORD` and `HUGEGRAPH_TRUST_STORE_PASSWORD` at execution
+>   time; also pass `--trust-store-file` for a custom truststore or a changed built-in password. When migrating an existing schedule, configure
+>   runtime credentials first, then remove password options and values from the cron entry; old explicit options take precedence.
 
-    graph-get      Get graph info
-      Usage: graph-get
+#### `dump`
 
-    graph-clear      Clear graph schema and data
-      Usage: graph-clear [options]
-        Options:
-        * --confirm-message, -c
-            Confirm message of graph clear is "I'm sure to delete all data". 
-            (Note: include "")
+Export all vertices and edges (default `JsonFormatter`, output `vertex vertex-edge1 vertex-edge2...`). To customize the format, extend `Formatter` in
+`hugegraph-tools/src/main/java/org/apache/hugegraph/formatter` and select it with `-f`:
 
-    graph-drop      Drop graph
-      Usage: graph-drop [options]
-        Options:
-        * --confirm-message, -c
-            Confirm message of graph clear is "I'm sure to drop the graph". 
-            (Note: include "")
+- `-f`/`--formatter`: default `JsonFormatter`.
+- `-d`/`--directory`, `-l`/`--log`, `--retry`, `-T`/`--thread-num`, `-s`/`--split-size`, `-D`: as for `backup`.
 
-    graph-mode-set      Set graph mode
-      Usage: graph-mode-set [options]
-        Options:
-        * --graph-mode, -m
-            Graph mode, include: [NONE, RESTORING, MERGING]
-            Possible Values: [NONE, RESTORING, MERGING, LOADING]
+### Authentication data backup and restore {#37-authentication-data-backuprestore-type}
 
-    graph-mode-get      Get graph mode
-      Usage: graph-mode-get
+| Command | Key options | Description |
+| --- | --- | --- |
+| `auth-backup` | `-t`/`--types`, `--directory` (no `-d`), `--retry` (default `3`), `-D` | Back up authentication data; default local `./auth-backup-restore`, HDFS `{fs.default.name}/auth-backup-restore` |
+| `auth-restore` | `-t`/`--types`, `--directory` (no `-d`), `--retry` (default `3`), `--strategy` (`stop`/`ignore`, default `stop`), `--init-password`, `-D` | Restore authentication data; `--init-password` is required when `--types` includes `user` |
+{.wide .expand}
 
-    task-list      List tasks
-      Usage: task-list [options]
-        Options:
-          --limit
-            Limit number, no limit if not provided
-            Default: -1
-          --status
-            Status of task
+`--types` accepts `all` or a comma-separated combination of `user`, `group`, `target`, `belong`, and `access`. `belong` requires `user` and `group`;
+`access` requires `group` and `target`.
 
-    task-get      Get task info
-      Usage: task-get [options]
-        Options:
-        * --task-id
-            Task id
-            Default: 0
+### Legacy Server / Studio deployment (historical versions) {#38-install-the-deployment-type}
 
-    task-delete      Delete task
-      Usage: task-delete [options]
-        Options:
-        * --task-id
-            Task id
-            Default: 0
+> [!WARNING]
+> These commands apply only to early historical versions (Server `0.6.1~0.10.4`, Studio `0.6.1~0.10.0`), not current Server or Hubble.
+> For new deployments see [Server Quick Start](/docs/quickstart/hugegraph/hugegraph-server/) and [Hubble Quick Start](/docs/quickstart/toolchain/hugegraph-hubble/).
 
-    task-cancel      Cancel task
-      Usage: task-cancel [options]
-        Options:
-        * --task-id
-            Task id
-            Default: 0
+| Command | Key options | Description |
+| --- | --- | --- |
+| `deploy` | `-v` (required), `-p` (required), `-m` (required for uninstalled/cached packages), `-u` (optional HTTPS) | Download, verify, and install Server and Studio |
+| `clear` | `-p` (required) | Remove Server and Studio directories and tarballs; refuses while running and prompts before each removal |
+| `start-all` | `-v`, `-p` (required) | Start installed Server and Studio |
+| `stop-all` | — | Stop Server and Studio |
+{.wide .expand}
 
-    task-clear      Clear completed tasks
-      Usage: task-clear [options]
-        Options:
-          --force
-            Force to clear all tasks, cancel all uncompleted tasks firstly, 
-            and delete all completed tasks
-            Default: false
+`deploy` verification and download rules:
 
-    gremlin-execute      Execute Gremlin statements
-      Usage: gremlin-execute [options]
-        Options:
-          --aliases, -a
-            Gremlin aliases, valid format is: 'key1=value1,key2=value2...'
-            Default: {}
-          --bindings, -b
-            Gremlin bindings, valid format is: 'key1=value1,key2=value2...'
-            Default: {}
-          --file, -f
-            Gremlin Script file to be executed, UTF-8 encoded, exclusive to 
-            --script 
-          --language, -l
-            Gremlin script language
-            Default: gremlin-groovy
-          --script, -s
-            Gremlin script to be executed, exclusive to --file
+- `-v` must be listed in `bin/version-map.yaml` (`0.6`, `0.7`, `0.8`, `0.9`, `0.10`); the resolved `-p` path must not contain whitespace.
+- For uninstalled packages, **including locally cached archives**, `-m` must provide a trusted `sha256sum`-format SHA-256 manifest using exact archive
+  names; both Server and Studio are verified before extracting either.
+- Default download prefixes are `https://github.com/apache` for Server (`apache/hugegraph`) and `https://github.com/hugegraph` for Studio
+  (`hugegraph/hugegraph-studio`).
+- `-u` requires an **HTTPS** mirror prefix, used for both packages and saved in `~/hugegraph-download-url-prefix`. Downloads use curl with certificate
+  verification and HTTPS redirects.
+- `deploy`, `start-all`, `clear`, and `stop-all` pass directly to `bin/*.sh`; global options and environment variables do not apply.
 
-    gremlin-schedule      Execute Gremlin statements as asynchronous job
-      Usage: gremlin-schedule [options]
-        Options:
-          --bindings, -b
-            Gremlin bindings, valid format is: 'key1=value1,key2=value2...'
-            Default: {}
-          --file, -f
-            Gremlin Script file to be executed, UTF-8 encoded, exclusive to 
-            --script 
-          --language, -l
-            Gremlin script language
-            Default: gremlin-groovy
-          --script, -s
-            Gremlin script to be executed, exclusive to --file
+<span id="39-specific-command-parameters"></span>
 
-    backup      Backup graph schema/data. If directory is on HDFS, use -D to 
-            set HDFS params. For example: 
-            -Dfs.default.name=hdfs://localhost:9000 
-      Usage: backup [options]
-        Options:
-          --all-properties
-            All properties to be backup flag
-            Default: false
-          --compress
-            compress flag
-            Default: true
-          --directory, -d
-            Directory of graph schema/data, default is './{graphname}' in 
-            local file system or '{fs.default.name}/{graphname}' in HDFS
-          --format
-            File format, valid is [json, text]
-            Default: json
-          --huge-types, -t
-            Type of schema/data. Concat with ',' if more than one. Other types 
-            include 'all' and 'schema'. 'all' means all vertices, edges and 
-            schema. In other words, 'all' equals with 'vertex, edge, 
-            vertex_label, edge_label, property_key, index_label'. 'schema' 
-            equals with 'vertex_label, edge_label, property_key, index_label'.
-            Default: [PROPERTY_KEY, VERTEX_LABEL, EDGE_LABEL, INDEX_LABEL, VERTEX, EDGE]
-          --label
-            Vertex label or edge label, only valid when type is vertex or edge
-          --log, -l
-            Directory of log
-            Default: ./logs
-          --properties
-            Vertex or edge properties to backup, only valid when type is 
-            vertex or edge
-            Default: []
-          --retry
-            Retry times, default is 3
-            Default: 3
-          --split-size, -s
-            Split size of shard
-            Default: 1048576
-          --thread-num, -T
-            Threads number to use, default is Math.min(10, Math.max(4, CPUs / 
-            2)) 
-            Default: 0
-          -D
-            HDFS config parameters
-            Syntax: -Dkey=value
-            Default: {}
+> [!DETAILS]- View current CLI help
+>
+> To avoid stale parameter lists, use the help from the installed package:
+>
+> ```bash
+> bin/hugegraph help
+> bin/hugegraph help <subcommand>
+> ```
 
-    schedule-backup      Schedule backup task
-      Usage: schedule-backup [options]
-        Options:
-          --backup-num
-            The number of latest backups to keep
-            Default: 3
-        * --directory, -d
-            The directory of backups stored
-          --interval
-            The interval of backup, format is: "a b c d e". 'a' means minute 
-            (0 - 59), 'b' means hour (0 - 23), 'c' means day of month (1 - 
-            31), 'd' means month (1 - 12), 'e' means day of week (0 - 6) 
-            (Sunday=0), "*" means all
-            Default: "0 0 * * *"
+### Common command examples {#310-specific-command-example}
 
-    dump      Dump graph to files
-      Usage: dump [options]
-        Options:
-          --directory, -d
-            Directory of graph schema/data, default is './{graphname}' in 
-            local file system or '{fs.default.name}/{graphname}' in HDFS
-          --formatter, -f
-            Formatter to customize format of vertex/edge
-            Default: JsonFormatter
-          --log, -l
-            Directory of log
-            Default: ./logs
-          --retry
-            Retry times, default is 3
-            Default: 3
-          --split-size, -s
-            Split size of shard
-            Default: 1048576
-          --thread-num, -T
-            Threads number to use, default is Math.min(10, Math.max(4, CPUs / 
-            2)) 
-            Default: 0
-          -D
-            HDFS config parameters
-            Syntax: -Dkey=value
-            Default: {}
-
-    restore      Restore graph schema/data. If directory is on HDFS, use -D to 
-            set HDFS params if needed. For 
-            example:-Dfs.default.name=hdfs://localhost:9000 
-      Usage: restore [options]
-        Options:
-          --clean
-            Whether to remove the directory of graph data after restored
-            Default: false
-          --directory, -d
-            Directory of graph schema/data, default is './{graphname}' in 
-            local file system or '{fs.default.name}/{graphname}' in HDFS
-          --huge-types, -t
-            Type of schema/data. Concat with ',' if more than one. Other types 
-            include 'all' and 'schema'. 'all' means all vertices, edges and 
-            schema. In other words, 'all' equals with 'vertex, edge, 
-            vertex_label, edge_label, property_key, index_label'. 'schema' 
-            equals with 'vertex_label, edge_label, property_key, index_label'.
-            Default: [PROPERTY_KEY, VERTEX_LABEL, EDGE_LABEL, INDEX_LABEL, VERTEX, EDGE]
-          --log, -l
-            Directory of log
-            Default: ./logs
-          --retry
-            Retry times, default is 3
-            Default: 3
-          --thread-num, -T
-            Threads number to use, default is Math.min(10, Math.max(4, CPUs / 
-            2)) 
-            Default: 0
-          -D
-            HDFS config parameters
-            Syntax: -Dkey=value
-            Default: {}
-
-    migrate      Migrate graph
-      Usage: migrate [options]
-        Options:
-          --directory, -d
-            Directory of graph schema/data, default is './{graphname}' in 
-            local file system or '{fs.default.name}/{graphname}' in HDFS
-          --graph-mode, -m
-            Mode used when migrating to target graph, include: [RESTORING, 
-            MERGING] 
-            Default: RESTORING
-            Possible Values: [NONE, RESTORING, MERGING, LOADING]
-          --huge-types, -t
-            Type of schema/data. Concat with ',' if more than one. Other types 
-            include 'all' and 'schema'. 'all' means all vertices, edges and 
-            schema. In other words, 'all' equals with 'vertex, edge, 
-            vertex_label, edge_label, property_key, index_label'. 'schema' 
-            equals with 'vertex_label, edge_label, property_key, index_label'.
-            Default: [PROPERTY_KEY, VERTEX_LABEL, EDGE_LABEL, INDEX_LABEL, VERTEX, EDGE]
-          --keep-local-data
-            Whether to keep the local directory of graph data after restored
-            Default: false
-          --log, -l
-            Directory of log
-            Default: ./logs
-          --retry
-            Retry times, default is 3
-            Default: 3
-          --split-size, -s
-            Split size of shard
-            Default: 1048576
-          --target-graph
-            The name of target graph to migrate
-            Default: hugegraph
-          --target-password
-            The password of target graph to migrate
-          --target-timeout
-            The timeout to connect target graph to migrate
-            Default: 0
-          --target-trust-store-file
-            The trust store file of target graph to migrate
-          --target-trust-store-password
-            The trust store password of target graph to migrate
-          --target-url
-            The url of target graph to migrate
-            Default: http://127.0.0.1:8081
-          --target-user
-            The username of target graph to migrate
-          --thread-num, -T
-            Threads number to use, default is Math.min(10, Math.max(4, CPUs / 
-            2)) 
-            Default: 0
-          -D
-            HDFS config parameters
-            Syntax: -Dkey=value
-            Default: {}
-
-    deploy      Install HugeGraph-Server and HugeGraph-Studio
-      Usage: deploy [options]
-        Options:
-        * -p
-            Install path of HugeGraph-Server and HugeGraph-Studio
-          -u
-            Download url prefix path of HugeGraph-Server and HugeGraph-Studio
-        * -v
-            Version of HugeGraph-Server and HugeGraph-Studio
-
-    start-all      Start HugeGraph-Server and HugeGraph-Studio
-      Usage: start-all [options]
-        Options:
-        * -p
-            Install path of HugeGraph-Server and HugeGraph-Studio
-        * -v
-            Version of HugeGraph-Server and HugeGraph-Studio
-
-    clear      Clear HugeGraph-Server and HugeGraph-Studio
-      Usage: clear [options]
-        Options:
-        * -p
-            Install path of HugeGraph-Server and HugeGraph-Studio
-
-    stop-all      Stop HugeGraph-Server and HugeGraph-Studio
-      Usage: stop-all
-
-    auth-backup      null
-      Usage: auth-backup [options]
-        Options:
-          --directory
-            Directory of auth information, default is 
-            './{auth-backup-restore}' in local file system or 
-            '{fs.default.name}/{auth-backup-restore}' in HDFS
-          --retry
-            Retry times, default is 3
-            Default: 3
-          --types, -t
-            Type of auth data to restore and backup, concat with ',' if more 
-            than one. 'all' means all auth information. In other words, 'all' 
-            equals with 'user, group, target, belong, access'. In addition, 
-            'belong' or 'access' can not backup or restore alone, if type 
-            contains 'belong' then should contains 'user' and 'group'. If type 
-            contains 'access' then should contains 'group' and 'target'.
-            Default: [TARGET, GROUP, USER, ACCESS, BELONG]
-          -D
-            HDFS config parameters
-            Syntax: -Dkey=value
-            Default: {}
-
-    auth-restore      null
-      Usage: auth-restore [options]
-        Options:
-          --directory
-            Directory of auth information, default is 
-            './{auth-backup-restore}' in local file system or 
-            '{fs.default.name}/{auth-backup-restore}' in HDFS
-          --init-password
-            Init user password, if restore type include 'user', please specify 
-            the init-password of users.
-            Default: <empty string>
-          --retry
-            Retry times, default is 3
-            Default: 3
-          --strategy
-            The strategy needs to be chosen in the event of a conflict when 
-            restoring. Valid strategies include 'stop' and 'ignore', default 
-            is 'stop'. 'stop' means if there a conflict, stop restore. 
-            'ignore' means if there a conflict, ignore and continue to 
-            restore. 
-            Default: STOP
-            Possible Values: [STOP, IGNORE]
-          --types, -t
-            Type of auth data to restore and backup, concat with ',' if more 
-            than one. 'all' means all auth information. In other words, 'all' 
-            equals with 'user, group, target, belong, access'. In addition, 
-            'belong' or 'access' can not backup or restore alone, if type 
-            contains 'belong' then should contains 'user' and 'group'. If type 
-            contains 'access' then should contains 'group' and 'target'.
-            Default: [TARGET, GROUP, USER, ACCESS, BELONG]
-          -D
-            HDFS config parameters
-            Syntax: -Dkey=value
-            Default: {}
-
-    help      Print usage
-      Usage: help
-```
-
-##### 3.10 Specific command example
-
-###### 1. gremlin statement
+#### 1. Execute Gremlin {#1-gremlin-statement}
 
 ```bash
-# Execute gremlin synchronously
+# Execute synchronously
 ./bin/hugegraph --url http://127.0.0.1:8080 --graph hugegraph gremlin-execute --script 'g.V().count()'
 
-# Execute gremlin asynchronously
+# Execute asynchronously
 ./bin/hugegraph --url http://127.0.0.1:8080 --graph hugegraph gremlin-schedule --script 'g.V().count()'
 ```
 
-###### 2. Show task status
+#### 2. Show task status
 
 ```bash
 ./bin/hugegraph --url http://127.0.0.1:8080 --graph hugegraph task-list
-
 ./bin/hugegraph --url http://127.0.0.1:8080 --graph hugegraph task-list --limit 5
-
 ./bin/hugegraph --url http://127.0.0.1:8080 --graph hugegraph task-list --status success
 ```
 
-###### 3. Set and show graph mode
+#### 3. Set and show graph mode
 
 ```bash
 ./bin/hugegraph --url http://127.0.0.1:8080 --graph hugegraph graph-mode-set -m RESTORING
-
 ./bin/hugegraph --url http://127.0.0.1:8080 --graph hugegraph graph-mode-get
-
 ./bin/hugegraph --url http://127.0.0.1:8080 --graph hugegraph graph-list
 ```
 
-###### 4. Cleanup Graph
+#### 4. Cleanup Graph
 
-```bash
+```bash {class="td-code-command" lineNos=false}
 ./bin/hugegraph --url http://127.0.0.1:8080 --graph hugegraph graph-clear -c "I'm sure to delete all data"
 ```
 
-###### 5. Backup Graph
+<span id="6-periodic-backup-graph"></span>
+
+#### 5. Backup and scheduled backup {#5-backup-graph}
 
 ```bash
+# One full backup
 ./bin/hugegraph --url http://127.0.0.1:8080 --graph hugegraph backup -t all --directory ./backup-test
-```
 
-###### 6. Periodic Backup Graph
-
-```bash
+# Register a scheduled backup (./backup must exist and ./backup/hugegraph must not exist;
+# provide the authentication password at runtime via HUGEGRAPH_PASSWORD)
+mkdir -p ./backup
 ./bin/hugegraph --url http://127.0.0.1:8080 --graph hugegraph schedule-backup -d ./backup --interval "*/2 * * * *"
 ```
 
-###### 7. Recovery Graph
+#### 6. Restore a graph {#7-recovery-graph}
 
 ```bash
-# set graph mode
+# Set graph mode
 ./bin/hugegraph --url http://127.0.0.1:8080 --graph hugegraph graph-mode-set -m RESTORING
 
-# recovery graph
+# Restore graph
 ./bin/hugegraph --url http://127.0.0.1:8080 --graph hugegraph restore -t all --directory ./backup-test
 
-# restore graph mode
+# Restore graph mode
 ./bin/hugegraph --url http://127.0.0.1:8080 --graph hugegraph graph-mode-set -m NONE
 ```
 
-###### 8. Graph Migration
+#### 7. Graph migration {#8-graph-migration}
 
-```bash
+```bash {class="td-code-command" lineNos=false}
 ./bin/hugegraph --url http://127.0.0.1:8080 --graph hugegraph migrate --target-url http://127.0.0.1:8090 --target-graph hugegraph
 ```
 
 > [!NOTE]
-> If a data page fails during the backup phase of migration, `migrate` terminates immediately and leaves the target graph untouched.
-> Inspect shard diagnostic files in `./logs/` (`*_shards`) and ensure a clean directory is provided before retrying.
+> A source backup failure stops migration without writing changes to the target. After an attempted restore write fails, the target remains in maintenance
+> mode and the backup is retained. Inspect `*_shards` diagnostics in `./logs/` and target `graph-mode-get` status; retry with a new backup directory.

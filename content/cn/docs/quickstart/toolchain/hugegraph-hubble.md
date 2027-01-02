@@ -70,7 +70,7 @@ Hubble 是 HugeGraph 的 Web 管理与图可视化界面。你可以在同一个
 
 1. **打开 Hubble。**
 
-   服务启动完成后，在浏览器访问 <http://127.0.0.1:8088>。若未在 `.env` 中配置 `HUGEGRAPH_ADMIN_PASSWORD`，Server 默认允许匿名访问，
+   服务启动完成后，在浏览器访问 [http://127.0.0.1:8088](http://127.0.0.1:8088)。若未在 `.env` 中配置 `HUGEGRAPH_ADMIN_PASSWORD`，Server 默认允许匿名访问，
    Hubble 会直接进入首页。若已启用认证，请根据 Docker README 在 `.env` 中配置管理员密码与 JWT 密钥，并使用 Server 账号登录（Hubble 无独立用户库）。
    个人中心与账号管理入口仅在开启认证且具备相应权限时展示。
 {.steps}
@@ -101,6 +101,7 @@ Compose 中的 `server-data` 与 `hubble-data` 卷分别持久化保存图数据
 | 数据导入 | 将源端字段映射到图模型，执行或调度导入 |
 | 个人中心与账号管理 | 查看个人资料、修改密码，按权限管理账号及空间成员 |
 | 系统运维 | 查看 Server 节点；PD 模式还提供集群概览和 Store / PD 节点 |
+{.wide .expand}
 
 ### 界面速览
 
@@ -122,6 +123,11 @@ Compose 中的 `server-data` 与 `hubble-data` 卷分别持久化保存图数据
 若需新建图，可在页面点击新建按钮，填写图名称、可选别名并选择 Schema 模板或示例数据。连接信息由 Hubble 后端统一配置，
 无需重复填写 Server 主机与账号。用户自定义 Schema 模板属于 PD 模式功能，详见 [分布式补充](/cn/docs/quickstart/toolchain/visualization/hugegraph-hubble-hstore/)。
 
+图列表还支持在同一图空间内**仅克隆 Schema**（不复制顶点和边）到新图：
+- 需要 Server 提供 `schema-clone` 接口（API **0.73 及以上**）；较旧版本会禁用该操作。
+- 当前会拒绝包含任何边类型的源图（在创建目标图之前拦截，因持久化的边类型层级未必能完整还原）。
+- 若克隆失败，请在重试前检查目标图状态，因为目标图可能已被创建。
+
 Hubble 概览使用有界扫描。响应包含 `approximate:true` 与 `scan_limit:100000` 时，即使实际有数千万条数据，
 顶点或边计数也可能停在 100000。这些值是扫描观测值，不能当作精确总量。
 字段名依接口而定，例如 `gremlin-query` 返回 `vertexcount` / `edgecount`。精确计数应读取已完成的异步计数任务结果。
@@ -137,6 +143,7 @@ Schema 规定了图中允许存储的属性、顶点与边类型，并决定顶�
 | 顶点类型 | 属性、可空属性、ID 策略与主键 |
 | 边类型 | 起点和终点类型、属性、边的频次及排序键 |
 | 顶点索引 / 边索引 | 索引类型与字段，匹配实际过滤和范围查询 |
+{.wide .expand}
 
 在人物与软件示例中，`person` 以 `name` 为主键生成 ID，`age` 与 `city` 允许为空；
 `software` 采用自定义数值 ID；边类型 `created` 连接人物与软件。模型定义与 [Loader 示例](/cn/docs/quickstart/toolchain/hugegraph-loader/) 保持一致。
@@ -149,13 +156,13 @@ Schema 规定了图中允许存储的属性、顶点与边类型，并决定顶�
 进入【GQL 图遍历】，确认当前图为 `hugegraph`。工作台将查询编辑器与图展示区集成在一起，
 支持即时执行与异步执行、常用语句收藏，并可随时从执行历史中重载语句（语法参考见 [图查询语言](/cn/docs/language/)）。先在 Gremlin 编辑器中查询人物属性。
 
-```groovy
+```groovy {class="td-code-command" lineNos=false}
 g.V().hasLabel('person').valueMap()
 ```
 
 这条查询适合在表格或 JSON 视图核对属性。也可以查询人物与软件的关系。
 
-```groovy
+```groovy {class="td-code-command" lineNos=false}
 g.V().hasLabel('person').outE('created').inV().path()
 ```
 
@@ -193,6 +200,11 @@ Base URL 必须能被 Hubble 后端服务正常访问（若 Hubble 运行在容�
 在模型设置页面右上角打开 **Text2GQL Prompt**，可分别定制 Gremlin 与 Cypher 的生成规则及 Few-shot 示例。
 点击【应用】后需保存模型设置，模板将持久化存入 H2 数据库供内置模型与临时模型共享，生成时会自动附加当前图的 Schema。
 
+只读校验与自动纠错范围：
+- **Gremlin** 仅接受以 `g.V()` 或 `g.E()` 开头的单条只读遍历（支持字面量参数、常用步骤、谓词和嵌套 `__` 遍历）。
+- **Cypher** 仅接受受限只读子集（`MATCH`、`OPTIONAL MATCH`、`WHERE`、`WITH`、`RETURN`、`ORDER BY`、`SKIP`、`LIMIT` 及受支持的标量/聚合函数）；拒绝写入、过程调用、子查询、注释及多条语句，变长路径必须指定不超过 10 跳的显式上限。
+- 若生成结果未通过只读校验，或执行返回可识别的语法/Schema 错误，Hubble 会对本次生成请求发起**至多一次**自动纠错（向模型发送原始问题、Schema、失败语句及脱敏错误信息），纠错后的语句仍须通过相同的只读校验。连接、认证、超时或未知错误不会触发自动纠错；手动编辑后重新执行不会调用模型。
+
 > [!DETAILS]- API Key 存储与隐私说明
 >
 > 备份 Hubble H2 数据库时，请一并备份主密钥文件（默认路径 `data/text2gql-master.key`），该文件丢失将导致无法解密已保存的 Key。
@@ -224,31 +236,62 @@ Hubble 将图算法清晰划分为两个独立工作流：**OLTP 在线探索**�
 ### 原生 Vermeer OLAP 分析集成
 
 针对全图级别的大规模复杂分析计算，Hubble 原生集成了高性能图计算引擎 **Vermeer**。
-Hubble 默认优先选用 Vermeer 承担 OLAP 计算任务，同时保留 Computer 作为可选引擎。
+当会话确认 Vermeer 可用时，侧边栏的【OLAP 全图计算】会展示 Vermeer 表单；仅当能力检查确认 Vermeer **已禁用或不可用**且所选图的 Computer 可用时，
+才会提供折叠的 **Computer 兼容入口**（仅对当前图与当前页面访问生效，切换图、图空间、引擎或刷新页面后需重新展开）。
+若 Vermeer 能力检查仍在等待或失败，侧边栏会显示等待状态或错误信息。
 
-#### `hugegraph-hubble.properties` 配置项
-
-在 `conf/hugegraph-hubble.properties` 中开启 Vermeer 直连通信：
-
-```properties
-# Vermeer Master 直连 HTTP 服务地址
-vermeer.url=http://vermeer-master:6688
-# 存放 Vermeer 服务 Bearer Token 的安全凭据文件路径
-vermeer.token_file=/path/to/vermeer-service.token
-```
+提交直连 Vermeer 任务需满足以下前提：
+- 在 `conf/hugegraph-hubble.properties` 中配置 `pd.enabled=true` 与 `vermeer.url`（直连适配器通过 PD/Store 读取分区，单机模式会自动禁用）。
+- 部署就绪的 Vermeer Master 与 Worker（需支持所选算法），并将目标图加载至 Vermeer 内存。
+- 认证模式下，登录用户需具备 HugeGraph 超级管理员权限与图读权限；若 Vermeer Master 启用 Token 鉴权，需通过 `vermeer.token_file` 单独配置服务 Token（与 Hubble 登录态独立）：**加载/重载图**（`load`/`reload`）需要 Vermeer 管理员权限，仅做**直连分析**可使用对应 GraphSpace 范围的 Token。
 
 > [!NOTE]
-> 当 `vermeer.url` 为空时，Hubble 保持原有的 Server 代理转发路径。Vermeer 直连模式需要 PD/Store 分布式集群模式支持，单机模式下自动禁用。
+> `vermeer.url` 留空时，Hubble 仅对原有的能力探测与加载等操作保留 Dashboard / Server 代理路径；
+> **原生计算表单走直连路由，必须配置 `vermeer.url`**，不会回退到代理路径。
 
-#### 支持的 OLAP 算法与执行生命周期
+Vermeer 当前在直连入口提供 **19 种算法表单**（分为重要性、社区发现、结构分析三类），实际可用性取决于所部署的 Vermeer 构建版本。
+直连适配器当前暂不支持 Cycle Detection 的自定义属性过滤与 Louvain Weighted 的自定义边权属性。
 
-Vermeer 在内存分布式分区上执行批处理图算法：
-- **支持算法**：PageRank、Personalized PageRank（个性化 PageRank）、Weakly Connected Components（WCC 弱连通分量）、
-  Label Propagation Algorithm（LPA 标签传播）、Betweenness Centrality（介数中心度）、Closeness Centrality（紧密中心度）、
-  Degree Centrality（度中心度）、Triangle Count（三角形计数）、K-Core 以及 Single-Source Shortest Path（SSSP 单源最短路径）。
-- **内存图加载**：计算流程首先将图数据从 PD/Store 加载或重新加载至 Vermeer Worker 内存。每个图在加载确认后保持任务 ID，入队任务维持在 `Loading` 状态直至加载完毕。
-- **任务监控与取消**：原生任务在后台异步运行，可按状态（`RUNNING`、`SUCCESS`、`FAILED`）筛选监控，并支持在需要时主动取消任务。
-- **游标分页结果**：计算产出的分析指标（如顶点得分、社区编号）通过游标机制进行分页流式拉取。分页跨页数据完整一致，并在最后一页精准停止。
+> [!DETAILS]- 查看全部 19 种 Vermeer 算法表单与 ID
+>
+> | 分类 | 算法 | `compute.algorithm` ID |
+> | --- | --- | --- |
+> | 重要性 | PageRank | `pagerank` |
+> | 重要性 | PersonalPageRank | `ppr` |
+> | 重要性 | Degree Centrality（度中心度） | `degree` |
+> | 重要性 | Closeness Centrality（紧密中心度） | `closeness_centrality` |
+> | 重要性 | Betweenness Centrality（介数中心度） | `betweenness_centrality` |
+> | 社区发现 | Weakly Connected Components（WCC 弱连通分量） | `wcc` |
+> | 社区发现 | Strongly Connected Components（SCC 强连通分量） | `scc` |
+> | 社区发现 | Label Propagation（LPA 标签传播） | `lpa` |
+> | 社区发现 | Louvain | `louvain` |
+> | 社区发现 | Louvain Weighted | `louvain_weighted` |
+> | 社区发现 | K-Core | `kcore` |
+> | 社区发现 | SLPA | `slpa` |
+> | 结构分析 | Triangle Count（三角形计数） | `triangle_count` |
+> | 结构分析 | Clustering Coefficient（聚类系数） | `clustering_coefficient` |
+> | 结构分析 | Single-Source Shortest Paths（SSSP 单源最短路径） | `sssp` |
+> | 结构分析 | Depth | `depth` |
+> | 结构分析 | Cycle Detection（环检测） | `cycle_detection` |
+> | 结构分析 | K-out (Vermeer) | `kout` |
+> | 结构分析 | Jaccard (Vermeer) | `jaccard` |
+> {.wide .expand}
+
+> [!DETAILS]- Vermeer 直连配置示例与执行生命周期
+>
+> 在 `conf/hugegraph-hubble.properties` 中开启直连通信：
+>
+> ```properties
+> # Vermeer Master 直连 HTTP 服务地址（不含路径、查询参数或凭据）
+> vermeer.url=http://vermeer-master:6688
+> # 存放 Vermeer 服务 Bearer Token 的受保护文件路径（匿名 Vermeer 可留空）
+> vermeer.token_file=/path/to/vermeer-service.token
+> ```
+>
+> - **内存图加载**：先将图数据从 PD/Store 加载或重载至 Vermeer Worker 内存，入队任务在加载完成前保持 `Loading` 状态。
+> - **任务监控与取消**：直连任务在 Hubble 中使用负整数 ID，可按状态筛选并支持取消；原生接口暂不支持删除任务历史，因此直连任务禁用删除操作。
+> - **游标分页结果**：计算结果通过 `output.type=none` 与 `output.need_query=1` 走查询缓存，按游标每次拉取最多 1000 条（不写 Worker 本地结果文件）。
+> - **历史窗口与错误排查**：原生任务历史接口当前无游标分页，Hubble 在按图过滤前最多读取 10,000 条任务记录。若就绪检查返回 HTTP 404，请核对 `vermeer.url` 与 Vermeer 版本；若报 `vermeer.token_file` 权限错误，请确认服务 Token 的权限范围（加载/重载需要管理员权限，直连分析需覆盖目标 GraphSpace），更换 Hubble 登录账号无法解决。
 
 ## 查看异步任务的最终结果 {#异步任务确认后台操作的最终结果}
 
@@ -294,7 +337,7 @@ AUTOMATIC 由 Server 生成 ID，PRIMARY_KEY 根据映射的主键属性生成 I
 Hubble 还提供周期调度和 Kafka 实时执行，调度方式需与数据源类型匹配。
 完成后返回 GQL 工作台查询新导入的数据。
 
-```groovy
+```groovy {class="td-code-command" lineNos=false}
 g.V().hasLabel('person').has('name', within('docs_alice', 'docs_bob')).valueMap()
 ```
 
@@ -326,6 +369,7 @@ Hubble 使用 Server 的认证和账号，没有独立用户库。匿名访问�
 | `GS_ADMIN` | 管理已授权图空间及其成员，不授予其他空间或全局超级管理员权限 |
 | `GS_READ_WRITE` | 在已授权空间执行图数据读写操作，不管理全局账号 |
 | `GS_READ_ONLY` | 在已授权空间读取图数据，不进行写入 |
+{.wide .expand}
 
 同一账号在不同空间可以有不同权限。成员管理先选择空间，再添加已有账号或调整权限；
 把已有自定义权限替换为预设前，先核对需要保留的授权，避免把复杂权限误认为单一预设。
@@ -452,16 +496,22 @@ curl -b hubble.cookies -X PUT \
 
 ### Vermeer 计算集群健康观测
 
-在部署了 Vermeer 计算服务时，Hubble 在【系统运维】中提供独立的 Vermeer 计算集群健康监控视图：
-- 在 `conf/hugegraph-hubble.properties` 中配置运维指标收集：
-  ```properties
-  operations.vermeer.enabled=true
-  operations.vermeer.address=http://vermeer-master:6688
-  operations.vermeer.token_file=/path/to/vermeer-service.token
-  ```
+在部署了 Vermeer 计算服务时，Hubble 在【系统运维】中提供独立的 Vermeer 计算集群健康监控视图。该采集能力**默认禁用**（未启用时呈中性状态，不会拉低主集群健康度），且与直连分析配置（`vermeer.*`）相互独立，需单独开启：
+
+```properties
+operations.vermeer.enabled=true
+operations.vermeer.address=http://vermeer-master:6688
+operations.vermeer.token_file=/path/to/vermeer-admin.token
+```
+
+> [!WARNING]
+> 直连分析（`vermeer.token_file`）可使用范围更窄的图空间级凭据，但运维采集调用 `GET /api/v1/admin/cluster`，
+> 在开启鉴权的 Vermeer 部署中**必须使用管理员凭据**。切勿直接复用受限的直连分析 Token（匿名 Vermeer 可将 `operations.vermeer.token_file` 留空）。
+> `operations.vermeer.address` 仅填写 Master HTTP origin（含端口），不得包含凭据、路径或查询参数。
+
 - **就绪状态与节点拓扑**：监控 Vermeer Master 服务的就绪情况、注册的 Worker 节点健康状态与集群拓扑。
 - **资源利用率**：直观展示正在运行的计算作业、各 Worker 节点的 CPU 利用率以及进程物理内存（RSS）占用。
-- **故障隔离与保真**：服务凭据仅在后端安全读取。若采集超时或 Worker 离线，界面将明确区分陈旧数据与零负载，避免误判健康状态。
+- **故障隔离与保真**：服务凭据仅在后端安全读取。若采集超时、凭据不可读或 Worker 离线，界面会明确区分陈旧/不可用数据与零负载，避免误判健康状态。
 
 ## 快捷键与画布操作
 
@@ -485,6 +535,7 @@ curl -b hubble.cookies -X PUT \
 | 出现登录页或没有写操作入口 | Server 的认证模式和当前账号权限；Hubble 不单独开启认证 |
 | 查询没有预期数据 | 顶部当前图、示例是否加载成功、标签和属性是否一致；区分画布展示与 Server 数据 |
 | 没有集群概览 | 本例没有 PD；集群功能见分布式补充 |
+{.wide .expand}
 
 查询显示规模受配置影响。`gremlin.suffix_limit` 默认 `250`，用于对适用的 Gremlin 查询追加 `.limit(N)`，
 不是所有查询的硬上限；`gremlin.vertex_degree_limit`（`100`）与 `gremlin.edges_total_limit`（`500`）限制展开规模。
@@ -494,7 +545,7 @@ FILE 上传默认允许 `csv,txt`，单文件 1 GB、总量 10 GB；需要覆盖
 
 清理测试环境时，在 `docker/` 目录下执行以下命令：
 
-```bash
+```bash {class="td-code-command" lineNos=false}
 docker compose -p "${HUBBLE_DEMO_PROJECT:?}" -f docker-compose.yml down --volumes
 ```
 
@@ -510,12 +561,13 @@ docker compose -p "${HUBBLE_DEMO_PROJECT:?}" -f docker-compose.yml down --volume
    安装 Python 依赖，再使用同一 Maven 仓库构建 Client、Loader 和 Hubble（跳过测试）。
 1. 进入构建生成的 `hugegraph-hubble/apache-hugegraph-hubble-*` 目录，配置 `conf/hugegraph-hubble.properties` 中的 Server 连接信息后启动：
 
-   ```bash
+   ```bash {class="td-code-command" lineNos=false}
    bin/start-hubble.sh -d
    ```
 {.steps}
 
-当前 master 使用新的 H2 元数据库。升级时保留旧 Hubble 包及其数据，新版使用独立的数据目录；旧元数据不支持自动迁移，不能直接复用。
+当前 master 使用 H2 2.x 元数据库，默认 JDBC URL 为 `jdbc:h2:file:./data/hubble-v2;DB_CLOSE_ON_EXIT=FALSE`（不再支持 MySQL 作为 Hubble 元数据库，但 MySQL 仍可作为 Loader 数据源）。
+升级时请为新版配置独立的数据目录，并保留旧 Hubble 包及其数据；启动前 Hubble 会以只读方式校验 Schema 版本标记，旧元数据不支持自动迁移，切勿将新版指向旧数据库。
 
 打包配置默认绑定本机 `localhost:8088`。`bin/stop-hubble.sh` 会先请求正常停机，超时后才强制终止。
 需要开发与测试说明时，参考 [Toolchain 本地测试指南](/cn/docs/guides/dev-test/toolchain-local-test/)。

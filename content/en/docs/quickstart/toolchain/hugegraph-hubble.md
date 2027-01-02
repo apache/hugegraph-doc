@@ -73,7 +73,7 @@ see the adjacent [README](https://github.com/apache/hugegraph/blob/master/docker
 
 1. **Open Hubble.**
 
-   Once services are healthy, open <http://127.0.0.1:8088>. When `HUGEGRAPH_ADMIN_PASSWORD` is unset in `.env`,
+   Once services are healthy, open [http://127.0.0.1:8088](http://127.0.0.1:8088). When `HUGEGRAPH_ADMIN_PASSWORD` is unset in `.env`,
    Server permits anonymous access and Hubble opens the homepage directly. If authentication is enabled, configure an admin password and JWT secret in `.env`
    as described in the Docker README, then sign in with a Server account (Hubble has no independent user database).
    Profile and account management options appear only when authentication is enabled and the account holds requisite permissions.
@@ -106,6 +106,7 @@ check the current graph after changing pages. Standalone mode has only the `DEFA
 | Data Import | Map source fields to the graph model and run or schedule ingestion |
 | Profile and Account Management | Update personal details/passwords and manage accounts or space members according to permissions |
 | Operations | Inspect Server nodes; PD mode also includes cluster overview and PD/Store nodes |
+{.wide .expand}
 
 ### Interface at a glance
 
@@ -130,6 +131,13 @@ To create a new graph, click the create button on the overview page and provide 
 Connection details are managed globally by the Hubble backend, so you do not re-enter Server host or credentials per graph.
 User-defined schema templates require PD mode; see the [distributed supplement](/docs/quickstart/toolchain/visualization/hugegraph-hubble-hstore/).
 
+The graph list can also clone **schema only** within the same GraphSpace to a new graph, without copying vertices or edges:
+
+- Server must provide the `schema-clone` API (API **0.73 or later**); older versions disable the action.
+- Source graphs containing any edge labels are currently rejected before the target graph is created, because persisted edge-label hierarchies may not
+  be fully reconstructed.
+- If cloning fails, check the target graph before retrying: it may already have been created.
+
 Hubble overview uses bounded scans. When the response contains `approximate:true` and `scan_limit:100000`,
 the vertex or edge count can stop at 100000 even with tens of millions of records.
 These values are scan observations, not exact totals. Field names depend on the endpoint (e.g. `gremlin-query` returns `vertexcount` / `edgecount`).
@@ -146,6 +154,7 @@ Under **Schema configuration**, use the list view to manage definitions or the g
 | Vertex labels | Properties, nullable properties, ID strategy, and primary keys |
 | Edge labels | Source/target labels, properties, frequency, and sort keys |
 | Vertex / edge indexes | Index type and fields that match filtering and range queries |
+{.wide .expand}
 
 In the person/software sample: `person` derives its ID from the primary key `name`, with nullable `age` and `city`;
 `software` uses custom numeric IDs; the `created` edge label links people to software. This matches the
@@ -159,13 +168,13 @@ Deleting labels or creating/rebuilding indexes typically submits background asyn
 Open **GQL Traversal** and confirm `hugegraph` is selected. The workspace puts the query editor and graph display together, with immediate or async execution,
 query favorites, and reusable execution history (see [Graph Query Languages](/docs/language/) for syntax guides). Start with this Gremlin query:
 
-```groovy
+```groovy {class="td-code-command" lineNos=false}
 g.V().hasLabel('person').valueMap()
 ```
 
 Inspect person properties in table or JSON view. To visualize the people-to-software relationships, run:
 
-```groovy
+```groovy {class="td-code-command" lineNos=false}
 g.V().hasLabel('person').outE('created').inV().path()
 ```
 
@@ -209,6 +218,18 @@ Under model settings, click **Text2GQL Prompt** in the header to customize Greml
 Click **Apply** and then save model settings to persist templates to the H2 database for both built-in and temporary models.
 The current graph schema is appended automatically during generation.
 
+Read-only validation and automatic correction have these limits:
+
+- **Gremlin** accepts only a single read-only traversal beginning with `g.V()` or `g.E()`, with literal arguments, common steps, predicates, and
+  nested `__` traversals.
+- **Cypher** accepts a limited read-only subset: `MATCH`, `OPTIONAL MATCH`, `WHERE`, `WITH`, `RETURN`, `ORDER BY`, `SKIP`, `LIMIT`, and supported
+  scalar and aggregate functions. Writes, procedure calls, subqueries, comments, and multiple statements are rejected; variable-length paths require
+  an explicit maximum of at most 10 hops.
+- If validation fails or execution returns a recognized syntax or schema error, Hubble makes **at most one** automatic correction for that generation
+  request, sending the original question, schema, failed statement, and sanitized error to the model. The corrected statement must pass the same
+  validation. Connection, authentication, timeout, and unknown errors do not trigger correction; executing a manually edited statement does not call
+  the model.
+
 > [!DETAILS]- Key storage and privacy notes
 >
 > When backing up the Hubble H2 database, always back up the master-key file (`data/text2gql-master.key` by default); losing it prevents decrypting saved Keys.
@@ -240,33 +261,76 @@ After parameter validation, use the run button on the card or the form shortcut 
 ### Native Vermeer OLAP integration
 
 For large-scale, whole-graph analytical algorithms, Hubble integrates natively with the high-performance **Vermeer** graph computing engine.
-Hubble prefers Vermeer for OLAP workloads by default, while Computer remains available as an opt-in alternative.
+When the session confirms Vermeer is available, **OLAP whole-graph computing** shows the Vermeer form. A collapsed **Computer compatibility entry**
+appears only when the capability check confirms Vermeer is disabled or unavailable and Computer is available for the selected graph. It applies only to the
+current graph and page visit; switching graph, GraphSpace, or engine, or refreshing requires expanding it again. A pending or failed Vermeer capability check
+shows a waiting state or error.
 
-#### Configuration in `hugegraph-hubble.properties`
+Direct Vermeer task submission requires:
 
-Enable direct Vermeer communication in `conf/hugegraph-hubble.properties`:
-
-```properties
-# Direct Vermeer integration endpoint
-vermeer.url=http://vermeer-master:6688
-# Protected file containing the Vermeer service bearer token
-vermeer.token_file=/path/to/vermeer-service.token
-```
+- `pd.enabled=true` and `vermeer.url` in `conf/hugegraph-hubble.properties`. The direct adapter reads partitions through PD/Store and is disabled in
+  standalone mode.
+- A ready Vermeer Master and Worker supporting the chosen algorithm, with the target graph loaded into Vermeer memory.
+- With authentication enabled, a HugeGraph super administrator with graph read permission. If Vermeer Master uses token authentication, configure a
+  separate service token through `vermeer.token_file`, independent of the Hubble login session. Loading or reloading a graph requires Vermeer
+  administrator permission; direct analysis alone can use a token scoped to the target GraphSpace.
 
 > [!NOTE]
-> When `vermeer.url` is empty, Hubble falls back to the legacy Server proxy path. Direct Vermeer integration requires PD/Store cluster mode;
-> it is disabled in standalone mode.
+> If `vermeer.url` is empty, only existing capability detection and loading operations retain the Dashboard / Server proxy path.
+> **The native compute form uses direct routes and requires `vermeer.url`**; it does not fall back to the proxy.
 
-#### Supported OLAP algorithms and execution lifecycle
+The direct entry currently offers **19 algorithm forms**, grouped into importance, community detection, and structural analysis. Availability depends on
+the deployed Vermeer build. The direct adapter does not currently support custom property filters for Cycle Detection or custom edge-weight properties for
+Louvain Weighted.
 
-Vermeer executes batch algorithms over in-memory graph partitions:
-- **Supported algorithms**: PageRank, Personalized PageRank (PPR), Weakly Connected Components (WCC), Label Propagation Algorithm (LPA),
-  Degree Centrality, Closeness Centrality, Betweenness Centrality, Triangle Count, K-Core, and Single-Source Shortest Path (SSSP).
-- **Loading graph into memory**: The workflow begins by loading or reloading graph data from PD/Store into Vermeer worker memory. Accepted loads retain their
-  task ID per graph so queued operations stay in `Loading` state until ready.
-- **Task monitoring & cancellation**: Native tasks run asynchronously and can be filtered by state (`RUNNING`, `SUCCESS`, `FAILED`) or cancelled on demand.
-- **Cursor-paged results**: Analytical outputs (e.g., vertex scores, cluster IDs) are retrieved through cursor-based pagination. Results preserve values
-  consistently across page boundaries and stop cleanly at an exactly full final page.
+> [!DETAILS]- All 19 Vermeer algorithm forms and IDs
+>
+> | Category | Algorithm | `compute.algorithm` ID |
+> | --- | --- | --- |
+> | Importance | PageRank | `pagerank` |
+> | Importance | PersonalPageRank | `ppr` |
+> | Importance | Degree Centrality | `degree` |
+> | Importance | Closeness Centrality | `closeness_centrality` |
+> | Importance | Betweenness Centrality | `betweenness_centrality` |
+> | Community detection | Weakly Connected Components (WCC) | `wcc` |
+> | Community detection | Strongly Connected Components (SCC) | `scc` |
+> | Community detection | Label Propagation (LPA) | `lpa` |
+> | Community detection | Louvain | `louvain` |
+> | Community detection | Louvain Weighted | `louvain_weighted` |
+> | Community detection | K-Core | `kcore` |
+> | Community detection | SLPA | `slpa` |
+> | Structural analysis | Triangle Count | `triangle_count` |
+> | Structural analysis | Clustering Coefficient | `clustering_coefficient` |
+> | Structural analysis | Single-Source Shortest Paths (SSSP) | `sssp` |
+> | Structural analysis | Depth | `depth` |
+> | Structural analysis | Cycle Detection | `cycle_detection` |
+> | Structural analysis | K-out (Vermeer) | `kout` |
+> | Structural analysis | Jaccard (Vermeer) | `jaccard` |
+> {.wide .expand}
+
+<span id="configuration-in-hugegraph-hubbleproperties"></span>
+<span id="supported-olap-algorithms-and-execution-lifecycle"></span>
+
+> [!DETAILS]- Direct Vermeer configuration and execution lifecycle
+>
+> Configure direct communication in `conf/hugegraph-hubble.properties`:
+>
+> ```properties
+> # Vermeer Master HTTP origin (without path, query parameters, or credentials)
+> vermeer.url=http://vermeer-master:6688
+> # Protected file containing the service bearer token (empty for anonymous Vermeer)
+> vermeer.token_file=/path/to/vermeer-service.token
+> ```
+>
+> - **Memory graph loading**: Load or reload graph data from PD/Store into Vermeer Worker memory; queued tasks stay `Loading` until loading finishes.
+> - **Monitoring and cancellation**: Direct tasks use negative integer IDs in Hubble, can be filtered by status, and can be cancelled. Deletion is
+>   disabled because the native API cannot yet delete task history.
+> - **Cursor-paged results**: `output.type=none` and `output.need_query=1` use the query cache, fetching at most 1000 records per cursor page without
+>   writing Worker-local result files.
+> - **History and troubleshooting**: The native task-history API has no cursor pagination; Hubble reads at most 10,000 records before filtering by
+>   graph. For HTTP 404 on readiness, check `vermeer.url` and the Vermeer version. For a `vermeer.token_file` permission error, check the service
+>   token's scope: loading or reloading requires administrator permission, while direct analysis requires access to the target GraphSpace. Changing
+>   Hubble accounts will not resolve it.
 
 ## Async Tasks: confirm background results
 
@@ -315,7 +379,7 @@ The task list manages configuration and execution entry points; execution histor
 Periodic schedules and real-time Kafka tasks are also available; choose an execution mode compatible with the source.
 After completion, verify the result in the GQL workspace:
 
-```groovy
+```groovy {class="td-code-command" lineNos=false}
 g.V().hasLabel('person').has('name', within('docs_alice', 'docs_bob')).valueMap()
 ```
 
@@ -351,6 +415,7 @@ The following presets are for PD mode, and are not universally editable on older
 | `GS_ADMIN` | Manage authorized spaces and their members, without granting other-space or global super-administrator access |
 | `GS_READ_WRITE` | Read and write graph data within authorized spaces, without managing global accounts |
 | `GS_READ_ONLY` | Read graph data within authorized spaces, without writes |
+{.wide .expand}
 
 An account may have different permissions in different spaces. Select a space before adding an existing account or changing member permissions.
 Before replacing custom permissions with a preset, inspect the grants that need to be retained; complex permissions may not match a single preset.
@@ -484,17 +549,25 @@ The distributed supplement covers cluster overview and the PD/Store node hierarc
 
 ### Vermeer cluster health view
 
-When Vermeer is deployed, Hubble provides an independent Vermeer compute cluster health view under Operations:
-- Configure telemetry in `conf/hugegraph-hubble.properties`:
-  ```properties
-  operations.vermeer.enabled=true
-  operations.vermeer.address=http://vermeer-master:6688
-  operations.vermeer.token_file=/path/to/vermeer-service.token
-  ```
-- **Readiness & node topology**: Inspects Vermeer Master readiness, registered Worker node health, and cluster topology.
-- **Resource metrics**: Visualizes active compute jobs, CPU utilization, and process RSS memory usage across workers.
-- **Fault isolation**: Service credentials remain backend-only. If telemetry times out or workers become unavailable, stale status is distinguished from
-  zero usage or current readiness.
+When Vermeer is deployed, Hubble offers a separate compute cluster health view under **Operations**. Collection is **disabled by default**;
+when disabled it has a neutral status and does not reduce overall cluster health. It is independent of direct analysis (`vermeer.*`)
+and must be enabled separately:
+
+```properties
+operations.vermeer.enabled=true
+operations.vermeer.address=http://vermeer-master:6688
+operations.vermeer.token_file=/path/to/vermeer-admin.token
+```
+
+> [!WARNING]
+> Direct analysis (`vermeer.token_file`) can use narrower GraphSpace credentials, but operations collection calls `GET /api/v1/admin/cluster`
+> and **requires administrator credentials** when Vermeer authentication is enabled. Do not reuse a restricted direct-analysis token;
+> anonymous Vermeer can leave `operations.vermeer.token_file` empty. Set `operations.vermeer.address` to the Master HTTP origin including port only,
+> without credentials, path, or query parameters.
+
+- **Readiness and node topology**: Inspect Master readiness, registered Worker health, and cluster topology.
+- **Resource metrics**: View running compute jobs, Worker CPU utilization, and process resident memory (RSS).
+- **Fault isolation**: Credentials are read only on the backend. Timeouts, unreadable credentials, or offline Workers are distinguished from zero load.
 
 ## Keyboard shortcuts and graph interactions
 
@@ -518,6 +591,7 @@ Use the topbar shortcut-help button to see key bindings. Their scope differs: ty
 | Login appears or write actions are missing | Server authentication and account permissions; Hubble has no independent authentication switch |
 | Expected data is missing | Current graph, sample load result, matching labels/properties; distinguish canvas display from stored data |
 | No cluster overview | This example has no PD; see the distributed supplement |
+{.wide .expand}
 
 Configuration can affect displayed query size. `gremlin.suffix_limit` defaults to `250` and supplies `.limit(N)` appended to applicable Gremlin queries;
 it is not a universal hard limit. `gremlin.vertex_degree_limit` (`100`) and `gremlin.edges_total_limit` (`500`) constrain expansion.
@@ -527,7 +601,7 @@ FILE uploads allow `csv,txt` by default, with 1 GB per file and 10 GB total. Ove
 
 When finished, run this in the main repository's `docker/` directory:
 
-```bash
+```bash {class="td-code-command" lineNos=false}
 docker compose -p "${HUBBLE_DEMO_PROJECT:?}" -f docker-compose.yml down --volumes
 ```
 
@@ -544,13 +618,15 @@ with **pnpm 12.14.0** selected through Corepack. Maven no longer installs Node/Y
 1. Open the resulting `hugegraph-hubble/apache-hugegraph-hubble-*` directory,
    configure Server connection settings in `conf/hugegraph-hubble.properties`, then start:
 
-   ```bash
+   ```bash {class="td-code-command" lineNos=false}
    bin/start-hubble.sh -d
    ```
 {.steps}
 
-Current master uses a new H2 metadata database. Retain the old Hubble distribution and its data, and use a separate data directory for the new version.
-Old metadata has no automatic migration and cannot be reused directly.
+Current master uses H2 2.x for metadata, with default JDBC URL `jdbc:h2:file:./data/hubble-v2;DB_CLOSE_ON_EXIT=FALSE`.
+MySQL is no longer supported as Hubble's metadata database, but remains available as a Loader data source. Use a separate data directory for the new version
+and retain the old Hubble distribution and its data. Before startup, Hubble checks the schema version marker read-only; old metadata is not automatically
+migrated, so do not point the new version at the old database.
 
 The bundled configuration binds to `localhost:8088`. `bin/stop-hubble.sh` requests graceful shutdown before forcing termination on timeout.
 For development and testing, see the [Toolchain local test guide](/docs/guides/dev-test/toolchain-local-test/).

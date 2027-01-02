@@ -181,7 +181,10 @@ Compose 部署修改上文生成的宿主机 `docker/conf/hubble/hstore.local.pr
 | `operations.pd.username` / `operations.pd.password` | 用户名 `hubble`，密码为空 | 与 PD 运维 REST 认证匹配。 |
 | `operations.store.username` / `operations.store.password` | 用户名 `hubble`，密码为空 | 上游 Store REST 启用认证时配置对应服务账号。 |
 | `operations.store.allowed_targets` | `[http://127.0.0.1:8520,http://[::1]:8520]` | 列出信任的 Store 指标来源。 |
-{.td-table--wide}
+{.fields meta="default"}
+
+> [!NOTE]
+> **可选 Vermeer 集群健康采集**：`operations.vermeer.enabled` 默认为 `false`；启用时须配合 `operations.vermeer.address` 与指向 Vermeer **管理员**服务 token 的 `operations.vermeer.token_file` 采集集群级健康状态。直连分析任务使用独立的 `vermeer.url` 与 GraphSpace 级 `vermeer.token_file` 配置。
 
 例如容器中的 Store 上报 `store:8520`，将白名单配置为以下内容。
 

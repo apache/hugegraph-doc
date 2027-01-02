@@ -20,17 +20,15 @@ aliases:
 > 名称说明：`HugeGraph` 表示整个项目或主仓库，`hugegraph-server` 表示仓库中的 Server 模块，`HugeGraphServer` 是服务进程的 Java 类名。下文的 Server 服务指运行中的图数据库服务。
 
 ```mermaid
-flowchart TD
-    A{选择安装来源}
-    A -->|已发布版本| R["HugeGraph 1.7.0 tar 包"]
-    R --> V[SHA-512 校验]
-    V --> X[解压并使用随包配置]
-    A -->|开发主线| M["master 源码"]
-    M --> B["mvn package -DskipTests"]
-    B --> C[确认 conf/graphs 中的 RocksDB 配置]
-    C --> I[bin/init-store.sh]
+flowchart LR
+    A{安装来源}
+    A -->|发布版| R["1.7.0 tar → SHA-512 → 解压"]
+    A -->|master| M["源码构建 (mvn package)"]
+    R --> C["conf/graphs"]
+    M --> C
+    C --> I["bin/init-store.sh"]
     I --> S["bin/start-hugegraph.sh -p true"]
-    S --> Q["请求 /versions 和图顶点接口"]
+    S --> Q["GET /versions"]
 ```
 
 主仓库模块概览使用短名称；`server`、`core`、`api`、`dist`、`pd` 和 `store` 对应带 `hugegraph-` 前缀的模块。上方保留功能说明，`dist` 负责发行打包。
@@ -55,7 +53,7 @@ markmap:
 
 ### 2.1 安装 Java 17 (JDK 17)
 
-HugeGraph 1.8.0 的构建（需 Maven 3.6.3+）及 Server、PD、Store 运行环境仅支持 **Java 17**。
+HugeGraph `master` 源码构建（需 Maven 3.6.3+）及当前 Server、PD、Store 运行环境仅支持 **Java 17**。
 **1.7.0 是最后一个支持 Java 11 的版本。**
 
 无论 `-s` 取何值，Server 和 Store 都默认启用 Groovy 脚本策略（`policy`）。
@@ -97,12 +95,11 @@ serializer:
 
 ## 3 部署
 
-有四种方式可以部署 Server 服务：
+有三种方式可以部署 Server 服务：
 
 - [Docker 容器](#31-使用-docker-容器-便于测试) 用于测试或开发，快速启动 Server 服务。
 - [ASF 发布包](#32-下载已发布的-tar-包) 下载已发布的 tar 包，校验后安装。
 - [master 源码](#33-从-master-源码构建) 构建开发主线，产物不等同于 ASF 发布包。
-- [旧版一键部署工具（已过时）](#34-使用-tools-工具部署-outdated) 仅供了解旧版部署方式。
 {.cards}
 
 > [!WARNING]
@@ -154,6 +151,7 @@ docker run -itd --name=server -p 8080:8080 -e PASSWORD="replace-with-your-passwo
 | 最小 HStore（当前主线） | `docker-compose-hstore.yml` | 1 PD + 1 Store + 1 Server + 1 Hubble；需使用主线构建的本地镜像 |
 | HA 参考（当前主线） | `docker-compose-3pd-3store-3server.yml` | 3 PD + 3 Store + 3 Server + 1 Hubble；需使用主线构建的本地镜像 |
 | 最小 HStore 拓扑的源码构建覆盖文件 | `docker-compose.dev.yml` | （需与 `docker-compose-hstore.yml` 一起使用） |
+{.wide .expand}
 
 ```bash {wrap=true}
 cd hugegraph/docker
@@ -287,30 +285,8 @@ target/apache-hugegraph-1.8.0.tar.gz
 mvn package -DskipTests -ntp -Drocksdb-only
 ```
 
-> [!DETAILS]- 过时的 tools 工具安装
-> #### 3.4 使用 tools 工具部署 (Outdated)
->
-> {{< badge text="已过时" tone="warning" >}} 仅指此一键部署入口。
->
-> HugeGraph-Tools 提供一键部署命令，可以下载、解压、配置并启动 Server 服务和 HugeGraph-Hubble。HugeGraph-Toolchain 发布包中已包含这些工具。
->
-> ```bash
-> # download toolchain package, it includes loader + tool + hubble, please check the latest version (here is 1.7.0)
-> wget https://downloads.apache.org/hugegraph/1.7.0/apache-hugegraph-toolchain-incubating-1.7.0.tar.gz
-> tar zxf *hugegraph-*.tar.gz
-> # enter the tool's package
-> cd *hugegraph*/*tool*
-> ```
->
-> > 注：`${version}` 为版本号，最新版本号可参考 [Download 页面](/docs/download/download)，或直接从 Download 页面点击链接下载
->
-> HugeGraph-Tools 的总入口脚本是 `bin/hugegraph`，用户可以使用 `help` 子命令查看其用法，这里只介绍一键部署的命令。
->
-> ```bash
-> bin/hugegraph deploy -v {hugegraph-version} -p {install-path} [-u {download-path-prefix}]
-> ```
->
-> `{hugegraph-version}` 表示要部署的 Server 服务及 HugeGraphStudio 版本，可在 `conf/version-mapping.yaml` 中查看版本信息。`{install-path}` 指定安装目录，`{download-path-prefix}` 可选，用于指定 tar 包下载地址。例如部署 0.6 版本时，可以执行 `bin/hugegraph deploy -v 0.6 -p services`。
+> [!NOTE]
+> **RISC-V CI 覆盖范围**：上游 RISC-V CI 仅验证 **64 位 Linux RISC-V（QEMU）上仅含 RocksDB 后端的 Server 构建与运行期冒烟测试**，不是性能基准，也不覆盖 HBase、HStore 或非 64 位 Linux RISC-V 环境。
 
 ## 4 配置
 
@@ -343,134 +319,107 @@ HugeGraphServer 启动时会连接后端存储并检查其版本信息。如果�
 
 要使用分布式存储引擎，需要先部署 HugeGraph-PD 和 HugeGraph-Store，详见 [HugeGraph-PD 快速入门](/cn/docs/quickstart/hugegraph/hugegraph-pd/) 和 [HugeGraph-Store 快速入门](/cn/docs/quickstart/hugegraph/hugegraph-hstore/)。
 
+分布式存储基于 HugeGraph-PD 和 HugeGraph-Store 实现分布式数据存储与计算（1.5.0 及之后版本提供）。确保 PD 和 Store 服务均已启动后，按以下顺序配置并启动 Server：
+
+1. **配置图文件 `conf/graphs/hugegraph.properties`**：发布包随包提供模板 `conf/graphs/hstore.properties.template`，可复制覆盖 `conf/graphs/hugegraph.properties` 后修改 `pd.peers`。
+
+   ```properties {tab="最小配置"}
+   backend=hstore
+   serializer=binary
+
+   # PD 服务地址，多个 PD 地址用逗号分隔，填写 PD 的 gRPC 端口
+   pd.peers=127.0.0.1:8686,127.0.0.1:8687,127.0.0.1:8688
+   pd.cluster=hg
+   ```
+
+   ```properties {tab="带鉴权配置"}
+   # 开启鉴权时的图代理
+   gremlin.graph=org.apache.hugegraph.auth.HugeFactoryAuthProxy
+
+   # 指定存储 hstore（必须）
+   backend=hstore
+   serializer=binary
+   store=hugegraph
+
+   # PD 配置
+   pd.peers=127.0.0.1:8686
+   pd.cluster=hg
+   ```
+
+   > [!IMPORTANT]
+   > **HStore 图空间存储配额需对齐集群名**：PD 校验存储配额时，每个 PD 节点 `conf/application.yml` 中的 `pd.server-cluster` 必须与 Server `rest-server.properties` 中的 `cluster` 保持一致。两者的默认值不同（PD 默认为 `hg`，Server 默认为 `hg-test`）；若 Server 沿用默认值 `hg-test`，必须在 PD 中显式设置 `pd.server-cluster: hg-test`。该配置是元数据命名空间，不同于数值型 `pd.cluster_id`。本例将 Server `cluster` 与图配置 `pd.cluster` 均设为 `hg`，与下方主线 Compose 拓扑一致；它们与各自的 `pd.peers` 分属不同配置文件的作用域。
+
+   任务调度器由后端自动决定，无需配置 `task.scheduler_type`：`hstore` 使用分布式调度器，其余后端使用本地调度器。为兼容旧配置，该键仍可保留，但会被忽略并打印警告日志。
+
+2. **配置服务文件 `conf/rest-server.properties`（以及多节点时的 `conf/gremlin-server.yaml`）**：
+
+   ```properties {tab="单节点 / 通用"}
+   usePD=true
+   # 须与 PD 的 pd.server-cluster 一致（本例与图配置 pd.cluster 均使用 hg）
+   cluster=hg
+   # Server 进程连接的 PD gRPC 地址
+   pd.peers=127.0.0.1:8686,127.0.0.1:8687,127.0.0.1:8688
+
+   # 本地测试可按需启用；生产环境必须启用鉴权
+   # auth.authenticator=org.apache.hugegraph.auth.StandardAuthenticator
+   ```
+
+   ```properties {tab="多节点: 节点 1 (master)"}
+   usePD=true
+   cluster=hg
+   restserver.url=http://127.0.0.1:8081
+   gremlinserver.url=http://127.0.0.1:8181
+   pd.peers=127.0.0.1:8686
+
+   rpc.server_host=127.0.0.1
+   rpc.server_port=8091
+
+   server.id=server-1
+   server.role=master
+   ```
+
+   ```properties {tab="多节点: 节点 2 (worker)"}
+   usePD=true
+   cluster=hg
+   restserver.url=http://127.0.0.1:8082
+   gremlinserver.url=http://127.0.0.1:8182
+   pd.peers=127.0.0.1:8686
+
+   rpc.server_host=127.0.0.1
+   rpc.server_port=8092
+
+   server.id=server-2
+   server.role=worker
+   ```
+
+   以下地址示例适用于在同一主机运行多个 Server 进程；跨主机部署时，将 `restserver.url`、`gremlinserver.url`、`pd.peers`、Gremlin `host` 和 `rpc.server_host` 替换为各节点可路由的 IP 或 DNS，`rpc.server_host` 公布的地址和端口须能被其他节点互达。多节点还需为每个节点修改 `conf/gremlin-server.yaml`：
+
+   ```yaml {tab="gremlin-server.yaml: 节点 1"}
+   host: 127.0.0.1
+   port: 8181
+   ```
+
+   ```yaml {tab="gremlin-server.yaml: 节点 2"}
+   host: 127.0.0.1
+   port: 8182
+   ```
+
+3. **按顺序启动并验证 Server**：完整启动顺序为 **HugeGraph-PD → HugeGraph-Store → HugeGraph-Server**；停止顺序相反（**Server → Store → PD**）。
+
+   ```bash
+   bin/start-hugegraph.sh
+   # 按实际 restserver.url 验证（默认单机为 8080；多节点示例请改为对应的覆盖端口，如 8081）
+   curl http://localhost:8080/graphspaces/DEFAULT/graphs
+   # 应返回：{"graphs":["hugegraph"]}
+   ```
+
+   HStore 的元数据和存储由 PD 与 Store 管理，`init-store` 会跳过该后端。开启鉴权时，执行 `init-store` 仍会创建内置 `admin` 账号；若该账号已由存储侧持有，可在 `rest-server.properties` 中设置 `init_store.enabled=false` 整体跳过（Docker HStore 拓扑即采用此方式）。停止时执行 `bin/stop-hugegraph.sh`。
+{.steps}
+
 > [!WARNING]
 > `umask 077` 保护新建的 `.env`，但 `set-hubble-pd-password.sh` 会将生成的 `.local.properties` 权限设为 `0644`，本机其他用户也能读取其中的 PD 密钥。下面示例仅适用于本机用户均可信的环境；共享主机必须先按 Hubble 运行用户设置文件属主与读取权限，确保 Hubble 可读且其他非授权用户不可读。不提交文件不能替代文件权限保护。
 
-> [!DETAILS]+ 分布式存储配置及启动方法
-> > 分布式存储是 HugeGraph 1.5.0 之后推出的新特性，它基于 HugeGraph-PD 和 HugeGraph-Store 组件实现了分布式的数据存储和计算。
->
-> 确保 PD 和 Store 服务均已启动后
->
-> 1. 修改 Server 服务的 `hugegraph.properties` 配置：
->
-> ```properties
-> backend=hstore
-> serializer=binary
->
-> # PD 服务地址，多个 PD 地址用逗号分割，配置 PD 的 RPC 端口
-> pd.peers=127.0.0.1:8686,127.0.0.1:8687,127.0.0.1:8688
-> pd.cluster=hg
-> ```
->
-> ```properties
-> # 简单示例（带鉴权）
-> gremlin.graph=org.apache.hugegraph.auth.HugeFactoryAuthProxy
->
-> # 指定存储 hstore（必须）
-> backend=hstore
-> serializer=binary
-> store=hugegraph
->
-> # pd config
-> pd.peers=127.0.0.1:8686
-> pd.cluster=hg
-> ```
->
-> 发布包中自带该后端的模板文件 `conf/graphs/hstore.properties.template`，可将其复制覆盖 `conf/graphs/hugegraph.properties` 后修改 `pd.peers`。
->
-> 此例的 `rest-server.properties` 使用 `cluster=hg`，图配置使用 `pd.cluster=hg`，与下方主线 Compose 拓扑选用同一集群名。它们位于不同配置文件，分别供 Server 进程和图配置使用；按部署实际选择集群名，不要把两个键当成同一个配置项。类似地，两个文件中的 `pd.peers` 也属于各自的配置范围；本例都填写同一组 PD RPC 地址。
->
-> 任务调度器由后端决定，无需配置 `task.scheduler_type`：`hstore` 使用分布式调度器，其余后端使用本地调度器。为兼容旧配置，该键仍可存在，但会被忽略并打印一条警告日志。
->
-> 2. 修改 Server 服务的 `rest-server.properties` 配置：
->
-> ```properties
-> usePD=true
-> # 本例与图配置的 pd.cluster 共用集群名 hg
-> cluster=hg
-> # 配置 Server 进程连接的 PD 地址；替换为实际 PD RPC 地址
-> pd.peers=127.0.0.1:8686,127.0.0.1:8687,127.0.0.1:8688
->
-> # 本地测试可按需启用；生产环境必须启用鉴权
-> # auth.authenticator=org.apache.hugegraph.auth.StandardAuthenticator
-> ```
->
-> 以下地址示例适用于在同一台主机运行多个 Server 进程；`127.0.0.1` 仅用于本机场景。跨主机部署时，将 `restserver.url`、`gremlinserver.url`、`pd.peers`、Gremlin `host` 和 `rpc.server_host` 替换为各节点可路由的 IP 或 DNS；`rpc.server_host` 公布的地址和端口必须能被其他节点互达。
->
-> 如果配置多个 Server 节点，需要为每个节点修改 `rest-server.properties` 配置文件，例如：
->
-> 节点 1（主节点）：
-> ```properties
-> usePD=true
-> restserver.url=http://127.0.0.1:8081
-> gremlinserver.url=http://127.0.0.1:8181
-> pd.peers=127.0.0.1:8686
->
-> rpc.server_host=127.0.0.1
-> rpc.server_port=8091
->
-> server.id=server-1
-> server.role=master
-> ```
->
-> 节点 2（工作节点）：
-> ```properties
-> usePD=true
-> restserver.url=http://127.0.0.1:8082
-> gremlinserver.url=http://127.0.0.1:8182
-> pd.peers=127.0.0.1:8686
->
-> rpc.server_host=127.0.0.1
-> rpc.server_port=8092
->
-> server.id=server-2
-> server.role=worker
-> ```
->
-> 同时，还需要修改每个节点的 `gremlin-server.yaml` 中的端口配置：
->
-> 节点 1：
-> ```yaml
-> host: 127.0.0.1
-> port: 8181
-> ```
->
-> 节点 2：
-> ```yaml
-> host: 127.0.0.1
-> port: 8182
-> ```
->
-> 启动 Server：
->
-> ```bash
-> bin/start-hugegraph.sh
-> ```
->
-> 使用分布式存储引擎的启动顺序为：
-> 1. 启动 HugeGraph-PD
-> 2. 启动 HugeGraph-Store
-> 3. 启动 Server 服务
->
-> HStore 的元数据和存储由 PD、Store 管理，`init-store` 会跳过该后端。开启鉴权时，执行 `init-store` 仍会创建内置的 `admin` 账号。如果该账号已由存储侧持有，可在 `rest-server.properties` 中设置 `init_store.enabled=false` 以整体跳过这一步，Docker 的 HStore 拓扑即采用这种方式。
->
-> 验证服务是否正常启动：
->
-> ```bash
-> curl http://localhost:8081/graphspaces/DEFAULT/graphs
-> # 应返回：{"graphs":["hugegraph"]}
-> ```
->
-> 停止服务的顺序应该与启动顺序相反：
-> 1. 停止 Server 服务
-> 2. 停止 HugeGraph-Store
-> 3. 停止 HugeGraph-PD
->
-> ```bash
-> bin/stop-hugegraph.sh
-> ```
->
-> ##### Docker HStore 高可用集群（当前主线）
+> [!DETAILS]- Docker HStore 高可用集群（当前主线）
 >
 > `docker-compose-3pd-3store-3server.yml` 使用当前主线的 `HG_PD_*`、`HG_STORE_*` 和 `HG_SERVER_*` 环境变量；1.7.0 发布镜像不支持这套配置。先从同一份主线源码构建 PD、Store 和 Server 镜像，并使用相同的本地 `local` 标签：
 >
@@ -514,9 +463,10 @@ HugeGraphServer 启动时会连接后端存储并检查其版本信息。如果�
 >   up -d --wait pd0 pd1 pd2 store0 store1 store2 server0 server1 server2 hubble
 > ```
 >
-> `HG_PD_AUTH_SECRET_KEY` 应只为新数据目录生成一次；重启或复用已有数据目录时，继续使用原值。不要提交 `.env` 或生成的 `conf/hubble/*.local.properties`。服务通过容器主机名通信。PD 和 Store 只加入内部网络 `hg-backend`，不发布宿主机端口；Server 和 Hubble 还加入 `hg-frontend`，并通过它发布端口。Server 拓扑要求共享 JWT 密钥；不要只设置管理员密码而遗漏 `HUGEGRAPH_AUTH_TOKEN_SECRET`。完整的环境变量说明见 [Docker 集群指南](/cn/docs/guides/hugegraph-docker-cluster/) 和仓库 [docker/README.md](https://github.com/apache/hugegraph/blob/master/docker/README.md)。
+> `HG_PD_AUTH_SECRET_KEY` 应只为新数据目录生成一次；重启或复用已有数据目录时，继续使用原值。不要提交 `.env` 或生成的 `conf/hubble/*.local.properties`。服务通过容器主机名通信。PD 和 Store 只加入内部网络 `hg-backend`，不发布宿主机端口；Server 和 Hubble 还加入 `hg-frontend`，并通过它发布端口。Server 拓扑要求共享 JWT 密钥；不要只设置管理员密码而遗漏 `HUGEGRAPH_AUTH_TOKEN_SECRET`。完整的环境变量说明见 [Docker Compose 部署指南](/cn/docs/guides/hugegraph-docker-cluster/) 和仓库 [docker/README.md](https://github.com/apache/hugegraph/blob/master/docker/README.md)。
 >
 > 验证集群：
+>
 > ```bash
 > curl -fsS http://localhost:8080/versions
 > docker compose -f docker-compose-3pd-3store-3server.yml exec -T pd0 \
@@ -570,7 +520,12 @@ curl --compressed -fsS \
 
 第一条请求应返回包含 `versions` 的 JSON；第二条应返回包含 `vertices` 的 JSON，且样例数据中可见 `marko`、`lop` 等顶点。仅检查进程存在或 HTTP 状态码，不足以证明图后端和业务请求正常。
 
-**ToplingDB (Beta)**: 作为 RocksDB 的高性能替代方案，配置方式请参考: [ToplingDB 快速上手]({{< ref path="/blog/hugegraph/toplingdb/toplingdb-quick-start.md" lang="cn">}})
+**ToplingDB (Beta)**：在当前 **master（1.8.0+）** 中，启动器要求显式选择并校验组件本地的 Topling 运行时，仅支持 **Linux x86_64** 与 Java 17：
+
+> [!DETAILS]- master 启用 ToplingDB 运行时要求
+> 1. 停止当前 Server 组件后，执行 `bin/prepare-topling.sh` 准备并校验组件本地的 `topling/` 运行时资产。脚本要求传入绝对路径文件 `TOPLING_JNI_JAR` 与 64 位十六进制 `TOPLING_JNI_SHA256`，并通过 Java 17 探针验证 EasyMigrate 配置生效。
+> 2. 在每个适用的图配置文件（如 `conf/graphs/hugegraph.properties`）中显式设置 `rocksdb.provider=topling`（并为每张图配置独立的 `rocksdb.data_path` 与 `rocksdb.wal_path`），启动时再设置 `TOPLINGDB_ROCKSDB_PROVIDER=topling`（默认读取 `conf/toplingdb.yaml`，也可通过 `TOPLINGDB_EASY_MIGRATE_CONF` 覆盖）。运行时会校验两者一致；缺失或未通过校验的运行时资产会中止启动。完整步骤见 [RocksDB 配置指南](/cn/docs/config/config-backend-rocksdb/)。
+> 3. 旧版文章 [ToplingDB 快速上手]({{< ref path="/blog/hugegraph/toplingdb/toplingdb-quick-start.md" lang="cn">}}) 使用的是早期 `rocksdb.option_path` 与 `rocksdb.open_http` 配置方式，**不适用于 master 启动器**。
 
 
 #### 5.1.3 HBase
@@ -624,11 +579,13 @@ Starting HugeGraphServer in daemon mode...
 Connecting to HugeGraphServer (http://127.0.0.1:8080/graphs)......OK
 ```
 
-并且使用 RESTful API 请求 `HugeGraphServer` 得到如下结果：
+并且使用 RESTful API 请求 `HugeGraphServer`（master 仅在请求接受 gzip 时压缩标注接口的响应，使用 `--compressed` 可避免未压缩响应被管道交给 `gunzip` 报错）：
 
-```javascript
-> curl "http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/vertices" | gunzip
+```bash
+curl --compressed -fsS "http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/vertices"
+```
 
+```json
 {"vertices":[{"id":"2:lop","label":"software","type":"vertex","properties":{"name":"lop","lang":"java","price":328}},{"id":"1:josh","label":"person","type":"vertex","properties":{"name":"josh","age":32,"city":"Beijing"}},{"id":"1:marko","label":"person","type":"vertex","properties":{"name":"marko","age":29,"city":"Beijing"}},{"id":"1:peter","label":"person","type":"vertex","properties":{"name":"peter","age":35,"city":"Shanghai"}},{"id":"1:vadas","label":"person","type":"vertex","properties":{"name":"vadas","age":27,"city":"Hongkong"}},{"id":"2:ripple","label":"software","type":"vertex","properties":{"name":"ripple","lang":"java","price":199}}]}
 ```
 
@@ -648,6 +605,7 @@ Connecting to HugeGraphServer (http://127.0.0.1:8080/graphs)......OK
 | `-j` | JVM 参数 | 空 | 追加到服务命令行的额外 JVM 参数 |
 | `-t` | 秒 | `30` | 判定启动失败前等待服务响应的时长 |
 | `-y` | `true`、`false` | `false` | 开启 OpenTelemetry agent 上报链路追踪 |
+{.wide .expand}
 
 `bin/stop-hugegraph.sh` 支持 `-m true|false`（默认 `true`），用于控制停止服务时是否同时移除 crontab 监控任务。
 
@@ -696,40 +654,35 @@ Connecting to HugeGraphServer (http://127.0.0.1:8080/graphs)......OK
 
 #### 5.2.1 启动 server 的时候创建示例图
 
-在 Docker 启动时设置环境变量 `PRELOAD=true`，即可在启动脚本执行过程中加载样例数据。
+在 Docker 启动时设置环境变量 `PRELOAD=true`，即可在启动脚本执行过程中加载样例数据。可通过 [`example.groovy`](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/src/assembly/static/scripts/example.groovy) 挂载自定义预加载脚本；基于当前 master 构建的 Server 镜像以非 root 的 UID `10001` 运行，挂载的脚本必须对该用户可读。
 
-1. 使用`docker run`
+```bash {tab="docker run"}
+docker run -itd --name=server -p 8080:8080 -e PRELOAD=true hugegraph/hugegraph:1.7.0
+```
 
-    使用 `docker run -itd --name=server -p 8080:8080 -e PRELOAD=true hugegraph/hugegraph:1.7.0`
+```yaml {tab="docker-compose"}
+# 保存为 docker-compose.yml 后执行 docker compose up -d
+version: '3'
+services:
+  server:
+    image: hugegraph/hugegraph:1.7.0
+    container_name: server
+    environment:
+      - PRELOAD=true
+      - PASSWORD=xxx
+    volumes:
+      - /path/to/yourscript:/hugegraph-server/scripts/example.groovy
+    ports:
+      - 8080:8080
+```
 
-2. 使用`docker-compose`
+使用 RESTful API 请求 `HugeGraphServer`：
 
-    创建`docker-compose.yml`，具体文件如下，在环境变量中设置 PRELOAD=true。其中，[`example.groovy`](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/src/assembly/static/scripts/example.groovy) 是一个预定义的脚本，用于预加载样例数据。如果有需要，可以通过挂载新的 `example.groovy` 脚本改变预加载的数据。
+```bash
+curl --compressed -fsS "http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/vertices"
+```
 
-    ```yaml
-    version: '3'
-    services:
-      server:
-        image: hugegraph/hugegraph:1.7.0
-        container_name: server
-        environment:
-          - PRELOAD=true
-          - PASSWORD=xxx
-        volumes:
-          - /path/to/yourscript:/hugegraph-server/scripts/example.groovy
-        ports:
-          - 8080:8080
-    ```
-
-    基于当前 master 构建的 Server 镜像以非 root 的 UID `10001` 运行，挂载的脚本必须对该用户可读。
-
-    使用命令 `docker compose up -d` 启动容器
-
-使用 RESTful API 请求 `HugeGraphServer` 得到如下结果：
-
-```javascript
-> curl "http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/vertices" | gunzip
-
+```json
 {"vertices":[{"id":"2:lop","label":"software","type":"vertex","properties":{"name":"lop","lang":"java","price":328}},{"id":"1:josh","label":"person","type":"vertex","properties":{"name":"josh","age":32,"city":"Beijing"}},{"id":"1:marko","label":"person","type":"vertex","properties":{"name":"marko","age":29,"city":"Beijing"}},{"id":"1:peter","label":"person","type":"vertex","properties":{"name":"peter","age":35,"city":"Shanghai"}},{"id":"1:vadas","label":"person","type":"vertex","properties":{"name":"vadas","age":27,"city":"Hongkong"}},{"id":"2:ripple","label":"software","type":"vertex","properties":{"name":"ripple","lang":"java","price":199}}]}
 ```
 
@@ -794,57 +747,59 @@ restserver.url=http://0.0.0.0:8080
 
 响应体如下：
 
-```json
-{
-    "vertices": [
-        {
-            "id": "2lop",
-            "label": "software",
-            "type": "vertex",
-            "properties": {
-                "price": [
-                    {
-                        "id": "price",
-                        "value": 328
-                    }
-                ],
-                "name": [
-                    {
-                        "id": "name",
-                        "value": "lop"
-                    }
-                ],
-                "lang": [
-                    {
-                        "id": "lang",
-                        "value": "java"
-                    }
-                ]
-            }
-        },
-        {
-            "id": "1josh",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": [
-                    {
-                        "id": "name",
-                        "value": "josh"
-                    }
-                ],
-                "age": [
-                    {
-                        "id": "age",
-                        "value": 32
-                    }
-                ]
-            }
-        },
-        ...
-    ]
-}
-```
+> [!DETAILS]- 展开顶点列表 JSON 响应示例
+>
+> ```json
+> {
+>     "vertices": [
+>         {
+>             "id": "2lop",
+>             "label": "software",
+>             "type": "vertex",
+>             "properties": {
+>                 "price": [
+>                     {
+>                         "id": "price",
+>                         "value": 328
+>                     }
+>                 ],
+>                 "name": [
+>                     {
+>                         "id": "name",
+>                         "value": "lop"
+>                     }
+>                 ],
+>                 "lang": [
+>                     {
+>                         "id": "lang",
+>                         "value": "java"
+>                     }
+>                 ]
+>             }
+>         },
+>         {
+>             "id": "1josh",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": [
+>                     {
+>                         "id": "name",
+>                         "value": "josh"
+>                     }
+>                 ],
+>                 "age": [
+>                     {
+>                         "id": "age",
+>                         "value": 32
+>                     }
+>                 ]
+>             }
+>         },
+>         ...
+>     ]
+> }
+> ```
 
 <p id="swaggerui-example"></p>
 

@@ -20,17 +20,15 @@ The `hugegraph-server` module contains `hugegraph-core`, `hugegraph-api`, `hugeg
 > Naming: `HugeGraph` means the overall project or main repository, `hugegraph-server` is its Server module, and `HugeGraphServer` is the Java service class. Server below means the running graph database service.
 
 ```mermaid
-flowchart TD
-    A{Choose installation source}
-    A -->|Release| R["HugeGraph 1.7.0 archive"]
-    R --> V[Verify SHA-512]
-    V --> X[Extract and use bundled configuration]
-    A -->|Development| M["master source"]
-    M --> B["mvn package -DskipTests"]
-    B --> C[Check RocksDB configuration in conf/graphs]
-    C --> I[bin/init-store.sh]
+flowchart LR
+    A{Install source}
+    A -->|Release| R["1.7.0 tar → SHA-512 → Extract"]
+    A -->|master| M["Build (mvn package)"]
+    R --> C["conf/graphs"]
+    M --> C
+    C --> I["bin/init-store.sh"]
     I --> S["bin/start-hugegraph.sh -p true"]
-    S --> Q["Request /versions and graph vertices"]
+    S --> Q["GET /versions"]
 ```
 
 
@@ -57,7 +55,7 @@ markmap:
 
 ### 2.1 Install Java 17 (JDK 17)
 
-For HugeGraph 1.8.0, **Java 17** is the only supported Java version for both builds and runtime (Server, PD, and Store).
+For HugeGraph `master` source builds and current Server, PD, and Store runtimes, **Java 17** is the only supported Java version.
 Building from source requires **Maven 3.6.3+**.
 **1.7.0 is the last release supporting Java 11.**
 
@@ -104,12 +102,11 @@ serializer:
 
 ## 3 Deploy
 
-There are four ways to deploy the Server service:
+There are three ways to deploy the Server service:
 
 - [Docker container](#31-use-docker-container-convenient-for-testdev) Quickly start a Server service for testing or development.
 - [ASF release archive](#32-download-a-released-archive) Download a released tarball and verify it before installation.
 - [master source](#33-build-from-master-source) Build the development branch; its output is not an ASF release archive.
-- [Legacy one-click deployment (outdated)](#34-one-click-deployment-outdated) Reference for the older deployment workflow.
 {.cards}
 
 > [!WARNING]
@@ -160,6 +157,7 @@ Use `docker compose` to manage multiple HugeGraph services from one configuratio
 | Minimal HStore (current master) | `docker-compose-hstore.yml` | 1 PD + 1 Store + 1 Server + 1 Hubble; locally built master images required |
 | HA reference (current master) | `docker-compose-3pd-3store-3server.yml` | 3 PD + 3 Store + 3 Server + 1 Hubble; locally built master images required |
 | Source build override for the minimal HStore topology | `docker-compose.dev.yml` | (used together with `docker-compose-hstore.yml`) |
+{.wide .expand}
 
 ```bash {wrap=true}
 cd hugegraph/docker
@@ -303,34 +301,9 @@ mvn package -DskipTests -ntp -Drocksdb-only
 ```
 
 
-> [!DETAILS]- Outdated tools
-> #### 3.4 One-click deployment (Outdated)
->
-> {{< badge text="Outdated" tone="warning" >}} This status applies only to this one-click deployment entry.
->
-> HugeGraph-Tools provides a one-click deployment command that downloads, extracts, configures, and starts the Server service and HugeGraph-Hubble. These tools are included in the HugeGraph-Toolchain distribution.
->
-> Of course, you should download the tarball of `HugeGraph-Toolchain` first.
->
-> ```bash
-> # download toolchain binary package, it includes loader + tool + hubble
-> # please check the latest version (e.g. here is 1.7.0)
-> wget https://downloads.apache.org/hugegraph/1.7.0/apache-hugegraph-toolchain-incubating-1.7.0.tar.gz
-> tar zxf *hugegraph-*.tar.gz
->
-> # enter the tool's package
-> cd *hugegraph*/*tool* 
-> ```
->
-> > note: `${version}` is the version, The latest version can refer to [Download Page](/docs/download/download), or click the link to download directly from the Download page
->
-> The general entry script for HugeGraph-Tools is `bin/hugegraph`, Users can use the `help` command to view its usage, here only the commands for one-click deployment are introduced.
->
-> ```bash
-> bin/hugegraph deploy -v {hugegraph-version} -p {install-path} [-u {download-path-prefix}]
-> ```
->
-> `{hugegraph-version}` is the Server service and HugeGraphStudio version; see `conf/version-mapping.yaml` for supported mappings. `{install-path}` is the installation directory, while `{download-path-prefix}` optionally overrides the tarball download location. For example, deploy version 0.6 with `bin/hugegraph deploy -v 0.6 -p services`.
+> [!NOTE]
+> **RISC-V CI coverage:** Upstream CI only builds and smoke-tests a RocksDB-only Server on 64-bit Linux RISC-V (QEMU). It is not a
+> performance benchmark and does not cover HBase, HStore, or non-64-bit Linux RISC-V environments.
 
 ## 4 Configuration
 
@@ -364,134 +337,116 @@ Since the configuration (hugegraph.properties) and startup steps required by var
 
 First deploy PD and Store; see the [PD Quick Start](/docs/quickstart/hugegraph/hugegraph-pd/) and [Store Quick Start](/docs/quickstart/hugegraph/hugegraph-hstore/).
 
+Distributed storage is available from 1.5.0 and uses PD and Store for distributed storage and computing. After both are running:
+
+1. **Configure `conf/graphs/hugegraph.properties`:** Copy the bundled `conf/graphs/hstore.properties.template` over this file and adjust `pd.peers`.
+
+   ```properties {tab="Minimal configuration"}
+   backend=hstore
+   serializer=binary
+
+   # PD RPC addresses, separated by commas
+   pd.peers=127.0.0.1:8686,127.0.0.1:8687,127.0.0.1:8688
+   pd.cluster=hg
+   ```
+
+   ```properties {tab="With authentication"}
+   # Simple example with authentication
+   gremlin.graph=org.apache.hugegraph.auth.HugeFactoryAuthProxy
+
+   # Required HStore backend
+   backend=hstore
+   serializer=binary
+   store=hugegraph
+
+   # pd config
+   pd.peers=127.0.0.1:8686
+   pd.cluster=hg
+   ```
+
+   > [!IMPORTANT]
+   > **Align the cluster name for HStore graph-space storage quotas:** On every PD node, `pd.server-cluster` in `conf/application.yml` must
+   > match `cluster` in Server `rest-server.properties`. PD defaults to `hg`, Server to `hg-test`; if Server uses its default, set
+   > `pd.server-cluster: hg-test` on PD. This metadata namespace is distinct from numeric `pd.cluster_id`. This example sets both Server
+   > `cluster` and graph `pd.cluster` to `hg`, as in the master Compose topology. Their `pd.peers` settings also have separate scopes.
+
+   The backend selects the task scheduler: HStore uses distributed scheduling and other backends use local scheduling. `task.scheduler_type`
+   may remain for compatibility but is ignored with a warning.
+
+2. **Configure `conf/rest-server.properties` and, for multiple nodes, `conf/gremlin-server.yaml`:**
+
+   ```properties {tab="Single node / general"}
+   usePD=true
+   # Use cluster hg, matching pd.cluster in graph configuration
+   cluster=hg
+   # Server process PD addresses; replace with actual PD RPC addresses
+   pd.peers=127.0.0.1:8686,127.0.0.1:8687,127.0.0.1:8688
+
+   # Optional in local tests; authentication is mandatory in production
+   # auth.authenticator=org.apache.hugegraph.auth.StandardAuthenticator
+   ```
+
+   ```properties {tab="Node 1 (master)"}
+   usePD=true
+   cluster=hg
+   restserver.url=http://127.0.0.1:8081
+   gremlinserver.url=http://127.0.0.1:8181
+   pd.peers=127.0.0.1:8686
+
+   rpc.server_host=127.0.0.1
+   rpc.server_port=8091
+
+   server.id=server-1
+   server.role=master
+   ```
+
+   ```properties {tab="Node 2 (worker)"}
+   usePD=true
+   cluster=hg
+   restserver.url=http://127.0.0.1:8082
+   gremlinserver.url=http://127.0.0.1:8182
+   pd.peers=127.0.0.1:8686
+
+   rpc.server_host=127.0.0.1
+   rpc.server_port=8092
+
+   server.id=server-2
+   server.role=worker
+   ```
+
+   These addresses are for multiple processes on one host. Across hosts, use routable IPs or DNS for `restserver.url`, `gremlinserver.url`,
+   `pd.peers`, Gremlin `host`, and `rpc.server_host`; advertised RPC addresses and ports must be mutually reachable. Configure Gremlin ports per node:
+
+   ```yaml {tab="gremlin-server.yaml: Node 1"}
+   host: 127.0.0.1
+   port: 8181
+   ```
+
+   ```yaml {tab="gremlin-server.yaml: Node 2"}
+   host: 127.0.0.1
+   port: 8182
+   ```
+
+3. **Start and verify Server:** Start PD → Store → Server; stop in reverse order (Server → Store → PD).
+
+   ```bash
+   bin/start-hugegraph.sh
+   # Use the configured restserver.url: 8080 by default for a single node; use the overridden port for multi-node setups, such as 8081.
+   curl http://localhost:8080/graphspaces/DEFAULT/graphs
+   # Expected: {"graphs":["hugegraph"]}
+   ```
+
+   PD and Store manage HStore metadata and storage, so `init-store` skips that backend. With authentication enabled, `init-store` still creates
+   the built-in `admin` account. If storage already holds it, set `init_store.enabled=false` in `rest-server.properties` to skip the entire step,
+   as Docker HStore topologies do. Stop Server with `bin/stop-hugegraph.sh`.
+{.steps}
+
 > [!WARNING]
 > `umask 077` protects the new `.env`, but `set-hubble-pd-password.sh` sets generated `.local.properties` permissions to `0644`, making the PD secret readable by other local users. This example assumes trusted local users. On shared hosts, set ownership and read permissions for the Hubble runtime user so Hubble can read the files while unauthorized users cannot. Keeping files untracked does not replace file permission controls.
 
-> [!DETAILS]+ Distributed storage configuration and startup
-> > Distributed storage, introduced after HugeGraph 1.5.0, uses HugeGraph-PD and HugeGraph-Store for distributed data storage and computing.
->
-> After PD and Store are running:
->
-> 1. Edit Server `hugegraph.properties`:
->
-> ```properties
-> backend=hstore
-> serializer=binary
->
-> # PD RPC addresses, separated by commas
-> pd.peers=127.0.0.1:8686,127.0.0.1:8687,127.0.0.1:8688
-> pd.cluster=hg
-> ```
->
-> ```properties
-> # Simple example with authentication
-> gremlin.graph=org.apache.hugegraph.auth.HugeFactoryAuthProxy
->
-> # Required HStore backend
-> backend=hstore
-> serializer=binary
-> store=hugegraph
->
-> # pd config
-> pd.peers=127.0.0.1:8686
-> pd.cluster=hg
-> ```
->
-> The distribution includes `conf/graphs/hstore.properties.template`; copy it over `conf/graphs/hugegraph.properties` and adjust `pd.peers`.
->
-> This example uses `cluster=hg` in `rest-server.properties` and `pd.cluster=hg` in graph configuration, matching the master Compose cluster below. These are separate keys for the Server process and graph respectively, not one setting. Select an appropriate cluster name. Likewise, `pd.peers` in each file has its own configuration scope; this example supplies the same PD RPC addresses to both.
->
-> The backend selects the task scheduler: HStore uses distributed scheduling; others use local scheduling. `task.scheduler_type` is unnecessary and is ignored with a warning when retained for compatibility.
->
-> 2. Edit Server `rest-server.properties`:
->
-> ```properties
-> usePD=true
-> # Use cluster hg, matching pd.cluster in graph configuration
-> cluster=hg
-> # Server process PD addresses; replace with actual PD RPC addresses
-> pd.peers=127.0.0.1:8686,127.0.0.1:8687,127.0.0.1:8688
->
-> # Optional in local tests; authentication is mandatory in production
-> # auth.authenticator=org.apache.hugegraph.auth.StandardAuthenticator
-> ```
->
-> These addresses support multiple Server processes on one machine; `127.0.0.1` is local only. Across hosts, use routable IPs or DNS for `restserver.url`, `gremlinserver.url`, `pd.peers`, Gremlin `host`, and `rpc.server_host`. Advertised RPC addresses and ports must be mutually reachable.
->
-> For multiple Servers, edit each node's `rest-server.properties`:
->
-> Node 1 (master):
-> ```properties
-> usePD=true
-> restserver.url=http://127.0.0.1:8081
-> gremlinserver.url=http://127.0.0.1:8181
-> pd.peers=127.0.0.1:8686
->
-> rpc.server_host=127.0.0.1
-> rpc.server_port=8091
->
-> server.id=server-1
-> server.role=master
-> ```
->
-> Node 2 (worker):
-> ```properties
-> usePD=true
-> restserver.url=http://127.0.0.1:8082
-> gremlinserver.url=http://127.0.0.1:8182
-> pd.peers=127.0.0.1:8686
->
-> rpc.server_host=127.0.0.1
-> rpc.server_port=8092
->
-> server.id=server-2
-> server.role=worker
-> ```
->
-> Also configure each node's `gremlin-server.yaml` ports:
->
-> Node 1:
-> ```yaml
-> host: 127.0.0.1
-> port: 8181
-> ```
->
-> Node 2:
-> ```yaml
-> host: 127.0.0.1
-> port: 8182
-> ```
->
-> Start Server:
->
-> ```bash
-> bin/start-hugegraph.sh
-> ```
->
-> Distributed startup order:
-> 1. Start HugeGraph-PD
-> 2. Start HugeGraph-Store
-> 3. Start Server
->
-> PD and Store manage HStore metadata and storage, so `init-store` skips that backend. With authentication enabled, `init-store` still creates the built-in `admin` account. If storage already holds this account, set `init_store.enabled=false` in `rest-server.properties` to skip the entire step, as Docker HStore topologies do.
->
-> Verify startup:
->
-> ```bash
-> curl http://localhost:8081/graphspaces/DEFAULT/graphs
-> # Expected: {"graphs":["hugegraph"]}
-> ```
->
-> Stop in reverse order:
-> 1. Stop Server
-> 2. Stop HugeGraph-Store
-> 3. Stop HugeGraph-PD
->
-> ```bash
-> bin/stop-hugegraph.sh
-> ```
->
-> ##### Docker HStore HA Cluster (Current Master)
+<span id="docker-hstore-ha-cluster-current-master"></span>
+
+> [!DETAILS]- Docker HStore HA Cluster (Current Master)
 >
 > `docker-compose-3pd-3store-3server.yml` uses master `HG_PD_*`, `HG_STORE_*`, and `HG_SERVER_*` variables unsupported by 1.7.0 release images. Build PD, Store, and Server from the same master source, all tagged `local`:
 >
@@ -535,7 +490,7 @@ First deploy PD and Store; see the [PD Quick Start](/docs/quickstart/hugegraph/h
 >   up -d --wait pd0 pd1 pd2 store0 store1 store2 server0 server1 server2 hubble
 > ```
 >
-> Generate `HG_PD_AUTH_SECRET_KEY` once for new data directories and reuse it on restart or when retaining data. Do not commit `.env` or generated `conf/hubble/*.local.properties`. Services communicate through container hostnames. PD and Store are only on the internal `hg-backend` network and publish no host port; Server and Hubble also join `hg-frontend` and publish their ports through it. Server replicas need the shared JWT secret as well as the administrator password; set `HUGEGRAPH_AUTH_TOKEN_SECRET`. See the [Docker cluster guide](/docs/guides/hugegraph-docker-cluster/) and [docker/README.md](https://github.com/apache/hugegraph/blob/master/docker/README.md) for all variables.
+> Generate `HG_PD_AUTH_SECRET_KEY` once for new data directories and reuse it on restart or when retaining data. Do not commit `.env` or generated `conf/hubble/*.local.properties`. Services communicate through container hostnames. PD and Store are only on the internal `hg-backend` network and publish no host port; Server and Hubble also join `hg-frontend` and publish their ports through it. Server replicas need the shared JWT secret as well as the administrator password; set `HUGEGRAPH_AUTH_TOKEN_SECRET`. See the [Docker Compose guide](/docs/guides/hugegraph-docker-cluster/) and [docker/README.md](https://github.com/apache/hugegraph/blob/master/docker/README.md) for all variables.
 >
 > Verify the cluster:
 > ```bash
@@ -591,7 +546,18 @@ curl --compressed -fsS \
 
 The first response should contain `versions`; the second should contain `vertices` with sample names such as `marko` and `lop`. A process check or HTTP status alone does not prove backend and business request health.
 
-**ToplingDB (Beta)**: A high-performance RocksDB alternative; see the [ToplingDB Quick Start]({{< ref path="/blog/hugegraph/toplingdb/toplingdb-quick-start.md" lang="en">}}).
+**ToplingDB (Beta)**: Current **master (1.8.0+)** requires an explicitly selected and verified component-local Topling runtime, supported only on
+**Linux x86_64** with Java 17:
+
+> [!DETAILS]- ToplingDB runtime requirements on master
+> 1. Stop Server, then run `bin/prepare-topling.sh` to prepare and verify the component-local `topling/` runtime. Supply an absolute file path in
+>    `TOPLING_JNI_JAR` and a 64-digit hexadecimal `TOPLING_JNI_SHA256`; a Java 17 probe verifies the EasyMigrate configuration.
+> 2. Set `rocksdb.provider=topling` in each applicable graph configuration file, such as `conf/graphs/hugegraph.properties`, and configure distinct
+>    `rocksdb.data_path` and `rocksdb.wal_path` directories for each graph. Start with `TOPLINGDB_ROCKSDB_PROVIDER=topling`; the runtime checks that
+>    the provider settings match. The default configuration is `conf/toplingdb.yaml`, overrideable with `TOPLINGDB_EASY_MIGRATE_CONF`. Missing or
+>    unverified runtime assets abort startup. See the [RocksDB configuration guide](/docs/config/config-backend-rocksdb/) for the full procedure.
+> 3. The older [ToplingDB Quick Start]({{< ref path="/blog/hugegraph/toplingdb/toplingdb-quick-start.md" lang="en">}}) uses the earlier
+>    `rocksdb.option_path` and `rocksdb.open_http` settings, which do not apply to the master launcher.
 
 
 #### 5.1.3 HBase
@@ -640,11 +606,14 @@ Starting HugeGraphServer in daemon mode...
 Connecting to HugeGraphServer (http://127.0.0.1:8080/graphs)......OK
 ```
 
-And use the RESTful API to request `HugeGraphServer` and get the following result:
+Request `HugeGraphServer` through the REST API. Master compresses annotated responses only when the request accepts gzip;
+`--compressed` handles either response without piping uncompressed data to `gunzip`:
 
-```javascript
-> curl "http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/vertices" | gunzip
+```bash
+curl --compressed -fsS "http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/vertices"
+```
 
+```json
 {"vertices":[{"id":"2:lop","label":"software","type":"vertex","properties":{"name":"lop","lang":"java","price":328}},{"id":"1:josh","label":"person","type":"vertex","properties":{"name":"josh","age":32,"city":"Beijing"}},{"id":"1:marko","label":"person","type":"vertex","properties":{"name":"marko","age":29,"city":"Beijing"}},{"id":"1:peter","label":"person","type":"vertex","properties":{"name":"peter","age":35,"city":"Shanghai"}},{"id":"1:vadas","label":"person","type":"vertex","properties":{"name":"vadas","age":27,"city":"Hongkong"}},{"id":"2:ripple","label":"software","type":"vertex","properties":{"name":"ripple","lang":"java","price":199}}]}
 ```
 
@@ -712,40 +681,37 @@ In [3.1 Use Docker container](#31-use-docker-container-convenient-for-testdev), 
 
 
 #### 5.2.1 Create an example graph when starting a server
-Set the environment variable `PRELOAD=true` when starting Docker so that sample data is loaded during startup.
+Set `PRELOAD=true` when starting Docker to load sample data. Mount a custom
+[`example.groovy`](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/src/assembly/static/scripts/example.groovy)
+to change it. Current master Server images run as non-root UID `10001`; mounted scripts must be readable by that user.
 
-1. Use `docker run`
+```bash {tab="docker run"}
+docker run -itd --name=server -p 8080:8080 -e PRELOAD=true hugegraph/hugegraph:1.7.0
+```
 
-    Use `docker run -itd --name=server -p 8080:8080 -e PRELOAD=true hugegraph/hugegraph:1.7.0`
-
-2. Use `docker-compose`
-
-    Create a `docker-compose.yml` file like the following and set `PRELOAD=true` in the environment. [`example.groovy`](https://github.com/apache/hugegraph/blob/master/hugegraph-server/hugegraph-dist/src/assembly/static/scripts/example.groovy) is a predefined script used to preload sample data. If needed, you can mount a new `example.groovy` script to change the preload data.
-
-    ```yaml
-    version: '3'
-    services:
-      server:
-        image: hugegraph/hugegraph:1.7.0
-        container_name: server
-        environment:
-          - PRELOAD=true
-          - PASSWORD=xxx
-        volumes:
-          - /path/to/yourscript:/hugegraph-server/scripts/example.groovy
-        ports:
-          - 8080:8080
-    ```
-
-    Server images built from current master run as the non-root UID `10001`, so a mounted script must be readable by that user.
-
-    Use `docker compose up -d` to start the container.
+```yaml {tab="docker-compose"}
+# Save as docker-compose.yml and run docker compose up -d
+version: '3'
+services:
+  server:
+    image: hugegraph/hugegraph:1.7.0
+    container_name: server
+    environment:
+      - PRELOAD=true
+      - PASSWORD=xxx
+    volumes:
+      - /path/to/yourscript:/hugegraph-server/scripts/example.groovy
+    ports:
+      - 8080:8080
+```
 
 And use the RESTful API to request `HugeGraphServer` and get the following result:
 
-```javascript
-> curl "http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/vertices" | gunzip
+```bash
+curl --compressed -fsS "http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/vertices"
+```
 
+```json
 {"vertices":[{"id":"2:lop","label":"software","type":"vertex","properties":{"name":"lop","lang":"java","price":328}},{"id":"1:josh","label":"person","type":"vertex","properties":{"name":"josh","age":32,"city":"Beijing"}},{"id":"1:marko","label":"person","type":"vertex","properties":{"name":"marko","age":29,"city":"Beijing"}},{"id":"1:peter","label":"person","type":"vertex","properties":{"name":"peter","age":35,"city":"Shanghai"}},{"id":"1:vadas","label":"person","type":"vertex","properties":{"name":"vadas","age":27,"city":"Hongkong"}},{"id":"2:ripple","label":"software","type":"vertex","properties":{"name":"ripple","lang":"java","price":199}}]}
 ```
 

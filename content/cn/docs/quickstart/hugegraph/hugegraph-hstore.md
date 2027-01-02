@@ -11,15 +11,18 @@ search_keywords:
 search_boost: 1.6
 ---
 
-### 1 HugeGraph-Store 概述
+## 1 HugeGraph-Store 概述
 
 HugeGraph-Store 是 HugeGraph 分布式版本的存储节点组件，负责实际存储和管理图数据。它与 HugeGraph-PD 协同工作，共同构成 HugeGraph 的分布式存储引擎，提供高可用性和水平扩展能力。
 
 每个 Store 节点使用 RocksDB 保存图数据，并通过 Raft（JRaft）进行复制：每个分区是一个独立的 Raft 组，因此分区在丢失少数副本时仍可继续工作。Store 节点之间并不直接感知彼此，它们向 PD 注册，由 PD 下发分区分配，并通过心跳上报状态。HugeGraph-Server 先从 PD 查询分区位置，再通过 gRPC 访问 Store。
 
-### 2 依赖
+> [!WARNING]
+> **从 1.7 升级已有 HStore 数据前必读**：先拦截流量、停止写入方并禁用自动拉起，**在请求快照前保留完整的归属与删除历史证据（含已删除图与系统图）**，记录基线与投票副本清单后**停止 Server**；在 1.7 PD 与所有 voter 健康时完成并核验每个 voter 的快照，再依次停止 Store（确认 JVM 退出）与 PD 并做好冷备份，最后使用 1.8 发行包中的只读工具 `bin/hugegraph-store-check.sh --check` 逐节点检查 GraphID 状态；否则历史保留 `0xFFFE` 行可能在新映射下不可见（仅停机不能保证持久化完成，快照会丢弃更早的日志证据，升级后重启刷新快照还可能导致 `MERGE` 重复重放）。详见 [从 1.7 升级前的离线 GraphID 检查](#graphid-upgrade-check) 与 [HStore 配置与停机前步骤](/cn/docs/config/config-backend-hstore/)。
 
-#### 2.1 前置条件
+## 2 依赖
+
+### 2.1 前置条件
 
 - 操作系统：Linux 或 macOS（Windows 尚未经过完整测试）
 - Java 版本：HugeGraph 1.8.0+ 使用 Java 17（Maven 源码构建仅接受 JDK 17；启动脚本拒绝低于 17 的运行时；1.7.0 是最后一个支持 Java 11 的版本）
@@ -28,7 +31,7 @@ HugeGraph-Store 是 HugeGraph 分布式版本的存储节点组件，负责实�
 
 <span id="3-部署-1"></span>
 
-### 3 部署
+## 3 部署
 
 HugeGraph-Store 组件主要支持以下部署与运行方式：
 
@@ -37,7 +40,7 @@ HugeGraph-Store 组件主要支持以下部署与运行方式：
 - [Docker 部署](#33-docker-部署) — 使用容器运行 Store 节点并组建分布式集群。
 {.cards}
 
-#### 3.1 下载 tar 包
+### 3.1 下载 tar 包
 
 Apache 下载页目前提供 1.7.0 的完整二进制包，其中包含 PD、Store 和 Server；没有单独列出 Store 二进制包。下载前请在 [官方 Apache HugeGraph 下载页](https://hugegraph.apache.org/cn/docs/download/download/)核对版本、签名和 SHA512。1.7.0 是孵化期发布的历史版本，归档文件和解压目录仍带 `incubating`：
 
@@ -48,7 +51,7 @@ tar zxf apache-hugegraph-incubating-1.7.0.tar.gz
 cd apache-hugegraph-incubating-1.7.0/apache-hugegraph-store-incubating-1.7.0
 ```
 
-#### 3.2 源码编译
+### 3.2 源码编译
 
 1. **克隆源代码仓库：**
 
@@ -73,9 +76,16 @@ cd apache-hugegraph-incubating-1.7.0/apache-hugegraph-store-incubating-1.7.0
    ```
 {.steps}
 
-生成的目录只包含 `bin/`、`conf/` 和 `lib/hg-store-node-{version}.jar`。
+生成的目录包含以下结构：
 
-#### 3.3 Docker 部署
+```filetree {title="HugeGraph-Store 发行目录" wrap=true}
+apache-hugegraph-store-*/
+  bin/ # 启停、诊断与离线 GraphID 检查脚本
+  conf/ # application.yml 与 application-pd.yml
+  lib/ # hg-store-node-{version}.jar 及依赖
+```
+
+### 3.3 Docker 部署
 
 `HG_STORE_*` 环境变量映射是当前主线源码提供的功能；server 的 `1.7.0` 发布源码标签尚无这些映射。本文下面的 Docker 示例仅适用于从当前主线源码构建并使用同一个本地标签的 PD、Store 和 HStore Server 镜像：
 
@@ -144,24 +154,24 @@ docker run -d \
 | `HG_STORE_REST_PORT` | 否 | `8520` | `server.port` | REST API 端口。 |
 | `HG_STORE_DATA_PATH` | 否 | `/hugegraph-store/storage` | `app.data-path` | 数据存储路径。 |
 | `HG_STORE_ROCKSDB_TOTAL_MEMORY_SIZE` | 否 | 无 | `rocksdb.total_memory_size` | RocksDB 内存预算：`auto` 或字节数。空值视为未设置；其他值会使入口脚本以退出码 2 退出。未设置时使用 `application-pd.yml` 中的值或自动计算。 |
-{.td-table--wide}
+{.wide .expand}
 
 当前主线 entrypoint 将这些变量写入 `SPRING_APPLICATION_JSON`，覆盖镜像内 `conf/application.yml`；其余配置仍从该文件和 `application-pd.yml` 读取，然后以前台方式启动 Java。旧变量 `PD_ADDRESS`、`GRPC_HOST`、`RAFT_ADDRESS` 仍可用，但会输出弃用警告。
 
 PD 和 Store 的 Docker `HEALTHCHECK` 都检查 `/v1/health`，只说明本地 REST 监听器有响应。Compose 的 `depends_on` 也以此作为启动门槛，因此还需单独检查 PD `/v1/ready` 与 PD `/v1/stores` 中的 Store `Up` 状态。Store 镜像默认设置 `STDOUT_MODE=true`；其 Dockerfile 只声明 `EXPOSE 8520`，从 Docker 网络外访问 gRPC `8500` 或 Raft `8510` 时需另行发布端口。
 
-### 4 配置
+## 4 配置
 
 Store 从 `conf/` 读取两个配置文件。1.7.0 发布标签的源文件见 [application.yml](https://github.com/apache/hugegraph/blob/1.7.0/hugegraph-store/hg-store-dist/src/assembly/static/conf/application.yml) 和 [application-pd.yml](https://github.com/apache/hugegraph/blob/1.7.0/hugegraph-store/hg-store-dist/src/assembly/static/conf/application-pd.yml)；当前主线文件见 [application.yml](https://github.com/apache/hugegraph/blob/master/hugegraph-store/hg-store-dist/src/assembly/static/conf/application.yml) 和 [application-pd.yml](https://github.com/apache/hugegraph/blob/master/hugegraph-store/hg-store-dist/src/assembly/static/conf/application-pd.yml)。主线默认配置把 `spring.profiles.include: pd` 加载的 RocksDB 设置放在第二个文件中；启动脚本指定 `application.yml`。
 
 - `application.yml`，主配置文件（PD 地址、各端口、Raft、数据路径）
 - `application-pd.yml`，由 `application.yml` 中的 `spring.profiles.include: pd` 引入，包含 RocksDB 内存设置和 Actuator 暴露配置
 
-#### 4.1 application.yml
+### 4.1 application.yml
 
 以下配置参考表核对的是 Server 主线提交的发行目录值和 Java 默认注入值；1.7.0 发布包请使用其版本标签对应的配置文件，不要跨版本覆盖。
 
-#### 4.2 application-pd.yml
+### 4.2 application-pd.yml
 
 此文件只保存 `rocksdb` 参数和 Actuator 暴露设置。
 
@@ -170,7 +180,7 @@ Store 从 `conf/` 读取两个配置文件。1.7.0 发布标签的源文件见 [
 >
 > 生产环境的 Server 图 API 必须按 [Server 认证与授权配置](/cn/docs/config/config-authentication/)启用 Auth、IP 白名单和最小权限授权，并保留、保护 Server `audit-*.log`。这些设置不保护 Store：主线默认配置暴露所有 Actuator 端点，且没有 PD 式 Basic 认证保护；必须将 Store REST、gRPC 和 Raft 端口限制在集群与受信运维网络内。
 
-#### 4.3 配置项参考
+### 4.3 配置项参考
 
 下表中「当前主线目录值」来自前述两个主线配置文件，「代码默认值」是配置项缺失时节点使用的回退值；目录中未列出的配置项应以代码默认值为准。
 
@@ -237,7 +247,7 @@ Store 从 `conf/` 读取两个配置文件。1.7.0 发布标签的源文件见 [
 | `rocksdb.write_buffer_ratio` | 未设置 | `0.66` | `total_memory_size` 中分配给写缓存的比例，其余作为 block cache。 |
 {.fields}
 
-### RocksDB 内存预算自动计算规则 {#rocksdb-memory-budget}
+#### RocksDB 内存预算自动计算规则 {#rocksdb-memory-budget}
 
 > [!NOTE]
 > 当 `rocksdb.total_memory_size` 设置为 `auto`（或未设置、为 `0`）时，系统自动计算堆外 RocksDB 缓存预算：
@@ -259,7 +269,7 @@ Store 从 `conf/` 读取两个配置文件。1.7.0 发布标签的源文件见 [
 | `thread.pool.scan.core` | `128` | 处理扫描的核心线程数。设为 `0` 时取 CPU 核数的 4 倍。 |
 | `thread.pool.scan.max` | `1000` | 扫描最大线程数。 |
 | `thread.pool.scan.queue` | `0` | 扫描任务队列容量。 |
-{.td-table--wide}
+{.wide .expand}
 
 **gRPC 回调队列（1.8.0）**
 
@@ -278,7 +288,7 @@ Store 使用无界队列处理 gRPC 回调，避免队列满时丢弃取消或�
 | `query.push-down.fetch_timeout` | `300000` | 拉取超时时间，单位毫秒。 |
 | `query.push-down.memory_limit_count` | `50000` | 排序等内存操作的行数上限。 |
 | `query.push-down.index_size_limit_count` | `50000` | 索引 sst 文件大小上限，单位 kB。 |
-{.td-table--wide}
+{.wide}
 
 **后台任务**
 
@@ -292,19 +302,18 @@ Store 使用无界队列处理 gRPC 回调，避免队列满时丢弃取消或�
 | `job.uninterruptibleThreadPool.queue` | `2147483647` | 不可中断任务线程池的队列容量。 |
 | `job.cleaner.batch.size` | `10000` | TTL 清理任务每批删除的 key 数量。 |
 | `job.start-time` | `0` | 每日 TTL 清理执行的小时数（0 到 23）。超出该范围时回退为 19。 |
-{.td-table--wide}
+{.wide .expand}
 
-**内置 PD 模式**
-
-仅用于单机开发调试，通过 `app.fake-pd: true` 开启。此时节点自行扮演 PD 角色，并忽略 `pdserver.address`。
-
-| 配置项 | 代码默认值 | 说明 |
-|--------|------------|------|
-| `fake-pd.store-list` | `''` | 伪集群中各 Store 节点的 gRPC 地址。 |
-| `fake-pd.peers-list` | `''` | 同一批节点的 Raft 地址。 |
-| `fake-pd.partition-count` | `3` | 分区数量。 |
-| `fake-pd.shard-count` | `3` | 每个分区的副本数。 |
-{.td-table--wide}
+> [!DETAILS]- 内置 PD 模式（仅单机开发调试）
+> 通过 `app.fake-pd: true` 开启。此时节点自行扮演 PD 角色，并忽略 `pdserver.address`。不要用于生产环境。
+>
+> | 配置项 | 代码默认值 | 说明 |
+> |--------|------------|------|
+> | `fake-pd.store-list` | `''` | 伪集群中各 Store 节点的 gRPC 地址。 |
+> | `fake-pd.peers-list` | `''` | 同一批节点的 Raft 地址。 |
+> | `fake-pd.partition-count` | `3` | 分区数量。 |
+> | `fake-pd.shard-count` | `3` | 每个分区的副本数。 |
+> {.wide}
 
 **诊断**
 
@@ -319,7 +328,7 @@ bin/arthas.sh
 同机多进程时可指定 `--pid <PID> --telnet-port 3659`。
 更多参数、认证配置及安全实践参见 [Arthas 诊断代理](/cn/docs/clients/restful-api/other/#1116-启动-arthas-诊断代理)。
 
-#### 4.4 各节点需要区分的配置
+### 4.4 各节点需要区分的配置
 
 对于多节点部署，需要为每个 Store 节点修改以下配置：
 
@@ -330,9 +339,9 @@ bin/arthas.sh
 
 `pdserver.address` 在所有节点上保持一致，它列出的是整个 PD 集群。
 
-### 5 启动与停止
+## 5 启动与停止
 
-#### 5.1 启动 Store
+### 5.1 启动 Store
 
 确保 PD 服务已经启动，然后在 Store 安装目录下执行：
 
@@ -376,7 +385,7 @@ JVM 内存方面，如果没有自行设置 `JAVA_OPTIONS`：`-Xms512m`，`-Xmx`
 YYYY-mm-dd xx:xx:xx [main] [INFO] o.a.h.s.n.StoreNodeApplication - Started StoreNodeApplication in x.xxx seconds (JVM running for x.xxx)
 ```
 
-#### 5.2 停止 Store
+### 5.2 停止 Store
 
 在 Store 安装目录下执行：
 
@@ -386,23 +395,27 @@ YYYY-mm-dd xx:xx:xx [main] [INFO] o.a.h.s.n.StoreNodeApplication - Started Store
 
 脚本读取 `bin/pid`，向该进程发送信号，最多等待 30 秒直至进程退出，然后删除 pid 文件。如果 `bin/pid` 不存在，脚本直接退出且不做任何操作。
 
-#### 5.3 重启 Store
+### 5.3 重启 Store
 
 ```bash
 ./bin/restart-hugegraph-store.sh
 ```
 
-该脚本依次 source 停止脚本和启动脚本，并转发 5.1 中的参数。
+该脚本依次 source `stop-hugegraph-store.sh` 和 `start-hugegraph-store.sh`，并转发 5.1 中的参数。
 
-#### 5.4 启动顺序
+> [!WARNING]
+> **无 PID 文件时不会自动启动**：当 `bin/pid` 不存在时，被 source 的 `stop-hugegraph-store.sh` 会直接执行 `exit 0`，导致 `restart-hugegraph-store.sh` 在执行启动脚本前即终止。进程未运行时，请直接执行 `./bin/start-hugegraph-store.sh`。
+
+### 5.4 启动顺序
 
 1. **先启动全部 PD 节点**。每个 Store 的 `grpc.host:grpc.port` 都应出现在 PD 的 `pd.initial-store-list` 中，否则 PD 只会把该节点登记为 `Pending` 而不会置为 `Up`，分区分配也就无法完成。当前主线应先对每个 PD 检查 `/v1/ready` 返回 HTTP `200` 且 `ready:true`；`/v1/health` 只是存活检查。
 2. **再启动 Store**。Store 早于 PD 启动并不致命：心跳线程会持续重试注册，并在 PD 可用之前打印 `store heartbeat error: PD UNREACHABLE`。
 3. **最后启动 HugeGraph-Server**，此时所有 Store 节点都应上报 `state: "Up"`。Server 需要分区就绪之后才能初始化或打开图。
+{.steps}
 
 主线 Compose 用 `depends_on: condition: service_healthy` 等待本地健康检查，但 PD 和 Store 的 Docker 健康检查都只访问 `/v1/health`，不能证明 Raft 多数派或 Store 注册已就绪。Server entrypoint 会等待 PD 至少报告一个 `Up` 的 Store；运维时仍应检查 PD `/v1/ready` 和 `/v1/stores`。
 
-#### 5.5 Store 重启后的恢复 {#store-recovery}
+### 5.5 Store 重启后的恢复 {#store-recovery}
 
 启动时，Store 先直接向 PD 核验持久化分区及成员信息，再恢复其引擎。PD 查询不可用、结果不明确或成员无效时，会保留本地数据并阻止 Store 启动。
 先恢复 PD 连通性或修正元数据，再重试启动；不要删除数据库、Raft 文件或重置 peer 来绕过失败。已有持久化 Raft 配置不会被 PD 的初始成员信息替换。
@@ -413,11 +426,45 @@ YYYY-mm-dd xx:xx:xx [main] [INFO] o.a.h.s.n.StoreNodeApplication - Started Store
 副本迁移中重试同一成员变更时，会继续追赶已有 learner，并在追赶后提升为投票成员。每次追赶检查最多等待 600 秒，再返回 `TASK_CONTINUE`；
 这不是整个迁移的截止时间。继续下一项节点操作前，应同时核对实际 voter/learner 列表、复制进度和最新心跳，参见 [PD 的 Store 退役流程](/cn/docs/quickstart/hugegraph/hugegraph-pd/)。
 
-### 6 多节点部署示例
+### 5.6 从 1.7 升级前的离线 GraphID 检查 {#graphid-upgrade-check}
+
+部分 HugeGraph 1.7 的批量 `PUT`/`MERGE` 路径在尚无 GraphID 映射时曾用保留值 `0xFFFE` 写入业务 key。1.8 Store（包括 Raft 回放阶段）会为这些操作分配真实 GraphID，从而使既有 `0xFFFE` 行在新映射下不可见；一旦新映射持久化，仅将 Store JAR 回退到 1.7 无法撤销。仅含合法已分配 GraphID 的 1.7 库或新建空库无需转换。
+
+首次在**已有 1.7 HStore 数据**上启动 1.8 前，按以下顺序完成离线检查：
+
+1. **保留完整匹配备份**：先拦截流量、停写并禁用自动拉起，**在请求快照前保留完整的写入与删除历史证据（含已删除图与系统图）**（快照可能丢弃更早的日志证据），记录基线、路径与投票副本清单后**停止 Server 并确认退出**；在 1.7 PD 与全部 voter 健康时请求并核验每个 voter 的快照，再停止全部 Store 并确认所有 JVM 已退出，最后**停止 PD** 并确认退出后，再冷备份 PD、每个 Store（数据目录**与** Raft 日志/快照）、Server 配置和原始输入。完整停机前核验步骤详见 [HStore 配置与升级准备](/cn/docs/config/config-backend-hstore/)。**不要**为刷新快照重新启动已停止的源库，以免回放快照后的 `MERGE` 重复应用写入。
+2. **从 1.8 Store 发行目录运行只读检查**：使用 Java 17，指向已停止 Store 的生效 1.7 配置与**按原始顺序排列**的绝对数据根目录（`hgstore-metadata` 位于首个根目录，不可在根目录间移动）：
+
+   ```bash
+   bin/hugegraph-store-check.sh --check \
+     --config /srv/hugegraph-store-1.7/conf \
+     --data-path /srv/store-data-a,/srv/store-data-b
+   ```
+
+   该工具不启动 Spring，也不会读取 Docker entrypoint 的 `SPRING_APPLICATION_JSON` 或环境变量覆盖（例如 Docker 的 `HG_STORE_DATA_PATH` 必须通过 `--data-path` 显式传入，`--config` 需指向包含生效 RocksDB 设置的本地文件）。Topling 部署须先准备并校验运行时，设置 `TOPLINGDB_ROCKSDB_PROVIDER=topling` 并保留 `rocksdb.provider=topling`。
+3. **对每个 Store 逐一核对结果**：切勿对运行中的 Store 执行此命令。对照原始清单核对报告的元数据、数据库和快照数量。
+{.steps}
+
+| 检查结果 | 含义 | 下一步 |
+| --- | --- | --- |
+| 退出码 `0`（已检查数据 > 0） | 已检查的持久化数据库和最新快照中未发现保留前缀行或无效映射 | 保留备份并按正常发布流程升级；此检查不代表整个升级已通过验收 |
+| 退出码 `0`（已检查数据库和快照均为 `0`） | **不是通过检查**：提供的根目录可能为空或有误 | 核对 `--data-path` 后重跑检查 |
+| 退出码 `2`（含 `Legacy GraphID 0xFFFE`） | 报告的数据库/列族含不兼容历史行 | 禁止启动 1.8；按上游恢复路径处理（单归属未改动 1.7 源可评估离线暂存，混合前缀或历史不明时勿合并前缀） |
+| 退出码 `2`（含 `Incomplete GraphID upgrade`） | 数据根目录存在离线暂存留下的 `INCOMPLETE` 标记 | 保留标记与原始数据，隔离全部输出并在新副本上重跑离线升级 |
+| 退出码 `2`（其他映射/锁/配置/I/O 错误）或任何其他非零退出码 | 未能确认干净的持久化状态 | 排查并解决报错后重跑，禁止视为通过 |
+{.wide .expand}
+
+> [!DETAILS]- 锁文件、不完整目录与恢复边界
+> - **缺少 `LOCK` 的检查点**：若完整检查点数据库含 `CURRENT` 但无 `LOCK`，离线只读检查会拒绝访问且不写入；须在确认 Store 已停止、禁止自动重启且保留完整备份后，手工创建空 `LOCK` 文件再重跑检查。
+> - **不完整目录（`Incomplete RocksDB directory`）**：表示目录缺少常规 `CURRENT` 文件，须核对其是否为已废弃的清理残留；`hgstore-metadata` 若不完整必须从完整匹配备份恢复，切勿移走或伪造 `CURRENT`。
+> - **快照与启动检查**：1.8 启动时会执行相同的 GraphID 扫描，接收的远端快照也会在安装前接受检查；`should_not_load` 标记仅跳过本地安装，不会阻止检查点传播至其他副本。
+> - 完整恢复方案（含 `bin/upgrade-graph-id.sh` 同集群离线暂存条件及 HugeGraph Tools 逻辑导出/恢复边界）请参阅上游 [GraphID 升级指南](https://github.com/apache/hugegraph/blob/master/docs/graphid-upgrade.md)。
+
+## 6 多节点部署示例
 
 以下是一个三节点部署的配置示例：
 
-#### 6.1 三节点配置参考
+### 6.1 三节点配置参考
 
 - 3 PD 节点
   - raft 端口：8610, 8611, 8612
@@ -428,12 +475,11 @@ YYYY-mm-dd xx:xx:xx [main] [INFO] o.a.h.s.n.StoreNodeApplication - Started Store
   - rpc 端口：8500, 8501, 8502
   - rest 端口：8520, 8521, 8522
 
-#### 6.2 Store 节点配置
+### 6.2 Store 节点配置
 
-对于三个 Store 节点，每个节点的主要配置差异如下：
+三个 Store 节点各自的主要配置差异如下：
 
-节点 A：
-```yaml
+```yaml {tab="节点 A"}
 grpc:
   port: 8500
 raft:
@@ -444,8 +490,7 @@ app:
   data-path: ./storage-a
 ```
 
-节点 B：
-```yaml
+```yaml {tab="节点 B"}
 grpc:
   port: 8501
 raft:
@@ -456,8 +501,7 @@ app:
   data-path: ./storage-b
 ```
 
-节点 C：
-```yaml
+```yaml {tab="节点 C"}
 grpc:
   port: 8502
 raft:
@@ -468,19 +512,19 @@ app:
   data-path: ./storage-c
 ```
 
-所有节点都应该指向相同的 PD 集群：
-```yaml
+所有 Store 节点都应指向同一 PD 集群，同时每个 PD 节点都应列出全部三个 Store 的 gRPC 地址：
+
+```yaml {tab="Store 侧 (application.yml)"}
 pdserver:
   address: 127.0.0.1:8686,127.0.0.1:8687,127.0.0.1:8688
 ```
 
-同时每个 PD 节点都应列出三个 Store 的 gRPC 地址：
-```yaml
+```yaml {tab="PD 侧 (application.yml)"}
 pd:
   initial-store-list: 127.0.0.1:8500,127.0.0.1:8501,127.0.0.1:8502
 ```
 
-#### 6.3 Docker 分布式集群配置
+### 6.3 Docker 分布式集群配置
 
 3 节点 Store 集群包含在 `docker/docker-compose-3pd-3store-3server.yml` 中。每个 Store 节点拥有独立的主机名和环境变量：
 
@@ -516,7 +560,7 @@ Store 节点仅在所有 PD 节点通过健康检查后才会启动，其中 doc
 
 完整的部署指南请参阅 [docker/README.md](https://github.com/apache/hugegraph/blob/master/docker/README.md)。
 
-### 7 验证 Store 服务
+## 7 验证 Store 服务
 
 确认 Store 服务是否正常运行：
 
@@ -532,7 +576,7 @@ curl http://localhost:8520/actuator/health
 curl -fsS http://localhost:8520/v1/health && echo OK
 ```
 
-#### 7.1 Store REST 接口
+### 7.1 Store REST 接口
 
 Store 节点在 `server.port` 上提供以下只读接口：
 
@@ -551,6 +595,7 @@ Store 节点在 `server.port` 上提供以下只读接口：
 | GET | `/metrics/system` | 主机 CPU 和内存指标 |
 | GET | `/metrics/drive` | 数据路径所在磁盘的指标 |
 | GET | `/metrics/raft` | JRaft 节点指标，需要 `raft.metrics: true` |
+{.wide .expand}
 
 `GET /-/lifecycle` 返回 JSON 格式的进程生命周期状态，形如 `{"status":0,"text":"STARTED"}`。其中 `text` 包含四种状态：
 - `STARTING`：Spring 上下文或 gRPC 服务仍在启动中；
@@ -570,7 +615,7 @@ Store 节点在 `server.port` 上提供以下只读接口：
 `GET /v1/partition/clean/{id}`、`POST /v1/compat?id=<partition>`、`POST /raft/options`，以及 `/fix/*` 和 `/test/*` 两组接口。
 请仅在排查问题时使用，并且不要把 REST 端口暴露到不可信网络。
 
-#### 7.2 通过 PD 检查注册结果
+### 7.2 通过 PD 检查注册结果
 
 也可以通过 PD API 查看集群中的 Store 节点状态：
 
@@ -584,45 +629,48 @@ curl -u "store:${HG_PD_AUTH_SECRET_KEY:?请先设置 PD 部署密钥}" \
 如果 Store 配置成功，上述接口响应中应包含当前节点的状态信息，其中 `state` 为 `Up` 表示节点运行正常。如果节点长期停留在 `Pending`，通常是因为它没有出现在 PD 的 `pd.initial-store-list` 中。
 
 下方示例仅展示 1 个 Store 节点的返回结果。如果 3 个节点都已正确配置并正在运行，则响应中的 `storeId` 列表应包含 3 个 ID，且 `stateCountMap.Up`、`numOfService` 和 `numOfNormalService` 都应为 `3`。
-```javascript
-{
-  "message": "OK",
-  "data": {
-    "stores": [
-      {
-        "storeId": 8319292642220586694,
-        "address": "127.0.0.1:8500",
-        "raftAddress": "127.0.0.1:8510",
-        "version": "",
-        "state": "Up",
-        "deployPath": "/Users/{your_user_name}/hugegraph/hugegraph-store/apache-hugegraph-store-{version}/lib/hg-store-node-{version}.jar",
-        "dataPath": "./storage",
-        "startTimeStamp": 1754027127969,
-        "registedTimeStamp": 1754027127969,
-        "lastHeartBeat": 1754027909444,
-        "capacity": 494384795648,
-        "available": 346535829504,
-        "partitionCount": 0,
-        "graphSize": 0,
-        "keyCount": 0,
-        "leaderCount": 0,
-        "serviceName": "127.0.0.1:8500-store",
-        "serviceVersion": "",
-        "serviceCreatedTimeStamp": 1754027127000,
-        "partitions": []
-      }
-    ],
-    "stateCountMap": {
-      "Up": 1
-    },
-    "numOfService": 1,
-    "numOfNormalService": 1
-  },
-  "status": 0
-}
-```
 
-#### 7.3 最小图读写验证
+> [!DETAILS]- 展开单节点 Store 注册 JSON 响应示例
+>
+> ```json
+> {
+>   "message": "OK",
+>   "data": {
+>     "stores": [
+>       {
+>         "storeId": 8319292642220586694,
+>         "address": "127.0.0.1:8500",
+>         "raftAddress": "127.0.0.1:8510",
+>         "version": "",
+>         "state": "Up",
+>         "deployPath": "/Users/{your_user_name}/hugegraph/hugegraph-store/apache-hugegraph-store-{version}/lib/hg-store-node-{version}.jar",
+>         "dataPath": "./storage",
+>         "startTimeStamp": 1754027127969,
+>         "registedTimeStamp": 1754027127969,
+>         "lastHeartBeat": 1754027909444,
+>         "capacity": 494384795648,
+>         "available": 346535829504,
+>         "partitionCount": 0,
+>         "graphSize": 0,
+>         "keyCount": 0,
+>         "leaderCount": 0,
+>         "serviceName": "127.0.0.1:8500-store",
+>         "serviceVersion": "",
+>         "serviceCreatedTimeStamp": 1754027127000,
+>         "partitions": []
+>       }
+>     ],
+>     "stateCountMap": {
+>       "Up": 1
+>     },
+>     "numOfService": 1,
+>     "numOfNormalService": 1
+>   },
+>   "status": 0
+> }
+> ```
+
+### 7.3 最小图读写验证
 
 确认 Store 已在 PD 中显示为 `Up` 后，再启动配置为 HStore 后端、连接同一 PD 集群的 Server。Server 配置步骤见 [Server 快速上手](./hugegraph-server.md)。确认 `GET /versions` 可访问且默认图 `hugegraph` 已加载后，可以创建一个属性键、顶点标签和顶点，再读取该顶点：
 

@@ -149,13 +149,14 @@ A random walk based PersonalRank algorithm should be likes this:
 **Optional**:
 - alpha: the probability of going out for one vertex in each iteration，similar to the alpha of PageRank,required, value range is (0, 1], default 0.85.
 - max_degree: in query process, the max iteration number of adjacency edge for a vertex, default `10000`
-- max_depth: iteration number,range [2, 5000], default `5`
+- max_depth: exact number of iterations in a successful request, from 2 to 5,000. The default is `5`.
 - with_label：result filter,default `BOTH_LABEL`,optional list as follows:
     - SAME_LABEL：Only keep vertex which has the same type as source vertex
     - OTHER_LABEL：Only keep vertex which has different type as source vertex (the another part in bipartite graph)
     - BOTH_LABEL：Keep both type vertex
 - limit: max return vertex number,default `100`
-- max_diff: accuracy for convergence, default `0.0001` (*will implement soon*)  
+- max_diff: accepted for compatibility. The allowed range is `(0, 1]` and the default is `0.0001`.
+  It does not affect ranking or stop iteration early.
 - sorted： whether sort the result by rank or not, true for descending sort, false for none, default `true`
 
 ##### 4.2.1.2 Usage
@@ -302,6 +303,10 @@ In a general graph structure,find the first N vertices of each layer with the hi
 
 In graph words:  to go out from the starting point, get the probability of going to each vertex of each layer.
 
+Apache HugeGraph 1.7.0 expands the next layer from all candidates. Builds that include the
+[bounded traversal change](https://github.com/hugegraph/hugegraph/pull/396) first sum all contributions to each candidate. They then keep up to
+100,000 of the highest-scoring vertices per layer, and the next layer expands only those retained vertices.
+
 ###### Params
 
 - source: id of source vertex，required
@@ -309,11 +314,11 @@ In graph words:  to go out from the starting point, get the probability of going
 - steps: a path rule for source vertex visited,it's a list of Step,each Step map to a layout in result,required.The structure of each Step as follows：
 	- direction：the direction of edge（OUT, IN, BOTH）, BOTH for default.
 	- labels：a list of edge types, will union all edge types
-	- max_degree：in query process, the max iteration number of adjacency edge for a vertex, default `10000` 
-        - max_degree: Maximum adjacent edges traversed per vertex, defaulting to 10000; the parameter name `degree` is also accepted.
+	- `max_degree` limits adjacent edges traversed per vertex. The default is `10000`. The alias `degree` is also accepted.
 	- skip_degree: the threshold above which a super vertex is skipped in this layer, default `0` (no skipping)
-	- top： retains only the top N results with the highest weight in each layer of the results, default 10, max 1000 
-- capacity: the maximum number of vertexes visited during the traversal, optional, default 10000000
+	- `top` limits the number of highest-scoring results shown per layer in the response. It defaults to 10, with a maximum of 1000.
+- `capacity` limits the total number of new candidate path nodes across all layers. Paths that reach the same vertex each count once.
+  It defaults to `10000000`. Use `-1` for no request-wide limit. In builds with the bounded traversal change, the fixed per-layer limit still applies.
 
 ##### 4.2.2.2 Usage
 

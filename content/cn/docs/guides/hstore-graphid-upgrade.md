@@ -138,10 +138,13 @@ bin/hugegraph-store-check.sh --check \
    bin/hugegraph --url "$SOURCE_URL" auth-backup \
      --types all --directory "$AUTH_BACKUP"
 
-   # 恢复至目标集群，执行后核验用户、用户组、目标资源与权限绑定是否与源端一致
+   # 恢复至目标集群，执行前隐式输入初始密码（禁止空值），执行后核验用户、用户组、目标资源与权限绑定是否与源端一致
+   read -r -s -p "初始密码 (INIT_PASSWORD): " INIT_PASSWORD; echo
+   : "${INIT_PASSWORD:?INIT_PASSWORD 不能为空}"
    bin/hugegraph --url "$TARGET_URL" auth-restore \
      --types all --directory "$AUTH_BACKUP" \
      --strategy stop --init-password "$INIT_PASSWORD"
+   unset INIT_PASSWORD
    ```
 
    > [!NOTE]

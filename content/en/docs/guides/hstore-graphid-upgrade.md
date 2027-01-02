@@ -153,9 +153,12 @@ For business graphs verified as readable (using the `DEFAULT` graph space here),
      --types all --directory "$AUTH_BACKUP"
 
    # Restore to the target; --init-password is required when --types includes user
+   read -r -s -p "Initial password (INIT_PASSWORD): " INIT_PASSWORD; echo
+   : "${INIT_PASSWORD:?INIT_PASSWORD must not be empty}"
    bin/hugegraph --url "$TARGET_URL" auth-restore \
      --types all --directory "$AUTH_BACKUP" \
      --strategy stop --init-password "$INIT_PASSWORD"
+   unset INIT_PASSWORD
    ```
 
    Verify that users, groups, target resources and permission bindings match the source.

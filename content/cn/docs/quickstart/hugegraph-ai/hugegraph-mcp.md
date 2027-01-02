@@ -12,6 +12,8 @@ weight: 7
 普通图查询直接访问 HugeGraph Server。自然语言生成、抽取和向量刷新还需要
 [HugeGraph-LLM](./hugegraph-llm.md) 服务，模型凭据配置在该服务中。
 
+![AI 客户端通过 MCP 使用 STDIO 或仅监听回环地址的只读 Streamable HTTP 访问 HugeGraph Server](/images/docs/diagrams/mcp-architecture-overview.png)
+
 ## 环境要求
 
 - 运行发布的 1.7.1 版本要求 Python >= 3.10；**主线 master / 1.8.0+** 要求 Python >= 3.12（依赖 `hugegraph-python`）。

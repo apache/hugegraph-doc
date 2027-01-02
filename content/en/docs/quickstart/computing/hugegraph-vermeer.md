@@ -316,6 +316,8 @@ To integrate with Kubernetes Secrets without wrapping raw credentials in JSON, c
 
 Submit a `load` task, wait for loading to finish, then submit a `compute` task. A loaded graph can support repeated computations and is not deleted after completion. Asynchronous APIs return creation results and task information, including ID, before completion; synchronous APIs wait for success or failure, so client and proxy HTTP timeouts must be sufficiently long. Query task states: `loaded` for successful loading, `complete` for successful computation, `error` for failure, and `canceled` for cancellation; other states remain waiting or running. Graphs loading or in an error state cannot be computed. Deletion requires a deletable graph state and no current usage.
 
+![Wait for loaded before compute and complete before reading results via the API that issued the task ID](/images/docs/diagrams/vermeer-task-flow.gif)
+
 Available URLs:
 
 - Asynchronous: `POST http://master_ip:port/tasks/create`; read the ID from response `task.id`.

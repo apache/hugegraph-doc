@@ -12,6 +12,8 @@ The installation example below pins the published **1.7.1** release, which uses 
 Ordinary graph queries connect directly to HugeGraph Server. Query generation, extraction, and embedding refresh also require
 [HugeGraph-LLM](./hugegraph-llm.md), where model credentials are configured.
 
+![AI clients reach HugeGraph Server via MCP using STDIO or read-only Streamable HTTP on loopback](/images/docs/diagrams/mcp-architecture-overview.png)
+
 ## Requirements
 
 - Python >= 3.10 for the pinned 1.7.1 release (Python >= 3.12 for master / 1.8.0+, which depends on `hugegraph-python`).

@@ -311,6 +311,8 @@ curl -H "Authorization: Bearer <token>" http://localhost:6688/graphs
 
 创建任务的流程是先提交 `load` 任务，等待图加载完成，再提交 `compute` 任务。同一张已加载的图可重复用于计算，不会因任务完成而自动删除。异步接口返回创建结果和任务信息（包括任务 ID），不代表任务已经完成；同步接口会一直等待任务进入成功或失败状态，调用方及代理的 HTTP 超时需足够长。任务状态可通过查询接口读取：加载成功为 `loaded`，计算成功为 `complete`，失败为 `error`，取消为 `canceled`，其余状态仍在等待或执行中。图在加载中或错误状态时不能用于计算；删除图要求图处于可删除状态且当前未被使用。
 
+![加载状态为 loaded 后提交计算，状态为 complete 后通过签发任务 ID 的接口读取结果](/images/docs/diagrams/vermeer-task-flow.gif)
+
 可以使用的 url 如下：
 
 - 异步接口：`POST http://master_ip:port/tasks/create`，从响应的 `task.id` 取得任务 ID。

@@ -33,6 +33,22 @@ HugeGraph 通过 Docker-Compose 可快速运行完整的分布式集群版（PD 
 
 本页的 HStore 与 HA Compose 操作按当前主线文件编写，必须使用从同一主线源码构建的 PD、Store 和 Server 镜像；不要把这些 Compose 文件与 `1.7.0` 标签的 HStore 组件镜像混用。单机示例单独固定 `hugegraph/hugegraph:1.7.0` 镜像标签。
 
+## 容器网络
+
+Compose 会创建项目网络并把每个服务接入其中。容器之间应使用服务名或容器名互相访问，不要使用 `localhost` 或 `127.0.0.1`，它们始终指向容器自身。`HG_SERVER_*`、`HG_PD_*` 以及 Hubble 的 host 配置同样遵循这一规则。
+
+使用普通 `docker run` 部署时，先创建自定义 bridge 网络，再把所有容器接入同一网络：
+
+```bash
+docker network create hugegraph
+
+docker run -d --name hg-pd --network hugegraph ...
+docker run -d --name hg-store --network hugegraph -e HG_PD_PEERS=hg-pd:8686 ...
+docker run -d --name hg-server --network hugegraph -e HG_SERVER_PD_PEERS=hg-pd:8686 ...
+```
+
+其他容器通过 `hg-pd`、`hg-store`、`hg-server` 这些主机名访问对应服务。默认 `bridge` 网络不提供名称解析，因此应把所有容器接入同一个自定义网络。
+
 ## 鉴权环境
 
 以下 `.env` 模板对应当前主线 Compose。尖括号内容和 `replace-with-your-password` 都是占位，必须替换为真实值后才能载入或启动；可参考[主线 docker/README.md 的鉴权环境步骤](https://github.com/apache/hugegraph/blob/master/docker/README.md#create-the-authentication-environment)生成 `.env`，并先替换其中的管理员密码占位：

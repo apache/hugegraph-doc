@@ -149,6 +149,10 @@ def navigation_stats_only(before, after):
     return old is not None and old == mask(after)
 
 
+# These guides are not Hugo inputs. Markdown under layouts/ can be a template.
+REPOSITORY_GUIDES = {"AGENTS.md", "README.md", "contribution.md", ".github/PULL_REQUEST_TEMPLATE.md"}
+
+
 def browser_mode():
     try:
         base = comparison_base()
@@ -156,6 +160,8 @@ def browser_mode():
             return "block"
         git("merge-base", "--is-ancestor", base, "HEAD")
         changes = git("diff", "--raw", "-z", "--no-renames", base, "HEAD", "--")
+        if not changes:
+            return "block"
         entries = iter(changes.rstrip("\0").split("\0"))
         pages = set()
         other = set()
@@ -165,6 +171,8 @@ def browser_mode():
             if (old, new, status) not in {("100644", "100644", "M"), ("000000", "100644", "A"),
                                          ("100644", "000000", "D")}:
                 return "block"
+            if path in REPOSITORY_GUIDES or re.fullmatch(r"(?:scripts|dist)/[^/\n]+\.md", path):
+                continue
             if not re.fullmatch(r"content/(cn|en)/(docs|blog|community|about)/[^\n]+\.md", path):
                 other.add(path if status == "M" else "non-modification")
                 continue
@@ -174,12 +182,10 @@ def browser_mode():
             if not page_is_prose(path, before, after):
                 only_prose = False
 
-        if not pages:
-            return "block"
         if not other:
             return "skip" if only_prose else "defer"
         # A release note may also register a page and refresh its pinned stats.
-        if other == {"data/docs_nav.json", "scripts/versioning.py"} and navigation_stats_only(
+        if pages and other == {"data/docs_nav.json", "scripts/versioning.py"} and navigation_stats_only(
                 git("show", f"{base}:scripts/versioning.py"), git("show", "HEAD:scripts/versioning.py")):
             return "defer"
     except (OSError, subprocess.CalledProcessError, ValueError, KeyError, TypeError, IndexError):

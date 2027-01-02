@@ -67,6 +67,38 @@ class ProseTest(unittest.TestCase):
         with patch.dict(os.environ, GITHUB_REF="refs/heads/other"):
             self.assertEqual(browser_mode(), "block")
 
+    def test_repository_guides_do_not_override_page_checks(self):
+        for name in ("AGENTS.md", "README.md", "contribution.md", "scripts/oink-features.md",
+                     "dist/README.md", ".github/PULL_REQUEST_TEMPLATE.md"):
+            path = Path(name)
+            path.parent.mkdir(exist_ok=True)
+            path.write_text("Guide")
+            git("add", name)
+        self.page.write_text(self.original)
+        self.commit()
+        self.assertEqual(browser_mode(), "skip")
+        self.page.write_text(self.original + "More prose")
+        self.commit()
+        self.assertEqual(browser_mode(), "skip")
+        self.page.write_text(self.original + "## Nomination process\n")
+        self.commit()
+        self.assertEqual(browser_mode(), "defer")
+        with patch.dict(os.environ, GITHUB_EVENT_NAME="pull_request", PR_BASE_SHA=self.base):
+            self.assertEqual(browser_mode(), "defer")
+
+    def test_markdown_templates_and_code_still_block_with_guides(self):
+        Path("AGENTS.md").write_text("Guide")
+        git("add", "AGENTS.md")
+        for name in ("layouts/index.md", "scripts/versioning.py", "tests/fixture.md"):
+            with self.subTest(name=name):
+                path = Path(name)
+                path.parent.mkdir(exist_ok=True)
+                path.write_text("change")
+                git("add", name)
+                self.commit()
+                self.assertEqual(browser_mode(), "block")
+                git("rm", "-q", name)
+
     def test_unpublished_change_is_included(self):
         Path("script.js").write_text("alert(1)")
         git("add", "script.js")

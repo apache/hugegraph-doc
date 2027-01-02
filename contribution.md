@@ -138,6 +138,11 @@ the validated site and Node checks to pass before publication.
 | Page additions, removals, headings, links, code blocks or component changes in those directories | Run once after a successful push publication. PRs build and validate without browsers. |
 | Site code, other mixed changes, unknown baselines or manual dispatches | Require browsers before publication. |
 
+Changes to `AGENTS.md`, `README.md`, `contribution.md`, `.github/PULL_REQUEST_TEMPLATE.md`
+and Markdown guides directly under `scripts/` or `dist/` leave the page decision
+unchanged. On their own they skip browsers. Markdown templates under `layouts/`
+still require browsers before publication.
+
 The classifier compares component lines and bodies, so a release card elsewhere on
 the page does not disqualify a typo fix. A release note may include edits to
 `data/docs_nav.json` and updates to the literal page counts, removal counts and

@@ -66,7 +66,7 @@ bin/hugegraph-store-check.sh --check \
 
 | 检查结果 | 含义 | 下一步 |
 | --- | --- | --- |
-| 退出码 `0`（已检查数据 > 0） | 已检查的持久化数据库和最新快照中未发现保留前缀行或无效映射 | 保留备份，继续按正常升级流程推进 |
+| 退出码 `0`（已检查数据 > 0） | 已检查的持久化数据库和最新快照中未发现保留前缀行或无效映射；仍须逐项核对报告的数据库、快照与元数据是否与原始清单一致 | 确认清单完全匹配并保留备份后，再继续按正常升级流程推进 |
 | 退出码 `0`（数据库与快照均为 `0`） | **不算通过**：提供的根目录可能为空或有误 | 核对 `--data-path` 与根目录顺序后重跑 |
 | 退出码 `2`（`Legacy GraphID 0xFFFE`） | 报告的数据库/列族含不兼容历史行 | 停止升级，按下方归属表选择恢复路径 |
 | 退出码 `2`（`Incomplete GraphID upgrade`） | 存在离线暂存留下的 `INCOMPLETE` 标记 | 保留标记与原始数据，隔离输出并在新副本上重跑 |
@@ -95,6 +95,12 @@ bin/hugegraph-store-check.sh --check \
 
 对于已验证可读的业务图（以 `DEFAULT` 图空间为例），可使用与源、目标均兼容的 HugeGraph Tools 导出并恢复到**独立的新空 1.8 集群**（切勿复用源 PD 或 Store 身份）。每次尝试请使用新的空目录，且不要添加 `--clean`。
 
+> [!WARNING]
+> **获取导出源前的安全前提**：
+> - **原集群必须保持停机**，切勿直接重启原集群，也不要未经检查直接启动备份副本。
+> - 启动任何备份副本前，先按 [HStore 后端配置 · 兜底逻辑迁移](/cn/docs/config/config-backend-hstore/) 的条件证明 Raft 日志可安全重放；若快照后的 `MERGE` 可能已落盘或无法证实重放安全，立即停止（环境隔离也无法阻止重复累加）。
+> - 仅在确认安全后，将一致备份还原至**隔离主机/容器**（禁止访问原路径、原 PD 与原 Store），保持停写并与独立基线逐项比对数量、ID 与值无误后再执行导出。
+
 1. **导出源图数据**：
 
    ```bash
@@ -112,6 +118,8 @@ bin/hugegraph-store-check.sh --check \
      --format json --compress false --thread-num 1
    ```
 
+   即使退出码为 `0`，也须先保存并检查日志与 `*_failed_shards`、`*_timeout_shards`、`*_limit_exceed_shards`（出现任意非空分片记录或 `Failed to write shard` / `Failed to serialize shards` 即停止）。
+
 2. **核验导出清单后切换目标图模式并恢复**：确认备份日志、可读文件与独立基线的顶点/边计数完全一致（含预期为 0 的类型）后执行：
 
    ```bash
@@ -121,13 +129,35 @@ bin/hugegraph-store-check.sh --check \
      --directory "$BACKUP" --log "$RESTORE_LOG" --huge-types all --thread-num 1
    ```
 
-3. **校验恢复结果并恢复正常模式**：检查 `restore` 输出无失败任务或文件后，再从目标图导出比对计数、ID 与属性值，全部通过且重启校验无误后再切回 `NONE`：
+3. **单独迁移并验证认证数据（按需）**：`--huge-types all` 仅覆盖 6 类图 Schema 与数据（属性键、顶点标签、边标签、索引标签、顶点与边），**不包含**认证数据；若集群启用了鉴权，须使用独立的 `auth-backup` / `auth-restore`（参数详见 [HugeGraph-Tools 文档](/cn/docs/quickstart/toolchain/hugegraph-tools/#认证数据备份与恢复)）：
+
+   ```bash
+   AUTH_BACKUP=/srv/upgrade/auth-backup-attempt-1
+
+   # 从可信源导出认证数据（目标若需导入 user，须通过 --init-password 指定初始密码）
+   bin/hugegraph --url "$SOURCE_URL" auth-backup \
+     --types all --directory "$AUTH_BACKUP"
+
+   # 恢复至目标集群，执行后核验用户、用户组、目标资源与权限绑定是否与源端一致
+   bin/hugegraph --url "$TARGET_URL" auth-restore \
+     --types all --directory "$AUTH_BACKUP" \
+     --strategy stop --init-password "$INIT_PASSWORD"
+   ```
+
+   > [!NOTE]
+   > **导出与认证迁移边界**：图变量、系统 KV、任务状态、OLAP 状态、运维配置以及非 `DEFAULT` 图空间均不在 `--huge-types all` 与 `auth-backup` 范围内，需单独盘点与恢复（切勿将共享历史系统命名空间当作业务图恢复）；带 TTL 的标签若缺少 `ttl_start_time`，逻辑恢复可能重置其过期计时，需在升级前另行验证。
+
+4. **导出目标图并完成比对与重启验收**：确认 `restore` 输出无失败任务、无失败文件且无 `occurs exception` 后，先从目标图导出，并对照源导出与独立基线核验四类 Schema ID、顶点/边计数、ID、端点、方向、属性、索引查询及冷重启后的读写结果：
 
    ```bash
    bin/hugegraph --url "$TARGET_URL" --graph "$GRAPH" backup \
      --directory "$VERIFY_BACKUP" --log "$VERIFY_LOG" --huge-types all \
      --format json --compress false --thread-num 1
+   ```
 
+5. **验收全部通过后切回 `NONE` 模式**：**仅在**第 4 步的计数、ID、属性值比对、应用查询及冷重启校验全部通过后，再单独执行以下命令恢复正常写入：
+
+   ```bash
    bin/hugegraph --url "$TARGET_URL" --graph "$GRAPH" graph-mode-set \
      --graph-mode NONE
    ```

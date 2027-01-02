@@ -41,6 +41,8 @@ helm upgrade hugegraph ./helm/hugegraph \
   -n hugegraph --reuse-values \
   -f helm/hugegraph/values-rag.yaml \
   --wait --timeout 15m
+
+kubectl -n hugegraph port-forward svc/hugegraph-rag 8001:8001
 ```
 
 打开 `http://127.0.0.1:8001/`。唯一必需的 RAG 开关是 `rag.enabled: true`（由 `values-rag.yaml` 提供），Chart 会自动推导同一 release 的 Server HTTP 地址、GraphSpace、管理员身份与密码 Secret；默认图名为 `hugegraph`（可通过 `rag.hugegraph.graphName` 覆盖）。

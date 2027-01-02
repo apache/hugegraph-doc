@@ -14,6 +14,8 @@ search_boost: 1.6
 
 Computer 支持从 HugeGraph 或 HDFS 读取图数据，并可将结果写回 HugeGraph 或 HDFS。运行时可把部分数据溢写到磁盘；能否完成任务仍取决于输入规模、资源和配置，不应把溢写能力理解为不受资源限制。
 
+![HugeGraph-Computer 基于 BSP 超步在 Master 与 Worker 之间完成分布式图计算的执行总览](/images/docs/diagrams/computer-bsp-overview.png)
+
 ## 2. 前置条件与连接
 
 构建和运行 Computer 在**示例固定的 1.7.0 版本需使用 JDK 11**（主线 **1.8.0+ 及 master 要求 JDK 17 或更高版本**，包括集群中各计算节点与 Worker）；

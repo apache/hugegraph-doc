@@ -13,6 +13,8 @@ search_keywords: [HugeGraph Helm, Kubernetes, K8s, NodePort, Hubble, 内网部�
 > 对应 HugeGraph 服务正式发布后，生产环境请选择稳定 Chart，并检查其中的镜像版本。
 > 镜像标签可能变化；需要固定镜像内容时，请配置各组件的 `image.digest`。
 
+![HugeGraph Helm Chart 支持单机、1+1+1 全栈体验与 3+3+3 分布式集群的部署拓扑总览](/images/docs/diagrams/helm-topology-overview.png)
+
 [Artifact Hub](https://artifacthub.io/packages/helm/hugegraph-helm/hugegraph-helm) 方便查找 Chart、查看版本和安装说明，实际安装包仍从 GHCR 或 Docker Hub 下载。
 参数和源码开发方式见 [chart README](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/README.md)，
 生命周期操作见 [运维参考](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/docs/operations.md)；可选 GraphRAG 组件见 [使用 Helm 部署 GraphRAG](/cn/docs/quickstart/hugegraph/hugegraph-helm-rag/)；从 1.7 升级已有 HStore 数据前必读 [HStore GraphID 升级与恢复](/cn/docs/guides/hstore-graphid-upgrade/)。

@@ -19,6 +19,8 @@ version_shared: true
 >
 > IP 白名单管理见 [IP 白名单 API](/cn/docs/clients/restful-api/other/)，鉴权与 TLS 配置见 [权限配置](/cn/docs/config/config-authentication/) 与 [HTTPS 配置](/cn/docs/config/config-https/)，进程隔离见 [Server 快速开始](/cn/docs/quickstart/hugegraph/hugegraph-server/#31-使用-docker-容器-便于测试)。
 
+![HugeGraph 生产安全纵深防御分层总览（外网 TLS/反向代理、Server 鉴权与 RBAC、PD/Store 集群内隔离）](/images/docs/diagrams/security-defense-layers.png)
+
 ## 报告 Apache HugeGraph 的安全问题
 
 > [!WARNING]

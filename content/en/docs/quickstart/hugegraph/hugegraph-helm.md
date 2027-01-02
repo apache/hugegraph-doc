@@ -14,6 +14,8 @@ for example, a `0.4.x` Chart can deploy a `1.8.x` service.
 > For production, choose a stable Chart once the corresponding HugeGraph service has been released, and review its image versions.
 > Image tags can change; set each component's `image.digest` to keep using the same image content.
 
+![HugeGraph Helm presets for a single node with one PD, Store and Server, optional Vermeer, and a cluster with three of each core service](/images/docs/diagrams/helm-topology-overview.png)
+
 [Artifact Hub](https://artifacthub.io/packages/helm/hugegraph-helm/hugegraph-helm) helps you find the Chart, browse versions and read installation instructions.
 The packages themselves are downloaded from GHCR or Docker Hub.
 See the [chart README](https://github.com/apache/hugegraph/blob/master/helm/hugegraph/README.md) for settings and source-based development,

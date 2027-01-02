@@ -9,6 +9,8 @@ HugeGraph-LLM 用于知识图谱构建、GraphRAG 和自然语言图查询。演
 > [!WARNING]
 > 生产环境必须为 HugeGraph-LLM 启用自身的登录认证（`ENABLE_LOGIN=True`，并替换 `USER_TOKEN`、`ADMIN_TOKEN`），同时在防火墙或网络入口设置来源 IP 白名单。HugeGraph Server 还必须单独开启认证与授权（见[认证与授权说明](/cn/docs/config/config-authentication/)）并保留 Server 审计日志（标准日志文件为 `audit-*.log`），为 `GRAPH_USER` 配置只具备该服务所需权限的账号。AI 服务 token 只认证 LLM 页面和 API，不能替代 HugeGraph Server 认证。
 
+![HugeGraph-LLM 融合知识图谱构建与向量/图混合检索的 GraphRAG 流程总览](/images/docs/diagrams/llm-rag-pipeline-overview.png)
+
 ## 环境要求
 
 > AI 总结项目文档：[Ask DeepWiki](https://deepwiki.com/apache/hugegraph-ai)

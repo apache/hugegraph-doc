@@ -9,6 +9,8 @@ HugeGraph-LLM supports knowledge graph construction, GraphRAG, and natural-langu
 > [!WARNING]
 > Production requires HugeGraph-LLM login (`ENABLE_LOGIN=True`, replacing `USER_TOKEN` and `ADMIN_TOKEN`) and a source IP allowlist at the firewall or network entry point. Separately enable [Server authentication and authorization](/docs/config/config-authentication/), retain Server audit logs (normally `audit-*.log`), and grant `GRAPH_USER` only the permissions this service needs. AI service tokens authenticate the LLM UI and API, not HugeGraph Server.
 
+![How HugeGraph-LLM builds a knowledge graph and combines vector and graph retrieval for GraphRAG](/images/docs/diagrams/llm-rag-pipeline-overview.png)
+
 ## Requirements
 
 > AI-generated project documentation: [Ask DeepWiki](https://deepwiki.com/apache/hugegraph-ai)

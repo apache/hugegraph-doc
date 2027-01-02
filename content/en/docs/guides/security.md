@@ -27,6 +27,8 @@ version_shared: true
 > [HTTPS configuration](/docs/config/config-https/), and [Server quickstart](/docs/quickstart/hugegraph/hugegraph-server/#31-use-docker-container-convenient-for-testdev)
 > for process isolation.
 
+![HugeGraph production defenses with TLS at the reverse proxy, Server authentication and RBAC, and network isolation for PD and Store](/images/docs/diagrams/security-defense-layers.png)
+
 ## Reporting New Security Problems with Apache HugeGraph
 
 > [!WARNING]

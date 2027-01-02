@@ -19,6 +19,8 @@ Hubble 是 HugeGraph 的 Web 管理与图可视化界面。你可以在同一个
 > 请勿将未配置防护的 Hubble 或 Server 直接暴露在公网上。生产环境请务必开启 HTTPS、容器网络隔离、
 > [认证与授权](/cn/docs/config/config-authentication/)及访问白名单。
 
+![HugeGraph-Hubble 连接 Server 进行建模、导入、查询与可视化管理的数据流总览](/images/docs/diagrams/hubble-architecture-overview.png)
+
 可按需快速跳转到对应操作；首次使用建议从启动单机环境开始：
 
 - [启动并加载示例](#启动单机组合)

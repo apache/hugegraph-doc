@@ -14,6 +14,8 @@ Computer and Vermeer, in the same repository, are separate implementations: Comp
 
 Computer reads graph data from HugeGraph or HDFS and writes results to either system. The runtime can spill some data to disk; whether a job completes still depends on input size, resources, and configuration. Disk spilling does not remove resource limits.
 
+![How the HugeGraph-Computer master coordinates workers and message exchange across BSP supersteps](/images/docs/diagrams/computer-bsp-overview.png)
+
 ## 2. Prerequisites and Connections
 
 Building and running Computer requires **JDK 11 for the pinned 1.7.0 release** (or **JDK 17+ for 1.8.0+ and master**, across build hosts and cluster workers);

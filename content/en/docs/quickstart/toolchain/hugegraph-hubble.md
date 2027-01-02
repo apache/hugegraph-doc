@@ -21,6 +21,8 @@ The screenshots show the HugeGraph Hubble interface in action; features and work
 > Do not expose unauthenticated Hubble or Server instances directly to the public internet. In production, use HTTPS, container isolation,
 > [authentication and authorization](/docs/config/config-authentication/), and network allowlists.
 
+![How Hubble connects to HugeGraph Server to model, import, query and visualize graph data](/images/docs/diagrams/hubble-architecture-overview.png)
+
 Jump directly to a task below. If this is your first visit, start with the standalone deployment:
 
 - [Start and load a sample](#start-the-standalone-pair)

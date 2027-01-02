@@ -5,7 +5,7 @@ weight: 9
 description: "Traverser（图遍历）REST 接口:执行复杂的图算法和路径查询,包括最短路径、K近邻、相似度计算等高级分析功能。"
 ---
 
-### 3.1 traverser API 概述
+## 3.1 traverser API 概述
 
 HugeGraphServer 为 HugeGraph 图数据库提供了 RESTful API 接口。除了顶点和边的 CRUD 基本操作以外，还提供了一些遍历（traverser）方法，我们称为`traverser API`。这些遍历方法实现了一些复杂的图算法，方便用户对图进行分析和挖掘。
 
@@ -55,7 +55,7 @@ HugeGraph 支持的 Traverser API 包括：
 	- 获取边的分区；
 	- 按分区查询边；
 
-### 3.2. traverser API 详解
+## 3.2. traverser API 详解
 
 使用方法中的例子，都是基于 TinkerPop 官网给出的图：
 
@@ -195,13 +195,13 @@ public class Loader {
 "S1:marko>2>>S2:lop"
 ```
 
-#### 3.2.1 K-out API（GET，基础版）
+### 3.2.1 K-out API（GET，基础版）
 
-##### 3.2.1.1 功能介绍
+#### 3.2.1.1 功能介绍
 
 根据起始顶点、方向、边的类型（可选）和深度 depth，查找从起始顶点出发恰好 depth 步可达的顶点
 
-###### Params
+##### Params
 
 - source：起始顶点 id，必填项
 - direction：起始顶点向外发散的方向（OUT,IN,BOTH），选填项，默认是 BOTH
@@ -212,21 +212,21 @@ public class Loader {
 - capacity：遍历过程中最大的访问的顶点数目，选填项，默认为 10000000
 - limit：返回的顶点的最大数目，选填项，默认为 10000000
 
-##### 3.2.1.2 使用方法
+#### 3.2.1.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kout?source="1:marko"&max_depth=2
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -237,16 +237,16 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kout?sou
 }
 ```
 
-##### 3.2.1.3 适用场景
+#### 3.2.1.3 适用场景
 
 查找恰好 N 步关系可达的顶点。两个例子：
 
 - 家族关系中，查找一个人的所有孙子，person A 通过连续的两条“儿子”边到达的顶点集合。
 - 社交关系中发现潜在好友，例如：与目标用户相隔两层朋友关系的用户，可以通过连续两条“朋友”边到达的顶点。
 
-#### 3.2.2 K-out API（POST，高级版）
+### 3.2.2 K-out API（POST，高级版）
 
-##### 3.2.2.1 功能介绍
+#### 3.2.2.1 功能介绍
 
 根据起始顶点、步骤（包括方向、边类型和过滤属性）和深度 depth，查找从起始顶点出发恰好 depth 步可达的顶点。
 
@@ -255,7 +255,7 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kout?sou
 > - 支持边属性过滤
 > - 支持返回到达邻居的最短路径
 
-###### Params
+##### Params
 
 - source：起始顶点 id，必填项
 - steps: 从起始点出发的 Steps，必填项，结构如下：
@@ -286,15 +286,15 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kout?sou
 - limit：返回的顶点的最大数目，选填项，默认为 10000000
 - traverse_mode: 遍历方式，可选择“breadth_first_search”或“depth_first_search”作为参数，默认为“breadth_first_search”
 
-##### 3.2.2.2 使用方法
+#### 3.2.2.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kout
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -339,112 +339,114 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kout
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
-```json
-{
-    "size": 2,
-	"kout": [
-        "1:vadas",
-        "2:lop"
-    ],
-    "paths": [
-        {
-            "objects": [
-                "1:marko",
-                "2:lop"
-            ]
-        },
-        {
-            "objects": [
-                "1:marko",
-                "1:vadas"
-            ]
-        }
-    ],
-    "vertices": [
-        {
-            "id": "1:marko",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": "marko",
-                "age": 29,
-                "city": "Beijing"
-            }
-        },
-        {
-            "id": "1:vadas",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": "vadas",
-                "age": 27,
-                "city": "Hongkong"
-            }
-        },
-        {
-            "id": "2:lop",
-            "label": "software",
-            "type": "vertex",
-            "properties": {
-                "name": "lop",
-                "lang": "java",
-                "price": 328
-            }
-        }
-    ],
-    "edges": [
-        {
-            "id": "S1:marko>1>20160110>S1:vadas",
-            "label": "knows",
-            "type": "edge",
-            "outV": "1:marko",
-            "outVLabel": "person",
-            "inV": "1:vadas",
-            "inVLabel": "person",
-            "properties": {
-                "weight": 0.5,
-                "date": "20160110"
-            }
-        },
-        {
-            "id": "S1:marko>2>>S2:lop",
-            "label": "created",
-            "type": "edge",
-            "outV": "1:marko",
-            "outVLabel": "person",
-            "inV": "2:lop",
-            "inVLabel": "software",
-            "properties": {
-                "weight": 0.4,
-                "date": "20171210"
-            }
-        }
-    ]
-}
+> [!DETAILS]- 完整响应示例（JSON，82 行）
+>
+> ```json
+> {
+>     "size": 2,
+> 	"kout": [
+>         "1:vadas",
+>         "2:lop"
+>     ],
+>     "paths": [
+>         {
+>             "objects": [
+>                 "1:marko",
+>                 "2:lop"
+>             ]
+>         },
+>         {
+>             "objects": [
+>                 "1:marko",
+>                 "1:vadas"
+>             ]
+>         }
+>     ],
+>     "vertices": [
+>         {
+>             "id": "1:marko",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "marko",
+>                 "age": 29,
+>                 "city": "Beijing"
+>             }
+>         },
+>         {
+>             "id": "1:vadas",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "vadas",
+>                 "age": 27,
+>                 "city": "Hongkong"
+>             }
+>         },
+>         {
+>             "id": "2:lop",
+>             "label": "software",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "lop",
+>                 "lang": "java",
+>                 "price": 328
+>             }
+>         }
+>     ],
+>     "edges": [
+>         {
+>             "id": "S1:marko>1>20160110>S1:vadas",
+>             "label": "knows",
+>             "type": "edge",
+>             "outV": "1:marko",
+>             "outVLabel": "person",
+>             "inV": "1:vadas",
+>             "inVLabel": "person",
+>             "properties": {
+>                 "weight": 0.5,
+>                 "date": "20160110"
+>             }
+>         },
+>         {
+>             "id": "S1:marko>2>>S2:lop",
+>             "label": "created",
+>             "type": "edge",
+>             "outV": "1:marko",
+>             "outVLabel": "person",
+>             "inV": "2:lop",
+>             "inVLabel": "software",
+>             "properties": {
+>                 "weight": 0.4,
+>                 "date": "20171210"
+>             }
+>         }
+>     ]
+> }
+>
+> ```
 
-```
-
-##### 3.2.2.3 适用场景
+#### 3.2.2.3 适用场景
 
 参见 3.2.1.3
 
-#### 3.2.3 K-neighbor（GET，基础版）
+### 3.2.3 K-neighbor（GET，基础版）
 
-##### 3.2.3.1 功能介绍
+#### 3.2.3.1 功能介绍
 
 根据起始顶点、方向、边的类型（可选）和深度 depth，查找包括起始顶点在内、depth 步之内可达的所有顶点
 
 > 相当于：起始顶点、K-out(1)、K-out(2)、... 、K-out(max_depth) 的并集
 
-###### Params
+##### Params
 
 - source: 起始顶点 id，必填项
 - direction：起始顶点向外发散的方向（OUT,IN,BOTH），选填项，默认是 BOTH
@@ -453,21 +455,21 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kout
 - max_degree：查询过程中，单个顶点遍历的最大邻接边数目，选填项，默认为 10000
 - limit：返回的顶点的最大数目，也即遍历过程中最大的访问的顶点数目，选填项，默认为 10000000
 
-##### 3.2.3.2 使用方法
+#### 3.2.3.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kneighbor?source=%221:marko%22&max_depth=2
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -482,7 +484,7 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kneighbo
 }
 ```
 
-##### 3.2.3.3 适用场景
+#### 3.2.3.3 适用场景
 
 查找 N 步以内可达的所有顶点，例如：
 
@@ -490,9 +492,9 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kneighbo
 - 社交关系中发现好友圈子，例如目标用户通过 1 条、2 条、3 条“朋友”边可到达的用户可以组成目标用户的朋友圈子
 
 
-#### 3.2.4 K-neighbor API（POST，高级版）
+### 3.2.4 K-neighbor API（POST，高级版）
 
-##### 3.2.4.1 功能介绍
+#### 3.2.4.1 功能介绍
 
 根据起始顶点、步骤（包括方向、边类型和过滤属性）和深度 depth，查找从起始顶点出发 depth 步内可达的所有顶点。
 
@@ -501,7 +503,7 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kneighbo
 > - 支持边属性过滤
 > - 支持返回到达邻居的最短路径
 
-###### Params
+##### Params
 
 - source：起始顶点 id，必填项
 - steps: 从起始点出发的 Steps，必填项，结构如下：
@@ -531,15 +533,15 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kneighbo
     - 如果设置为 false，则仅返回顶点的 id
 - limit：返回的顶点的最大数目，选填项，默认为 10000000
 
-##### 3.2.4.2 使用方法
+#### 3.2.4.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kneighbor
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -579,171 +581,173 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kneighb
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
-```json
-{
-    "size": 4,
-	"kneighbor": [
-        "1:josh",
-        "2:lop",
-        "1:peter",
-        "2:ripple"
-    ],
-    "paths": [
-        {
-            "objects": [
-                "1:marko",
-                "2:lop"
-            ]
-        },
-        {
-            "objects": [
-                "1:marko",
-                "2:lop",
-                "1:peter"
-            ]
-        },
-        {
-            "objects": [
-                "1:marko",
-                "1:josh"
-            ]
-        },
-        {
-            "objects": [
-                "1:marko",
-                "1:josh",
-                "2:ripple"
-            ]
-        }
-    ],
-    "vertices": [
-        {
-            "id": "2:ripple",
-            "label": "software",
-            "type": "vertex",
-            "properties": {
-                "name": "ripple",
-                "lang": "java",
-                "price": 199
-            }
-        },
-        {
-            "id": "1:marko",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": "marko",
-                "age": 29,
-                "city": "Beijing"
-            }
-        },
-        {
-            "id": "1:josh",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": "josh",
-                "age": 32,
-                "city": "Beijing"
-            }
-        },
-        {
-            "id": "1:peter",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": "peter",
-                "age": 35,
-                "city": "Shanghai"
-            }
-        },
-        {
-            "id": "2:lop",
-            "label": "software",
-            "type": "vertex",
-            "properties": {
-                "name": "lop",
-                "lang": "java",
-                "price": 328
-            }
-        }
-    ],
-    "edges": [
-        {
-            "id": "S1:josh>2>>S2:ripple",
-            "label": "created",
-            "type": "edge",
-            "outV": "1:josh",
-            "outVLabel": "person",
-            "inV": "2:ripple",
-            "inVLabel": "software",
-            "properties": {
-                "weight": 1.0,
-                "date": "20171210"
-            }
-        },
-        {
-            "id": "S1:marko>2>>S2:lop",
-            "label": "created",
-            "type": "edge",
-            "outV": "1:marko",
-            "outVLabel": "person",
-            "inV": "2:lop",
-            "inVLabel": "software",
-            "properties": {
-                "weight": 0.4,
-                "date": "20171210"
-            }
-        },
-        {
-            "id": "S1:marko>1>20130220>S1:josh",
-            "label": "knows",
-            "type": "edge",
-            "outV": "1:marko",
-            "outVLabel": "person",
-            "inV": "1:josh",
-            "inVLabel": "person",
-            "properties": {
-                "weight": 1.0,
-                "date": "20130220"
-            }
-        },
-        {
-            "id": "S1:peter>2>>S2:lop",
-            "label": "created",
-            "type": "edge",
-            "outV": "1:peter",
-            "outVLabel": "person",
-            "inV": "2:lop",
-            "inVLabel": "software",
-            "properties": {
-                "weight": 0.2,
-                "date": "20170324"
-            }
-        }
-    ]
-}
-```
+> [!DETAILS]- 完整响应示例（JSON，143 行）
+>
+> ```json
+> {
+>     "size": 4,
+> 	"kneighbor": [
+>         "1:josh",
+>         "2:lop",
+>         "1:peter",
+>         "2:ripple"
+>     ],
+>     "paths": [
+>         {
+>             "objects": [
+>                 "1:marko",
+>                 "2:lop"
+>             ]
+>         },
+>         {
+>             "objects": [
+>                 "1:marko",
+>                 "2:lop",
+>                 "1:peter"
+>             ]
+>         },
+>         {
+>             "objects": [
+>                 "1:marko",
+>                 "1:josh"
+>             ]
+>         },
+>         {
+>             "objects": [
+>                 "1:marko",
+>                 "1:josh",
+>                 "2:ripple"
+>             ]
+>         }
+>     ],
+>     "vertices": [
+>         {
+>             "id": "2:ripple",
+>             "label": "software",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "ripple",
+>                 "lang": "java",
+>                 "price": 199
+>             }
+>         },
+>         {
+>             "id": "1:marko",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "marko",
+>                 "age": 29,
+>                 "city": "Beijing"
+>             }
+>         },
+>         {
+>             "id": "1:josh",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "josh",
+>                 "age": 32,
+>                 "city": "Beijing"
+>             }
+>         },
+>         {
+>             "id": "1:peter",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "peter",
+>                 "age": 35,
+>                 "city": "Shanghai"
+>             }
+>         },
+>         {
+>             "id": "2:lop",
+>             "label": "software",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "lop",
+>                 "lang": "java",
+>                 "price": 328
+>             }
+>         }
+>     ],
+>     "edges": [
+>         {
+>             "id": "S1:josh>2>>S2:ripple",
+>             "label": "created",
+>             "type": "edge",
+>             "outV": "1:josh",
+>             "outVLabel": "person",
+>             "inV": "2:ripple",
+>             "inVLabel": "software",
+>             "properties": {
+>                 "weight": 1.0,
+>                 "date": "20171210"
+>             }
+>         },
+>         {
+>             "id": "S1:marko>2>>S2:lop",
+>             "label": "created",
+>             "type": "edge",
+>             "outV": "1:marko",
+>             "outVLabel": "person",
+>             "inV": "2:lop",
+>             "inVLabel": "software",
+>             "properties": {
+>                 "weight": 0.4,
+>                 "date": "20171210"
+>             }
+>         },
+>         {
+>             "id": "S1:marko>1>20130220>S1:josh",
+>             "label": "knows",
+>             "type": "edge",
+>             "outV": "1:marko",
+>             "outVLabel": "person",
+>             "inV": "1:josh",
+>             "inVLabel": "person",
+>             "properties": {
+>                 "weight": 1.0,
+>                 "date": "20130220"
+>             }
+>         },
+>         {
+>             "id": "S1:peter>2>>S2:lop",
+>             "label": "created",
+>             "type": "edge",
+>             "outV": "1:peter",
+>             "outVLabel": "person",
+>             "inV": "2:lop",
+>             "inVLabel": "software",
+>             "properties": {
+>                 "weight": 0.2,
+>                 "date": "20170324"
+>             }
+>         }
+>     ]
+> }
+> ```
 
-##### 3.2.4.3 适用场景
+#### 3.2.4.3 适用场景
 
 参见 3.2.3.3
 
-#### 3.2.5 Same Neighbors
+### 3.2.5 Same Neighbors
 
-##### 3.2.5.1 功能介绍
+#### 3.2.5.1 功能介绍
 
 查询两个点的共同邻居
 
-###### Params
+##### Params
 
 - vertex：一个顶点 id，必填项
 - other：另一个顶点 id，必填项
@@ -752,21 +756,21 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/kneighb
 - max_degree：查询过程中，单个顶点遍历的最大邻接边数目，选填项，默认为 10000
 - limit：返回的共同邻居的最大数目，选填项，默认为 10000000
 
-##### 3.2.5.2 使用方法
+#### 3.2.5.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/sameneighbors?vertex=%221:marko%22&other=%221:josh%22
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -776,15 +780,15 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/sameneig
 }
 ```
 
-##### 3.2.5.3 适用场景
+#### 3.2.5.3 适用场景
 
 查找两个顶点的共同邻居：
 
 - 社交关系中发现两个用户的共同粉丝或者共同关注用户
 
-#### 3.2.6 Jaccard Similarity (GET)
+### 3.2.6 Jaccard Similarity (GET)
 
-##### 3.2.6.1 功能介绍
+#### 3.2.6.1 功能介绍
 
 计算两个顶点的 jaccard similarity（两个顶点邻居的交集比上两个顶点邻居的并集）
 
@@ -794,7 +798,7 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/sameneig
 J(u,v) = \frac{|N(u) \cap N(v)|}{|N(u) \cup N(v)|}
 ```
 
-###### Params
+##### Params
 
 - vertex：一个顶点 id，必填项
 - other：另一个顶点 id，必填项
@@ -802,21 +806,21 @@ J(u,v) = \frac{|N(u) \cap N(v)|}{|N(u) \cup N(v)|}
 - label：边的类型，选填项，默认代表所有 edge label
 - max_degree：查询过程中，单个顶点遍历的最大邻接边数目，选填项，默认为 10000
 
-##### 3.2.6.2 使用方法
+#### 3.2.6.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/jaccardsimilarity?vertex="1:marko"&other="1:josh"
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -824,19 +828,19 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/jaccards
 }
 ```
 
-##### 3.2.6.3 适用场景
+#### 3.2.6.3 适用场景
 
 用于评估两个点的相似性或者紧密度
 
-#### 3.2.7 Jaccard Similarity (POST)
+### 3.2.7 Jaccard Similarity (POST)
 
-##### 3.2.7.1 功能介绍
+#### 3.2.7.1 功能介绍
 
 计算与指定顶点的 jaccard similarity 最大的 N 个点
 
 > jaccard similarity 的计算方式为：两个顶点邻居的交集比上两个顶点邻居的并集
 
-###### Params
+##### Params
 
 - vertex：一个顶点 id，必填项
 - 从起始点出发的 Step，必填项，结构如下：
@@ -848,15 +852,15 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/jaccards
 - top：返回一个起点的 jaccard similarity 中最大的 top 个，选填项，默认为 100
 - capacity：遍历过程中最大的访问的顶点数目，选填项，默认为 10000000
 
-##### 3.2.7.2 使用方法
+#### 3.2.7.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/jaccardsimilarity
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -871,13 +875,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/jaccard
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -887,17 +891,17 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/jaccard
 }
 ```
 
-##### 3.2.7.3 适用场景
+#### 3.2.7.3 适用场景
 
 用于在图中找出与指定顶点相似性最高的顶点
 
-#### 3.2.8 Shortest Path
+### 3.2.8 Shortest Path
 
-##### 3.2.8.1 功能介绍
+#### 3.2.8.1 功能介绍
 
 根据起始顶点、目的顶点、方向、边的类型（可选）和最大深度，查找一条最短路径
 
-###### Params
+##### Params
 
 - source：起始顶点 id，必填项
 - target：目的顶点 id，必填项
@@ -908,21 +912,21 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/jaccard
 - skip_degree：用于设置查询过程中舍弃超级顶点的最小边数，即当某个顶点的邻接边数目大于 skip_degree 时，完全舍弃该顶点。选填项，如果开启时，需满足 `skip_degree >= max_degree` 约束，默认为 0 (不启用)，表示不跳过任何点 (注意：开启此配置后，遍历时会尝试访问一个顶点的 skip_degree 条边，而不仅仅是 max_degree 条边，这样有额外的遍历开销，对查询性能影响可能有较大影响，请确认理解后再开启)
 - capacity：遍历过程中最大的访问的顶点数目，选填项，默认为 10000000
 
-##### 3.2.8.2 使用方法
+#### 3.2.8.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/shortestpath?source="1:marko"&target="2:ripple"&max_depth=3
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -934,20 +938,20 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/shortest
 }
 ```
 
-##### 3.2.8.3 适用场景
+#### 3.2.8.3 适用场景
 
 查找两个顶点间的最短路径，例如：
 
 - 社交关系网中，查找两个用户有关系的最短路径，即最近的朋友关系链
 - 设备关联网络中，查找两个设备最短的关联关系
 
-#### 3.2.9 All Shortest Paths
+### 3.2.9 All Shortest Paths
 
-##### 3.2.9.1 功能介绍
+#### 3.2.9.1 功能介绍
 
 根据起始顶点、目的顶点、方向、边的类型（可选）和最大深度，查找两点间所有的最短路径
 
-###### Params
+##### Params
 
 - source：起始顶点 id，必填项
 - target：目的顶点 id，必填项
@@ -958,21 +962,21 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/shortest
 - skip_degree：用于设置查询过程中舍弃超级顶点的最小边数，即当某个顶点的邻接边数目大于 skip_degree 时，完全舍弃该顶点。选填项，如果开启时，需满足 `skip_degree >= max_degree` 约束，默认为 0 (不启用)，表示不跳过任何点 (注意：开启此配置后，遍历时会尝试访问一个顶点的 skip_degree 条边，而不仅仅是 max_degree 条边，这样有额外的遍历开销，对查询性能影响可能有较大影响，请确认理解后再开启)
 - capacity：遍历过程中最大的访问的顶点数目，选填项，默认为 10000000
 
-##### 3.2.9.2 使用方法
+#### 3.2.9.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/allshortestpaths?source="A"&target="Z"&max_depth=10
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -997,20 +1001,20 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/allshort
 }
 ```
 
-##### 3.2.9.3 适用场景
+#### 3.2.9.3 适用场景
 
 查找两个顶点间的所有最短路径，例如：
 
 - 社交关系网中，查找两个用户有关系的全部最短路径，即最近的朋友关系链
 - 设备关联网络中，查找两个设备全部的最短关联关系
 
-#### 3.2.10 Weighted Shortest Path
+### 3.2.10 Weighted Shortest Path
 
-##### 3.2.10.1 功能介绍
+#### 3.2.10.1 功能介绍
 
 根据起始顶点、目的顶点、方向、边的类型（可选）和最大深度，查找一条带权最短路径
 
-###### Params
+##### Params
 
 - source：起始顶点 id，必填项
 - target：目的顶点 id，必填项
@@ -1022,80 +1026,82 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/allshort
 - capacity：遍历过程中最大的访问的顶点数目，选填项，默认为 10000000
 - with_vertex：true 表示返回结果包含完整的顶点信息（路径中的全部顶点），false 时表示只返回顶点 id，选填项，默认为 false
 
-##### 3.2.10.2 使用方法
+#### 3.2.10.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/weightedshortestpath?source="1:marko"&target="2:ripple"&weight="weight"&with_vertex=true
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
-```json
-{
-    "path": {
-        "weight": 2.0,
-        "vertices": [
-            "1:marko",
-            "1:josh",
-            "2:ripple"
-        ]
-    },
-    "vertices": [
-        {
-            "id": "1:marko",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": "marko",
-                "age": 29,
-                "city": "Beijing"
-            }
-        },
-        {
-            "id": "1:josh",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": "josh",
-                "age": 32,
-                "city": "Beijing"
-            }
-        },
-        {
-            "id": "2:ripple",
-            "label": "software",
-            "type": "vertex",
-            "properties": {
-                "name": "ripple",
-                "lang": "java",
-                "price": 199
-            }
-        }
-    ]
-}
-```
+> [!DETAILS]- 完整响应示例（JSON，42 行）
+>
+> ```json
+> {
+>     "path": {
+>         "weight": 2.0,
+>         "vertices": [
+>             "1:marko",
+>             "1:josh",
+>             "2:ripple"
+>         ]
+>     },
+>     "vertices": [
+>         {
+>             "id": "1:marko",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "marko",
+>                 "age": 29,
+>                 "city": "Beijing"
+>             }
+>         },
+>         {
+>             "id": "1:josh",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "josh",
+>                 "age": 32,
+>                 "city": "Beijing"
+>             }
+>         },
+>         {
+>             "id": "2:ripple",
+>             "label": "software",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "ripple",
+>                 "lang": "java",
+>                 "price": 199
+>             }
+>         }
+>     ]
+> }
+> ```
 
-##### 3.2.10.3 适用场景
+#### 3.2.10.3 适用场景
 
 查找两个顶点间的带权最短路径，例如：
 
 - 交通线路中查找从 A 城市到 B 城市花钱最少的交通方式
 
-#### 3.2.11 Single Source Shortest Path
+### 3.2.11 Single Source Shortest Path
 
-##### 3.2.11.1 功能介绍
+#### 3.2.11.1 功能介绍
 
 从一个顶点出发，查找该点到图中其他顶点的最短路径（可选是否带权重）
 
-###### Params
+##### Params
 
 - source：起始顶点 id，必填项
 - direction：起始顶点向外发散的方向（OUT,IN,BOTH），选填项，默认是 BOTH
@@ -1107,141 +1113,143 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/weighted
 - limit：查询到的目标顶点个数，也是返回的最短路径的条数，选填项，默认为 10
 - with_vertex：true 表示返回结果包含完整的顶点信息（路径中的全部顶点），false 时表示只返回顶点 id，选填项，默认为 false
 
-##### 3.2.11.2 使用方法
+#### 3.2.11.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/singlesourceshortestpath?source="1:marko"&with_vertex=true
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
-```json
-{
-    "paths": {
-        "2:ripple": {
-            "weight": 2.0,
-            "vertices": [
-                "1:marko",
-                "1:josh",
-                "2:ripple"
-            ]
-        },
-        "1:josh": {
-            "weight": 1.0,
-            "vertices": [
-                "1:marko",
-                "1:josh"
-            ]
-        },
-        "1:vadas": {
-            "weight": 1.0,
-            "vertices": [
-                "1:marko",
-                "1:vadas"
-            ]
-        },
-        "1:peter": {
-            "weight": 2.0,
-            "vertices": [
-                "1:marko",
-                "2:lop",
-                "1:peter"
-            ]
-        },
-        "2:lop": {
-            "weight": 1.0,
-            "vertices": [
-                "1:marko",
-                "2:lop"
-            ]
-        }
-    },
-    "vertices": [
-        {
-            "id": "2:ripple",
-            "label": "software",
-            "type": "vertex",
-            "properties": {
-                "name": "ripple",
-                "lang": "java",
-                "price": 199
-            }
-        },
-        {
-            "id": "1:marko",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": "marko",
-                "age": 29,
-                "city": "Beijing"
-            }
-        },
-        {
-            "id": "1:josh",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": "josh",
-                "age": 32,
-                "city": "Beijing"
-            }
-        },
-        {
-            "id": "1:vadas",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": "vadas",
-                "age": 27,
-                "city": "Hongkong"
-            }
-        },
-        {
-            "id": "1:peter",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": "peter",
-                "age": 35,
-                "city": "Shanghai"
-            }
-        },
-        {
-            "id": "2:lop",
-            "label": "software",
-            "type": "vertex",
-            "properties": {
-                "name": "lop",
-                "lang": "java",
-                "price": 328
-            }
-        }
-    ]
-}
-```
+> [!DETAILS]- 完整响应示例（JSON，103 行）
+>
+> ```json
+> {
+>     "paths": {
+>         "2:ripple": {
+>             "weight": 2.0,
+>             "vertices": [
+>                 "1:marko",
+>                 "1:josh",
+>                 "2:ripple"
+>             ]
+>         },
+>         "1:josh": {
+>             "weight": 1.0,
+>             "vertices": [
+>                 "1:marko",
+>                 "1:josh"
+>             ]
+>         },
+>         "1:vadas": {
+>             "weight": 1.0,
+>             "vertices": [
+>                 "1:marko",
+>                 "1:vadas"
+>             ]
+>         },
+>         "1:peter": {
+>             "weight": 2.0,
+>             "vertices": [
+>                 "1:marko",
+>                 "2:lop",
+>                 "1:peter"
+>             ]
+>         },
+>         "2:lop": {
+>             "weight": 1.0,
+>             "vertices": [
+>                 "1:marko",
+>                 "2:lop"
+>             ]
+>         }
+>     },
+>     "vertices": [
+>         {
+>             "id": "2:ripple",
+>             "label": "software",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "ripple",
+>                 "lang": "java",
+>                 "price": 199
+>             }
+>         },
+>         {
+>             "id": "1:marko",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "marko",
+>                 "age": 29,
+>                 "city": "Beijing"
+>             }
+>         },
+>         {
+>             "id": "1:josh",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "josh",
+>                 "age": 32,
+>                 "city": "Beijing"
+>             }
+>         },
+>         {
+>             "id": "1:vadas",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "vadas",
+>                 "age": 27,
+>                 "city": "Hongkong"
+>             }
+>         },
+>         {
+>             "id": "1:peter",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "peter",
+>                 "age": 35,
+>                 "city": "Shanghai"
+>             }
+>         },
+>         {
+>             "id": "2:lop",
+>             "label": "software",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "lop",
+>                 "lang": "java",
+>                 "price": 328
+>             }
+>         }
+>     ]
+> }
+> ```
 
-##### 3.2.11.3 适用场景
+#### 3.2.11.3 适用场景
 
 查找从一个点出发到其他顶点的带权最短路径，比如：
 
 - 查找从北京出发到全国其他所有城市的耗时最短的乘车方案
 
-#### 3.2.12 Multi Node Shortest Path
+### 3.2.12 Multi Node Shortest Path
 
-##### 3.2.12.1 功能介绍
+#### 3.2.12.1 功能介绍
 
 查找指定顶点集两两之间的最短路径
 
-###### Params
+##### Params
 
 - vertices：定义起始顶点，必填项，指定方式包括：
     - ids：通过顶点 id 列表提供起始顶点
@@ -1259,15 +1267,15 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/singleso
 - capacity：遍历过程中最大的访问的顶点数目，选填项，默认为 10000000
 - with_vertex：true 表示返回结果包含完整的顶点信息（路径中的全部顶点），false 时表示只返回顶点 id，选填项，默认为 false
 
-##### 3.2.12.2 使用方法
+#### 3.2.12.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/multinodeshortestpath
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -1285,198 +1293,200 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/multino
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
-```json
-{
-    "paths": [
-        {
-            "objects": [
-                "382:peter",
-                "383:lop"
-            ]
-        },
-        {
-            "objects": [
-                "382:peter",
-                "383:lop",
-                "382:marko"
-            ]
-        },
-        {
-            "objects": [
-                "382:peter",
-                "383:lop",
-                "382:josh"
-            ]
-        },
-        {
-            "objects": [
-                "382:peter",
-                "383:lop",
-                "382:marko",
-                "382:vadas"
-            ]
-        },
-        {
-            "objects": [
-                "383:lop",
-                "382:marko"
-            ]
-        },
-        {
-            "objects": [
-                "383:lop",
-                "382:josh"
-            ]
-        },
-        {
-            "objects": [
-                "383:lop",
-                "382:marko",
-                "382:vadas"
-            ]
-        },
-        {
-            "objects": [
-                "382:peter",
-                "383:lop",
-                "382:josh",
-                "383:ripple"
-            ]
-        },
-        {
-            "objects": [
-                "382:marko",
-                "382:josh"
-            ]
-        },
-        {
-            "objects": [
-                "383:lop",
-                "382:josh",
-                "383:ripple"
-            ]
-        },
-        {
-            "objects": [
-                "382:marko",
-                "382:vadas"
-            ]
-        },
-        {
-            "objects": [
-                "382:marko",
-                "382:josh",
-                "383:ripple"
-            ]
-        },
-        {
-            "objects": [
-                "382:josh",
-                "383:ripple"
-            ]
-        },
-        {
-            "objects": [
-                "382:josh",
-                "382:marko",
-                "382:vadas"
-            ]
-        },
-        {
-            "objects": [
-                "382:vadas",
-                "382:marko",
-                "382:josh",
-                "383:ripple"
-            ]
-        }
-    ],
-    "vertices": [
-        {
-            "id": "382:peter",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": "peter",
-                "age": 29,
-                "city": "Shanghai"
-            }
-        },
-        {
-            "id": "383:lop",
-            "label": "software",
-            "type": "vertex",
-            "properties": {
-                "name": "lop",
-                "lang": "java",
-                "price": 328
-            }
-        },
-        {
-            "id": "382:marko",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": "marko",
-                "age": 29,
-                "city": "Beijing"
-            }
-        },
-        {
-            "id": "382:josh",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": "josh",
-                "age": 32,
-                "city": "Beijing"
-            }
-        },
-        {
-            "id": "382:vadas",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": "vadas",
-                "age": 27,
-                "city": "Hongkong"
-            }
-        },
-        {
-            "id": "383:ripple",
-            "label": "software",
-            "type": "vertex",
-            "properties": {
-                "name": "ripple",
-                "lang": "java",
-                "price": 199
-            }
-        }
-    ]
-}
-```
+> [!DETAILS]- 完整响应示例（JSON，168 行）
+>
+> ```json
+> {
+>     "paths": [
+>         {
+>             "objects": [
+>                 "382:peter",
+>                 "383:lop"
+>             ]
+>         },
+>         {
+>             "objects": [
+>                 "382:peter",
+>                 "383:lop",
+>                 "382:marko"
+>             ]
+>         },
+>         {
+>             "objects": [
+>                 "382:peter",
+>                 "383:lop",
+>                 "382:josh"
+>             ]
+>         },
+>         {
+>             "objects": [
+>                 "382:peter",
+>                 "383:lop",
+>                 "382:marko",
+>                 "382:vadas"
+>             ]
+>         },
+>         {
+>             "objects": [
+>                 "383:lop",
+>                 "382:marko"
+>             ]
+>         },
+>         {
+>             "objects": [
+>                 "383:lop",
+>                 "382:josh"
+>             ]
+>         },
+>         {
+>             "objects": [
+>                 "383:lop",
+>                 "382:marko",
+>                 "382:vadas"
+>             ]
+>         },
+>         {
+>             "objects": [
+>                 "382:peter",
+>                 "383:lop",
+>                 "382:josh",
+>                 "383:ripple"
+>             ]
+>         },
+>         {
+>             "objects": [
+>                 "382:marko",
+>                 "382:josh"
+>             ]
+>         },
+>         {
+>             "objects": [
+>                 "383:lop",
+>                 "382:josh",
+>                 "383:ripple"
+>             ]
+>         },
+>         {
+>             "objects": [
+>                 "382:marko",
+>                 "382:vadas"
+>             ]
+>         },
+>         {
+>             "objects": [
+>                 "382:marko",
+>                 "382:josh",
+>                 "383:ripple"
+>             ]
+>         },
+>         {
+>             "objects": [
+>                 "382:josh",
+>                 "383:ripple"
+>             ]
+>         },
+>         {
+>             "objects": [
+>                 "382:josh",
+>                 "382:marko",
+>                 "382:vadas"
+>             ]
+>         },
+>         {
+>             "objects": [
+>                 "382:vadas",
+>                 "382:marko",
+>                 "382:josh",
+>                 "383:ripple"
+>             ]
+>         }
+>     ],
+>     "vertices": [
+>         {
+>             "id": "382:peter",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "peter",
+>                 "age": 29,
+>                 "city": "Shanghai"
+>             }
+>         },
+>         {
+>             "id": "383:lop",
+>             "label": "software",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "lop",
+>                 "lang": "java",
+>                 "price": 328
+>             }
+>         },
+>         {
+>             "id": "382:marko",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "marko",
+>                 "age": 29,
+>                 "city": "Beijing"
+>             }
+>         },
+>         {
+>             "id": "382:josh",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "josh",
+>                 "age": 32,
+>                 "city": "Beijing"
+>             }
+>         },
+>         {
+>             "id": "382:vadas",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "vadas",
+>                 "age": 27,
+>                 "city": "Hongkong"
+>             }
+>         },
+>         {
+>             "id": "383:ripple",
+>             "label": "software",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "ripple",
+>                 "lang": "java",
+>                 "price": 199
+>             }
+>         }
+>     ]
+> }
+> ```
 
-##### 3.2.12.3 适用场景
+#### 3.2.12.3 适用场景
 
 查找多个点之间的最短路径，比如：
 
 - 查找多个公司和法人之间的最短路径
 
-#### 3.2.13 Paths（GET，基础版）
+### 3.2.13 Paths（GET，基础版）
 
-##### 3.2.13.1 功能介绍
+#### 3.2.13.1 功能介绍
 
 根据起始顶点、目的顶点、方向、边的类型（可选）和最大深度等条件查找所有路径
 
-###### Params
+##### Params
 
 - source：起始顶点 id，必填项
 - target：目的顶点 id，必填项
@@ -1487,21 +1497,21 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/multino
 - capacity：遍历过程中最大的访问的顶点数目，选填项，默认为 10000000
 - limit：返回的路径的最大数目，选填项，默认为 10
 
-##### 3.2.13.2 使用方法
+#### 3.2.13.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/paths?source="1:marko"&target="1:josh"&max_depth=5
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -1523,20 +1533,20 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/paths?so
 }
 ```
 
-##### 3.2.13.3 适用场景
+#### 3.2.13.3 适用场景
 
 查找两个顶点间的所有路径，例如：
 
 - 社交网络中，查找两个用户所有可能的关系路径
 - 设备关联网络中，查找两个设备之间所有的关联路径
 
-#### 3.2.14 Paths（POST，高级版）
+### 3.2.14 Paths（POST，高级版）
 
-##### 3.2.14.1 功能介绍
+#### 3.2.14.1 功能介绍
 
 根据起始顶点、目的顶点、步骤（step）和最大深度等条件查找所有路径
 
-###### Params
+##### Params
 
 - sources：定义起始顶点，必填项，指定方式包括：
     - ids：通过顶点 id 列表提供起始顶点
@@ -1563,15 +1573,15 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/paths?so
 - with_vertex：true 表示返回结果包含完整的顶点信息（路径中的全部顶点），false 时表示只返回顶点 id，选填项，默认为 false
 
 
-##### 3.2.14.2 使用方法
+#### 3.2.14.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/paths
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -1594,13 +1604,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/paths
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -1625,20 +1635,20 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/paths
 
 ```
 
-##### 3.2.14.3 适用场景
+#### 3.2.14.3 适用场景
 
 查找两个顶点间的所有路径，例如：
 
 - 社交网络中，查找两个用户所有可能的关系路径
 - 设备关联网络中，查找两个设备之间所有的关联路径
 
-#### 3.2.15 Customized Paths
+### 3.2.15 Customized Paths
 
-##### 3.2.15.1 功能介绍
+#### 3.2.15.1 功能介绍
 
 根据一批起始顶点、边规则（包括方向、边的类型和属性过滤）和最大深度等条件查找符合条件的所有的路径
 
-###### Params
+##### Params
 
 - sources：定义起始顶点，必填项，指定方式包括：
     - ids：通过顶点 id 列表提供起始顶点
@@ -1662,15 +1672,15 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/paths
 - limit：返回的路径的最大数目，选填项，默认为 10
 - with_vertex：true 表示返回结果包含完整的顶点信息（路径中的全部顶点），false 时表示只返回顶点 id，选填项，默认为 false
 
-##### 3.2.15.2 使用方法
+#### 3.2.15.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/customizedpaths
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -1709,123 +1719,125 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/customi
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
-```json
-{
-    "paths":[
-        {
-            "objects":[
-                "1:marko",
-                "1:josh",
-                "2:lop"
-            ],
-            "weights":[
-                1,
-                8
-            ]
-        }
-    ],
-    "vertices":[
-        {
-            "id":"1:marko",
-            "label":"person",
-            "type":"vertex",
-            "properties":{
-                "city":[
-                    {
-                        "id":"1:marko>city",
-                        "value":"Beijing"
-                    }
-                ],
-                "name":[
-                    {
-                        "id":"1:marko>name",
-                        "value":"marko"
-                    }
-                ],
-                "age":[
-                    {
-                        "id":"1:marko>age",
-                        "value":29
-                    }
-                ]
-            }
-        },
-        {
-            "id":"1:josh",
-            "label":"person",
-            "type":"vertex",
-            "properties":{
-                "city":[
-                    {
-                        "id":"1:josh>city",
-                        "value":"Beijing"
-                    }
-                ],
-                "name":[
-                    {
-                        "id":"1:josh>name",
-                        "value":"josh"
-                    }
-                ],
-                "age":[
-                    {
-                        "id":"1:josh>age",
-                        "value":32
-                    }
-                ]
-            }
-        },
-        {
-            "id":"2:lop",
-            "label":"software",
-            "type":"vertex",
-            "properties":{
-                "price":[
-                    {
-                        "id":"2:lop>price",
-                        "value":328
-                    }
-                ],
-                "name":[
-                    {
-                        "id":"2:lop>name",
-                        "value":"lop"
-                    }
-                ],
-                "lang":[
-                    {
-                        "id":"2:lop>lang",
-                        "value":"java"
-                    }
-                ]
-            }
-        }
-    ]
-}
-```
+> [!DETAILS]- 完整响应示例（JSON，92 行）
+>
+> ```json
+> {
+>     "paths":[
+>         {
+>             "objects":[
+>                 "1:marko",
+>                 "1:josh",
+>                 "2:lop"
+>             ],
+>             "weights":[
+>                 1,
+>                 8
+>             ]
+>         }
+>     ],
+>     "vertices":[
+>         {
+>             "id":"1:marko",
+>             "label":"person",
+>             "type":"vertex",
+>             "properties":{
+>                 "city":[
+>                     {
+>                         "id":"1:marko>city",
+>                         "value":"Beijing"
+>                     }
+>                 ],
+>                 "name":[
+>                     {
+>                         "id":"1:marko>name",
+>                         "value":"marko"
+>                     }
+>                 ],
+>                 "age":[
+>                     {
+>                         "id":"1:marko>age",
+>                         "value":29
+>                     }
+>                 ]
+>             }
+>         },
+>         {
+>             "id":"1:josh",
+>             "label":"person",
+>             "type":"vertex",
+>             "properties":{
+>                 "city":[
+>                     {
+>                         "id":"1:josh>city",
+>                         "value":"Beijing"
+>                     }
+>                 ],
+>                 "name":[
+>                     {
+>                         "id":"1:josh>name",
+>                         "value":"josh"
+>                     }
+>                 ],
+>                 "age":[
+>                     {
+>                         "id":"1:josh>age",
+>                         "value":32
+>                     }
+>                 ]
+>             }
+>         },
+>         {
+>             "id":"2:lop",
+>             "label":"software",
+>             "type":"vertex",
+>             "properties":{
+>                 "price":[
+>                     {
+>                         "id":"2:lop>price",
+>                         "value":328
+>                     }
+>                 ],
+>                 "name":[
+>                     {
+>                         "id":"2:lop>name",
+>                         "value":"lop"
+>                     }
+>                 ],
+>                 "lang":[
+>                     {
+>                         "id":"2:lop>lang",
+>                         "value":"java"
+>                     }
+>                 ]
+>             }
+>         }
+>     ]
+> }
+> ```
 
-##### 3.2.15.3 适用场景
+#### 3.2.15.3 适用场景
 
 适合查找各种复杂的路径集合，例如：
 
 - 社交网络中，查找看过张艺谋所导演的电影的用户关注的大 V 的路径（张艺谋--->电影---->用户--->大 V）
 - 风控网络中，查找多个高风险用户的直系亲属的朋友的路径（高风险用户--->直系亲属--->朋友）
 
-#### 3.2.16 Template Paths
+### 3.2.16 Template Paths
 
-##### 3.2.16.1 功能介绍
+#### 3.2.16.1 功能介绍
 
 根据一批起始顶点、边规则（包括方向、边的类型和属性过滤）和最大深度等条件查找符合条件的所有的路径
 
-###### Params
+##### Params
 
 - sources：定义起始顶点，必填项，指定方式包括：
     - ids：通过顶点 id 列表提供起始顶点
@@ -1851,15 +1863,15 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/customi
 - limit：返回的路径的最大数目，选填项，默认为 10
 - with_vertex：true 表示返回结果包含完整的顶点信息（路径中的全部顶点），false 时表示只返回顶点 id，选填项，默认为 false
 
-##### 3.2.16.2 使用方法
+#### 3.2.16.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/templatepaths
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -1917,94 +1929,96 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/templat
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
-```json
-{
-    "paths": [
-        {
-            "objects": [
-                "1:vadas",
-                "1:marko",
-                "2:lop",
-                "1:josh",
-                "2:ripple"
-            ]
-        }
-    ],
-    "vertices": [
-        {
-            "id": "2:ripple",
-            "label": "software",
-            "type": "vertex",
-            "properties": {
-                "name": "ripple",
-                "lang": "java",
-                "price": 199
-            }
-        },
-        {
-            "id": "1:marko",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": "marko",
-                "age": 29,
-                "city": "Beijing"
-            }
-        },
-        {
-            "id": "1:josh",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": "josh",
-                "age": 32,
-                "city": "Beijing"
-            }
-        },
-        {
-            "id": "1:vadas",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": "vadas",
-                "age": 27,
-                "city": "Hongkong"
-            }
-        },
-        {
-            "id": "2:lop",
-            "label": "software",
-            "type": "vertex",
-            "properties": {
-                "name": "lop",
-                "lang": "java",
-                "price": 328
-            }
-        }
-    ]
-}
+> [!DETAILS]- 完整响应示例（JSON，66 行）
+>
+> ```json
+> {
+>     "paths": [
+>         {
+>             "objects": [
+>                 "1:vadas",
+>                 "1:marko",
+>                 "2:lop",
+>                 "1:josh",
+>                 "2:ripple"
+>             ]
+>         }
+>     ],
+>     "vertices": [
+>         {
+>             "id": "2:ripple",
+>             "label": "software",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "ripple",
+>                 "lang": "java",
+>                 "price": 199
+>             }
+>         },
+>         {
+>             "id": "1:marko",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "marko",
+>                 "age": 29,
+>                 "city": "Beijing"
+>             }
+>         },
+>         {
+>             "id": "1:josh",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "josh",
+>                 "age": 32,
+>                 "city": "Beijing"
+>             }
+>         },
+>         {
+>             "id": "1:vadas",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "vadas",
+>                 "age": 27,
+>                 "city": "Hongkong"
+>             }
+>         },
+>         {
+>             "id": "2:lop",
+>             "label": "software",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "lop",
+>                 "lang": "java",
+>                 "price": 328
+>             }
+>         }
+>     ]
+> }
+>
+> ```
 
-```
-
-##### 3.2.16.3 适用场景
+#### 3.2.16.3 适用场景
 
 适合查找各种复杂的模板路径，比如 personA -(朋友)-> personB -(同学)-> personC，其中"朋友"和"同学"边可以分别是最多 3 层和 4 层的情况
 
-#### 3.2.17 Crosspoints
+### 3.2.17 Crosspoints
 
-##### 3.2.17.1 功能介绍
+#### 3.2.17.1 功能介绍
 
 根据起始顶点、目的顶点、方向、边的类型（可选）和最大深度等条件查找相交点
 
-###### Params
+##### Params
 
 - source：起始顶点 id，必填项
 - target：目的顶点 id，必填项
@@ -2015,21 +2029,21 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/templat
 - capacity：遍历过程中最大的访问的顶点数目，选填项，默认为 10000000
 - limit：返回的交点的最大数目，选填项，默认为 10
 
-##### 3.2.17.2 使用方法
+#### 3.2.17.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/crosspoints?source="2:lop"&target="2:ripple"&max_depth=5&direction=IN
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -2046,20 +2060,20 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/crosspoi
 }
 ```
 
-##### 3.2.17.3 适用场景
+#### 3.2.17.3 适用场景
 
 查找两个顶点的交点及其路径，例如：
 
 - 社交网络中，查找两个用户共同关注的话题或者大 V
 - 家族关系中，查找共同的祖先
 
-#### 3.2.18 Customized Crosspoints
+### 3.2.18 Customized Crosspoints
 
-##### 3.2.18.1 功能介绍
+#### 3.2.18.1 功能介绍
 
 根据一批起始顶点、多种边规则（包括方向、边的类型和属性过滤）和最大深度等条件查找符合条件的所有的路径终点的交集
 
-###### Params
+##### Params
 
 - sources：定义起始顶点，必填项，指定方式包括：
     - ids：通过顶点 id 列表提供起始顶点
@@ -2084,15 +2098,15 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/crosspoi
         - with_path 为 false 时，返回所有交点的完整信息
     - false 时表示只返回顶点 id
 
-##### 3.2.18.2 使用方法
+#### 3.2.18.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/customizedcrosspoints
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -2122,128 +2136,130 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/customi
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
-```json
-{
-    "crosspoints":[
-        "1:josh"
-    ],
-    "paths":[
-        {
-            "objects":[
-                "2:ripple",
-                "1:josh"
-            ]
-        },
-        {
-            "objects":[
-                "2:lop",
-                "1:josh"
-            ]
-        }
-    ],
-    "vertices":[
-        {
-            "id":"2:ripple",
-            "label":"software",
-            "type":"vertex",
-            "properties":{
-                "price":[
-                    {
-                        "id":"2:ripple>price",
-                        "value":199
-                    }
-                ],
-                "name":[
-                    {
-                        "id":"2:ripple>name",
-                        "value":"ripple"
-                    }
-                ],
-                "lang":[
-                    {
-                        "id":"2:ripple>lang",
-                        "value":"java"
-                    }
-                ]
-            }
-        },
-        {
-            "id":"1:josh",
-            "label":"person",
-            "type":"vertex",
-            "properties":{
-                "city":[
-                    {
-                        "id":"1:josh>city",
-                        "value":"Beijing"
-                    }
-                ],
-                "name":[
-                    {
-                        "id":"1:josh>name",
-                        "value":"josh"
-                    }
-                ],
-                "age":[
-                    {
-                        "id":"1:josh>age",
-                        "value":32
-                    }
-                ]
-            }
-        },
-        {
-            "id":"2:lop",
-            "label":"software",
-            "type":"vertex",
-            "properties":{
-                "price":[
-                    {
-                        "id":"2:lop>price",
-                        "value":328
-                    }
-                ],
-                "name":[
-                    {
-                        "id":"2:lop>name",
-                        "value":"lop"
-                    }
-                ],
-                "lang":[
-                    {
-                        "id":"2:lop>lang",
-                        "value":"java"
-                    }
-                ]
-            }
-        }
-    ]
-}
-```
+> [!DETAILS]- 完整响应示例（JSON，96 行）
+>
+> ```json
+> {
+>     "crosspoints":[
+>         "1:josh"
+>     ],
+>     "paths":[
+>         {
+>             "objects":[
+>                 "2:ripple",
+>                 "1:josh"
+>             ]
+>         },
+>         {
+>             "objects":[
+>                 "2:lop",
+>                 "1:josh"
+>             ]
+>         }
+>     ],
+>     "vertices":[
+>         {
+>             "id":"2:ripple",
+>             "label":"software",
+>             "type":"vertex",
+>             "properties":{
+>                 "price":[
+>                     {
+>                         "id":"2:ripple>price",
+>                         "value":199
+>                     }
+>                 ],
+>                 "name":[
+>                     {
+>                         "id":"2:ripple>name",
+>                         "value":"ripple"
+>                     }
+>                 ],
+>                 "lang":[
+>                     {
+>                         "id":"2:ripple>lang",
+>                         "value":"java"
+>                     }
+>                 ]
+>             }
+>         },
+>         {
+>             "id":"1:josh",
+>             "label":"person",
+>             "type":"vertex",
+>             "properties":{
+>                 "city":[
+>                     {
+>                         "id":"1:josh>city",
+>                         "value":"Beijing"
+>                     }
+>                 ],
+>                 "name":[
+>                     {
+>                         "id":"1:josh>name",
+>                         "value":"josh"
+>                     }
+>                 ],
+>                 "age":[
+>                     {
+>                         "id":"1:josh>age",
+>                         "value":32
+>                     }
+>                 ]
+>             }
+>         },
+>         {
+>             "id":"2:lop",
+>             "label":"software",
+>             "type":"vertex",
+>             "properties":{
+>                 "price":[
+>                     {
+>                         "id":"2:lop>price",
+>                         "value":328
+>                     }
+>                 ],
+>                 "name":[
+>                     {
+>                         "id":"2:lop>name",
+>                         "value":"lop"
+>                     }
+>                 ],
+>                 "lang":[
+>                     {
+>                         "id":"2:lop>lang",
+>                         "value":"java"
+>                     }
+>                 ]
+>             }
+>         }
+>     ]
+> }
+> ```
 
-##### 3.2.18.3 适用场景
+#### 3.2.18.3 适用场景
 
 查询一组顶点通过多种路径在终点有交集的情况。例如：
 
 - 在商品图谱中，多款手机、学习机、游戏机通过不同的低级别的类目路径，最终都属于一级类目的电子设备
 
-#### 3.2.19 Rings
+### 3.2.19 Rings
 
-##### 3.2.19.1 功能介绍
+#### 3.2.19.1 功能介绍
 
 根据起始顶点、方向、边的类型（可选）和最大深度等条件查找可达的环路
 
 例如：1 -> 25 -> 775 -> 14690 -> 25, 其中环路为 25 -> 775 -> 14690 -> 25
 
-###### Params
+##### Params
 
 - source：起始顶点 id，必填项
 - direction：起始顶点发出的边的方向（OUT,IN,BOTH），选填项，默认是 BOTH
@@ -2254,66 +2270,68 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/customi
 - capacity：遍历过程中最大的访问的顶点数目，选填项，默认为 10000000
 - limit：返回的可达环路的最大数目，选填项，默认为 10
 
-##### 3.2.19.2 使用方法
+#### 3.2.19.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/rings?source="1:marko"&max_depth=2
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
-```json
-{
-    "rings":[
-        {
-            "objects":[
-                "1:marko",
-                "1:josh",
-                "1:marko"
-            ]
-        },
-        {
-            "objects":[
-                "1:marko",
-                "1:vadas",
-                "1:marko"
-            ]
-        },
-        {
-            "objects":[
-                "1:marko",
-                "2:lop",
-                "1:marko"
-            ]
-        }
-    ]
-}
-```
+> [!DETAILS]- 完整响应示例（JSON，25 行）
+>
+> ```json
+> {
+>     "rings":[
+>         {
+>             "objects":[
+>                 "1:marko",
+>                 "1:josh",
+>                 "1:marko"
+>             ]
+>         },
+>         {
+>             "objects":[
+>                 "1:marko",
+>                 "1:vadas",
+>                 "1:marko"
+>             ]
+>         },
+>         {
+>             "objects":[
+>                 "1:marko",
+>                 "2:lop",
+>                 "1:marko"
+>             ]
+>         }
+>     ]
+> }
+> ```
 
-##### 3.2.19.3 适用场景
+#### 3.2.19.3 适用场景
 
 查询起始顶点可达的环路，例如：
 
 - 风控项目中，查询一个用户可达的循环担保的人或者设备
 - 设备关联网络中，发现一个设备周围的循环引用的设备
 
-#### 3.2.20 Rays
+### 3.2.20 Rays
 
-##### 3.2.20.1 功能介绍
+#### 3.2.20.1 功能介绍
 
 根据起始顶点、方向、边的类型（可选）和最大深度等条件查找发散到边界顶点的路径
 
 例如：1 -> 25 -> 775 -> 14690 -> 2289 -> 18379, 其中 18379 为边界顶点，即没有从 18379 发出的边
 
-###### Params
+##### Params
 
 - source：起始顶点 id，必填项
 - direction：起始顶点发出的边的方向（OUT,IN,BOTH），选填项，默认是 BOTH
@@ -2323,69 +2341,71 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/rings?so
 - capacity：遍历过程中最大的访问的顶点数目，选填项，默认为 10000000
 - limit：返回的非环路的最大数目，选填项，默认为 10
 
-##### 3.2.20.2 使用方法
+#### 3.2.20.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/rays?source="1:marko"&max_depth=2&direction=OUT
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
-```json
-{
-    "rays":[
-        {
-            "objects":[
-                "1:marko",
-                "1:vadas"
-            ]
-        },
-        {
-            "objects":[
-                "1:marko",
-                "2:lop"
-            ]
-        },
-        {
-            "objects":[
-                "1:marko",
-                "1:josh",
-                "2:ripple"
-            ]
-        },
-        {
-            "objects":[
-                "1:marko",
-                "1:josh",
-                "2:lop"
-            ]
-        }
-    ]
-}
-```
+> [!DETAILS]- 完整响应示例（JSON，30 行）
+>
+> ```json
+> {
+>     "rays":[
+>         {
+>             "objects":[
+>                 "1:marko",
+>                 "1:vadas"
+>             ]
+>         },
+>         {
+>             "objects":[
+>                 "1:marko",
+>                 "2:lop"
+>             ]
+>         },
+>         {
+>             "objects":[
+>                 "1:marko",
+>                 "1:josh",
+>                 "2:ripple"
+>             ]
+>         },
+>         {
+>             "objects":[
+>                 "1:marko",
+>                 "1:josh",
+>                 "2:lop"
+>             ]
+>         }
+>     ]
+> }
+> ```
 
-##### 3.2.20.3 适用场景
+#### 3.2.20.3 适用场景
 
 查找起始顶点到某种关系的边界顶点的路径，例如：
 
 - 家族关系中，查找一个人到所有还没有孩子的子孙的路径
 - 设备关联网络中，找到某个设备到终端设备的路径
 
-#### 3.2.21 Fusiform Similarity
+### 3.2.21 Fusiform Similarity
 
-##### 3.2.21.1 功能介绍
+#### 3.2.21.1 功能介绍
 
 按照条件查询一批顶点对应的"梭形相似点"。当两个顶点跟很多共同的顶点之间有某种关系的时候，我们认为这两个点为"梭形相似点"。举个例子说明"梭形相似点"："读者 A"读了 100 本书，可以定义读过这 100 本书中的 80 本以上的读者，是"读者 A"的"梭形相似点"
 
-###### Params
+##### Params
 
 - sources：定义起始顶点，必填项，指定方式包括：
     - ids：通过顶点 id 列表提供起始顶点
@@ -2410,15 +2430,15 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/rays?sou
     - true 表示返回结果包含完整的顶点信息
     - false 时表示只返回顶点 id
 
-##### 3.2.21.2 使用方法
+#### 3.2.21.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/fusiformsimilarity
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -2446,618 +2466,632 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/fusif
 
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
-```json
-{
-    "similars": {
-        "3:p1": [
-            {
-                "id": "3:p2",
-                "score": 0.8888888888888888,
-                "intermediaries": [
-                ]
-            },
-            {
-                "id": "3:p3",
-                "score": 0.7777777777777778,
-                "intermediaries": [
-                ]
-            }
-        ]
-    },
-    "vertices": [
-        {
-            "id": "3:p1",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": "p1",
-                "city": "Beijing"
-            }
-        },
-        {
-            "id": "3:p2",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": "p2",
-                "city": "Shanghai"
-            }
-        },
-        {
-            "id": "3:p3",
-            "label": "person",
-            "type": "vertex",
-            "properties": {
-                "name": "p3",
-                "city": "Beijing"
-            }
-        }
-    ]
-}
-```
+> [!DETAILS]- 完整响应示例（JSON，47 行）
+>
+> ```json
+> {
+>     "similars": {
+>         "3:p1": [
+>             {
+>                 "id": "3:p2",
+>                 "score": 0.8888888888888888,
+>                 "intermediaries": [
+>                 ]
+>             },
+>             {
+>                 "id": "3:p3",
+>                 "score": 0.7777777777777778,
+>                 "intermediaries": [
+>                 ]
+>             }
+>         ]
+>     },
+>     "vertices": [
+>         {
+>             "id": "3:p1",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "p1",
+>                 "city": "Beijing"
+>             }
+>         },
+>         {
+>             "id": "3:p2",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "p2",
+>                 "city": "Shanghai"
+>             }
+>         },
+>         {
+>             "id": "3:p3",
+>             "label": "person",
+>             "type": "vertex",
+>             "properties": {
+>                 "name": "p3",
+>                 "city": "Beijing"
+>             }
+>         }
+>     ]
+> }
+> ```
 
-##### 3.2.21.3 适用场景
+#### 3.2.21.3 适用场景
 
 查询一组顶点相似度很高的顶点。例如：
 
 - 跟一个读者有类似书单的读者
 - 跟一个玩家玩类似游戏的玩家
 
-#### 3.2.22 Vertices
+### 3.2.22 Vertices
 
-##### 3.2.22.1 根据顶点的 id 列表，批量查询顶点
+#### 3.2.22.1 根据顶点的 id 列表，批量查询顶点
 
-###### Params
+##### Params
 
 - ids：要查询的顶点 id 列表
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/vertices?ids="1:marko"&ids="2:lop"
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
-```json
-{
-    "vertices":[
-        {
-            "id":"1:marko",
-            "label":"person",
-            "type":"vertex",
-            "properties":{
-                "city":[
-                    {
-                        "id":"1:marko>city",
-                        "value":"Beijing"
-                    }
-                ],
-                "name":[
-                    {
-                        "id":"1:marko>name",
-                        "value":"marko"
-                    }
-                ],
-                "age":[
-                    {
-                        "id":"1:marko>age",
-                        "value":29
-                    }
-                ]
-            }
-        },
-        {
-            "id":"2:lop",
-            "label":"software",
-            "type":"vertex",
-            "properties":{
-                "price":[
-                    {
-                        "id":"2:lop>price",
-                        "value":328
-                    }
-                ],
-                "name":[
-                    {
-                        "id":"2:lop>name",
-                        "value":"lop"
-                    }
-                ],
-                "lang":[
-                    {
-                        "id":"2:lop>lang",
-                        "value":"java"
-                    }
-                ]
-            }
-        }
-    ]
-}
-```
+> [!DETAILS]- 完整响应示例（JSON，54 行）
+>
+> ```json
+> {
+>     "vertices":[
+>         {
+>             "id":"1:marko",
+>             "label":"person",
+>             "type":"vertex",
+>             "properties":{
+>                 "city":[
+>                     {
+>                         "id":"1:marko>city",
+>                         "value":"Beijing"
+>                     }
+>                 ],
+>                 "name":[
+>                     {
+>                         "id":"1:marko>name",
+>                         "value":"marko"
+>                     }
+>                 ],
+>                 "age":[
+>                     {
+>                         "id":"1:marko>age",
+>                         "value":29
+>                     }
+>                 ]
+>             }
+>         },
+>         {
+>             "id":"2:lop",
+>             "label":"software",
+>             "type":"vertex",
+>             "properties":{
+>                 "price":[
+>                     {
+>                         "id":"2:lop>price",
+>                         "value":328
+>                     }
+>                 ],
+>                 "name":[
+>                     {
+>                         "id":"2:lop>name",
+>                         "value":"lop"
+>                     }
+>                 ],
+>                 "lang":[
+>                     {
+>                         "id":"2:lop>lang",
+>                         "value":"java"
+>                     }
+>                 ]
+>             }
+>         }
+>     ]
+> }
+> ```
 
-##### 3.2.22.2 获取顶点 Shard 信息
+#### 3.2.22.2 获取顶点 Shard 信息
 
 通过指定的分片大小 split_size，获取顶点分片信息（可以与 3.2.21.3 中的 Scan 配合使用来获取顶点）。
 
-###### Params
+##### Params
 
 - split_size：分片大小，必填项
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/vertices/shards?split_size=67108864
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
-```json
-{
-    "shards":[
-        {
-            "start": "0",
-            "end": "2165893",
-            "length": 0
-        },
-        {
-            "start": "2165893",
-            "end": "4331786",
-            "length": 0
-        },
-        {
-            "start": "4331786",
-            "end": "6497679",
-            "length": 0
-        },
-        {
-            "start": "6497679",
-            "end": "8663572",
-            "length": 0
-        },
-        ......
-    ]
-}
-```
+> [!DETAILS]- 完整响应示例（JSON，25 行）
+>
+> ```json
+> {
+>     "shards":[
+>         {
+>             "start": "0",
+>             "end": "2165893",
+>             "length": 0
+>         },
+>         {
+>             "start": "2165893",
+>             "end": "4331786",
+>             "length": 0
+>         },
+>         {
+>             "start": "4331786",
+>             "end": "6497679",
+>             "length": 0
+>         },
+>         {
+>             "start": "6497679",
+>             "end": "8663572",
+>             "length": 0
+>         },
+>         ......
+>     ]
+> }
+> ```
 
-##### 3.2.22.3 根据 Shard 信息批量获取顶点
+#### 3.2.22.3 根据 Shard 信息批量获取顶点
 
 通过指定的分片信息批量查询顶点（Shard 信息的获取参见 3.2.21.2 Shard）。
 
-###### Params
+##### Params
 
 - start：分片起始位置，必填项
 - end：分片结束位置，必填项
 - page：分页位置，选填项，默认为 null，不分页；当 page 为“”时表示分页的第一页，从 start 指示的位置开始
 - page_limit：分页获取顶点时，一页中顶点数目的上限，选填项，默认为 100000
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/vertices/scan?start=0&end=4294967295
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
-```json
-{
-    "vertices":[
-        {
-            "id":"2:ripple",
-            "label":"software",
-            "type":"vertex",
-            "properties":{
-                "price":[
-                    {
-                        "id":"2:ripple>price",
-                        "value":199
-                    }
-                ],
-                "name":[
-                    {
-                        "id":"2:ripple>name",
-                        "value":"ripple"
-                    }
-                ],
-                "lang":[
-                    {
-                        "id":"2:ripple>lang",
-                        "value":"java"
-                    }
-                ]
-            }
-        },
-        {
-            "id":"1:vadas",
-            "label":"person",
-            "type":"vertex",
-            "properties":{
-                "city":[
-                    {
-                        "id":"1:vadas>city",
-                        "value":"Hongkong"
-                    }
-                ],
-                "name":[
-                    {
-                        "id":"1:vadas>name",
-                        "value":"vadas"
-                    }
-                ],
-                "age":[
-                    {
-                        "id":"1:vadas>age",
-                        "value":27
-                    }
-                ]
-            }
-        },
-        {
-            "id":"1:peter",
-            "label":"person",
-            "type":"vertex",
-            "properties":{
-                "city":[
-                    {
-                        "id":"1:peter>city",
-                        "value":"Shanghai"
-                    }
-                ],
-                "name":[
-                    {
-                        "id":"1:peter>name",
-                        "value":"peter"
-                    }
-                ],
-                "age":[
-                    {
-                        "id":"1:peter>age",
-                        "value":35
-                    }
-                ]
-            }
-        },
-        {
-            "id":"1:josh",
-            "label":"person",
-            "type":"vertex",
-            "properties":{
-                "city":[
-                    {
-                        "id":"1:josh>city",
-                        "value":"Beijing"
-                    }
-                ],
-                "name":[
-                    {
-                        "id":"1:josh>name",
-                        "value":"josh"
-                    }
-                ],
-                "age":[
-                    {
-                        "id":"1:josh>age",
-                        "value":32
-                    }
-                ]
-            }
-        },
-        {
-            "id":"1:marko",
-            "label":"person",
-            "type":"vertex",
-            "properties":{
-                "city":[
-                    {
-                        "id":"1:marko>city",
-                        "value":"Beijing"
-                    }
-                ],
-                "name":[
-                    {
-                        "id":"1:marko>name",
-                        "value":"marko"
-                    }
-                ],
-                "age":[
-                    {
-                        "id":"1:marko>age",
-                        "value":29
-                    }
-                ]
-            }
-        },
-        {
-            "id":"2:lop",
-            "label":"software",
-            "type":"vertex",
-            "properties":{
-                "price":[
-                    {
-                        "id":"2:lop>price",
-                        "value":328
-                    }
-                ],
-                "name":[
-                    {
-                        "id":"2:lop>name",
-                        "value":"lop"
-                    }
-                ],
-                "lang":[
-                    {
-                        "id":"2:lop>lang",
-                        "value":"java"
-                    }
-                ]
-            }
-        }
-    ]
-}
-```
+> [!DETAILS]- 完整响应示例（JSON，154 行）
+>
+> ```json
+> {
+>     "vertices":[
+>         {
+>             "id":"2:ripple",
+>             "label":"software",
+>             "type":"vertex",
+>             "properties":{
+>                 "price":[
+>                     {
+>                         "id":"2:ripple>price",
+>                         "value":199
+>                     }
+>                 ],
+>                 "name":[
+>                     {
+>                         "id":"2:ripple>name",
+>                         "value":"ripple"
+>                     }
+>                 ],
+>                 "lang":[
+>                     {
+>                         "id":"2:ripple>lang",
+>                         "value":"java"
+>                     }
+>                 ]
+>             }
+>         },
+>         {
+>             "id":"1:vadas",
+>             "label":"person",
+>             "type":"vertex",
+>             "properties":{
+>                 "city":[
+>                     {
+>                         "id":"1:vadas>city",
+>                         "value":"Hongkong"
+>                     }
+>                 ],
+>                 "name":[
+>                     {
+>                         "id":"1:vadas>name",
+>                         "value":"vadas"
+>                     }
+>                 ],
+>                 "age":[
+>                     {
+>                         "id":"1:vadas>age",
+>                         "value":27
+>                     }
+>                 ]
+>             }
+>         },
+>         {
+>             "id":"1:peter",
+>             "label":"person",
+>             "type":"vertex",
+>             "properties":{
+>                 "city":[
+>                     {
+>                         "id":"1:peter>city",
+>                         "value":"Shanghai"
+>                     }
+>                 ],
+>                 "name":[
+>                     {
+>                         "id":"1:peter>name",
+>                         "value":"peter"
+>                     }
+>                 ],
+>                 "age":[
+>                     {
+>                         "id":"1:peter>age",
+>                         "value":35
+>                     }
+>                 ]
+>             }
+>         },
+>         {
+>             "id":"1:josh",
+>             "label":"person",
+>             "type":"vertex",
+>             "properties":{
+>                 "city":[
+>                     {
+>                         "id":"1:josh>city",
+>                         "value":"Beijing"
+>                     }
+>                 ],
+>                 "name":[
+>                     {
+>                         "id":"1:josh>name",
+>                         "value":"josh"
+>                     }
+>                 ],
+>                 "age":[
+>                     {
+>                         "id":"1:josh>age",
+>                         "value":32
+>                     }
+>                 ]
+>             }
+>         },
+>         {
+>             "id":"1:marko",
+>             "label":"person",
+>             "type":"vertex",
+>             "properties":{
+>                 "city":[
+>                     {
+>                         "id":"1:marko>city",
+>                         "value":"Beijing"
+>                     }
+>                 ],
+>                 "name":[
+>                     {
+>                         "id":"1:marko>name",
+>                         "value":"marko"
+>                     }
+>                 ],
+>                 "age":[
+>                     {
+>                         "id":"1:marko>age",
+>                         "value":29
+>                     }
+>                 ]
+>             }
+>         },
+>         {
+>             "id":"2:lop",
+>             "label":"software",
+>             "type":"vertex",
+>             "properties":{
+>                 "price":[
+>                     {
+>                         "id":"2:lop>price",
+>                         "value":328
+>                     }
+>                 ],
+>                 "name":[
+>                     {
+>                         "id":"2:lop>name",
+>                         "value":"lop"
+>                     }
+>                 ],
+>                 "lang":[
+>                     {
+>                         "id":"2:lop>lang",
+>                         "value":"java"
+>                     }
+>                 ]
+>             }
+>         }
+>     ]
+> }
+> ```
 
-##### 3.2.22.4 适用场景
+#### 3.2.22.4 适用场景
 
 - 按 id 列表查询顶点，可用于批量查询顶点，比如在 path 查询到多条路径之后，可以进一步查询某条路径的所有顶点属性。
 - 获取分片和按分片查询顶点，可以用来遍历全部顶点
 
-#### 3.2.23 Edges
+### 3.2.23 Edges
 
-##### 3.2.23.1 根据边的 id 列表，批量查询边
+#### 3.2.23.1 根据边的 id 列表，批量查询边
 
-###### Params
+##### Params
 
 - ids：要查询的边 id 列表
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/edges?ids="S1:josh>1>>S2:lop"&ids="S1:josh>1>>S2:ripple"
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
-```json
-{
-    "edges": [
-        {
-            "id": "S1:josh>1>>S2:lop",
-            "label": "created",
-            "type": "edge",
-            "inVLabel": "software",
-            "outVLabel": "person",
-            "inV": "2:lop",
-            "outV": "1:josh",
-            "properties": {
-                "date": "20091111",
-                "weight": 0.4
-            }
-        },
-        {
-            "id": "S1:josh>1>>S2:ripple",
-            "label": "created",
-            "type": "edge",
-            "inVLabel": "software",
-            "outVLabel": "person",
-            "inV": "2:ripple",
-            "outV": "1:josh",
-            "properties": {
-                "date": "20171210",
-                "weight": 1
-            }
-        }
-    ]
-}
-```
+> [!DETAILS]- 完整响应示例（JSON，30 行）
+>
+> ```json
+> {
+>     "edges": [
+>         {
+>             "id": "S1:josh>1>>S2:lop",
+>             "label": "created",
+>             "type": "edge",
+>             "inVLabel": "software",
+>             "outVLabel": "person",
+>             "inV": "2:lop",
+>             "outV": "1:josh",
+>             "properties": {
+>                 "date": "20091111",
+>                 "weight": 0.4
+>             }
+>         },
+>         {
+>             "id": "S1:josh>1>>S2:ripple",
+>             "label": "created",
+>             "type": "edge",
+>             "inVLabel": "software",
+>             "outVLabel": "person",
+>             "inV": "2:ripple",
+>             "outV": "1:josh",
+>             "properties": {
+>                 "date": "20171210",
+>                 "weight": 1
+>             }
+>         }
+>     ]
+> }
+> ```
 
-##### 3.2.23.2 获取边 Shard 信息
+#### 3.2.23.2 获取边 Shard 信息
 
 通过指定的分片大小 split_size，获取边分片信息（可以与 3.2.22.3 中的 Scan 配合使用来获取边）。
 
-###### Params
+##### Params
 
 - split_size：分片大小，必填项
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/edges/shards?split_size=4294967295
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
-```json
-{
-    "shards":[
-        {
-            "start": "0",
-            "end": "1073741823",
-            "length": 0
-        },
-        {
-            "start": "1073741823",
-            "end": "2147483646",
-            "length": 0
-        },
-        {
-            "start": "2147483646",
-            "end": "3221225469",
-            "length": 0
-        },
-        {
-            "start": "3221225469",
-            "end": "4294967292",
-            "length": 0
-        },
-        {
-            "start": "4294967292",
-            "end": "4294967295",
-            "length": 0
-        }
-    ]
-}
-```
+> [!DETAILS]- 完整响应示例（JSON，29 行）
+>
+> ```json
+> {
+>     "shards":[
+>         {
+>             "start": "0",
+>             "end": "1073741823",
+>             "length": 0
+>         },
+>         {
+>             "start": "1073741823",
+>             "end": "2147483646",
+>             "length": 0
+>         },
+>         {
+>             "start": "2147483646",
+>             "end": "3221225469",
+>             "length": 0
+>         },
+>         {
+>             "start": "3221225469",
+>             "end": "4294967292",
+>             "length": 0
+>         },
+>         {
+>             "start": "4294967292",
+>             "end": "4294967295",
+>             "length": 0
+>         }
+>     ]
+> }
+> ```
 
-##### 3.2.23.3 根据 Shard 信息批量获取边
+#### 3.2.23.3 根据 Shard 信息批量获取边
 
 通过指定的分片信息批量查询边（Shard 信息的获取参见 3.2.22.2）。
 
-###### Params
+##### Params
 
 - start：分片起始位置，必填项
 - end：分片结束位置，必填项
 - page：分页位置，选填项，默认为 null，不分页；当 page 为“”时表示分页的第一页，从 start 指示的位置开始
 - page_limit：分页获取边时，一页中边数目的上限，选填项，默认为 100000
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/edges/scan?start=0&end=3221225469
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
-```json
-{
-    "edges":[
-        {
-            "id":"S1:peter>2>>S2:lop",
-            "label":"created",
-            "type":"edge",
-            "inVLabel":"software",
-            "outVLabel":"person",
-            "inV":"2:lop",
-            "outV":"1:peter",
-            "properties":{
-                "weight":0.2,
-                "date":"20170324"
-            }
-        },
-        {
-            "id":"S1:josh>2>>S2:lop",
-            "label":"created",
-            "type":"edge",
-            "inVLabel":"software",
-            "outVLabel":"person",
-            "inV":"2:lop",
-            "outV":"1:josh",
-            "properties":{
-                "weight":0.4,
-                "date":"20091111"
-            }
-        },
-        {
-            "id":"S1:josh>2>>S2:ripple",
-            "label":"created",
-            "type":"edge",
-            "inVLabel":"software",
-            "outVLabel":"person",
-            "inV":"2:ripple",
-            "outV":"1:josh",
-            "properties":{
-                "weight":1,
-                "date":"20171210"
-            }
-        },
-        {
-            "id":"S1:marko>1>20130220>S1:josh",
-            "label":"knows",
-            "type":"edge",
-            "inVLabel":"person",
-            "outVLabel":"person",
-            "inV":"1:josh",
-            "outV":"1:marko",
-            "properties":{
-                "weight":1,
-                "date":"20130220"
-            }
-        },
-        {
-            "id":"S1:marko>1>20160110>S1:vadas",
-            "label":"knows",
-            "type":"edge",
-            "inVLabel":"person",
-            "outVLabel":"person",
-            "inV":"1:vadas",
-            "outV":"1:marko",
-            "properties":{
-                "weight":0.5,
-                "date":"20160110"
-            }
-        },
-        {
-            "id":"S1:marko>2>>S2:lop",
-            "label":"created",
-            "type":"edge",
-            "inVLabel":"software",
-            "outVLabel":"person",
-            "inV":"2:lop",
-            "outV":"1:marko",
-            "properties":{
-                "weight":0.4,
-                "date":"20171210"
-            }
-        }
-    ]
-}
-```
+> [!DETAILS]- 完整响应示例（JSON，82 行）
+>
+> ```json
+> {
+>     "edges":[
+>         {
+>             "id":"S1:peter>2>>S2:lop",
+>             "label":"created",
+>             "type":"edge",
+>             "inVLabel":"software",
+>             "outVLabel":"person",
+>             "inV":"2:lop",
+>             "outV":"1:peter",
+>             "properties":{
+>                 "weight":0.2,
+>                 "date":"20170324"
+>             }
+>         },
+>         {
+>             "id":"S1:josh>2>>S2:lop",
+>             "label":"created",
+>             "type":"edge",
+>             "inVLabel":"software",
+>             "outVLabel":"person",
+>             "inV":"2:lop",
+>             "outV":"1:josh",
+>             "properties":{
+>                 "weight":0.4,
+>                 "date":"20091111"
+>             }
+>         },
+>         {
+>             "id":"S1:josh>2>>S2:ripple",
+>             "label":"created",
+>             "type":"edge",
+>             "inVLabel":"software",
+>             "outVLabel":"person",
+>             "inV":"2:ripple",
+>             "outV":"1:josh",
+>             "properties":{
+>                 "weight":1,
+>                 "date":"20171210"
+>             }
+>         },
+>         {
+>             "id":"S1:marko>1>20130220>S1:josh",
+>             "label":"knows",
+>             "type":"edge",
+>             "inVLabel":"person",
+>             "outVLabel":"person",
+>             "inV":"1:josh",
+>             "outV":"1:marko",
+>             "properties":{
+>                 "weight":1,
+>                 "date":"20130220"
+>             }
+>         },
+>         {
+>             "id":"S1:marko>1>20160110>S1:vadas",
+>             "label":"knows",
+>             "type":"edge",
+>             "inVLabel":"person",
+>             "outVLabel":"person",
+>             "inV":"1:vadas",
+>             "outV":"1:marko",
+>             "properties":{
+>                 "weight":0.5,
+>                 "date":"20160110"
+>             }
+>         },
+>         {
+>             "id":"S1:marko>2>>S2:lop",
+>             "label":"created",
+>             "type":"edge",
+>             "inVLabel":"software",
+>             "outVLabel":"person",
+>             "inV":"2:lop",
+>             "outV":"1:marko",
+>             "properties":{
+>                 "weight":0.4,
+>                 "date":"20171210"
+>             }
+>         }
+>     ]
+> }
+> ```
 
-##### 3.2.23.4 适用场景
+#### 3.2.23.4 适用场景
 
 - 按 id 列表查询边，可用于批量查询边
 - 获取分片和按分片查询边，可以用来遍历全部边
 
-#### 3.2.24 Adamic-Adar
+### 3.2.24 Adamic-Adar
 
-##### 3.2.24.1 功能介绍
+#### 3.2.24.1 功能介绍
 
 计算两个顶点的 [Adamic-Adar](https://en.wikipedia.org/wiki/Adamic/Adar_index) 指标，即每个共同邻居的度取对数后倒数之和。
 
-###### Params
+##### Params
 
 - vertex：一个顶点 id，必填项
 - other：另一个顶点 id，必填项，不能与 `vertex` 相同
@@ -3066,21 +3100,21 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/edges/
 - max_degree：查询过程中，单个顶点遍历的最大邻接边数目，选填项，默认为 10000
 - limit：参与计算的共同邻居的最大数目，选填项，默认为 10000000
 
-##### 3.2.24.2 使用方法
+#### 3.2.24.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/adamicadar?vertex="1:marko"&other="1:josh"
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 度为 0 的共同邻居会被跳过，因此两个顶点没有共同邻居时结果为 0.0。
 
@@ -3090,17 +3124,17 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/adamicad
 }
 ```
 
-##### 3.2.24.3 适用场景
+#### 3.2.24.3 适用场景
 
 预测两个顶点之间是否可能出现连边，其中冷门的共同邻居比热门的共同邻居权重更高。
 
-#### 3.2.25 Resource Allocation
+### 3.2.25 Resource Allocation
 
-##### 3.2.25.1 功能介绍
+#### 3.2.25.1 功能介绍
 
 计算两个顶点的资源分配指标，即每个共同邻居的度的倒数之和。
 
-###### Params
+##### Params
 
 - vertex：一个顶点 id，必填项
 - other：另一个顶点 id，必填项，不能与 `vertex` 相同
@@ -3109,21 +3143,21 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/adamicad
 - max_degree：查询过程中，单个顶点遍历的最大邻接边数目，选填项，默认为 10000
 - limit：参与计算的共同邻居的最大数目，选填项，默认为 10000000
 
-##### 3.2.25.2 使用方法
+#### 3.2.25.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/resourceallocation?vertex="1:marko"&other="1:josh"
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -3131,17 +3165,17 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/resource
 }
 ```
 
-##### 3.2.25.3 适用场景
+#### 3.2.25.3 适用场景
 
 连边预测，相比 Adamic-Adar 对高度数的共同邻居惩罚更强。
 
-#### 3.2.26 Edge Existence
+### 3.2.26 Edge Existence
 
-##### 3.2.26.1 功能介绍
+#### 3.2.26.1 功能介绍
 
 查询起点和终点之间存在的边。
 
-###### Params
+##### Params
 
 - source：起始顶点 id，必填项
 - target：目标顶点 id，必填项
@@ -3149,21 +3183,21 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/resource
 - sort_values：排序键的取值，当 edge label 的 frequency 为 MULTIPLE 时用于从多条平行边中选定一条，选填项，默认为空字符串
 - limit：返回的边的最大数目，选填项，默认为 100
 
-##### 3.2.26.2 使用方法
+#### 3.2.26.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/edgeexist?source="1:marko"&target="2:lop"
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -3185,17 +3219,17 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/edgeexis
 }
 ```
 
-##### 3.2.26.3 适用场景
+#### 3.2.26.3 适用场景
 
 判断两个顶点之间是否直接相连，并在一次请求中拿到连接边的属性。
 
-#### 3.2.27 Count
+### 3.2.27 Count
 
-##### 3.2.27.1 功能介绍
+#### 3.2.27.1 功能介绍
 
 统计从起始顶点出发，经过若干步遍历后到达的目标数量。最后一步按匹配的边计数。即使设置 `dedup_size: -1`，两个中间顶点各沿一条匹配的边到达同一目标时，也会计入两次。
 
-###### Params
+##### Params
 
 - source：起始顶点 id，必填项
 - steps：非空的遍历步骤数组。每个步骤支持以下字段：
@@ -3207,15 +3241,15 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/edgeexis
 - contains_traversed：是否把中间各步到达的顶点也计入结果，选填项，默认为 false
 - dedup_size：最后一步之前用于去重的顶点数上限，默认为 1000000。设为 `0` 关闭去重，设为 `-1` 则去重且不限制数量。
 
-##### 3.2.27.2 使用方法
+#### 3.2.27.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/count
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -3243,13 +3277,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/count
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -3257,18 +3291,18 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/count
 }
 ```
 
-##### 3.2.27.3 适用场景
+#### 3.2.27.3 适用场景
 
 只关心多步邻居的规模时使用，避免序列化和传输大量顶点。
 
-#### 3.2.28 Same Neighbors Batch (POST)
+### 3.2.28 Same Neighbors Batch (POST)
 
-##### 3.2.28.1 功能介绍
+#### 3.2.28.1 功能介绍
 
 在单次批量 HTTP 请求中独立计算多组顶点对的共同邻居。
 与接收单组顶点的 GET `sameneighbors` 接口不同，`sameneighborsbatch` 接收一个顶点对列表，并独立计算每一对顶点的共同邻居。
 
-###### Params
+##### Params
 
 - vertex_list：顶点对列表，必填项。每个元素必须且仅包含两个非空的顶点 ID。数值型 ID 必须为 64 位整型范围内的整数（`-9223372036854775808` 至 `9223372036854775807`），也支持 String 和 UUID 格式。
 - direction：顶点向外发散的方向（`OUT`, `IN`, `BOTH`），选填项，默认是 `BOTH`。
@@ -3276,15 +3310,15 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/count
 - max_degree：遍历过程中单个顶点访问的最大邻接边数，选填项，默认为 `10000`，必须为正数或 `-1`（不限制）。
 - limit：每组顶点对返回的共同邻居最大数目，选填项，默认为 `10000000`，必须为不超过 `2147483647` 的正数或 `-1`。
 
-##### 3.2.28.2 使用方法
+#### 3.2.28.2 使用方法
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/sameneighborsbatch
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -3299,13 +3333,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/samenei
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 响应体包含与输入对顺序对应的二维数组 `same_neighbors`，以及包含遍历迭代计数和耗时的 `measure`：
 
@@ -3329,7 +3363,7 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/{graph}/traversers/samenei
 > 遍历开始前会对 `vertex_list` 中的所有顶点对执行校验。若存在非法或不支持的顶点 ID，请求将直接拒绝。
 > 无共同邻居的顶点对返回空数组 `[]`。`measure` 中的计数统计涵盖该批次的所有顶点对。
 
-##### 3.2.28.3 适用场景
+#### 3.2.28.3 适用场景
 
 批量查询多组候选顶点之间的共同好友、共同关注或关联实体（如社交推荐、协同过滤），避免发起大量连续串行的 HTTP 请求。
 

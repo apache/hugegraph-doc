@@ -37,6 +37,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"net/http"
 
 	hugegraph "github.com/apache/hugegraph-toolchain/hugegraph-client-go"
 )
@@ -59,6 +60,9 @@ func main() {
 		log.Fatal(err)
 	}
 	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		log.Fatalf("unexpected status: %d", response.StatusCode)
+	}
 
 	fmt.Println(response.Versions.Version)
 }
@@ -80,6 +84,7 @@ func main() {
 | `Password` | `string` | Server 密码，未启用认证时填空字符串 |
 | `Transport` | `http.RoundTripper` | 自定义 HTTP transport，为 nil 时使用 `http.DefaultTransport` |
 | `Logger` | `hgtransport.Logger` | 请求/响应日志，为 nil 时不记录日志 |
+{.fields meta="type"}
 
 `hgtransport` 包提供四种 logger：`TextLogger`（纯文本）、`ColorLogger`（终端彩色）、`CurlLogger`（可执行的 curl 命令）和 `JSONLogger`（JSON 行）。它们的字段相同：`Output`（`io.Writer`）、`EnableRequestBody` 和 `EnableResponseBody`。
 
@@ -116,6 +121,7 @@ client, err := hugegraph.NewCommonClient(hugegraph.Config{
 | `EdgeLabel` | `Create`、`GetAll`、`DeleteByName` |
 | `Vertex` | `Create`、`BatchCreate`、`UpdateProperties`（通过 `WithAction` 指定 `append` 或 `eliminate`） |
 | `Gremlin` | `Get` 和 `Post`。`Post` 默认 `language` 为 `gremlin-groovy`，根据 `GraphSpace` 和 `Graph` 自动填充 `graph`/`g` aliases，并在 `Data` 中返回解析后的结果；`Get` 只返回状态码，并把原始响应打印到 stdout。 |
+{.wide}
 
 每个操作都通过挂在操作本身上的 `With...` 函数式选项传参，例如 `client.Gremlin.Post.WithGremlin(...)` 或 `client.Propertykey.GetByName.WithName(...)`。
 
@@ -134,6 +140,9 @@ if err != nil {
 }
 defer resp.Body.Close()
 if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+	log.Fatalf("unexpected status: %d", resp.StatusCode)
+}
+if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 	log.Fatalf("HugeGraph returned HTTP %d", resp.StatusCode)
 }
 if resp.Data.Status.Code < 200 || resp.Data.Status.Code >= 300 {
@@ -142,6 +151,38 @@ if resp.Data.Status.Code < 200 || resp.Data.Status.Code >= 300 {
 fmt.Println(resp.Data.Result.Data)
 ```
 
-> `Vertex` 相关操作的入参是 `internal/model` 包中的 `model.Vertex[any]`。Go 不允许从其他 module 导入 `internal` 包，因此目前 `Vertex` API 只能在客户端 module 内部调用；其测试文件也已全部注释。
+### 外部包调用 Vertex API
 
-完整调用方式可参考各 API 目录中的测试，例如 [`version_test.go`](https://github.com/apache/hugegraph-toolchain/blob/master/hugegraph-client-go/api/v1/version_test.go)、[`gemlin_test.go`](https://github.com/apache/hugegraph-toolchain/blob/master/hugegraph-client-go/api/v1/gremlin/gemlin_test.go) 和 [`vertexlabel_test.go`](https://github.com/apache/hugegraph-toolchain/blob/master/hugegraph-client-go/api/v1/vertexlabel/vertexlabel_test.go)。
+`api/v1/vertex` 包已导出 `vertex.Data`、`vertex.Action` 类型别名以及 `vertex.ActionAppend` / `vertex.ActionEliminate` 常量，外部 Go module 可直接调用 `Vertex` API 而不必导入 `internal/model`：
+
+```go
+import (
+	"log"
+
+	"github.com/apache/hugegraph-toolchain/hugegraph-client-go/api/v1/vertex"
+)
+
+type Person struct {
+	Name string `json:"name,omitempty"`
+	Age  int    `json:"age,omitempty"`
+}
+
+update := client.Vertex.UpdateProperties
+resp, err := update(
+	update.WithID("1:tom"),
+	update.WithAction(vertex.ActionEliminate),
+	update.WithVertex(vertex.Data{
+		Label:      "person",
+		Properties: Person{Age: 10},
+	}),
+)
+if err != nil {
+	log.Fatal(err)
+}
+defer resp.Body.Close()
+if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+	log.Fatalf("unexpected status: %d", resp.StatusCode)
+}
+```
+
+完整调用方式可参考各 API 目录中的测试，例如 [`vertex_fake_test.go`](https://github.com/apache/hugegraph-toolchain/blob/master/hugegraph-client-go/api/v1/vertex/vertex_fake_test.go)、[`version_test.go`](https://github.com/apache/hugegraph-toolchain/blob/master/hugegraph-client-go/api/v1/version_test.go)、[`gemlin_test.go`](https://github.com/apache/hugegraph-toolchain/blob/master/hugegraph-client-go/api/v1/gremlin/gemlin_test.go) 和 [`vertexlabel_test.go`](https://github.com/apache/hugegraph-toolchain/blob/master/hugegraph-client-go/api/v1/vertexlabel/vertexlabel_test.go)。

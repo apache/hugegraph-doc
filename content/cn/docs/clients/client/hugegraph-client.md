@@ -7,18 +7,18 @@ aliases:
   - /docs/clients/hugegraph-client/
 ---
 
-### 1 HugeGraph-Client 概述 {#1-hugegraph-client}
+## 1 HugeGraph-Client 概述 {#1-hugegraph-client}
 
 [HugeGraph Java Client](https://github.com/apache/hugegraph-toolchain/tree/master/hugegraph-client) 将 Java API 转换为 HugeGraph Server 的 REST 请求，支持管理 Schema 和图数据、执行 Gremlin 及调用 Traverser API。本文涵盖 Java 项目的快速接入示例与全量核心 API 参考。
 
 其他语言可使用 [Go Client](/cn/docs/clients/client/hugegraph-client-go/) 或 [Python Client](/cn/docs/clients/client/hugegraph-client-python/)。
 
-### 2 环境要求
+## 2 环境要求
 
 - JDK 17，用于本文示例及从 Toolchain `master` 构建 Client `1.8.0`
 - Maven 3.6.3+
 
-### 3 使用流程
+## 3 使用流程
 
 按下面的顺序接入 HugeGraph-Client。
 
@@ -29,16 +29,16 @@ aliases:
 
 详细操作见下面的完整示例。
 
-### 4 完整示例 {#5-简单示例}
+## 4 完整示例 {#5-简单示例}
 
-#### 4.1 新建 Maven 工程
+### 4.1 新建 Maven 工程
 
 使用 Eclipse 或 IntelliJ IDEA 创建 Maven 工程。
 
 - [Eclipse 新建 Maven 工程](http://www.vogella.com/tutorials/EclipseMaven/article.html)
 - [Intellij Idea 创建 maven 工程](https://vaadin.com/docs/-/part/framework/getting-started/getting-started-idea.html)
 
-#### 4.2 添加 hugegraph-client 依赖
+### 4.2 添加 hugegraph-client 依赖
 
 在 `pom.xml` 中添加依赖。
 
@@ -77,7 +77,7 @@ mvn -Dmaven.repo.local="${candidate_dir:?Run the candidate SDK setup first}/m2" 
 两条版本检查都应显示 JDK 17。使用 master 分支 Client 的项目运行 Maven 命令时，也需添加 `-Dmaven.repo.local="$candidate_dir/m2"`。
 Client 与 Server 的版本不必相同；升级前核对所需 API 及兼容范围。
 
-#### 4.3 Example
+### 4.3 Example
 
 选择单条操作或批量操作示例，将完整代码保存为 Maven 工程中的 `src/main/java/SingleExample.java` 或
 `src/main/java/BatchExample.java`。复制按钮会包含已折叠的代码行。
@@ -85,7 +85,7 @@ Client 与 Server 的版本不必相同；升级前核对所需 API 及兼容范
 {{< tabs group="java-client-example" default="single" label="Java 客户端示例" >}}
 {{< tab label="SingleExample" value="single" >}}
 
-##### 4.3.1 SingleExample
+#### 4.3.1 SingleExample
 
 ```java {collapse=30}
 import java.io.IOException;
@@ -242,7 +242,7 @@ public class SingleExample {
 {{< /tab >}}
 {{< tab label="BatchExample" value="batch" >}}
 
-##### 4.3.2 BatchExample
+#### 4.3.2 BatchExample
 
 ```java {collapse=30}
 import java.util.ArrayList;
@@ -389,7 +389,7 @@ public class BatchExample {
 {{< /tab >}}
 {{< /tabs >}}
 
-#### 4.4 运行 Example
+### 4.4 运行 Example
 
 1. [启动 HugeGraph Server](/cn/docs/quickstart/hugegraph/hugegraph-server)，在图空间 `DEFAULT` 中准备名为 `hugegraph` 的测试图。
 1. 将 Maven 工程的 JDK 设为 17，把所选示例中 `HugeClient.builder(...)` 和 `configUser(...)` 的 Server 地址、图空间、图名和凭据改为实际配置。
@@ -406,7 +406,10 @@ public class BatchExample {
 本文以 Toolchain `master`（Client `1.8.0`）为准。请先按上方快速入门准备对应依赖；
 能力探测等新增接口不能直接用于旧版 Client。
 
-### 5 HugeClient 构造与操作入口
+> [!NOTE]
+> 处理 Gremlin 路径结果时，客户端的 `ResultSet` 已注册专用 `PathDeserializer.forGremlinResult()` 反序列化器，可直接把路径反序列化为 `org.apache.hugegraph.structure.graph.Path`。
+
+## 5 HugeClient 构造与操作入口
 
 HugeGraph-Client 是操作 graph 的总入口，用户必须先创建出 HugeGraph-Client 对象，与 HugeGraph-Server 建立连接（伪连接）后，才能获取到 schema、graph 以及 gremlin 的操作入口对象。
 
@@ -426,32 +429,33 @@ HugeClient hugeClient = HugeClient.builder("http://localhost:8080", "hugegraph")
 
 在`HugeGraph - Hubble`中通过`gremlin`来操作时，不需要使用`HugeClient`，可以忽略。
 
-#### 5.1 构造器选项 {#11-构造器选项}
+### 5.1 构造器选项 {#11-构造器选项}
 
 构造器支持下列选项。所有超时参数的单位都是秒，内部会转换为毫秒。
 
-| interface                                                    | description                                        | default            |
-|--------------------------------------------------------------|----------------------------------------------------|--------------------|
-| `configUrl(String url)`                                       | 服务端地址，通常已经通过 `builder(...)` 传入        | 必填               |
-| `configGraph(String graph)`                                   | 图名称，通常已经通过 `builder(...)` 传入            | 必填               |
-| `configGraphSpace(String graphSpace)`                         | GraphSpace 名称，传入 null 或空值时回退为 `DEFAULT` | `DEFAULT`          |
-| `configUser(String username, String password)`                | 服务端用户名和密码，传入 null 时按空字符串处理      | 空，不开启认证     |
-| `configToken(String token)`                                   | 使用 Token 代替用户名和密码                         | 空                 |
-| `configTimeout(int seconds)`                                  | 请求超时，建议使用正数秒值                     | 20                 |
-| `configConnectTimeout(Integer seconds)`                       | 连接超时，不设置时沿用 `configTimeout`              | 未设置             |
-| `configReadTimeout(Integer seconds)`                          | 读取超时，不设置时沿用 `configTimeout`              | 未设置             |
-| `configPool(int maxConns, int maxConnsPerRoute)`              | 连接池大小，任意一项传入 `0` 时恢复其默认值         | 4 x CPU 数，2 x CPU 数 |
-| `configIdleTime(int seconds)`                                 | 空闲连接保持时间，必须大于 0                        | 30                 |
-| `configSSL(String trustStoreFile, String trustStorePassword)` | HTTPS 连接使用的信任库                              | 空                 |
-| `configHttpBuilder(Consumer<OkHttpClient.Builder> consumer)`  | 回调，用于进一步定制底层的 OkHttp 客户端            | 无                 |
-| `graphRequired(boolean graphRequired)`                        | `build()` 是否拒绝空的 url 或图名称                 | true               |
+| interface | default | description |
+|---|---|---|
+| `configUrl(String url)` | 必填 | 服务端地址，通常已经通过 `builder(...)` 传入 |
+| `configGraph(String graph)` | 必填 | 图名称，通常已经通过 `builder(...)` 传入 |
+| `configGraphSpace(String graphSpace)` | `DEFAULT` | GraphSpace 名称，传入 null 或空值时回退为 `DEFAULT` |
+| `configUser(String username, String password)` | 空，不开启认证 | 服务端用户名和密码，传入 null 时按空字符串处理 |
+| `configToken(String token)` | 空 | 使用 Token 代替用户名和密码 |
+| `configTimeout(int seconds)` | 20 | 请求超时，建议使用正数秒值 |
+| `configConnectTimeout(Integer seconds)` | 未设置 | 连接超时，不设置时沿用 `configTimeout` |
+| `configReadTimeout(Integer seconds)` | 未设置 | 读取超时，不设置时沿用 `configTimeout` |
+| `configPool(int maxConns, int maxConnsPerRoute)` | 4 x CPU 数，2 x CPU 数 | 连接池大小，任意一项传入 `0` 时恢复其默认值 |
+| `configIdleTime(int seconds)` | 30 | 空闲连接保持时间，必须大于 0 |
+| `configSSL(String trustStoreFile, String trustStorePassword)` | 空 | HTTPS 连接使用的信任库 |
+| `configHttpBuilder(Consumer<OkHttpClient.Builder> consumer)` | 无 | 回调，用于进一步定制底层的 OkHttp 客户端 |
+| `graphRequired(boolean graphRequired)` | true | `build()` 是否拒绝空的 url 或图名称 |
+{.fields meta="default"}
 
 当前 master 的 `configTimeout(0)` 存在单位换算缺陷，会得到 20,000 秒而非默认的 20 秒。
 保持默认值时省略该调用，或显式使用 `configTimeout(20)`；不要用 `0` 恢复默认值。
 
 调用 `build()` 时，客户端会读取服务端的 API 版本，超出 `[0.38, 0.81)` 范围时报错。
 
-#### 5.2 操作入口 {#12-操作入口}
+### 5.2 操作入口 {#12-操作入口}
 
 除 schema、graph 和 gremlin 外，HugeClient 还提供下列入口。图级别的入口只有在指定了图名称时才可用；如果创建客户端时图名称为空，这些入口会返回 null，直到调用 `assignGraph(graphSpace, graph)` 为止。
 
@@ -474,9 +478,9 @@ HugeClient hugeClient = HugeClient.builder("http://localhost:8080", "hugegraph")
 
 客户端还会报告所连服务端支持的能力，调用方可以据此判断，而不必解析版本号：`supportsGraphSpace()`、`supportsCypher()`、`supportsGraphCreate()`、`supportsDefaultRole()` 和 `isServerAuthEnabled()`。
 
-### 6 元数据管理 (SchemaManager) {#2-元数据}
+## 6 元数据管理 (SchemaManager) {#2-元数据}
 
-#### 6.1 SchemaManager {#21-schemamanager}
+### 6.1 SchemaManager {#21-schemamanager}
 
 SchemaManager 用于管理 HugeGraph 中的四种元数据，分别是 PropertyKey（属性类型）、VertexLabel（顶点类型）、EdgeLabel（边类型）和 IndexLabel（索引标签）。在定义元数据信息之前必须先创建 SchemaManager 对象。
 
@@ -494,9 +498,9 @@ schema = graph.schema()
 
 下面分别介绍四种元数据的定义过程。
 
-#### 6.2 PropertyKey {#22-propertykey}
+### 6.2 PropertyKey {#22-propertykey}
 
-##### 6.2.1 接口及参数介绍 {#221-接口及参数介绍}
+#### 6.2.1 接口及参数介绍 {#221-接口及参数介绍}
 
 PropertyKey 用来规范顶点和边的属性的约束，暂不支持定义属性的属性。
 
@@ -562,7 +566,7 @@ PropertyKey 允许定义的约束信息包括：name、datatype、cardinality、
 |------------------------------------|------------------------------------------------|
 | userdata(String key, Object value) | The same key, the latter will cover the former |
 
-##### 6.2.2 创建 PropertyKey {#222-创建-propertykey}
+#### 6.2.2 创建 PropertyKey {#222-创建-propertykey}
 
 ```java
 schema.propertyKey("name").asText().valueSet().ifNotExist().create()
@@ -578,13 +582,13 @@ graph.schema().propertyKey("name").asText().valueSet().ifNotExist().create()
 
 - ifNotExist()：为 create 添加判断机制，若当前 PropertyKey 已经存在则不再创建，否则创建该属性。若不添加判断，在 properkey 已存在的情况下会抛出异常信息，下同，不再赘述。
 
-##### 6.2.3 删除 PropertyKey {#223-删除-propertykey}
+#### 6.2.3 删除 PropertyKey {#223-删除-propertykey}
 
 ```java
 schema.propertyKey("name").remove()
 ```
 
-##### 6.2.4 查询 PropertyKey {#224-查询-propertykey}
+#### 6.2.4 查询 PropertyKey {#224-查询-propertykey}
 
 ```java
 // 获取 PropertyKey 对象
@@ -597,9 +601,9 @@ schema.getPropertyKey("name").name()
 schema.getPropertyKey("name").userdata()
 ```
 
-#### 6.3 VertexLabel {#23-vertexlabel}
+### 6.3 VertexLabel {#23-vertexlabel}
 
-##### 6.3.1 接口及参数介绍 {#231-接口及参数介绍}
+#### 6.3.1 接口及参数介绍 {#231-接口及参数介绍}
 
 VertexLabel 用来定义顶点类型，描述顶点的约束信息：
 
@@ -671,7 +675,7 @@ VertexLabel 允许定义的约束信息包括：name、idStrategy、properties�
 |------------------------------------|------------------------------------------------|
 | userdata(String key, Object value) | The same key, the latter will cover the former |
 
-##### 6.3.2 创建 VertexLabel {#232-创建-vertexlabel}
+#### 6.3.2 创建 VertexLabel {#232-创建-vertexlabel}
 
 ```java
 // 使用 Automatic 的 Id 策略
@@ -690,7 +694,7 @@ schema.vertexLabel("person").properties("name", "age").primaryKeys("name").ifNot
 schema.vertexLabel("person").usePrimaryKeyId().properties("name", "age").primaryKeys("name").ifNotExist().create();
 ```
 
-##### 6.3.3 追加 VertexLabel {#233-追加-vertexlabel}
+#### 6.3.3 追加 VertexLabel {#233-追加-vertexlabel}
 
 VertexLabel 是可以追加约束的，不过仅限 properties 和 nullableKeys，而且追加的属性也必须添加到 nullableKeys 集合中。
 
@@ -698,13 +702,13 @@ VertexLabel 是可以追加约束的，不过仅限 properties 和 nullableKeys�
 schema.vertexLabel("person").properties("price").nullableKeys("price").append();
 ```
 
-##### 6.3.4 删除 VertexLabel {#234-删除-vertexlabel}
+#### 6.3.4 删除 VertexLabel {#234-删除-vertexlabel}
 
 ```java
 schema.vertexLabel("person").remove();
 ```
 
-##### 6.3.5 查询 VertexLabel {#235-查询-vertexlabel}
+#### 6.3.5 查询 VertexLabel {#235-查询-vertexlabel}
 
 ```java
 // 获取 VertexLabel 对象
@@ -721,9 +725,9 @@ schema.getVertexLabel("person").ttl()
 schema.getVertexLabel("person").ttlStartTime()
 ```
 
-#### 6.4 EdgeLabel {#24-edgelabel}
+### 6.4 EdgeLabel {#24-edgelabel}
 
-##### 6.4.1 接口及参数介绍 {#241-接口及参数介绍}
+#### 6.4.1 接口及参数介绍 {#241-接口及参数介绍}
 
 EdgeLabel 用来定义边类型，描述边的约束信息。
 
@@ -786,26 +790,26 @@ EdgeLabel 允许定义的约束信息包括：name、sourceLabel、targetLabel�
 |------------------------------------|------------------------------------------------|
 | userdata(String key, Object value) | The same key, the latter will cover the former |
 
-##### 6.4.2 创建 EdgeLabel {#242-创建-edgelabel}
+#### 6.4.2 创建 EdgeLabel {#242-创建-edgelabel}
 
 ```java
 schema.edgeLabel("knows").link("person", "person").properties("date").ifNotExist().create();
 schema.edgeLabel("created").multiTimes().link("person", "software").properties("date").sortKeys("date").ifNotExist().create();
 ```
 
-##### 6.4.3 追加 EdgeLabel {#243-追加-edgelabel}
+#### 6.4.3 追加 EdgeLabel {#243-追加-edgelabel}
 
 ```java
 schema.edgeLabel("knows").properties("price").nullableKeys("price").append();
 ```
 
-##### 6.4.4 删除 EdgeLabel {#244-删除-edgelabel}
+#### 6.4.4 删除 EdgeLabel {#244-删除-edgelabel}
 
 ```java
 schema.edgeLabel("knows").remove();
 ```
 
-##### 6.4.5 查询 EdgeLabel {#245-查询-edgelabel}
+#### 6.4.5 查询 EdgeLabel {#245-查询-edgelabel}
 
 ```java
 // 获取 EdgeLabel 对象
@@ -827,9 +831,9 @@ schema.getEdgeLabel("knows").edgeLabelType()
 schema.getEdgeLabel("knows").links()
 ```
 
-#### 6.5 IndexLabel {#25-indexlabel}
+### 6.5 IndexLabel {#25-indexlabel}
 
-##### 6.5.1 接口及参数介绍 {#251-接口及参数介绍}
+#### 6.5.1 接口及参数介绍 {#251-接口及参数介绍}
 
 IndexLabel 用来定义索引类型，描述索引的约束信息，主要是为了方便查询。
 
@@ -891,7 +895,7 @@ IndexLabel 允许定义的约束信息包括：name、baseType、baseValue、ind
 | shard()     | Shard     | support prefix + range(numeric or date type) search |
 | unique()    | Unique    | support unique props value, not support search      |
 
-##### 6.5.2 创建 IndexLabel {#252-创建-indexlabel}
+#### 6.5.2 创建 IndexLabel {#252-创建-indexlabel}
 
 以下示例假定已创建带 `name`、`age` 的 `person` 顶点类型，以及带 `date` 的 `created` 边类型。
 先补充索引所需属性；`id` 是业务属性，与顶点的内部 ID 不同。
@@ -910,13 +914,13 @@ schema.indexLabel("personByCityAndAge").onV("person").by("city", "age").shard().
 schema.indexLabel("personById").onV("person").by("id").unique().ifNotExist().create();
 ```
 
-##### 6.5.3 删除 IndexLabel {#253-删除-indexlabel}
+#### 6.5.3 删除 IndexLabel {#253-删除-indexlabel}
 
 ```java
 schema.indexLabel("personByAge").remove()
 ```
 
-##### 6.5.4 查询 IndexLabel {#254-查询-indexlabel}
+#### 6.5.4 查询 IndexLabel {#254-查询-indexlabel}
 
 ```java
 // 获取 IndexLabel 对象
@@ -930,9 +934,9 @@ schema.getIndexLabel("personByAge").indexType()
 schema.getIndexLabel("personByAge").name()
 ```
 
-### 7 图数据操作 (GraphManager) {#3-图数据}
+## 7 图数据操作 (GraphManager) {#3-图数据}
 
-#### 7.1 Vertex {#31-vertex}
+### 7.1 Vertex {#31-vertex}
 
 顶点是构成图的最基本元素，一个图中可以有非常多的顶点。下面给出一个添加顶点的例子：
 
@@ -951,7 +955,7 @@ Vertex lop = graph.addVertex(T.LABEL, "software", "name", "lop", "lang", "java",
 - 剩下的参数就是顶点其他属性的设置，但并非必须。
 - 调用`addVertex`方法后，顶点会立刻被插入到后端存储系统中。
 
-#### 7.2 Edge {#32-edge}
+### 7.2 Edge {#32-edge}
 
 有了点，还需要边才能构成完整的图。下面给出一个添加边的例子：
 
@@ -966,12 +970,12 @@ Edge knows1 = marko.addEdge("knows", vadas, "city", "Beijing");
 
 **注意：当 frequency 为 multiple 时必须要设置 sortKeys 对应属性类型的值。**
 
-### 8 图空间管理 (GraphSpace) {#4-图管理}
+## 8 图空间管理 (GraphSpace) {#4-图管理}
 Client 支持管理一个物理部署中的多个 GraphSpace，每个 GraphSpace 可以包含多个图。不指定 GraphSpace 时使用 `DEFAULT`。
 
 GraphSpace 需要服务端 core 版本不低于 1.7.0。连接更早的服务端时，客户端会退回到 legacy 模式，此时 `hugeClient.supportsGraphSpace()` 返回 false。
 
-#### 8.1 创建GraphSpace {#41-创建graphspace}
+### 8.1 创建GraphSpace {#41-创建graphspace}
 
 ```java
 GraphSpaceManager spaceManager = hugeClient.graphSpace();
@@ -986,7 +990,7 @@ graphSpace.setMaxRoleNumber(100);  // 最大角色数量
 // 创建 GraphSpace
 spaceManager.createGraphSpace(graphSpace);
 ```
-#### 8.2 GraphSpace 接口汇总 {#42-graphspace-接口汇总}
+### 8.2 GraphSpace 接口汇总 {#42-graphspace-接口汇总}
 
 | 类别 | 接口 | 描述 |
 |------|------|------|

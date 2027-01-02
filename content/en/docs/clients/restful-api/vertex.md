@@ -7,6 +7,10 @@ description: "Vertex REST API: Create, query, update, and delete vertex data in 
 
 ## 2.1 Vertex {#vertex-api}
 
+> [!NOTE]
+> **Authorization:** When authentication is enabled, queries require `vertex_read`. Creating a vertex or using `PUT` to update or remove its properties
+> requires `vertex_write`. Using `DELETE` to delete the entire vertex requires `vertex_delete`.
+
 In vertex types, the `Id` strategy determines the type of the vertex `Id`, with the corresponding relationships as follows:
 
 | Id_Strategy      | id type |
@@ -374,7 +378,7 @@ PUT http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/vertices/"1
 - keep_start_p: Default is false. When set to true, the range matching input expression will not be automatically escaped. For example, `properties={"age":"P.gt(18)"}` will be interpreted as an exact match, i.e., the age property is equal to the string "P.gt(18)"
 - offset: Offset, default is 0
 - limit: Maximum number of results, default is 100
-- page: Page number
+- page: Pagination token returned by the server (not a numeric page number).
 
 All of the above parameters are optional. `page` can not be combined with a non-zero `offset`, everything else can be combined in any way.
 
@@ -504,7 +508,7 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/vertices?pa
 }
 ```
 
-The returned `body` contains information about the page number of the next `page`, `"page": "CIYxOnBldGVyAAAAAAAAAAM"`. When querying the next page, assign this value to the `page` parameter.
+The response body contains a pagination token for the next page, `"page": "CIYxOnBldGVyAAAAAAAAAAM="`. Pass this value as the `page` parameter to query the next page.
 
 **Paginate and retrieve all vertices, including the next page (passing the `page` value returned from the previous page), limited to 3 items.**
 

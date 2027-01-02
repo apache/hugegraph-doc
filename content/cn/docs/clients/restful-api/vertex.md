@@ -7,6 +7,9 @@ description: "Vertex（顶点）REST 接口:创建、查询、更新和删除图
 
 ## 2.1 Vertex {#vertex-api}
 
+> [!NOTE]
+> **鉴权要求**：启用鉴权时，查询需要 `vertex_read`，写入/更新（含 `PUT` 追加或移除属性）需要 `vertex_write`，删除整个顶点（`DELETE`）需要 `vertex_delete`。
+
 顶点类型中的 `Id` 策略决定了顶点的 `Id` 类型，其对应的 `id` 类型如下：
 
 | Id_Strategy      | id type |
@@ -417,7 +420,7 @@ PUT http://127.0.0.1:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/vertices/"1
 - keep_start_p: 默认为 false，设置为 true 时不会自动转义范围匹配表达式，例如 `properties={"age":"P.gt(18)"}` 会被当作精确匹配，即 age 属性等于字符串 "P.gt(18)"
 - offset: 偏移量，默认为 0
 - limit: 查询结果的最大数目，默认为 100
-- page: 分页的页号
+- page: 服务端返回的分页令牌（不是数字页码）
 
 以上参数都是可选的，page 不能与非 0 的 offset 同时使用，其余参数之间可以任意组合。
 
@@ -547,7 +550,7 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph/vertices?pa
 }
 ```
 
-返回的 `body` 里面是带有下一页的页号信息的，`"page": "CIYxOnBldGVyAAAAAAAAAAM="`，在查询下一页的时候将该值赋给 `page` 参数。
+返回的 `body` 里面是带有下一页的分页令牌，`"page": "CIYxOnBldGVyAAAAAAAAAAM="`，在查询下一页的时候将该值赋给 `page` 参数。
 
 **分页查询所有顶点，获取下一页（page 带上上一页返回的 page 值），限定 3 条**
 

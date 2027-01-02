@@ -5,15 +5,15 @@ weight: 10
 description: "Rank REST API: Execute graph node ranking algorithms such as PageRank and Personalized PageRank for centrality analysis."
 ---
 
-### 4.1 Rank API overview
+## 4.1 Rank API overview
 
 Not only the Graph iteration （traverser) method, HugeGraph-Server also provide `Rank API` for recommendation purpose.
 You can use it to recommend some vertexes much closer to a vertex.
 
 
-### 4.2 Details of Rank API
+## 4.2 Details of Rank API
 
-#### 4.2.1 Personal Rank API
+### 4.2.1 Personal Rank API
 
 A typical scenario for `Personal Rank` algorithm is in recommendation application. According to the out edges of a vertex, 
 recommend some other vertices that having the same or similar edges.
@@ -28,7 +28,7 @@ For Example:
 4. Now, we recompute Tom's personal rank value, we will get a sorted TopN book pal or book recommend-list. (Choose OTHER_LABEL,for Only Book purpose)
 
 
-##### 4.2.1.0 Data Preparation
+#### 4.2.1.0 Data Preparation
 
 The case above is simple. Here we also provide a public test dataset [MovieLens](https://grouplens.org/datasets/movielens/) for use case.
 You should download the dataset. The load it into HugeGraph with HugeGraph-Loader. To make it simple, we ignore all properties data of user and move. only field id is enough. we also ignore the value of edge rating. 
@@ -122,7 +122,7 @@ schema.edgeLabel("rating")
 
 >Note: modify the `input.path` to your local path.
 
-##### 4.2.1.1 Function Introduction
+#### 4.2.1.1 Function Introduction
 
 suitable for bipartite graph, will return all vertex or a list of its correlation which related to all source vertex.
 
@@ -138,9 +138,9 @@ A random walk based PersonalRank algorithm should be likes this:
    1. Then choose the neighbors of current vertex randomly with uniform distribution, and reset the weights with uniform distribution.
    2. Compensate the source vertex's weight with (1 - alpha)
    3. Repeat step 2;
-3. Convergence after reaching a certain number of steps or precision, then we got a recommend-list.
+3. After `max_depth` iterations, return the recommendation list.
 
-###### Params
+##### Params
 
 **Required**:
 - source: the id of source vertex
@@ -155,18 +155,18 @@ A random walk based PersonalRank algorithm should be likes this:
     - OTHER_LABEL：Only keep vertex which has different type as source vertex (the another part in bipartite graph)
     - BOTH_LABEL：Keep both type vertex
 - limit: max return vertex number,default `100`
-- max_diff: accuracy for convergence, default `0.0001` (*will implement soon*)  
+- max_diff: Accepted with a default of `0.0001`, but the current implementation does not use it in the calculation; it does not trigger early convergence.
 - sorted： whether sort the result by rank or not, true for descending sort, false for none, default `true`
 
-##### 4.2.1.2 Usage
+#### 4.2.1.2 Usage
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/personalrank
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -180,13 +180,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/perso
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
 ```json
 {
@@ -203,16 +203,16 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/perso
 }
 ```
 
-##### 4.2.1.3 Suitable Scenario
+#### 4.2.1.3 Suitable Scenario
 
 In a bipartite graph build by two different type of vertex, recommend other most related vertex to one vertex. for example:
 - Reading recommendation: find out the **books** should be recommended to someone first, It is also possible to recommend **book pal**  with the highest common preferences at the same time (just like: WeChat "your friend also read xx " function)
 - Social recommendation: find out other **Poster** who interested in same topics, or other **News/Messages** you may be interested with (Such as : "Hot News" function in Weibo)
 - Commodity recommendation: according to someone's shopping habit,find out a **commodity list** should recommend first, some online **salesman** may also be good (Such as : "You May Like" function in TaoBao)
 
-#### 4.2.2 Neighbor Rank API
+### 4.2.2 Neighbor Rank API
 
-##### 4.2.2.0 Data Preparation
+#### 4.2.2.0 Data Preparation
 
 ```java
 public class Loader {
@@ -296,13 +296,13 @@ public class Loader {
 }
 ```
 
-##### 4.2.2.1 Function Introduction
+#### 4.2.2.1 Function Introduction
 
 In a general graph structure,find the first N vertices of each layer with the highest correlation with a given starting point and their relevance.
 
 In graph words:  to go out from the starting point, get the probability of going to each vertex of each layer.
 
-###### Params
+##### Params
 
 - source: id of source vertex，required
 - alpha：the probability of going out for one vertex in each iteration，similar to the alpha of PageRank,required, value range is (0, 1] 
@@ -315,15 +315,15 @@ In graph words:  to go out from the starting point, get the probability of going
 	- top： retains only the top N results with the highest weight in each layer of the results, default 10, max 1000 
 - capacity: the maximum number of vertexes visited during the traversal, optional, default 10000000
 
-##### 4.2.2.2 Usage
+#### 4.2.2.2 Usage
 
-###### Method & Url
+##### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/neighborrank
 ```
 
-###### Request Body
+##### Request Body
 
 ```json
 {
@@ -360,43 +360,45 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/traversers/neigh
 }
 ```
 
-###### Response Status
+##### Response Status
 
 ```json
 200
 ```
 
-###### Response Body
+##### Response Body
 
-```json
-{
-    "ranks": [
-        {
-            "O": 1
-        },
-        {
-            "B": 0.4305,
-            "A": 0.3,
-            "C": 0.3
-        },
-        {
-            "G": 0.17550000000000002,
-            "H": 0.17550000000000002,
-            "I": 0.135,
-            "J": 0.135,
-            "E": 0.09000000000000001,
-            "F": 0.09000000000000001
-        },
-        {
-            "M": 0.15795,
-            "K": 0.08100000000000002,
-            "L": 0.04050000000000001
-        }
-    ]
-}
-```
+> [!DETAILS]- Full response example (JSON, 25 lines)
+>
+> ```json
+> {
+>     "ranks": [
+>         {
+>             "O": 1
+>         },
+>         {
+>             "B": 0.4305,
+>             "A": 0.3,
+>             "C": 0.3
+>         },
+>         {
+>             "G": 0.17550000000000002,
+>             "H": 0.17550000000000002,
+>             "I": 0.135,
+>             "J": 0.135,
+>             "E": 0.09000000000000001,
+>             "F": 0.09000000000000001
+>         },
+>         {
+>             "M": 0.15795,
+>             "K": 0.08100000000000002,
+>             "L": 0.04050000000000001
+>         }
+>     ]
+> }
+> ```
 
-##### 4.2.2.3 Suitable Scenario
+#### 4.2.2.3 Suitable Scenario
 
 Find the vertices in different layers for a given start point that should be most recommended
 

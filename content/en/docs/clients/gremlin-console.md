@@ -13,8 +13,9 @@ For traversal syntax and examples, see the [Gremlin Query Language](/docs/langua
 
 > [!NOTE]
 > Gremlin-Console is designed for interactive exploration, rapid testing, and debugging. It is not recommended for high-concurrency production environments; use the language-specific client (such as HugeGraph-Client) instead.
+> The current Server master baseline is **TinkerPop/Console 3.8.1**, **Groovy 4.0.25**, and **Java 17**.
 
-### 1 Stand-alone offline mode
+## 1 Stand-alone offline mode
 
 Since the lib directory already contains the HugeCore jar package, and HugeGraph-Server has been registered in the Console as a plug-in, the users can write a groovy script directly to call the code of HugeGraph-Core, and then hand it over to the parsing engine in Gremlin-Console for execution. As a result, the users can operate the graph **without** starting the Server.
 
@@ -70,7 +71,7 @@ gremlin>
 
 For more Gremlin statements, please refer to [Tinkerpop Official Website](http://tinkerpop.apache.org/docs/current/reference/)
 
-### 2 Client/Server mode
+## 2 Client/Server mode
 
 Gremlin Console connects to HugeGraph Server through WebSocket. Use the Console and `conf/remote.yaml` bundled with the same Server version.
 Keep the serializer settings from that file; change only the address and, if authentication is enabled, credentials.

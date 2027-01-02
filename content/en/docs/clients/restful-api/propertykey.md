@@ -5,32 +5,34 @@ weight: 2
 description: "PropertyKey REST API: Define data types and cardinality constraints for all properties in the graph, serving as fundamental schema elements."
 ---
 
-### 1.2 PropertyKey
+## 1.2 PropertyKey
 
-Params Description:
+> [!NOTE]
+> **Authorization:** When authentication is enabled, create/update requires `property_key_write`, reads require `space_member` or
+> `property_key_read`, and deletion requires `property_key_delete`.
 
-- name: The name of the property type, required.
-- data_type: The data type of the property type, including: bool, byte, int, long, float,
-  double, text, blob, date, uuid. The default data type is `text` (Represent a `string`
-  type). For numeric literal coercion rules in Gremlin-Groovy predicates, see
-  [Numeric Literal Coercion in Gremlin-Groovy Predicates](/docs/language/hugegraph-gremlin/#numeric-literal-coercion-in-gremlin-groovy-predicates).
-- cardinality: The cardinality of the property type, including: single, list, set. The default cardinality is `single`.
+| Field | Description |
+|---|---|
+| `name` | Property type name, required. |
+| `data_type` | Data type: `bool`, `byte`, `int`, `long`, `float`, `double`, `text`, `date`, `uuid`, or `blob`; defaults to `text` (string). See [numeric literal coercion in Gremlin-Groovy predicates](/docs/language/hugegraph-gremlin/#numeric-literal-coercion-in-gremlin-groovy-predicates). |
+| `cardinality` | Cardinality: `single`, `list`, or `set`; defaults to `single`. |
+| `id` | Property type ID; accepted only in `RESTORING` mode. |
+| `aggregate_type` | Aggregation type, such as `NONE`. |
+| `write_type` | Write type, such as `OLTP`. |
+| `check_exist` | Whether to check for an existing property key with the same name during creation. |
+| `properties` | Properties of the property; empty for property keys. |
+| `user_data` | General property type metadata, such as reserved `min` and `max` fields; currently not validated. |
+{.fields}
 
-Request Body Field Description:
+### 1.2.1 Create a PropertyKey
 
-- id: The ID value of the property type.
-- properties: The properties of the property type. For properties, this field is empty.
-- user_data: Setting the common information of the property type, such as setting the value range of the age property from 0 to 100. Currently, no validation is performed on this field, and it is only a reserved entry for future expansion.
-
-#### 1.2.1 Create a PropertyKey
-
-##### Method & Url
+#### Method & Url
 
 ```text
 POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertykeys
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -40,13 +42,13 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyk
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 202
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -67,19 +69,20 @@ POST http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyk
 }
 ```
 
-#### 1.2.2 Add or Remove userdata for an existing PropertyKey
+### 1.2.2 Add or Remove userdata for an existing PropertyKey
 
-##### Params
+#### Params
 
-- action: Indicates whether the current action is to add or remove userdata. Possible values are `append` (add) and `eliminate` (remove).
+- `action`: `append` adds userdata, `eliminate` removes it, and `clear` asynchronously deletes the OLAP property data table and corresponding index data.
+  It returns `property_key` and `task_id`.
 
-##### Method & Url
+#### Method & Url
 
 ```text
 PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertykeys/age?action=append
 ```
 
-##### Request Body
+#### Request Body
 
 ```json
 {
@@ -91,13 +94,13 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyke
 }
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 202
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -120,88 +123,91 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyke
 }
 ```
 
-#### 1.2.3 Get all PropertyKeys
+### 1.2.3 Get all PropertyKeys
 
-##### Method & Url
+Use the `names` query parameter to filter by a list of names.
+
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertykeys
 ```
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
-```json
-{
-    "propertykeys": [
-        {
-            "id": 3,
-            "name": "city",
-            "data_type": "TEXT",
-            "cardinality": "SINGLE",
-            "properties": [],
-            "user_data": {}
-        },
-        {
-            "id": 2,
-            "name": "age",
-            "data_type": "INT",
-            "cardinality": "SINGLE",
-            "properties": [],
-            "user_data": {}
-        },
-        {
-            "id": 5,
-            "name": "lang",
-            "data_type": "TEXT",
-            "cardinality": "SINGLE",
-            "properties": [],
-            "user_data": {}
-        },
-        {
-            "id": 4,
-            "name": "weight",
-            "data_type": "DOUBLE",
-            "cardinality": "SINGLE",
-            "properties": [],
-            "user_data": {}
-        },
-        {
-            "id": 6,
-            "name": "date",
-            "data_type": "TEXT",
-            "cardinality": "SINGLE",
-            "properties": [],
-            "user_data": {}
-        },
-        {
-            "id": 1,
-            "name": "name",
-            "data_type": "TEXT",
-            "cardinality": "SINGLE",
-            "properties": [],
-            "user_data": {}
-        },
-        {
-            "id": 7,
-            "name": "price",
-            "data_type": "INT",
-            "cardinality": "SINGLE",
-            "properties": [],
-            "user_data": {}
-        }
-    ]
-}
-```
+> [!DETAILS]- Full response body example
+> ```json
+> {
+>     "propertykeys": [
+>         {
+>             "id": 3,
+>             "name": "city",
+>             "data_type": "TEXT",
+>             "cardinality": "SINGLE",
+>             "properties": [],
+>             "user_data": {}
+>         },
+>         {
+>             "id": 2,
+>             "name": "age",
+>             "data_type": "INT",
+>             "cardinality": "SINGLE",
+>             "properties": [],
+>             "user_data": {}
+>         },
+>         {
+>             "id": 5,
+>             "name": "lang",
+>             "data_type": "TEXT",
+>             "cardinality": "SINGLE",
+>             "properties": [],
+>             "user_data": {}
+>         },
+>         {
+>             "id": 4,
+>             "name": "weight",
+>             "data_type": "DOUBLE",
+>             "cardinality": "SINGLE",
+>             "properties": [],
+>             "user_data": {}
+>         },
+>         {
+>             "id": 6,
+>             "name": "date",
+>             "data_type": "TEXT",
+>             "cardinality": "SINGLE",
+>             "properties": [],
+>             "user_data": {}
+>         },
+>         {
+>             "id": 1,
+>             "name": "name",
+>             "data_type": "TEXT",
+>             "cardinality": "SINGLE",
+>             "properties": [],
+>             "user_data": {}
+>         },
+>         {
+>             "id": 7,
+>             "name": "price",
+>             "data_type": "INT",
+>             "cardinality": "SINGLE",
+>             "properties": [],
+>             "user_data": {}
+>         }
+>     ]
+> }
+> ```
 
-#### 1.2.4 Get PropertyKey according to name
+### 1.2.4 Get PropertyKey according to name
 
-##### Method & Url
+#### Method & Url
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertykeys/age
@@ -209,13 +215,13 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertyke
 
 Where `age` is the name of the PropertyKey to be retrieved.
 
-##### Response Status
+#### Response Status
 
 ```json
 200
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {
@@ -235,9 +241,9 @@ Where `age` is the name of the PropertyKey to be retrieved.
 }
 ```
 
-#### 1.2.5 Delete PropertyKey according to name
+### 1.2.5 Delete PropertyKey according to name
 
-##### Method & Url
+#### Method & Url
 
 ```text
 DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propertykeys/age
@@ -245,13 +251,13 @@ DELETE http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/schema/propert
 
 Where `age` is the name of the PropertyKey to be deleted.
 
-##### Response Status
+#### Response Status
 
 ```json
 202
 ```
 
-##### Response Body
+#### Response Body
 
 ```json
 {

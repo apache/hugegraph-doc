@@ -80,7 +80,9 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph
 }
 ```
 
-#### 6.1.3 Clear all data of a graph, include: schema, vertex, edge and index
+<span id="613-clear-all-data-of-a-graph-include-schema-vertex-edge-and-index"></span>
+
+#### 6.1.3 Clear all data of a graph, include: schema, vertex, edge and index {#clear-graph}
 
 ##### Params
 
@@ -816,8 +818,9 @@ Starting with HugeGraph 1.8.0, the Server provides the protocol 1 endpoints for 
 (requires a Server whose `GET .../mode/owners` returns `protocol: 1` and a matching Loader; current `master` does not include it yet);
 Loader integration requires a matching 1.8.0 or newer client.
 Released packages, earlier 1.8 builds, and current `master` builds lack this protocol. Support for the `LOADING` enum alone does not imply support for it.
-With authentication enabled, both endpoints use the mode setter's permissions: graph-space management (`space`) or graph ownership, with STATUS write
-authorization. Server binds the handle to the authenticated principal; a token grants no permission. Keep the same identity for acquire, release and retries.
+With authentication enabled, the `GET` capability query and ordinary `PUT` acquire, renew, and release operations require graph-space management
+(`space`) or graph ownership, plus STATUS write authorization. Forced `recover` also requires the global administrator role (`admin`).
+Server binds the handle to the authenticated principal; a token grants no permission. Keep the same identity for acquire, release and retries.
 
 ```text
 GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/mode/owners

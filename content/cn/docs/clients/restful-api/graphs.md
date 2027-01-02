@@ -80,7 +80,9 @@ GET http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph
 }
 ```
 
-#### 6.1.3 清空某个图的全部数据，包括 schema、vertex、edge 和 index 等
+<span id="613-清空某个图的全部数据包括-schemavertexedge-和-index-等"></span>
+
+#### 6.1.3 清空某个图的全部数据，包括 schema、vertex、edge 和 index 等 {#clear-graph}
 
 ##### Params
 
@@ -800,7 +802,7 @@ PUT http://localhost:8080/graphspaces/DEFAULT/graphs/hugegraph/graph_read_mode
 
 自 HugeGraph 1.8.0 起提供 owner 协议 1 接口（需配合返回 `protocol: 1` 的新版 Server 与对应 Loader；当前 `master` 分支暂未包含该协议）；
 Loader 需使用配套的 1.8.0 及以上版本客户端。旧版本发行包、早期 1.8 构建以及当前 `master` 分支均不包含该协议；仅支持 `LOADING` 枚举不能说明支持这些接口。
-启用鉴权时，两个接口沿用模式设置接口的权限要求，即图空间管理权限（`space`）或该图所有者权限，并校验 STATUS 写权限。
+启用鉴权时，`GET` 能力查询与普通 `PUT` owner 申请/续期/释放沿用模式设置接口的权限要求（图空间管理权限 `space` 或该图所有者权限，并校验 STATUS 写权限）；强制恢复（`recover`）额外要求**全局管理员**权限。
 Server 将句柄绑定到实际鉴权用户；token 本身不赋予权限。申请、释放和重试必须保持相同身份。
 
 ```text

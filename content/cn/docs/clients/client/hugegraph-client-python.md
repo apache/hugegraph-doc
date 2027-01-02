@@ -98,7 +98,7 @@ client.close()
 | `graphspace` | `str` 或 `None` | `None` | GraphSpace 名称。为 `None` 时通过版本探测自动决定路由。 |
 | `timeout` | `float`、`tuple[float, float]` 或 `None` | `None` | `(connect, read)` 超时秒数，或统一指定单个浮点数。默认值为 `(0.5, 15.0)`。 |
 | `token` | `str` 或 `None` | `None` | 显式指定 Bearer Token；提供时优先覆盖 Basic Auth 认证。 |
-{.wide}
+{.fields meta="type default"}
 
 对于幂等请求，在收到 500、502、504 错误响应时最多重试 3 次（退避系数为 0.1）。异步任务轮询等待期间会自动管理截止时间预算，不额外触发重定向或 HTTP 重试。
 
@@ -421,7 +421,7 @@ print(rest.vertex.list(label="person", offset=0, limit=20))
 print(rest.task.list(status="success", page="", limit=20))
 ```
 
-下表列出与服务端完全对齐的 194 个底层 REST 端点：
+下表列出 `server_contract.json` 中固定对齐 Server commit `8e327b8f3d3ffcf61547be7fea1a15d3af2de8b4` 的 194 个底层 REST 端点（并非实时对任意更新后的 Server `master` 提交做全量校验）：
 
 <!-- BEGIN REST CONTRACT -->
 | Python REST entry | Method | Path | Query parameters |

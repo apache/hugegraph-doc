@@ -37,6 +37,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"net/http"
 
 	hugegraph "github.com/apache/hugegraph-toolchain/hugegraph-client-go"
 )
@@ -59,6 +60,9 @@ func main() {
 		log.Fatal(err)
 	}
 	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		log.Fatalf("version request failed: HTTP %d", response.StatusCode)
+	}
 
 	fmt.Println(response.Versions.Version)
 }
@@ -80,6 +84,7 @@ The `Versions` value returned by `Version()` includes the HugeGraph Server, Core
 | `Password` | `string` | Server password; empty string when authentication is disabled |
 | `Transport` | `http.RoundTripper` | Custom HTTP transport; `http.DefaultTransport` when nil |
 | `Logger` | `hgtransport.Logger` | Request/response logger; no logging when nil |
+{.fields meta="type"}
 
 The `hgtransport` package ships four loggers: `TextLogger` (plain text), `ColorLogger` (terminal colors), `CurlLogger` (runnable curl commands), and `JSONLogger` (JSON lines). Each has the same fields: `Output` (an `io.Writer`), `EnableRequestBody`, and `EnableResponseBody`.
 
@@ -116,6 +121,7 @@ client, err := hugegraph.NewCommonClient(hugegraph.Config{
 | `EdgeLabel` | `Create`, `GetAll`, `DeleteByName` |
 | `Vertex` | `Create`, `BatchCreate`, `UpdateProperties` (with `WithAction`: `append` or `eliminate`) |
 | `Gremlin` | `Get` and `Post`. `Post` defaults `language` to `gremlin-groovy`, fills the `graph`/`g` aliases from `GraphSpace` and `Graph`, and returns the parsed result in `Data`. `Get` only returns the status code and prints the raw response to stdout. |
+{.wide}
 
 Each operation takes functional options named `With...` on the operation itself, for example `client.Gremlin.Post.WithGremlin(...)` or `client.Propertykey.GetByName.WithName(...)`.
 
@@ -143,6 +149,39 @@ if resp.Data.Status.Code < 200 || resp.Data.Status.Code >= 300 {
 fmt.Println(resp.Data.Result.Data)
 ```
 
-> The `Vertex` operations take `model.Vertex[any]` values from the `internal/model` package. Go does not allow importing an `internal` package from another module, so at the moment the `Vertex` API can only be called from code inside the client module itself; its test file is also fully commented out.
+### Call the Vertex API from an external package
 
-For complete usage, see the tests in each API directory, such as [`version_test.go`](https://github.com/apache/hugegraph-toolchain/blob/master/hugegraph-client-go/api/v1/version_test.go), [`gemlin_test.go`](https://github.com/apache/hugegraph-toolchain/blob/master/hugegraph-client-go/api/v1/gremlin/gemlin_test.go), and [`vertexlabel_test.go`](https://github.com/apache/hugegraph-toolchain/blob/master/hugegraph-client-go/api/v1/vertexlabel/vertexlabel_test.go).
+The `api/v1/vertex` package exports the `vertex.Data` and `vertex.Action` type aliases and the `vertex.ActionAppend` and
+`vertex.ActionEliminate` constants. External Go modules can call the `Vertex` API without importing `internal/model`:
+
+```go
+import (
+	"log"
+
+	"github.com/apache/hugegraph-toolchain/hugegraph-client-go/api/v1/vertex"
+)
+
+type Person struct {
+	Name string `json:"name,omitempty"`
+	Age  int    `json:"age,omitempty"`
+}
+
+update := client.Vertex.UpdateProperties
+resp, err := update(
+	update.WithID("1:tom"),
+	update.WithAction(vertex.ActionEliminate),
+	update.WithVertex(vertex.Data{
+		Label:      "person",
+		Properties: Person{Age: 10},
+	}),
+)
+if err != nil {
+	log.Fatal(err)
+}
+defer resp.Body.Close()
+if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+	log.Fatalf("HugeGraph returned HTTP %d", resp.StatusCode)
+}
+```
+
+For complete usage, see the tests in each API directory, such as [`vertex_fake_test.go`](https://github.com/apache/hugegraph-toolchain/blob/master/hugegraph-client-go/api/v1/vertex/vertex_fake_test.go), [`version_test.go`](https://github.com/apache/hugegraph-toolchain/blob/master/hugegraph-client-go/api/v1/version_test.go), [`gemlin_test.go`](https://github.com/apache/hugegraph-toolchain/blob/master/hugegraph-client-go/api/v1/gremlin/gemlin_test.go), and [`vertexlabel_test.go`](https://github.com/apache/hugegraph-toolchain/blob/master/hugegraph-client-go/api/v1/vertexlabel/vertexlabel_test.go).

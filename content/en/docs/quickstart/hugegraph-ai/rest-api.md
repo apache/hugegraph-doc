@@ -86,7 +86,7 @@ The response contains only enabled answer fields:
 }
 ```
 
-Other optional parameters include `graph_ratio` (default `0.5`), `rerank_method` (`bleu` or `reranker`, default `bleu`), `near_neighbor_first` (default `false`), `custom_priority_info`, and the three custom prompt fields `answer_prompt`, `keywords_extract_prompt`, and `gremlin_prompt`. Omitting a prompt field uses the value from `config_prompt.yaml`.
+Other optional parameters include `graph_ratio` (default `0.5`), `rerank_method` (`bleu` or `reranker`, default `bleu`), `near_neighbor_first` (default `false`), `custom_priority_info`, `include_trace` (default `false`), and the three custom prompt fields `answer_prompt`, `keywords_extract_prompt`, and `gremlin_prompt`. Set `include_trace=true` to include a `trace` object for debugging retrieval, with the same fields as `/rag/graph`, such as `keywords`, `match_vids`, and `gremlin`. Omitting a prompt field uses the value from `config_prompt.yaml`.
 
 `gremlin_tmpl_num` selects how Text2Gremlin runs during graph retrieval. A negative value skips Text2Gremlin and goes straight to the predefined traversal, `0` generates Gremlin without examples, and a positive value retrieves that many examples from the example index.
 
@@ -155,6 +155,7 @@ Request fields:
 | `include_meta` | `false` | Adds `vertex_count`, `edge_count`, and `text_count` to `meta` |
 | `review_options` | `none` (disabled) | Optional JSON object enabling model review and bounded repair: `max_reviews`, `max_fixes`, `max_workers` |
 | `client_config` | none | Only allowed with a graph-name schema |
+{.fields meta="default"}
 
 An inline schema must be an object with `vertexlabels` and `edgelabels` lists. Every vertex label needs a non-empty `name` and a non-empty `properties` list; every edge label needs a non-empty `name`, `source_label`, and `target_label`. `propertykeys` is optional and must be a list when present.
 
@@ -289,7 +290,7 @@ Ollama requests still require the common fields; `api_key` and `api_base` can be
 
 `reranker_type` accepts `cohere` or `siliconflow`. Cohere also accepts `cohere_base_url`.
 
-All four configuration endpoints return 201 on success. They change the process's active configuration and may write values back to `.env`. `/config/llm`, `/config/embedding`, and `/config/rerank` restore the previous values if applying a change raises; `/config/graph` does not.
+All four configuration endpoints return 201 on success. They change the process's active configuration. Model connections saved through the API are written to `settings.yaml` without changing the deployment `.env`. `/config/llm`, `/config/embedding`, and `/config/rerank` restore the previous values if applying a change raises; `/config/graph` does not.
 
 `client_config` in `/rag`, `/rag/graph`, and `/text2gremlin` overrides the HugeGraph connection for one request, and only the fields actually present in the request are applied. The current implementation still changes process-global settings temporarily, so do not issue long-running requests with different connections concurrently.
 

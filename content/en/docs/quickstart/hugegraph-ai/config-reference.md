@@ -46,6 +46,9 @@ python -m hugegraph_llm.config.generate --update
 | `KEYWORD_EXTRACT_TYPE` | `llm` | `llm`, `textrank`, or `hybrid` |
 | `WINDOW_SIZE` | `3` | TextRank window size, from 1 to 10 |
 | `HYBRID_LLM_WEIGHTS` | `0.5` | Weight of LLM results in hybrid mode, from 0 to 1 |
+| `EXTRACT_USE_CHAT` | `true` | Extraction reuses the Chat connection by default. If unset, configuring any extraction-specific connection option makes it `false`. |
+| `TEXT2GQL_USE_CHAT` | `true` | Text2GQL reuses the Chat connection by default. If unset, configuring any Text2GQL-specific connection option makes it `false`. |
+{.fields meta="default"}
 
 ## OpenAI-Compatible APIs
 
@@ -57,7 +60,7 @@ Chat, extraction, and Text2Gremlin can use different endpoints, keys, and models
 | Extraction | `OPENAI_EXTRACT_API_BASE` | `OPENAI_EXTRACT_API_KEY` | `OPENAI_EXTRACT_LANGUAGE_MODEL` | `OPENAI_EXTRACT_TOKENS=256` |
 | Text2Gremlin | `OPENAI_TEXT2GQL_API_BASE` | `OPENAI_TEXT2GQL_API_KEY` | `OPENAI_TEXT2GQL_LANGUAGE_MODEL` | `OPENAI_TEXT2GQL_TOKENS=4096` |
 | Embedding | `OPENAI_EMBEDDING_API_BASE` | `OPENAI_EMBEDDING_API_KEY` | `OPENAI_EMBEDDING_MODEL` | Not applicable |
-{.td-table--wide}
+{.wide .expand}
 
 The default API base is `https://api.openai.com/v1`. The default language model for all three tasks is `gpt-4.1-mini`, and the default embedding model is `text-embedding-3-small`.
 
@@ -71,7 +74,7 @@ The default API base is `https://api.openai.com/v1`. The default language model 
 | Extraction | `LITELLM_EXTRACT_API_BASE` | `LITELLM_EXTRACT_API_KEY` | `LITELLM_EXTRACT_LANGUAGE_MODEL` | `LITELLM_EXTRACT_TOKENS=256` |
 | Text2Gremlin | `LITELLM_TEXT2GQL_API_BASE` | `LITELLM_TEXT2GQL_API_KEY` | `LITELLM_TEXT2GQL_LANGUAGE_MODEL` | `LITELLM_TEXT2GQL_TOKENS=4096` |
 | Embedding | `LITELLM_EMBEDDING_API_BASE` | `LITELLM_EMBEDDING_API_KEY` | `LITELLM_EMBEDDING_MODEL` | Not applicable |
-{.td-table--wide}
+{.wide .expand}
 
 The default language model is `openai/gpt-4.1-mini`, and the default embedding model is `openai/text-embedding-3-small`. Model names generally use the `provider/model` form; supported values depend on the LiteLLM service.
 
@@ -83,7 +86,7 @@ The default language model is `openai/gpt-4.1-mini`, and the default embedding m
 | Extraction | `OLLAMA_EXTRACT_HOST` | `OLLAMA_EXTRACT_PORT` | `OLLAMA_EXTRACT_LANGUAGE_MODEL` |
 | Text2Gremlin | `OLLAMA_TEXT2GQL_HOST` | `OLLAMA_TEXT2GQL_PORT` | `OLLAMA_TEXT2GQL_LANGUAGE_MODEL` |
 | Embedding | `OLLAMA_EMBEDDING_HOST` | `OLLAMA_EMBEDDING_PORT` | `OLLAMA_EMBEDDING_MODEL` |
-{.td-table--wide}
+{.wide .expand}
 
 The default host is `127.0.0.1` and the default port is `11434`. Model names have no defaults; pull the required models in Ollama before use.
 
@@ -94,6 +97,7 @@ The default host is `127.0.0.1` and the default port is `11434`. Model names hav
 | `COHERE_BASE_URL` | `https://api.cohere.com/v1/rerank` | Cohere rerank endpoint; `CO_API_URL` is a fallback |
 | `RERANKER_API_KEY` | empty | Cohere or SiliconFlow key |
 | `RERANKER_MODEL` | empty | Model name supported by the service |
+{.fields meta="default"}
 
 ## HugeGraph Connection and Retrieval Limits
 
@@ -108,9 +112,11 @@ The default host is `127.0.0.1` and the default port is `11434`. Model names hav
 | `MAX_GRAPH_PATH` | `10` | Maximum graph path length |
 | `MAX_GRAPH_ITEMS` | `30` | Maximum number of graph retrieval items |
 | `EDGE_LIMIT_PRE_LABEL` | `8` | Result limit for each edge label |
+| `MAX_ELEMENT_ID_LENGTH` | `256` | Exclusive UTF-8 byte-length limit for extracted element IDs; `valid()` filters IDs equal to or longer than this value. |
 | `VECTOR_DIS_THRESHOLD` | `0.9` | Results beyond this vector-distance threshold are ignored |
 | `TOPK_PER_KEYWORD` | `1` | Candidates per keyword |
 | `TOPK_RETURN_RESULTS` | `20` | Results returned after reranking |
+{.fields meta="default"}
 
 ## Vector Index Backend
 
@@ -124,6 +130,7 @@ The default host is `127.0.0.1` and the default port is `11434`. Model names hav
 | `MILVUS_PORT` | `19530` | |
 | `MILVUS_USER` | empty | |
 | `MILVUS_PASSWORD` | empty | |
+{.fields meta="default"}
 
 FAISS is local and needs no extra dependency. Selecting `Milvus` or `Qdrant` without the optional dependencies raises an error that names the missing package, so install them first:
 
@@ -141,6 +148,8 @@ The same choice is available in the `5. Set up the vector engine.` panel of the 
 | `ENABLE_LOGIN` | `False` | Whether to require a Bearer token; read as a string by the configuration class |
 | `USER_TOKEN` | `4321` | Token for the Web UI and regular APIs |
 | `ADMIN_TOKEN` | `xxxx` | Administrator token used by `/logs` |
+| `HUGEGRAPH_LLM_ENABLE_THIN_WRITES` | `false` | Enables Thin API writes only when `true`; all other values disable them. Also requires `ENABLE_LOGIN=True`. |
+{.fields meta="default"}
 
 `/logs` returns 403 when `ADMIN_TOKEN` is empty or still set to `xxxx`.
 
@@ -171,7 +180,10 @@ GRAPH_PWD=your-password
 
 ## Configuration Loading
 
-Configuration classes supply code defaults. During initialization, values from the selected `.env` are written into the process environment before the configuration objects are created, overriding same-named shell variables. Missing keys use defaults; empty values and unknown keys are ignored. The Web UI and configuration APIs can update settings and write supported fields back to `.env`. Restart after manual `.env` edits; prompt YAML is read at service startup or page load.
+Configuration precedence, from highest to lowest, is: explicit constructor values > saved application configuration (`settings.yaml`) > process
+environment variables > `.env` > configuration-class defaults. A higher-priority target address does not silently inherit lower-priority credentials.
+Model connections saved through the Web UI or API are written to `settings.yaml` without changing the deployment `.env`. Restart after manually editing
+`.env` or `settings.yaml`; prompt YAML is read at service startup or page load.
 
 Keys are matched case-insensitively.
 

@@ -57,6 +57,11 @@ Compose references untagged `hugegraph/rag`, which resolves to `latest`. `script
 
 ## Deploy on Kubernetes
 
+> [!WARNING]
+> The standalone `docker/charts/hg-llm` chart is retired and described here only for historical reference.
+> For current deployment, see [Deploy GraphRAG with Helm](/docs/quickstart/hugegraph/hugegraph-helm-rag/)
+> and configure access and credentials for your deployment.
+
 `docker/charts/hg-llm` is a Helm chart for the RAG service. It deploys the `hugegraph/graphrag` image and, by default, publishes a `NodePort` service that maps node port `8039` and service port `8080` onto container port `8001`. The release name is fixed to `hg-llm-service`. Ingress and horizontal pod autoscaling are present but disabled by default.
 
 The chart deploys only the RAG service, not HugeGraph Server. Set `GRAPH_URL` in the mounted `.env` to a Server address reachable from the Pod, with matching credentials.
@@ -90,23 +95,21 @@ Uncomment the `volumeMounts` entries and enable the prompt ConfigMap volume/moun
 
 1. **Launch the Web application:**
 
-   ```bash
+   ```bash {tab="Default"}
    cd hugegraph-llm
    python -m hugegraph_llm.demo.rag_demo.app
    ```
+   ```bash {tab="Custom address and port"}
+   cd hugegraph-llm
+   python -m hugegraph_llm.demo.rag_demo.app \
+     --host 127.0.0.1 \
+     --port 18001
+   ```
 {.steps}
-
-To use a custom address and port:
-
-```bash
-python -m hugegraph_llm.demo.rag_demo.app \
-  --host 127.0.0.1 \
-  --port 18001
-```
 
 Set `HG_DEV_RELOAD=1` to start uvicorn with auto-reload during development.
 
-The service stores model, HugeGraph, and login settings in `hugegraph-llm/.env`. Prompts are stored separately in `hugegraph-llm/src/hugegraph_llm/resources/demo/config_prompt.yaml`. The configuration code creates missing files with default values.
+The service reads deployment settings from `hugegraph-llm/.env` and saves model connections configured through the Web UI or API in `settings.yaml`. Prompts are stored separately in `hugegraph-llm/src/hugegraph_llm/resources/demo/config_prompt.yaml`. The configuration code creates missing files with default values.
 
 The `.env` location is resolved in this order: `HUGEGRAPH_LLM_ENV_PATH` if it is set, then `hugegraph-llm/.env` when the package runs from a source checkout, then `.env` in the current working directory.
 

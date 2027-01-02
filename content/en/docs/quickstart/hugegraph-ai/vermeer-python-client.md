@@ -10,35 +10,30 @@ The module does not pin a Vermeer server version. It talks to the Vermeer master
 
 ## Requirements
 
-- Current source requires Python 3.10 or later because its type annotations use Python 3.10 features, although packaging metadata still declares `>=3.9`.
+- **Python >= 3.12** (the minimum declared in `vermeer-python-client/pyproject.toml`).
 - A running Vermeer master reachable over HTTP on its default port `6688`. Docker deployments must publish `6688:6688`; see the [Vermeer quick start](../computing/hugegraph-vermeer.md).
 - `uv` (recommended) or `pip`
 
-Runtime dependencies: `requests`, `urllib3`, `python-dateutil`, `decorator`, `rich`, and `setuptools`.
+Runtime dependencies: `requests`, `urllib3`, and `python-dateutil>=2.9,<3`.
 
 ## Installation
 
-The distribution name in the packaging metadata is `vermeer-python-client` and the version is managed independently of the repository version. The package is not published on PyPI yet, so install it from source.
+The distribution name in the packaging metadata is `vermeer-python-client`. Install it from source; check PyPI for its current public package availability.
 
-From the root of the HugeGraph-AI repository, the `vermeer` extra installs it into the shared virtual environment:
-
-```bash
+```bash {tab="Repository root (uv extra)"}
 git clone https://github.com/apache/hugegraph-ai.git
 cd hugegraph-ai
 uv sync --extra vermeer
 source .venv/bin/activate
 ```
-
-`vermeer-python-client` is wired in as an editable path dependency rather than a `uv` workspace member, so a plain `uv sync` at the repository root does not install it. You have to ask for the extra (or for `--all-extras`).
-
-To install the module standalone:
-
-```bash
+```bash {tab="Standalone module"}
 git clone https://github.com/apache/hugegraph-ai.git
 cd hugegraph-ai/vermeer-python-client
 uv sync
 source .venv/bin/activate
 ```
+
+`vermeer-python-client` is an editable path dependency, not a `uv` workspace member. A plain `uv sync` at the repository root does not install it; specify `--extra vermeer` or `--all-extras`.
 
 ## Connect to a Vermeer Master
 
@@ -63,6 +58,7 @@ Constructor parameters:
 | `token` | `str` | required | Sent verbatim as the `Authorization` request header |
 | `timeout` | `(float, float)` or `None` | `None` | Connect and read timeouts in seconds |
 | `log_level` | `str` | `"INFO"` | Level applied to the shared `VermeerClient` logger |
+{.fields meta="type default"}
 
 For a client running on the host, use a master address reachable from that host. For a container client, use its container-network address. The client connects only to the master HTTP API; PD and Store addresses must be reachable from the Vermeer nodes that perform loading.
 
@@ -161,7 +157,12 @@ if compute_response.errcode != 0:
 wait_task(compute_response.task.id, success_state="complete")
 ```
 
-Loading succeeds with `loaded`; computation succeeds with `complete`. `error` or `canceled` stops the example. Set `VERMEER_PD_PEERS` to a JSON array string, for example `export VERMEER_PD_PEERS='["hugegraph-pd:8686"]'`. The master must reach these PD addresses, and workers must reach the Store addresses returned by PD. Set `VERMEER_TOKEN` only if the master uses token authentication; an empty string works without it.
+Loading succeeds with `loaded`; computation succeeds with `complete`. `error` or `canceled` stops the example. Set `VERMEER_PD_PEERS` to a JSON array string, for example `export VERMEER_PD_PEERS='["hugegraph-pd:8686"]'`. The master must reach these PD addresses, and workers must reach the Store addresses returned by PD.
+
+> [!WARNING]
+> When the Vermeer master uses `auth=token`, submitting `load` or `reload` tasks that read from HugeGraph requires an administrator token,
+> regardless of where the HugeGraph credentials are configured. Generate one with `vermeer-token` and set `VERMEER_TOKEN` to the complete
+> authorization header value, for example `Bearer <admin-token>`. An empty `token` works only when authentication is disabled.
 
 `output.type=local` writes results to the executing worker's local filesystem with file-name prefix `result/pagerank`. Mount its result directory to read container output from the host. `poll_timeout` is the client polling deadline; requests between checks remain subject to HTTP timeouts and SDK retries, so completion can exceed that deadline. A timeout stops client waiting, not the Server task.
 

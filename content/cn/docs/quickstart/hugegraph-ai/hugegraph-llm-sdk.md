@@ -14,7 +14,7 @@ search_keywords: [HugeGraph-LLM SDK, hugegraph_llm_sdk, Schema 设计, 图数据
 
 ## 环境要求与安装
 
-- **Python 版本**：`>=3.12`（在 Python 3.12、3.13 与 3.14 上均通过验证与支持）。
+- **Python 版本**：`>=3.12`（`pyproject.toml` 声明的最低版本）。
 - **发行包名**：`hugegraph-llm-sdk`
 - **导入模块名**：`hugegraph_llm_sdk`
 
@@ -22,11 +22,12 @@ search_keywords: [HugeGraph-LLM SDK, hugegraph_llm_sdk, Schema 设计, 图数据
 
 当前 SDK 随 `hugegraph-ai` 源码提供，尚未发布到公共软件包索引。请从本地源码目录或自行构建的 wheel 安装。
 
-```bash
+```bash {tab="源码可编辑安装"}
 pip install -e /path/to/hugegraph-ai/hugegraph-llm-sdk
-# 或
-uv add --editable /path/to/hugegraph-ai/hugegraph-llm-sdk
-
+# 或使用 uv：
+# uv add --editable /path/to/hugegraph-ai/hugegraph-llm-sdk
+```
+```bash {tab="本地 wheel 安装"}
 uv build --no-sources /path/to/hugegraph-ai/hugegraph-llm-sdk --out-dir /tmp/llm-sdk-dist
 pip install /tmp/llm-sdk-dist/hugegraph_llm_sdk-1.8.0-py3-none-any.whl
 ```
@@ -98,6 +99,7 @@ for chunk in result.chunks:
 | `validate_schema` | `(schema) -> list[Issue]` | 校验 Schema 结构是否符合 HugeGraph 属性图约束，不修改输入对象。 |
 | `extract_graph` | `(texts, *, schema, model=None, model_factory=None, review=True, options=None, prompts=None, validators=()) -> ExtractionResult` | 执行分块图抽取、结构校验以及多轮审阅修复循环。 |
 | `aextract_graph` | `(texts, *, schema, model=None, model_factory=None, review=True, options=None, prompts=None, validators=()) -> ExtractionResult` | 异步版本的图抽取接口。 |
+{.wide .expand}
 
 ### Schema 校验规则
 
@@ -200,12 +202,12 @@ SDK 会自动管理由 `model_factory` 创建的实例生命周期，每批 Work
 
 `hugegraph-llm-sdk` 与 `hugegraph-llm` 同属 `hugegraph-ai` 代码仓库：
 
-```text
+```filetree {wrap=true title="hugegraph-ai 模块结构"}
 hugegraph-ai/
-├── hugegraph-llm-sdk/      # 独立轻量级 Python SDK（仅依赖 Pydantic）
-├── hugegraph-llm/          # 完整上层应用工程（FastAPI、Gradio 界面、GraphRAG、向量库）
-├── hugegraph-python-client/# HugeGraph Server 基础通信客户端（pyhugegraph）
-└── hugegraph-mcp/          # Model Context Protocol 服务端
+  hugegraph-llm-sdk/       # 独立轻量级 Python SDK（仅依赖 Pydantic）
+  hugegraph-llm/           # 完整上层应用工程（FastAPI、Gradio 界面、GraphRAG、向量库）
+  hugegraph-python-client/ # HugeGraph Server 基础通信客户端（pyhugegraph）
+  hugegraph-mcp/           # Model Context Protocol 服务端
 ```
 
 - **`hugegraph-llm-sdk`**：适合嵌入数据处理流水线、LLM Agent 工具链或外部 Python 应用中，专门负责 Schema 建模与属性图提取。

@@ -86,7 +86,7 @@ curl -X POST http://localhost:8001/rag \
 }
 ```
 
-其他可选参数包括 `graph_ratio`（默认 `0.5`）、`rerank_method`（`bleu` 或 `reranker`，默认 `bleu`）、`near_neighbor_first`（默认 `false`）、`custom_priority_info`，以及三个自定义提示词字段 `answer_prompt`、`keywords_extract_prompt` 和 `gremlin_prompt`。省略提示词字段时使用 `config_prompt.yaml` 中的值。
+其他可选参数包括 `graph_ratio`（默认 `0.5`）、`rerank_method`（`bleu` 或 `reranker`，默认 `bleu`）、`near_neighbor_first`（默认 `false`）、`custom_priority_info`、`include_trace`（默认 `false`），以及三个自定义提示词字段 `answer_prompt`、`keywords_extract_prompt` 和 `gremlin_prompt`。启用 `include_trace=true` 时，响应会额外包含 `trace` 对象（与 `/rag/graph` 相同字段，如 `keywords`、`match_vids`、`gremlin` 等），用于调试召回链路；省略提示词字段时使用 `config_prompt.yaml` 中的值。
 
 `gremlin_tmpl_num` 决定图召回阶段 Text2Gremlin 的执行方式：小于 0 表示跳过 Text2Gremlin，直接使用预定义的图遍历；等于 0 表示不带示例生成 Gremlin；大于 0 表示从示例索引中取相应数量的示例。
 
@@ -155,6 +155,7 @@ curl -X POST http://localhost:8001/graph/extract \
 | `include_meta` | `false` | 在 `meta` 中加入 `vertex_count`、`edge_count` 和 `text_count` |
 | `review_options` | 无（禁用） | 可选 JSON 对象，启用多轮模型审阅与有限修复：`max_reviews`、`max_fixes`、`max_workers` |
 | `client_config` | 无 | 仅在 `schema` 为图名时允许传入 |
+{.fields meta="default"}
 
 内联 Schema 必须是包含 `vertexlabels` 和 `edgelabels` 两个列表的对象。每个顶点标签需要非空的 `name` 和非空的 `properties` 列表；每条边标签需要非空的 `name`、`source_label` 和 `target_label`。`propertykeys` 可选，若存在必须是列表。
 
@@ -288,7 +289,7 @@ Ollama 请求仍要提供公共字段；`api_key` 和 `api_base` 可传空字符
 
 `reranker_type` 可选 `cohere`、`siliconflow`。Cohere 还可以传 `cohere_base_url`。
 
-四个配置端点成功时都返回 201。它们会改动进程当前配置，并可能同步到 `.env`。`/config/llm`、`/config/embedding` 和 `/config/rerank` 在应用过程中抛出异常时会回滚到原有取值，`/config/graph` 不会。
+四个配置端点成功时都返回 201。它们会更新进程当前配置，并将模型连接配置写入 `settings.yaml`（不改写部署 `.env` 文件，优先级见[配置参考](./config-reference.md#配置加载)）。`/config/llm`、`/config/embedding` 和 `/config/rerank` 在应用过程中抛出异常时会回滚到原有取值，`/config/graph` 不会。
 
 `/rag`、`/rag/graph` 和 `/text2gremlin` 的 `client_config` 只在单次请求期间覆盖 HugeGraph 连接，且仅应用请求中实际出现的字段。当前实现仍会临时改动进程全局设置，不适合用不同连接并发发起长请求。
 

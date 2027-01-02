@@ -16,7 +16,7 @@ database. Its core runtime depends only on `pydantic>=2.14,<3`.
 
 ## Requirements and Installation
 
-- **Python**: `>=3.12` (tested and supported on Python 3.12, 3.13, and 3.14).
+- **Python**: `>=3.12` (the minimum declared in `pyproject.toml`).
 - **Package name**: `hugegraph-llm-sdk`
 - **Import name**: `hugegraph_llm_sdk`
 
@@ -24,11 +24,12 @@ database. Its core runtime depends only on `pydantic>=2.14,<3`.
 
 The SDK is currently provided by the `hugegraph-ai` source tree and has not yet been published to a public package index. Install it from a checkout or a locally built wheel.
 
-```bash
+```bash {tab="Editable source install"}
 pip install -e /path/to/hugegraph-ai/hugegraph-llm-sdk
-# or
-uv add --editable /path/to/hugegraph-ai/hugegraph-llm-sdk
-
+# Or use uv:
+# uv add --editable /path/to/hugegraph-ai/hugegraph-llm-sdk
+```
+```bash {tab="Local wheel install"}
 uv build --no-sources /path/to/hugegraph-ai/hugegraph-llm-sdk --out-dir /tmp/llm-sdk-dist
 pip install /tmp/llm-sdk-dist/hugegraph_llm_sdk-1.8.0-py3-none-any.whl
 ```
@@ -100,6 +101,7 @@ for chunk in result.chunks:
 | `validate_schema` | `(schema) -> list[Issue]` | Validates schema structure against HugeGraph property graph constraints without mutating the input. |
 | `extract_graph` | `(texts, *, schema, model=None, model_factory=None, review=True, options=None, prompts=None, validators=()) -> ExtractionResult` | Executes chunked graph extraction, validation, and review/repair loops. |
 | `aextract_graph` | `(texts, *, schema, model=None, model_factory=None, review=True, options=None, prompts=None, validators=()) -> ExtractionResult` | Asynchronous graph extraction variant. |
+{.wide .expand}
 
 ### Schema Validation Rules
 
@@ -204,12 +206,12 @@ The SDK automatically manages the lifecycle of models created by `model_factory`
 
 `hugegraph-llm-sdk` and `hugegraph-llm` reside in the same repository under separate modules:
 
-```text
+```filetree {wrap=true title="hugegraph-ai modules"}
 hugegraph-ai/
-├── hugegraph-llm-sdk/      # Standalone headless Python SDK (pydantic-only baseline)
-├── hugegraph-llm/          # Full application layer (FastAPI, Gradio UI, GraphRAG, vector DB)
-├── hugegraph-python-client/# Low-level HugeGraph Server client (pyhugegraph)
-└── hugegraph-mcp/          # Model Context Protocol server
+  hugegraph-llm-sdk/       # Standalone headless Python SDK (pydantic-only baseline)
+  hugegraph-llm/           # Full application layer (FastAPI, Gradio UI, GraphRAG, vector DB)
+  hugegraph-python-client/ # Low-level HugeGraph Server client (pyhugegraph)
+  hugegraph-mcp/           # Model Context Protocol server
 ```
 
 - **`hugegraph-llm-sdk`**: Embeddable library for Python pipelines, LLM agent toolchains, and data transformation scripts requiring schema design and graph

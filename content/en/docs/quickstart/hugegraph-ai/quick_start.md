@@ -10,6 +10,11 @@ Prepare a reachable HugeGraph Server, a generation model, and an embedding model
 `Graph Tools` needs no model. Document vectors require embeddings; graph extraction and answers also require an LLM.
 The reranker is optional. Start with the local `bleu` method.
 
+> [!NOTE]
+> Current HugeGraph-LLM master requires **Python `>=3.12,<3.15`** and uses `hugegraph-python` (the separate SDK is `hugegraph-llm-sdk`). `python-igraph` is no
+> longer a dependency. The standalone RAG Helm Chart is retired; use the unified [HugeGraph Helm
+> Chart](https://github.com/apache/hugegraph/tree/master/helm/hugegraph) with `values-rag.yaml`.
+
 | Task | UI tab | Prerequisites |
 | --- | --- | --- |
 | Build indexes from documents | `1. Build RAG Index` | Documents and embeddings; graph extraction also needs a schema and LLM |
@@ -17,36 +22,28 @@ The reranker is optional. Start with the local `bleu` method.
 | Convert a question to Gremlin | `3. Text2gremlin` | Graph schema and LLM; examples also need embeddings and an example index |
 | Check graph data directly | `4. Graph Tools` | A HugeGraph connection and handwritten Gremlin |
 
-The screenshots show the HugeGraph-LLM Web UI. The built-in prompt language can be toggled via `LANGUAGE` in `.env`, while UI controls remain in English.
+The screenshots show the HugeGraph-LLM Web UI. The built-in prompt language can be toggled via the `LANGUAGE` environment variable, while UI controls remain in
+English.
 
-> [!DETAILS]- Missing batch-question template when starting from source
->
-> If startup raises `FileNotFoundError` for `questions_template.xlsx`, create the input template from the repository root after installing dependencies,
-> then restart. This preserves an existing file. The template has all 6 columns, with a test question and expected answer; the 4 model-answer columns stay empty.
->
-> ```bash
-> uv run --extra llm python - <<'PYTHON'
-> from pathlib import Path
-> from openpyxl import Workbook
->
-> path = Path("hugegraph-llm/src/hugegraph_llm/resources/demo/questions_template.xlsx")
-> if not path.exists():
->     workbook = Workbook()
->     sheet = workbook.active
->     sheet.append([
->         "Question", "Expected Answer", "Basic LLM Answer",
->         "Vector-only Answer", "Graph-only Answer", "Graph-Vector Answer",
->     ])
->     sheet.append(["Who is Sarah?", "Sarah is a 30-year-old attorney.", None, None, None, None])
->     workbook.save(path)
-> PYTHON
-> ```
+> [!NOTE]
+> If the source distribution lacks `questions_template.xlsx`, the current Web UI automatically generates a temporary downloadable template when rendering the
+> batch question panel.
 
 ## 0. Configuration Panel
 
-Above the tabs sits a collapsible configuration panel with five sections: `1. Set up the HugeGraph server.`, `2. Set up the LLM.`, `3. Set up the Embedding.`, `4. Set up the Reranker.`, and `5. Set up the vector engine.`. Each section has its own apply button, and applying a change writes the supported fields back to `.env`. The header also shows the current prompt language.
+Above the tabs is a collapsible configuration panel with five sections: `1. Set up the HugeGraph server.`, `2. Set up the LLM.`, `3. Set up the Embedding.`, `4.
+Set up the Reranker.`, and `5. Set up the vector engine.`. The header shows the current prompt language.
 
-Set the answer, extraction, and query-generation models in the `chat`, `mini_tasks`, and `text2gql` sub-tabs of the LLM settings.
+Set answer, extraction, and query-generation models in the **`chat`**, **`extract`**, and **`text2gql`** sub-tabs. `extract` and `text2gql` inherit the `chat`
+connection by default; saving a separate connection switches to its own settings. Select **Use Chat connection** to restore inheritance. **Save configuration**
+stores model connections in `settings.yaml`, not the deployment `.env`, and makes no network request. Use **Test saved connection** separately to verify
+connectivity.
+
+> [!NOTE]
+> **Configuration precedence:** explicit constructor values > saved application configuration (`settings.yaml`) > process environment > `.env` > built-in
+> defaults. A higher-priority target address does not silently inherit lower-priority credentials; supply a new key or explicitly clear it when changing the
+> address.
+
 The screenshots use local Ollama models `qwen2.5:3b` and `mxbai-embed-large`, with `Faiss` as the vector engine.
 Rebuild indexes after changing embedding models, since vector dimensions or meaning can differ.
 
@@ -249,7 +246,8 @@ When `ENABLE_LOGIN=True`, the Web UI asks for basic credentials with the fixed u
 
 ## 5. Prompt Language
 
-Set `LANGUAGE=EN` or `LANGUAGE=CN` in `hugegraph-llm/.env`, then restart the service. This selects the language of built-in prompts; it does not translate input documents and is not a field in the `/rag` request body.
+Set `LANGUAGE=EN` or `LANGUAGE=CN` in the process environment or `hugegraph-llm/.env`, then restart the service. The process environment takes precedence over
+`.env`. This selects the language of built-in prompts; it does not translate input documents and is not a field in the `/rag` request body.
 
 ## 6. REST Calls
 

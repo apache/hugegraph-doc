@@ -46,6 +46,9 @@ python -m hugegraph_llm.config.generate --update
 | `KEYWORD_EXTRACT_TYPE` | `llm` | 可选 `llm`、`textrank`、`hybrid` |
 | `WINDOW_SIZE` | `3` | TextRank 滑窗，范围 1 到 10 |
 | `HYBRID_LLM_WEIGHTS` | `0.5` | hybrid 模式中 LLM 结果的权重，范围 0 到 1 |
+| `EXTRACT_USE_CHAT` | `true` | 信息抽取默认复用 Chat 连接。未显式设置时，配置任一抽取专用连接项即视为 `false` |
+| `TEXT2GQL_USE_CHAT` | `true` | Text2GQL 默认复用 Chat 连接。未显式设置时，配置任一 Text2GQL 专用连接项即视为 `false` |
+{.fields meta="default"}
 
 ## OpenAI 兼容接口
 
@@ -57,7 +60,7 @@ python -m hugegraph_llm.config.generate --update
 | 抽取 | `OPENAI_EXTRACT_API_BASE` | `OPENAI_EXTRACT_API_KEY` | `OPENAI_EXTRACT_LANGUAGE_MODEL` | `OPENAI_EXTRACT_TOKENS=256` |
 | Text2Gremlin | `OPENAI_TEXT2GQL_API_BASE` | `OPENAI_TEXT2GQL_API_KEY` | `OPENAI_TEXT2GQL_LANGUAGE_MODEL` | `OPENAI_TEXT2GQL_TOKENS=4096` |
 | 嵌入 | `OPENAI_EMBEDDING_API_BASE` | `OPENAI_EMBEDDING_API_KEY` | `OPENAI_EMBEDDING_MODEL` | 不适用 |
-{.td-table--wide}
+{.wide .expand}
 
 API 地址默认是 `https://api.openai.com/v1`；三个语言模型默认是 `gpt-4.1-mini`，嵌入模型默认是 `text-embedding-3-small`。
 
@@ -71,7 +74,7 @@ API 地址默认是 `https://api.openai.com/v1`；三个语言模型默认是 `g
 | 抽取 | `LITELLM_EXTRACT_API_BASE` | `LITELLM_EXTRACT_API_KEY` | `LITELLM_EXTRACT_LANGUAGE_MODEL` | `LITELLM_EXTRACT_TOKENS=256` |
 | Text2Gremlin | `LITELLM_TEXT2GQL_API_BASE` | `LITELLM_TEXT2GQL_API_KEY` | `LITELLM_TEXT2GQL_LANGUAGE_MODEL` | `LITELLM_TEXT2GQL_TOKENS=4096` |
 | 嵌入 | `LITELLM_EMBEDDING_API_BASE` | `LITELLM_EMBEDDING_API_KEY` | `LITELLM_EMBEDDING_MODEL` | 不适用 |
-{.td-table--wide}
+{.wide .expand}
 
 三个语言模型默认是 `openai/gpt-4.1-mini`，嵌入模型默认是 `openai/text-embedding-3-small`。模型名通常使用 `供应商/模型` 格式，具体取值由 LiteLLM 服务决定。
 
@@ -83,7 +86,7 @@ API 地址默认是 `https://api.openai.com/v1`；三个语言模型默认是 `g
 | 抽取 | `OLLAMA_EXTRACT_HOST` | `OLLAMA_EXTRACT_PORT` | `OLLAMA_EXTRACT_LANGUAGE_MODEL` |
 | Text2Gremlin | `OLLAMA_TEXT2GQL_HOST` | `OLLAMA_TEXT2GQL_PORT` | `OLLAMA_TEXT2GQL_LANGUAGE_MODEL` |
 | 嵌入 | `OLLAMA_EMBEDDING_HOST` | `OLLAMA_EMBEDDING_PORT` | `OLLAMA_EMBEDDING_MODEL` |
-{.td-table--wide}
+{.wide .expand}
 
 主机默认是 `127.0.0.1`，端口默认是 `11434`，模型名没有默认值。使用前先在 Ollama 中拉取对应模型。
 
@@ -94,6 +97,7 @@ API 地址默认是 `https://api.openai.com/v1`；三个语言模型默认是 `g
 | `COHERE_BASE_URL` | `https://api.cohere.com/v1/rerank` | Cohere rerank 接口；`CO_API_URL` 可作为回退值 |
 | `RERANKER_API_KEY` | 空 | Cohere 或 SiliconFlow 密钥 |
 | `RERANKER_MODEL` | 空 | 服务端支持的模型名 |
+{.fields meta="default"}
 
 ## HugeGraph 连接与召回限制
 
@@ -108,9 +112,11 @@ API 地址默认是 `https://api.openai.com/v1`；三个语言模型默认是 `g
 | `MAX_GRAPH_PATH` | `10` | 最大图路径长度 |
 | `MAX_GRAPH_ITEMS` | `30` | 图召回的最大项目数 |
 | `EDGE_LIMIT_PRE_LABEL` | `8` | 每个边标签的返回上限 |
+| `MAX_ELEMENT_ID_LENGTH` | `256` | 信息抽取元素 ID 的 UTF-8 字节长度上限（**不含边界值**）：必须严格小于该值，等于或超过的元素会被 `valid()` 过滤 |
 | `VECTOR_DIS_THRESHOLD` | `0.9` | 向量距离阈值；超过阈值的结果会被忽略 |
 | `TOPK_PER_KEYWORD` | `1` | 每个关键词的候选数 |
 | `TOPK_RETURN_RESULTS` | `20` | 重排序后返回的结果数 |
+{.fields meta="default"}
 
 ## 向量索引后端
 
@@ -124,6 +130,7 @@ API 地址默认是 `https://api.openai.com/v1`；三个语言模型默认是 `g
 | `MILVUS_PORT` | `19530` | |
 | `MILVUS_USER` | 空 | |
 | `MILVUS_PASSWORD` | 空 | |
+{.fields meta="default"}
 
 FAISS 在本地运行，无需额外依赖。未安装可选依赖就选择 `Milvus` 或 `Qdrant` 时，会报错并指出缺少的包，因此需要先安装：
 
@@ -141,6 +148,8 @@ Web 页面的 `5. Set up the vector engine.` 面板提供同样的选择，并�
 | `ENABLE_LOGIN` | `False` | 是否要求 Bearer token；配置类按字符串读取 |
 | `USER_TOKEN` | `4321` | Web 页面和普通 API 的 token |
 | `ADMIN_TOKEN` | `xxxx` | `/logs` 使用的管理员 token |
+| `HUGEGRAPH_LLM_ENABLE_THIN_WRITES` | `false` | 是否允许 Thin API 写入；仅 `true` 开启（其他值均视为关闭），且需同时启用 `ENABLE_LOGIN=True` |
+{.fields meta="default"}
 
 `ADMIN_TOKEN` 为空或仍为 `xxxx` 时，`/logs` 会直接返回 403。
 
@@ -171,7 +180,7 @@ GRAPH_PWD=your-password
 
 ## 配置加载
 
-配置类先提供代码默认值。当前实现会在初始化时把所选 `.env` 中的值写入进程环境，再初始化配置对象；若 shell 中已经有同名变量，文件中的值会覆盖它。缺少的键使用配置类默认值，空值会被忽略，未知键会被忽略。Web 页面和配置 API 可以在运行时更新当前设置，并把受支持的字段同步回 `.env`。手工改动 `.env` 后应重启服务；提示词 YAML 会在服务启动或页面加载时读取。
+配置优先级为：构造函数显式传入的值 > 已保存的应用配置（`settings.yaml`）> 进程环境变量 > `.env` > 配置类默认值。高优先级的目标地址不会静默继承低优先级的凭据。网页/API 保存的模型连接写入 `settings.yaml`，不改写部署 `.env` 文件；手工改动 `.env` 或 `settings.yaml` 后应重启服务，提示词 YAML 会在服务启动或页面加载时读取。
 
 键名匹配不区分大小写。
 

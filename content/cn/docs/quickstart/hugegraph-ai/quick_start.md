@@ -9,6 +9,9 @@ weight: 3
 先准备可连接的 HugeGraph Server、生成模型和 Embedding 模型。查看配置或在 `Graph Tools` 手写 Gremlin 不需要模型；
 文档向量化需要 Embedding，图数据抽取和答案生成还需要 LLM。Reranker 可选，初次运行可用本地 `bleu`。
 
+> [!NOTE]
+> 当前主线 HugeGraph-LLM 要求 **Python `>=3.12,<3.15`**，客户端包为 `hugegraph-python`（独立 SDK 为 `hugegraph-llm-sdk`）；`python-igraph` 已不再是依赖项。Kubernetes 部署方面，独立的 RAG Helm Chart 已停用，请改用统一的 [HugeGraph Helm Chart](https://github.com/apache/hugegraph/tree/master/helm/hugegraph)（配合 `values-rag.yaml`）。
+
 | 想做什么 | 页面入口 | 需要准备什么 |
 | --- | --- | --- |
 | 从文档建立索引 | `1. Build RAG Index` | 文档、Embedding；抽取图数据还需 Schema 和 LLM |
@@ -18,35 +21,18 @@ weight: 3
 
 本文截图基于 HugeGraph-LLM Web 界面，示例包含中英文提示词模式（通过环境变量 `LANGUAGE` 切换内置提示词语言，界面控件保持英文）。
 
-> [!DETAILS]- 源码启动时缺少批量问题模板
->
-> 若启动时报 `FileNotFoundError`，且缺少的文件为 `questions_template.xlsx`，在已安装依赖的仓库根目录创建输入模板后重启。
-> 已有文件会保留。模板包含完整的 6 列，只填写测试问题和预期答案，4 个模型回答列留空。
->
-> ```bash
-> uv run --extra llm python - <<'PYTHON'
-> from pathlib import Path
-> from openpyxl import Workbook
->
-> path = Path("hugegraph-llm/src/hugegraph_llm/resources/demo/questions_template.xlsx")
-> if not path.exists():
->     workbook = Workbook()
->     sheet = workbook.active
->     sheet.append([
->         "Question", "Expected Answer", "Basic LLM Answer",
->         "Vector-only Answer", "Graph-only Answer", "Graph-Vector Answer",
->     ])
->     sheet.append(["Who is Sarah?", "Sarah is a 30-year-old attorney.", None, None, None, None])
->     workbook.save(path)
-> PYTHON
-> ```
+> [!NOTE]
+> 若发行源码中不包含预置的 `questions_template.xlsx`，当前 Web 界面会在渲染批量问答面板时自动生成可供下载的临时模板文件，无需手动创建。
 
 ## 0. 配置面板
 
-标签页上方是可折叠的配置面板，共五个部分，包括 `1. Set up the HugeGraph server.`、`2. Set up the LLM.`、`3. Set up the Embedding.`、`4. Set up the Reranker.` 和 `5. Set up the vector
-engine.`。每部分都有独立的应用按钮，应用后会把受支持的字段写回 `.env`。页面顶部还会显示当前提示词语言。
+标签页上方是可折叠的配置面板，共五个部分，包括 `1. Set up the HugeGraph server.`、`2. Set up the LLM.`、`3. Set up the Embedding.`、`4. Set up the Reranker.` 和 `5. Set up the vector engine.`。页面顶部还会显示当前提示词语言。
 
-在 LLM 配置的 `chat`、`mini_tasks`、`text2gql` 子页分别设置回答、抽取和查询生成模型。
+在 LLM 配置的 **`chat`、`extract`、`text2gql`** 子页分别设置回答、抽取和查询生成模型。`extract` 与 `text2gql` 默认继承 `chat` 连接，单独保存连接后会切换为各自的配置；勾选 **Use Chat connection** 可恢复继承。点击 **Save configuration** 会将模型连接保存到 **`settings.yaml`**（而非部署 `.env` 文件），且保存操作不会发起网络请求；如需验证连通性，请单独点击 **Test saved connection**。
+
+> [!NOTE]
+> **配置优先级**：构造函数显式传入的值 > 已保存的应用配置（`settings.yaml`）> 进程环境变量 > `.env` > 内置默认值。高优先级的目标地址不会静默继承低优先级的凭据（如修改服务地址时须提供新 key 或明确清除）。
+
 截图使用本地 Ollama 的 `qwen2.5:3b` 和 `mxbai-embed-large`，向量引擎为 `Faiss`。
 更换 Embedding 模型后需重建索引，避免新旧向量维数或含义不同。
 
@@ -247,7 +233,7 @@ Web 页面会直接执行生成的语句，请使用专用测试图。需要只�
 
 ## 5. 提示词语言
 
-在 `hugegraph-llm/.env` 中选择一种提示词语言。
+可在进程环境变量或 `hugegraph-llm/.env` 中选择一种提示词语言（按配置优先级，进程环境变量 `LANGUAGE` 会覆盖 `.env` 中的设置）。
 
 ```properties
 # 英文提示词

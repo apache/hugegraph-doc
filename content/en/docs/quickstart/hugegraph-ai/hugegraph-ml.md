@@ -8,38 +8,45 @@ HugeGraph-ML reads graph data from HugeGraph and converts it to DGL graphs for t
 
 ## Requirements
 
-- Python 3.10 or later
+- **Python >= 3.12** (`hugegraph-ml/pyproject.toml` declares version `1.8.0`, aligned with the root repository)
 - HugeGraph Server 1.5.0 or later; the current workspace client rejects detectable older versions
-- `uv` 0.7 or later
+- `uv` 0.7 or later, or compatible Python packaging tools
 
-All server access goes through `hugegraph-python-client` (the `pyhugegraph` package) from the same repository. `HugeGraph2DGL` pulls vertices and edges over the Gremlin endpoint with `g.V().hasLabel(...)` and `g.E().hasLabel(...)`, and the dataset importers write through the schema and batch vertex/edge APIs in batches of 500.
+All server access goes through `hugegraph-python-client` (the `hugegraph-python` / `pyhugegraph` package) from the same repository. `HugeGraph2DGL` pulls vertices and edges over the Gremlin endpoint with `g.V().hasLabel(...)` and `g.E().hasLabel(...)`, and the dataset importers write through the schema and batch vertex/edge APIs in batches of 500.
 
-The repository root declares ML version constraints under `[tool.uv] constraint-dependencies`:
+> [!NOTE]
+> `hugegraph-ml/` is excluded from source release archives by `.gitattributes` (`export-ignore`); clone the Git repository to obtain it.
+> The root `pyproject.toml` no longer declares an `ml` extra or an ML path source dependency. `hugegraph-ml/pyproject.toml` directly declares
+> `dgl`, `ogb`, `catboost`, `category-encoders`, `torch`, `tqdm`, `packaging`, `torchdata`, `PyYAML`, `numpy`, `pandas`, `pydantic`,
+> and the local path source `hugegraph-python>=1.8.0,<2`.
 
-| Package | Constraint |
-|---|---|
-| `torch` | `==2.2.0` |
-| `dgl` | `~=2.1.0` |
-| `ogb` | `~=1.3.6` |
-| `torchdata` | `~=0.7.0` |
-| `catboost` | `~=1.2.3` |
-| `category-encoders` | `~=2.6.3` |
-| `numpy` | `~=1.24.4` |
-| `pandas` | `~=2.2.3` |
-
-These constraints limit versions but do not select CPU or CUDA builds. Tasks that support `gpu` default to `-1` for CPU. GPU use requires mutually compatible CUDA builds of `torch` and `dgl`.
+These dependencies do not select CPU or CUDA builds. Tasks that support `gpu` default to `-1` for CPU. GPU use requires mutually compatible CUDA builds of `torch` and `dgl`.
 
 ## Installation
 
-```bash
-git clone https://github.com/apache/hugegraph-ai.git
-cd hugegraph-ai
-uv sync --extra ml
-source .venv/bin/activate
-cd hugegraph-ml/src
-```
+Install from `hugegraph-ml/` in a separate Python `>=3.12` virtual environment. The root `uv sync --extra ml` option has been removed.
 
-HugeGraph-ML is a path dependency of the root project but is not a `uv` workspace member. Select the `ml` extra at the repository root so `uv` installs it and its local client dependency according to workspace configuration.
+1. **Clone the repository and enter the module directory:**
+
+   ```bash
+   git clone https://github.com/apache/hugegraph-ai.git
+   cd hugegraph-ai/hugegraph-ml
+   ```
+
+2. **Create and activate a virtual environment, then install the module and its local `hugegraph-python` dependency:**
+
+   ```bash
+   uv venv --python 3.12 .venv
+   source .venv/bin/activate
+   uv pip install -e .
+   ```
+
+3. **Enter the source directory to run examples:**
+
+   ```bash
+   cd src
+   ```
+{.steps}
 
 ## Implemented Models
 
@@ -239,6 +246,6 @@ GRAND returns a list of logits per augmentation sample, and `NodeClassify` masks
 - Schema mismatches: the examples use `CORA_vertex` and `CORA_edge`; pass the actual labels for your own data.
 - `ValueError: Graph is missing required node attribute ...`: the node classification tasks need `feat`, `label`, `train_mask`, `val_mask` and `test_mask` in `ndata`. Import a dataset that carries masks, or pass your own `mask_keys` to `convert_graph`.
 - `ValueError: dataset not supported`: the importer only accepts the names in the table above, and `import_graph_from_ogb` matches `ogbl-collab` without upper-casing.
-- DGL or PyTorch import failures: rerun `uv sync --extra ml` from the repository root and confirm that Python comes from the root `.venv`.
+- DGL or PyTorch import failures: activate the Python `>=3.12` virtual environment created under `hugegraph-ml/` above and reinstall compatible `torch` and `dgl` versions. The root repository no longer has `--extra ml`.
 - `bgrl_example.py` currently fails on import: it asks for `MLP_Predictor` from `hugegraph_ml.models.bgrl`, but that module defines the class as `MLPPredictor`.
 - `care_gnn_example.py` reads `AMAZON_user_v` and the three `AMAZON_net_*_e` edge labels. No bundled importer creates them, so load that dataset yourself before running the script.

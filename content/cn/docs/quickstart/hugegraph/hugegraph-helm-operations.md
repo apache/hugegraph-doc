@@ -34,9 +34,52 @@ Master、Worker 和令牌初始化共用它，详见 [Vermeer 部署指南](http
 
 PD 端口为 REST 8620、gRPC 8686、Raft 8610；Store 为 REST 8520、gRPC 8500、Raft 8510；Server HTTP 为 8080；Hubble HTTP 为 8088。
 客户端 Service 隐藏 Pod 地址，NodePort 是节点上另外分配的端口，与应用监听端口不同。
-PD `/v1/ready` 需要 Raft leader，`/v1/health` 只说明监听器已启动，Store 等待多数 PD peer ready 后启动。
-Server 等待存储的默认上限为 300 秒，可以用 `server.storageWaitTimeoutSeconds` 调整。
 本地模板渲染不能验证集群连通性、卷挂载或 JVM 运行容量。
+
+### 检查 1.8.0 的就绪状态 {#readiness}
+
+先确认镜像版本。以下检查适用于 1.8.0，按 PD、Store、Server 的顺序排查。
+
+- **Store 等待 PD**。多数 PD 节点就绪后，Store 才会启动。如果 Store Pod 停在初始化阶段，运行
+  `kubectl -n hugegraph logs hugegraph-store-0 -c wait-for-pd` 查看日志。
+- **Server 等待 Store**。启动脚本等待 PD 的 `/v1/stores` 接口列出至少一个状态为 `Up` 的 Store。
+  默认等待上限为 300 秒（`server.storageWaitTimeoutSeconds`）。即使 PD 已显示 `Up`，该 Store 的默认就绪接口 `/v1/ready` 仍可能返回 503。
+
+| 组件 | 默认就绪探针 | 返回 HTTP 200 的条件 |
+| --- | --- | --- |
+| PD | `GET /v1/ready` | 本地 Raft 节点活跃且已知 leader，follower 也可以就绪。 |
+| Store | `GET /v1/ready` | 已完成启动、PD 注册和本地恢复。每个已分配的 Raft 组中，本地节点均活跃且已知 leader。 |
+| Server | `GET /readiness` | 已加载至少一个图。启用 PD 时，Server 还会检查集群状态和 Store 连通性。 |
+
+Server 要求 PD 返回的集群状态为 `Cluster_OK` 或 `Cluster_Warn`，且至少一个在线 Store 能响应只读 gRPC 请求。
+
+在目标 Pod 上检查 HTTP 状态码。先运行 `kubectl -n hugegraph get pods`，将示例中的目标替换为实际 Pod 名称。
+
+```bash
+kubectl -n hugegraph exec hugegraph-pd-0 -c pd -- curl -sS -i http://localhost:8620/v1/ready
+kubectl -n hugegraph exec hugegraph-store-0 -c store -- curl -sS -i http://localhost:8520/v1/ready
+kubectl -n hugegraph exec hugegraph-server-xxxxx-yyyyy -c server -- curl -sS -i http://localhost:8080/readiness
+```
+
+**如何判断就绪检查结果**
+
+- **503** 表示本次检查失败。默认每 10 秒检查一次，连续失败 3 次才达到失败阈值，因此 Pod 可能仍显示为 Ready。
+  如果持续返回 503，先按上表检查各组件，再决定是否重启 Pod。
+- **500** 可能在 Server 冷启动、HTTP 端口开始监听后短暂出现。若启动完成后 `/readiness` 仍返回 500，请检查 Server 日志。
+- **200** 表示该组件通过本次检查，不能证明副本已追平或所有图都可访问。滚动升级时仍需[逐节点检查](#6-rolling-store-images-safely)。
+
+例如，唯一的 Store 下线后，Server 的 `/versions` 仍可能返回 200，而 `/readiness` 返回 503。
+恢复期间，各组件的探针结果可能短暂不同步，应分别检查。
+
+**启动探针和存活探针的默认路径**
+
+- PD 多副本使用 `/v1/health`，单副本使用 `/v1/ready`。
+- Store 使用 `/v1/health`，Server 使用 `/versions`。
+
+**旧版 Store 和 Server 镜像**
+
+仅当旧镜像缺少就绪接口时，才为受影响的组件更改就绪探针路径。Store 可设置 `store.readinessPath=/v1/health`，Server 可设置 `server.readinessPath=/versions`。
+这两条替代路径都会跳过存储就绪检查。
 
 ### 保留元数据命名空间 {#metadata-namespace}
 

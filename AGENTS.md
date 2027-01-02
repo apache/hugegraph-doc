@@ -75,10 +75,22 @@ upgrade or deployment workflow. Use `go.mod` / `go.sum` for the theme and
 
 ## PR descriptions
 
-Use [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md), [contribution.md](contribution.md) and the canonical
-[PR writing guide](https://github.com/apache/hugegraph/blob/master/docs/CONTRIBUTING.md#write-the-pr-description).
+Before drafting or updating a PR, read the [template](.github/PULL_REQUEST_TEMPLATE.md),
+[contribution.md](contribution.md)
+and the [writing guide](https://github.com/apache/hugegraph/blob/master/docs/CONTRIBUTING.md#write-the-pr-description).
 
-- Text-only doc updates and typos do not need an image: summarize the before/after text or route change concisely, note EN/CN alignment, and report the checks
-  run (and what remains untested).
-- For visual, layout, navigation, theme, component or runtime changes, include before/after screenshots (or a short looping GIF for interactions) with
-  descriptive alt text, and verify that both the description and images load and match the latest diff before requesting review.
+- Keep titles in English. Preserve code, queries and identifiers.
+- Explain the reader’s problem with a concrete page or task, the decision and its trade-offs.
+- Turn observations into knowledge. Lead verification with conclusions,
+  decisive evidence and limitations. Distinguish measured results from
+  predictions and mock outcomes.
+- Keep key evidence visible. Fold lengthy supporting details in closed
+  `<details>` blocks. Omit CI summaries, hashes and routine logs.
+- For text-only changes and typos, a short before/after example is enough.
+  Images and diagrams are optional for these edits, even when the shared guide requires them.
+- For layout, navigation, theme, component, runtime or other visual changes, show
+  before/after PNG screenshots and a compact Unicode flow under **Main Changes**.
+  Reserve trees for real branches. Split crowded views and use GIFs only when motion helps.
+- End with **Impact** and **Languages** on one line covering affected routes and EN/CN alignment.
+- Verify the draft and rendered PNG/GIF assets against the latest diff.
+  For complex changes, use an independent read-only reviewer when available.

@@ -17,6 +17,8 @@ HugeGraph-Store 是 HugeGraph 分布式版本的存储节点组件，负责实�
 
 每个 Store 节点使用 RocksDB 保存图数据，并通过 Raft（JRaft）进行复制：每个分区是一个独立的 Raft 组，因此分区在丢失少数副本时仍可继续工作。Store 节点之间并不直接感知彼此，它们向 PD 注册，由 PD 下发分区分配，并通过心跳上报状态。HugeGraph-Server 先从 PD 查询分区位置，再通过 gRPC 访问 Store。
 
+![Server 通过 PD 定位分区并写入 Store，各分区通过 Raft 复制 RocksDB 分片](/images/docs/diagrams/hstore-architecture-overview.png)
+
 > [!WARNING]
 > **从 1.7 升级已有 HStore 数据前必读**：先拦截流量、停止写入方并禁用自动拉起，**在请求快照前保留完整的归属与删除历史证据（含已删除图与系统图）**，记录基线与投票副本清单后**停止 Server**；在 1.7 PD 与所有 voter 健康时完成并核验每个 voter 的快照，再依次停止 Store（确认 JVM 退出）与 PD 并做好冷备份，最后使用 1.8 发行包中的只读工具 `bin/hugegraph-store-check.sh --check` 逐节点检查 GraphID 状态；否则历史保留 `0xFFFE` 行可能在新映射下不可见（仅停机不能保证持久化完成，快照会丢弃更早的日志证据，升级后重启刷新快照还可能导致 `MERGE` 重复重放）。详见 [从 1.7 升级前的离线 GraphID 检查](#graphid-upgrade-check) 与 [HStore 配置与停机前步骤](/cn/docs/config/config-backend-hstore/)。
 

@@ -12,6 +12,8 @@ HugeGraph-PD（Placement Driver）是 HugeGraph 分布式版本的元数据管�
 
 PD 将集群元数据保存在 `pd.data-path` 下的内嵌 RocksDB 中，并通过 Raft 在各 PD 节点之间复制，因此 3 节点或 5 节点的 PD 集群在少数节点宕机时仍可继续提供服务。在此基础上，PD 还负责注册和激活 Store 节点、分配与再平衡分区、跟踪 Store 心跳，并响应来自 Store 和 Server 的服务发现请求。
 
+![Server、Store 和管理端连接 PD Raft 集群及其元数据服务](/images/docs/diagrams/pd-architecture-overview.png)
+
 PD 监听三个端口：
 
 | 端口 | 默认值 | 配置项 | 使用方 |

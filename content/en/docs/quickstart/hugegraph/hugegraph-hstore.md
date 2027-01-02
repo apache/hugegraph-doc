@@ -17,6 +17,8 @@ HugeGraph-Store is the storage node component of HugeGraph's distributed version
 
 Each Store node keeps graph data in RocksDB and replicates it with Raft (JRaft): every partition is a separate Raft group, so a partition survives the loss of a minority of its replicas. Store nodes do not know about each other directly. They register with PD, receive their partition assignment from PD, and report state back over a heartbeat. HugeGraph-Server reaches Store over gRPC after looking up partition locations in PD.
 
+![Server locates partitions via PD and writes to Store, where Raft replicates RocksDB shards](/images/docs/diagrams/hstore-architecture-overview.png)
+
 > [!WARNING]
 > **Before upgrading existing HStore data from 1.7**, fence traffic and writes and disable automatic restarts. Preserve the complete writer and
 > deletion history for all graphs, including deleted graphs and system graphs. Stop Server. While 1.7 PD and all voters are healthy, request snapshots

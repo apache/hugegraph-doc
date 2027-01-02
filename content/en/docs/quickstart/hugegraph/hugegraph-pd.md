@@ -12,6 +12,8 @@ HugeGraph-PD (Placement Driver) is the metadata management component of HugeGrap
 
 PD keeps cluster metadata in an embedded RocksDB store under `pd.data-path` and replicates it across PD nodes with Raft, so a 3-node or 5-node PD cluster keeps serving while a minority of nodes is down. On top of that it registers and activates Store nodes, allocates and rebalances partitions, tracks Store heartbeats, and answers service discovery queries from Store and Server.
 
+![Server, Store and admin connections to a PD Raft cluster and its metadata services](/images/docs/diagrams/pd-architecture-overview.png)
+
 PD listens on three ports:
 
 | Port | Default | Configured by | Used by |

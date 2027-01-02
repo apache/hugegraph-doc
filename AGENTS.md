@@ -78,10 +78,24 @@ upgrade or deployment workflow. Use `go.mod` / `go.sum` for the theme and
 Use [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md), [contribution.md](contribution.md) and the canonical
 [PR writing guide](https://github.com/apache/hugegraph/blob/master/docs/CONTRIBUTING.md#write-the-pr-description).
 
-- Explain the reader’s problem, the decision and its trade-off. Report checks and gaps.
+- Explain the reader’s problem, the decision and its trade-off. Give a concrete page or task.
   End with one line for **Impact** and **Languages**, covering affected routes and EN/CN alignment.
 - For text-only changes and typos, a short before/after example is enough. Images and diagrams are optional.
 - For visual, layout, navigation, theme, component or runtime changes, put before/after screenshots
   with descriptive alt text near the start of **Main Changes**. Prefer a GIF when motion clarifies an interaction.
   Show the outcome in frame one and keep it visible or label intermediate states.
   Include a compact Unicode flow in a fenced text block. Check both visuals against the latest diff.
+
+Keep titles in English and preserve code, queries and identifiers. Use multiple
+images for distinct decisions when one view would be crowded. Reserve trees for branches.
+
+Turn observations into knowledge. Lead verification with a **conclusion**.
+Use short Markdown bullets to show how the change helps a reader, which check
+would catch the old mistake and what remains unverified. Check current defaults.
+Keep decisive evidence visible and fold lengthy supporting cases in closed
+`<details>` with a clear `<summary>`. Omit CI summaries, hashes, logs and job IDs.
+
+For complex or unfamiliar changes, ask a fresh read-only reviewer when available.
+Give them the finished draft and images first. Can they explain the problem,
+decision, evidence and limits? Then compare their reading with the diff and
+test evidence. Fix material gaps before publishing.

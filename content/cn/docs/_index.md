@@ -19,24 +19,27 @@ Apache HugeGraph 包含图数据库、图计算和图 AI 组件。HugeGraph 核�
 | **构建 Graph + AI 应用** | [HugeGraph-AI](quickstart/hugegraph-ai/quick_start) |
 | **批量导入数据** | [HugeGraph Loader](quickstart/toolchain/hugegraph-loader)、[SeaTunnel](/cn/docs/quickstart/toolchain/import/hugegraph-seatunnel-connector/) |
 | **可视化管理图** | [Hubble Web UI](quickstart/toolchain/hugegraph-hubble) |
+| **构建本体与 AI Agent 平台** | [Ontogeny 快速入门](quickstart/hugegraph-ai/ontogeny)、[HugeGraph-MCP](quickstart/hugegraph-ai/hugegraph-mcp) |
 
 ### 生态系统一览
 
 ```text
-+-----------------------------------------------------------------+
-|                   Apache HugeGraph Ecosystem                    |
-+-----------------------------------------------------------------+
-|  +-------------+  +-------------+  +-------------------------+  |
-|  | HugeGraph   |  | Vermeer*    |  | HugeGraph-AI            |  |
-|  | Core Engine |  | Computer    |  | (GraphRAG/ML/Python)    |  |
-|  | (OLTP)      |  | (Java BSP)  |  |                         |  |
-|  +------+------+  +------+------+  +------------+------------+  |
-|         |                |                      |               |
-|  +------+----------------+----------------------+------------+  |
-|  | HugeGraph Toolchain                                       |  |
-|  | Hubble (UI) | Loader | Client (Java/Go/Py) | Tools        |  |
-|  +-----------------------------------------------------------+  |
-+-----------------------------------------------------------------+
+╭──────────────────────────────────────────────────────────────────────────╮
+│                  Apache HugeGraph  ·  Full-Stack System                  │
+├──────────────────────────────────────────────────────────────────────────┤
+│   ╭──────────────────╮   ╭──────────────────╮   ╭────────────────────╮   │
+│   │  HugeGraph Core  │   │  Graph Compute   │   │    HugeGraph-AI    │   │
+│   │  OLTP Engine     │   │  Vermeer* (Go)   │   │  GraphRAG · LLM    │   │
+│   │  Server/PD/Store │   │  Computer (BSP)  │   │  Ontogeny · MCP    │   │
+│   │  Gremlin/Cypher  │   │  19+ OLAP Algos  │   │  SDK · ML · Py     │   │
+│   ╰────────┬─────────╯   ╰────────┬─────────╯   ╰──────────┬─────────╯   │
+│            │                      │                        │             │
+│   ╭────────┴──────────────────────┴────────────────────────┴─────────╮   │
+│   │                       HugeGraph Toolchain                        │   │
+│   │  Hubble (UI) · Loader / Flink CDC · Tools · Spark Connector      │   │
+│   │  Client (Java / Go / Python) · SeaTunnel 3.0+ (Source + Sink)    │   │
+│   ╰──────────────────────────────────────────────────────────────────╯   │
+╰──────────────────────────────────────────────────────────────────────────╯
 ```
 
 * Vermeer 为默认图计算入口；Computer 用于 Java BSP 作业。
@@ -46,7 +49,7 @@ Apache HugeGraph 包含图数据库、图计算和图 AI 组件。HugeGraph 核�
 - **HugeGraph 核心引擎（OLTP）**：通过 HugeGraph Server 提供 REST API，并支持 Gremlin 和 Cypher 查询
 - **HugeGraph Toolchain**：包含 Java/Go Client、Loader、Hubble、Spark Connector 和 Tools；Python Client 位于 HugeGraph-AI，Rust Client 正在开发中
 - **HugeGraph Computer**：仓库内包含分布式 Computer 引擎和内存计算引擎 Vermeer
-- **HugeGraph-AI**：包含 GraphRAG、图机器学习、Python Client 和 Vermeer Python Client
+- **HugeGraph-AI**：包含 Ontogeny（自演进本体平台）、MCP、LLM SDK、GraphRAG、图机器学习、Python Client 和 Vermeer Python Client
 
 ### 部署模式
 

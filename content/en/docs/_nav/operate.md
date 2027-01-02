@@ -1,8 +1,8 @@
 ---
 title: "Operate"
 linkTitle: "Operate"
-description: "Deploy on Kubernetes with Helm, then browse configuration, security, backup, and performance guidance."
-manual_link: /docs/config/
+description: "Deploy with Helm and manage configuration, security, backup and recovery, and upgrades."
+manual_link: /docs/config/config-guide/
 search_exclude: true
 pager: false
 build:

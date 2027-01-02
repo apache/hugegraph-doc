@@ -30,6 +30,27 @@ section's child list. Handwritten cards suit cross-section recommendations.
 Keep prerequisites and warnings visible; use a native `> [!DETAILS]- Title`
 callout for supplemental detail.
 
+### Reference exemplar pages
+
+Choose the closest example by the reader's task. Adopt only the patterns that
+clarify your content. Keep prerequisites, warnings and common answers visible.
+
+| Page type | Chinese / English reference | Patterns to follow |
+| --- | --- | --- |
+| Deployment and operations | [CN Helm](../content/cn/docs/quickstart/hugegraph/hugegraph-helm.md) / [EN Helm](../content/en/docs/quickstart/hugegraph/hugegraph-helm.md) | Adjacent code tabs for installation alternatives, annotated `filetree`, compact Mermaid topology, ordered verification Steps, optional advanced details |
+| Process and message templates | [CN Committer guide](../content/cn/docs/contribution-guidelines/committer-guidelines.md) / [EN Committer guide](../content/en/docs/contribution-guidelines/committer-guidelines.md) | Upfront checklist and warnings, envelope callouts with body-only copyable templates, branch-specific tabs, ordered setup |
+| Configuration reference | [CN LLM configuration](../content/cn/docs/quickstart/hugegraph-ai/config-reference.md) / [EN LLM configuration](../content/en/docs/quickstart/hugegraph-ai/config-reference.md) | `.fields` for searchable parameters, `.wide .expand` for provider comparisons, ordinary lists for precedence, minimal working configuration |
+| SDK and API guide | [CN LLM SDK](../content/cn/docs/quickstart/hugegraph-ai/hugegraph-llm-sdk.md) / [EN LLM SDK](../content/en/docs/quickstart/hugegraph-ai/hugegraph-llm-sdk.md) | Installation tabs, minimal end-to-end example, expandable signature reference, annotated module tree |
+| Troubleshooting | [CN FAQ](../content/cn/docs/guides/faq.md) / [EN FAQ](../content/en/docs/guides/faq.md) | Stable question anchors, visible answers, compact Steps for short diagnostic sequences, ordinary headings for navigation |
+
+Specialized release-note patterns (`.timeline` and `.update`) stay linked in the
+component table above; avoid copying huge release inventories as a template for
+ordinary guides.
+
+Start top-level body sections at `##` (not `#`), because the page `title`
+already renders as the document `<h1>`. Use Markdown links instead of bare URLs
+in prose and step lists.
+
 ## Common authoring patterns
 
 Block attribute lines must touch the list, table or image they describe.
@@ -216,7 +237,7 @@ Use `.update` on an existing release heading when category labels or a known
 date help readers scan the changes:
 
 ```markdown
-### Key Breaking Changes & Compatibility {.update tags="Gremlin, Configuration, Client"}
+## Key Breaking Changes & Compatibility {.update tags="Gremlin, Configuration, Client"}
 ```
 
 The heading keeps its original text, anchor, TOC entry and search title. `date`
@@ -233,6 +254,12 @@ reader with zoom/pan, Diagram and Source views and SVG export; authors keep the
 same fence syntax. Keep Mermaid diagrams compact (avoid tall vertical
 `flowchart TD` chains that span an entire viewport), and prefer a checklist
 table when it already conveys the same linear steps without duplication.
+Quote Mermaid node and edge labels whenever they contain parentheses, brackets,
+or special punctuation (for example `U["Operators"] -->|"Web UI / REST (HTTP Basic)"| ST`
+instead of `-->|Web UI / REST (HTTP Basic)|`). Because CI only asserts rendering
+for one Mermaid diagram (`hugegraph-server.md`) and lazy-loaded diagrams do not
+render until scrolled into view, verify every new or edited Mermaid diagram in
+a real browser or with the pinned OINK `mermaid.min.js` before opening a PR.
 Keep required diagram resources local and let OINK load runtimes only on pages
 that use them. Enable another runtime only when real content needs it.
 

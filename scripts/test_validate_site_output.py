@@ -37,7 +37,11 @@ def parse(fragment: str):
 
 class SiteOutputSecurityTest(unittest.TestCase):
     def test_docs_navigation_requires_five_localized_populated_groups(self) -> None:
-        for language in ("en", "cn"):
+        titles_by_language = {
+            "en": ("Get Started", "Components", "Develop", "Operate", "Reference"),
+            "cn": ("开始", "组件", "开发", "运维", "参考"),
+        }
+        for language, titles in titles_by_language.items():
             groups = [
                 {
                     "title": title,
@@ -45,7 +49,7 @@ class SiteOutputSecurityTest(unittest.TestCase):
                     "url": f"https://example.org/{language}/docs/{index}/",
                     "children": [{"title": "child"}],
                 }
-                for index, title in enumerate(VALIDATOR.DOCS_NAV_GROUP_TITLES[language])
+                for index, title in enumerate(titles)
             ]
             nav = {"root": {"children": [{"id": "/docs/", "children": groups}]}}
             with self.subTest(language=language):

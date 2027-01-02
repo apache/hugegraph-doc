@@ -10,6 +10,8 @@ description: "通过统一的 HugeGraph Helm Chart（values-rag.yaml）一键部
 > [!IMPORTANT]
 > 请使用基于 **Apache HugeGraph AI 1.8.0 及以上版本**构建的 RAG 镜像。早期镜像未实现此 Chart 所需的外部配置契约；原 `hugegraph-ai` 仓库中的独立 `docker/charts/hg-llm` Chart 已退役。
 
+![GraphRAG 连接 Server 与外部 LLM，PVC 中保存的设置优先于环境变量和挂载的 .env 文件](/images/docs/diagrams/helm-rag-overview.png)
+
 ## 启动与访问
 
 以下命令在 `apache/hugegraph` 仓库根目录执行。默认 RAG 资源 PVC 请求 `10Gi`（独立于 PD/Store 存储）。

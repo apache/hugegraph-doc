@@ -12,6 +12,8 @@ for resources and user configuration.
 > Use a RAG image built from **Apache HugeGraph AI 1.8.0 or later**. Earlier images do not implement the external configuration contract required by this Chart.
 > The standalone `docker/charts/hg-llm` Chart in `hugegraph-ai` is retired.
 
+![GraphRAG connects Server to an external LLM. Saved PVC settings override environment values and mounted .env files.](/images/docs/diagrams/helm-rag-overview.png)
+
 ## Start and connect
 
 Run these commands from the `apache/hugegraph` repository root. The RAG resources PVC requests `10Gi` by default, separately from PD/Store storage.

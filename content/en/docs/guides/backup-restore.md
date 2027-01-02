@@ -9,6 +9,8 @@ weight: 5
 Backup exports a graph's schema, vertices, and edges as JSON data. Restore imports that data into a target graph.
 These [HugeGraph-Tools](/docs/quickstart/toolchain/hugegraph-tools) commands support migration, recovery after an upgrade, and graph merging.
 
+![RESTORING keeps IDs on an empty graph. MERGING recalculates primary-key vertex IDs and related edge IDs.](/images/docs/diagrams/backup-restore-overview.png)
+
 ### Backup
 
 Backup runs in any graph mode. Pausing source writes before exporting is recommended to keep schema, vertices, and edges consistent

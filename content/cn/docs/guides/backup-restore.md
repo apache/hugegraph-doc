@@ -9,6 +9,8 @@ weight: 5
 Backup 将一张图的 Schema、顶点和边导出为 JSON 数据，Restore 将这些数据导入目标图。
 它们是 [HugeGraph-Tools](/cn/docs/quickstart/toolchain/hugegraph-tools) 的命令，适合图迁移、升级后的恢复及图合并。
 
+![RESTORING 在空图中保留 ID，MERGING 重新计算主键顶点及关联边的 ID](/images/docs/diagrams/backup-restore-overview.png)
+
 ### Backup
 
 备份可在任意图模式下执行。建议在导出前暂停源图的写入操作，以确保 Schema、顶点和边的数据一致性（分批读取不提供全局事务快照）。
